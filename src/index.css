@@ -1,0 +1,147 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Space Mono', 'Courier New', monospace;
+  background: #f0f2fa;
+  color: #2346C8;
+}
+
+/* Vertical text */
+.vert-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Ticker */
+@keyframes ticker {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.ticker-inner {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: ticker 35s linear infinite;
+}
+.ticker-inner:hover { animation-play-state: paused; }
+
+/* Nav column highlight */
+.nav-col-active { background: #E8554A !important; color: white !important; }
+
+/* Smooth img zoom in cards */
+.trip-card { overflow: hidden; }
+.trip-card img { transition: transform 0.45s ease; }
+.trip-card:hover img { transform: scale(1.04); }
+
+/* Red pill button */
+.pill-btn {
+  background: #E8554A;
+  color: white;
+  border-radius: 999px;
+  padding: 6px 18px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-block;
+  text-decoration: none;
+}
+.pill-btn:hover { background: #d4473d; }
+
+/* Blue pill button (sign up) */
+.pill-btn-blue {
+  background: #2346C8;
+  color: white;
+  border-radius: 999px;
+  padding: 6px 20px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pill-btn-blue:hover { background: #1a33a0; }
+
+/* Border box */
+.arch-box {
+  border: 1.5px solid #C0CAEE;
+  background: #fff;
+}
+
+/* Nav columns */
+.nav-col {
+  width: 52px;
+  min-width: 52px;
+  flex: 1;
+  border-left: 1.5px solid #C0CAEE;
+  border-top: 1.5px solid #C0CAEE;
+  border-bottom: 1.5px solid #C0CAEE;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  cursor: pointer;
+  position: relative;
+  background: #fff;
+  color: #2346C8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Nav capsule */
+.nav-capsule {
+  width: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 0 20px;
+  border-radius: 999px;
+  gap: 12px;
+  transition: all 0.2s ease;
+}
+.nav-capsule:hover {
+  transform: translateY(-2px);
+  filter: brightness(0.95);
+}
+.nav-capsule .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.nav-col .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Sub-nav pills */
+.subnav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #EEF1FA; }
+::-webkit-scrollbar-thumb { background: #2346C8; border-radius: 2px; }
