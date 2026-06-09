@@ -17,7 +17,7 @@ const CATEGORIES = [
 
 const s = {
   sidebarBtn: (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.78rem", fontWeight: active ? 600 : 500, color: active ? "#111827" : "#4B5563", background: "transparent", border: "none", cursor: "pointer", textAlign: "left",
+    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.78rem", fontWeight: active ? 700 : 500, color: active ? "#111827" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
   }),
   card: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, boxShadow: "0 1px 4px rgba(0,0,0,0.05)", padding: 24, marginBottom: 24 },
   label: { width: 160, fontSize: "0.78rem", fontWeight: 500, color: "#4B5563", fontFamily: "inherit", flexShrink: 0 },
@@ -291,7 +291,7 @@ export default function AccountPage() {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
-                <button onClick={() => setActiveCategory(cat.id)} style={{ ...s.sidebarBtn(active), fontWeight: active ? 600 : 500 }}>
+                <button onClick={() => setActiveCategory(cat.id)} style={s.sidebarBtn(active)}>
                   {cat.label}
                   {active && <span style={{ color: "#9CA3AF", fontSize: "0.72rem" }}>›</span>}
                 </button>

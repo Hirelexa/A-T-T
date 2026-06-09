@@ -103,22 +103,33 @@ export default function CRMPage() {
           </div>
         </div>
 
-        {/* Kanban */}
-        <div style={{ flex: 1, overflowX: "auto", paddingBottom: 16 }}>
-          <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content" }}>
-            {COLUMNS.map(col => (
-              <div key={col.id} style={{ width: 320, display: "flex", flexDirection: "column", background: "#F9FAFB", borderRadius: 12, border: "1px solid #E5E7EB", padding: 12 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, padding: "0 4px" }}>
-                  <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 6, background: col.bg, color: col.color, fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", fontFamily: "inherit" }}>
-                    {col.label}
-                  </span>
-                  {col.count !== null && <span style={{ fontSize: "0.82rem", color: "#9CA3AF", fontFamily: "inherit" }}>{col.count}</span>}
+        {/* Kanban / sub-view */}
+        {activeCategory === "opportunities" ? (
+          <div style={{ flex: 1, overflowX: "auto", paddingBottom: 16 }}>
+            <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content" }}>
+              {COLUMNS.map(col => (
+                <div key={col.id} style={{ width: 320, display: "flex", flexDirection: "column", background: "#F9FAFB", borderRadius: 12, border: "1px solid #E5E7EB", padding: 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, padding: "0 4px" }}>
+                    <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 6, background: col.bg, color: col.color, fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", fontFamily: "inherit" }}>
+                      {col.label}
+                    </span>
+                    {col.count !== null && <span style={{ fontSize: "0.82rem", color: "#9CA3AF", fontFamily: "inherit" }}>{col.count}</span>}
+                  </div>
+                  <div style={{ flex: 1, borderRadius: 8, border: "2px dashed #E5E7EB", background: "rgba(255,255,255,0.5)" }} />
                 </div>
-                <div style={{ flex: 1, borderRadius: 8, border: "2px dashed #E5E7EB", background: "rgba(255,255,255,0.5)" }} />
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
+            <div style={{ textAlign: "center" }}>
+              <h2 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 700, color: "#4B5563", marginBottom: 8 }}>
+                {CATEGORIES.find(c => c.id === activeCategory)?.label}
+              </h2>
+              <p style={{ fontFamily: "inherit", color: "#6B7280" }}>This section is coming soon.</p>
+            </div>
+          </div>
+        )}
       </main>
     </DashboardShell>
   )

@@ -79,45 +79,56 @@ export default function ItinerariesPage() {
           </div>
         </div>
 
-        {/* Table */}
-        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-            <thead>
-              <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                {["Name","Customer","Status","Owner","Last Updated",""].map(h => (
-                  <th key={h} style={{ padding: "14px 24px", textAlign: h === "" ? "right" : "left", fontWeight: 500, color: "#6B7280", fontFamily: "inherit" }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {MOCK_DATA.map((row, i) => (
-                <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}
-                  onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
-                  onMouseLeave={e => e.currentTarget.style.background = "#fff"}
-                >
-                  <td style={{ padding: "14px 24px", fontWeight: 500, color: "#111827", fontFamily: "inherit" }}>{row.name}</td>
-                  <td style={{ padding: "14px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer}</td>
-                  <td style={{ padding: "14px 24px" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 6, background: "#E0F2FE", color: "#0369A1", fontSize: "0.75rem", fontWeight: 500, border: "1px solid #BAE6FD", fontFamily: "inherit" }}>
-                      {row.status} ▾
-                    </span>
-                  </td>
-                  <td style={{ padding: "14px 24px" }}>
-                    <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.72rem", fontWeight: 700, fontFamily: "inherit" }}>{row.owner}</div>
-                  </td>
-                  <td style={{ padding: "14px 24px", color: "#4B5563", fontFamily: "inherit" }}>{row.lastUpdated}</td>
-                  <td style={{ padding: "14px 24px", textAlign: "right" }}>
-                    <div style={{ display: "inline-flex", gap: 12, color: "#6B7280" }}>
-                      <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.9rem" }} title="Edit">✏️</button>
-                      <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.9rem" }} title="View">👁</button>
-                      <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.9rem" }} title="More">⋮</button>
-                    </div>
-                  </td>
+        {/* Table / sub-view */}
+        {activeCategory === "itineraries" ? (
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
+              <thead>
+                <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                  {["Name","Customer","Status","Owner","Last Updated",""].map(h => (
+                    <th key={h} style={{ padding: "14px 24px", textAlign: h === "" ? "right" : "left", fontWeight: 500, color: "#6B7280", fontFamily: "inherit" }}>{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {MOCK_DATA.map((row, i) => (
+                  <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}
+                    onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+                    onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                  >
+                    <td style={{ padding: "14px 24px", fontWeight: 500, color: "#111827", fontFamily: "inherit" }}>{row.name}</td>
+                    <td style={{ padding: "14px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer}</td>
+                    <td style={{ padding: "14px 24px" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 6, background: "#E0F2FE", color: "#0369A1", fontSize: "0.75rem", fontWeight: 500, border: "1px solid #BAE6FD", fontFamily: "inherit" }}>
+                        {row.status} ▾
+                      </span>
+                    </td>
+                    <td style={{ padding: "14px 24px" }}>
+                      <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.72rem", fontWeight: 700, fontFamily: "inherit" }}>{row.owner}</div>
+                    </td>
+                    <td style={{ padding: "14px 24px", color: "#4B5563", fontFamily: "inherit" }}>{row.lastUpdated}</td>
+                    <td style={{ padding: "14px 24px", textAlign: "right" }}>
+                      <div style={{ display: "inline-flex", gap: 12, color: "#6B7280" }}>
+                        <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.9rem" }} title="Edit">✏️</button>
+                        <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.9rem" }} title="View">👁</button>
+                        <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.9rem" }} title="More">⋮</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
+            <div style={{ textAlign: "center" }}>
+              <h2 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 700, color: "#4B5563", marginBottom: 8 }}>
+                {CATEGORIES.find(c => c.id === activeCategory)?.label}
+              </h2>
+              <p style={{ fontFamily: "inherit", color: "#6B7280" }}>This section is coming soon.</p>
+            </div>
+          </div>
+        )}
       </main>
     </DashboardShell>
   )
