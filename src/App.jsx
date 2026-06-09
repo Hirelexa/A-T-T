@@ -7,6 +7,14 @@ import AboutPage from "./pages/AboutPage"
 import ContactPage from "./pages/ContactPage"
 import TravelServicesPage from "./pages/TravelServicesPage"
 import SignUpPage from "./pages/SignUpPage"
+import DashboardPage from "./pages/DashboardPage"
+import ItinerariesPage from "./pages/ItinerariesPage"
+import CRMPage from "./pages/CRMPage"
+import PaymentsPage from "./pages/PaymentsPage"
+import ReportsPage from "./pages/ReportsPage"
+import InventoryPage from "./pages/InventoryPage"
+import NetworkPage from "./pages/NetworkPage"
+import AccountPage from "./pages/AccountPage"
 
 export default function App() {
   const location = useLocation()
@@ -21,6 +29,14 @@ export default function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/travel-services" element={<TravelServicesPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/itineraries" element={<ItinerariesPage />} />
+        <Route path="/crm" element={<CRMPage />} />
+        <Route path="/payments" element={<PaymentsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/network" element={<NetworkPage />} />
+        <Route path="/account" element={<AccountPage />} />
       </Routes>
     </AnimatePresence>
   )

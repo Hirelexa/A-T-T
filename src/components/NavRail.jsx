@@ -29,7 +29,7 @@ const MAIN_TABS = [
   },
 ]
 
-export function NavRail({ activeTab, onTabChange }) {
+export function NavRail({ activeTab, onTabChange, onSignUpClick }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [openTab, setOpenTab] = useState(() => {
@@ -47,6 +47,7 @@ export function NavRail({ activeTab, onTabChange }) {
   const handleTab = (tabObj) => {
     const { label, path, sub } = tabObj
     if (sub.length === 0) {
+      if (label === "SIGN UP" && onSignUpClick) { onSignUpClick(); return; }
       onTabChange && onTabChange(label)
       if (path) navigate(path)
     } else {

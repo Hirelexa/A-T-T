@@ -3,7 +3,7 @@ import Footer from "./Footer"
 import { NavRail } from "./NavRail"
 import { motion } from "framer-motion"
 
-export default function PageLayout({ children, activeTab, onTabChange, tripDetailNav = false, titleTicker = null, showNavRail = true }) {
+export default function PageLayout({ children, activeTab, onTabChange, tripDetailNav = false, titleTicker = null, showNavRail = true, onSignUpClick = null, authPanel = null }) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -46,10 +46,13 @@ export default function PageLayout({ children, activeTab, onTabChange, tripDetai
           {children}
         </div>
 
-        {/* Right nav rail */}
-        {showNavRail && (
-          <NavRail activeTab={activeTab} onTabChange={onTabChange} tripDetailNav={tripDetailNav} />
-        )}
+        {/* Right nav rail or inline auth panel */}
+        {authPanel
+          ? authPanel
+          : showNavRail && (
+              <NavRail activeTab={activeTab} onTabChange={onTabChange} tripDetailNav={tripDetailNav} onSignUpClick={onSignUpClick} />
+            )
+        }
       </div>
 
       <Footer />
