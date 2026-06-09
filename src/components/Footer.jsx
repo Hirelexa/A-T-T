@@ -11,48 +11,25 @@ export default function Footer() {
       }}
     >
       {/* Logo */}
-      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            background: "#fff",
-            border: "2px solid #fff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "inherit",
-              fontWeight: 700,
-              fontSize: "1.8rem",
-              color: "#1a1a1a",
-              lineHeight: 1,
-            }}
-          >
-            a
-          </span>
-        </div>
-        <span
-          style={{
-            color: "#fff",
-            fontWeight: 700,
-            fontSize: "1rem",
-            letterSpacing: "0.02em",
-            fontFamily: "inherit",
-          }}
-        >
-          artchitectours
-        </span>
-      </div>
+      <img
+        src="/logo.png"
+        alt="Artchitectours"
+        style={{
+          width: "150px",
+          height: "50px",
+          display: "block",
+          background: "#fff",
+          padding: "4px 8px",
+          borderRadius: "4px",
+          boxSizing: "border-box"
+        }}
+      />
 
       {/* Copyright */}
       <span
         style={{
           color: "#fff",
-          fontSize: "0.68rem",
+          fontSize: "calc(0.68rem + 10px)",
           letterSpacing: "0.06em",
           fontFamily: "inherit",
         }}

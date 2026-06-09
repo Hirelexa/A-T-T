@@ -48,7 +48,7 @@ body {
   border-radius: 999px;
   padding: 6px 18px;
   font-family: inherit;
-  font-size: 0.7rem;
+  font-size: calc(0.7rem + 10px);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -67,7 +67,7 @@ body {
   border-radius: 999px;
   padding: 6px 20px;
   font-family: inherit;
-  font-size: 0.7rem;
+  font-size: calc(0.7rem + 10px);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -99,7 +99,7 @@ body {
   position: relative;
   background: #fff;
   color: #2346C8;
-  font-size: 0.72rem;
+  font-size: calc(0.72rem + 10px);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -112,7 +112,7 @@ body {
   flex-direction: column;
   align-items: center;
   padding: 24px 0 20px;
-  border-radius: 999px;
+  border-radius: 6px;
   gap: 12px;
   transition: all 0.2s ease;
 }

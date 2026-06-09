@@ -33,7 +33,7 @@ export default function TripsPage() {
               background: "#f8f9fd",
             }}
           >
-            <button className="pill-btn" style={{ fontSize: "0.72rem", padding: "8px 22px" }}>
+            <button className="pill-btn" style={{ fontSize: "calc(0.72rem + 10px)", padding: "8px 22px" }}>
               NEXT DEPARTURES
             </button>
           </div>
@@ -68,7 +68,7 @@ export default function TripsPage() {
                     background: "#2346C8",
                     color: "#fff",
                     padding: "8px 10px",
-                    fontSize: "0.62rem",
+                    fontSize: "calc(0.62rem + 10px)",
                     fontWeight: 700,
                     letterSpacing: "0.08em",
                     textAlign: "center",
@@ -102,7 +102,7 @@ export default function TripsPage() {
                         flexDirection: "column",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: "0.65rem",
+                        fontSize: "calc(0.65rem + 10px)",
                         fontWeight: 700,
                         letterSpacing: "0.06em",
                         fontFamily: "inherit",
@@ -123,7 +123,7 @@ export default function TripsPage() {
                         color: "#fff",
                         borderRadius: "999px",
                         padding: "5px 12px",
-                        fontSize: "0.6rem",
+                        fontSize: "calc(0.6rem + 10px)",
                         fontWeight: 700,
                         fontFamily: "inherit",
                         letterSpacing: "0.06em",
@@ -140,7 +140,7 @@ export default function TripsPage() {
                     background: "#2346C8",
                     color: "#fff",
                     padding: "8px 10px",
-                    fontSize: "0.62rem",
+                    fontSize: "calc(0.62rem + 10px)",
                     fontWeight: 700,
                     letterSpacing: "0.08em",
                     textAlign: "center",

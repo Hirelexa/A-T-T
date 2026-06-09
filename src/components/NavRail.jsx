@@ -85,7 +85,7 @@ export function NavRail({ activeTab, onTabChange }) {
                 />
                 <span
                   className="vert-text"
-                  style={{ fontSize: "0.68rem", color: "#2346C8" }}
+                  style={{ fontSize: "calc(0.68rem + 10px)", color: "#2346C8" }}
                 >
                   {tab.label}
                 </span>
@@ -116,7 +116,7 @@ export function NavRail({ activeTab, onTabChange }) {
                         if (tab.path) navigate(tab.path)
                       }}
                       style={{
-                        fontSize: "0.56rem",
+                        fontSize: "calc(0.56rem + 5px)",
                         padding: "6px 4px",
                         width: "90px",
                         textAlign: "center",
@@ -125,6 +125,7 @@ export function NavRail({ activeTab, onTabChange }) {
                         wordBreak: "break-word",
                         lineHeight: "1.1",
                         boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
+                        borderRadius: "4px",
                       }}
                     >
                       {s}

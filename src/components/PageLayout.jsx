@@ -31,7 +31,7 @@ export default function PageLayout({ children, activeTab, onTabChange, tripDetai
         >
           <div
             className="ticker-inner"
-            style={{ color: "#fff", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em" }}
+            style={{ color: "#fff", fontSize: "calc(0.72rem + 10px)", fontWeight: 700, letterSpacing: "0.08em" }}
           >
             <span style={{ paddingRight: "3rem" }}>{titleTicker} &nbsp; {titleTicker} &nbsp; {titleTicker} &nbsp; {titleTicker} &nbsp;</span>
             <span style={{ paddingRight: "3rem" }}>{titleTicker} &nbsp; {titleTicker} &nbsp; {titleTicker} &nbsp; {titleTicker} &nbsp;</span>

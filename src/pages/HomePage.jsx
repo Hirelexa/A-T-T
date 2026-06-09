@@ -46,7 +46,7 @@ export default function HomePage() {
                 color: "#5B8DEF",
                 fontFamily: "inherit",
                 fontWeight: 700,
-                fontSize: "clamp(2rem, 5vw, 4rem)",
+                fontSize: "calc(clamp(2rem, 5vw, 4rem) + 10px)",
                 letterSpacing: "0.05em",
                 lineHeight: 1.15,
                 textShadow: "0 1px 8px rgba(0,0,0,0.18)",
