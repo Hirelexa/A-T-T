@@ -50,7 +50,7 @@ export default function SignUpPage() {
                 color: "#fff",
                 fontFamily: "inherit",
                 fontWeight: 700,
-                fontSize: "1.5rem",
+                fontSize: "calc(1.5rem + 10px)",
                 letterSpacing: "0.06em",
                 lineHeight: 1.3,
                 textShadow: "0 1px 8px rgba(0,0,0,0.3)",
@@ -61,7 +61,7 @@ export default function SignUpPage() {
             <div
               style={{
                 color: "rgba(255,255,255,0.85)",
-                fontSize: "0.7rem",
+                fontSize: "calc(0.7rem + 10px)",
                 letterSpacing: "0.1em",
                 marginTop: "10px",
                 fontFamily: "inherit",
@@ -87,22 +87,16 @@ export default function SignUpPage() {
         >
           {/* Logo */}
           <div style={{ marginBottom: "36px", textAlign: "center" }}>
-            <div
+            <img
+              src="/logo.png"
+              alt="Artchitectours Logo"
               style={{
-                width: 64,
-                height: 64,
-                background: "#1a1a1a",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                margin: "0 auto 12px",
+                width: "150px",
+                height: "50px",
+                margin: "0 auto",
+                display: "block"
               }}
-            >
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "2rem", fontFamily: "inherit" }}>a</span>
-            </div>
-            <div style={{ color: "#2346C8", fontWeight: 700, fontSize: "0.85rem", letterSpacing: "0.06em", fontFamily: "inherit" }}>
-              artchitectours
-            </div>
+            />
           </div>
 
           {/* Mode toggle */}
@@ -114,7 +108,7 @@ export default function SignUpPage() {
                 style={{
                   padding: "8px 28px",
                   fontFamily: "inherit",
-                  fontSize: "0.65rem",
+                  fontSize: "calc(0.65rem + 10px)",
                   fontWeight: 700,
                   letterSpacing: "0.1em",
                   textTransform: "uppercase",
@@ -138,14 +132,14 @@ export default function SignUpPage() {
                 textAlign: "center",
                 color: "#2346C8",
                 fontFamily: "inherit",
-                fontSize: "0.8rem",
+                fontSize: "calc(0.8rem + 10px)",
                 fontWeight: 700,
                 letterSpacing: "0.08em",
               }}
             >
-              <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
+              <div style={{ fontSize: "calc(2rem + 10px)", marginBottom: "12px" }}>✓</div>
               WELCOME TO ARTCHITECTOURS
-              <div style={{ fontSize: "0.65rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>
+              <div style={{ fontSize: "calc(0.65rem + 10px)", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>
                 Redirecting...
               </div>
             </motion.div>
@@ -227,7 +221,7 @@ export default function SignUpPage() {
 
 const labelStyle = {
   display: "block",
-  fontSize: "0.6rem",
+  fontSize: "calc(0.6rem + 10px)",
   fontWeight: 700,
   letterSpacing: "0.12em",
   color: "#2346C8",
@@ -242,7 +236,7 @@ const inputStyle = {
   border: "1.5px solid #C0CAEE",
   background: "#f8f9fd",
   fontFamily: "inherit",
-  fontSize: "0.75rem",
+  fontSize: "calc(0.75rem + 10px)",
   color: "#2346C8",
   outline: "none",
   borderRadius: "2px",
