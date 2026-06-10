@@ -492,7 +492,7 @@ function TagManager() {
                             onChange={e => setEditValue(e.target.value)}
                             onKeyDown={e => { if (e.key === "Enter") commitEdit(); if (e.key === "Escape") setEditingTag(null) }}
                             onBlur={commitEdit}
-                            style={{ flex: 1, fontSize: "0.82rem", borderBottom: "1.5px solid #0EA5B7", border: "none", borderBottom: "1.5px solid #0EA5B7", outline: "none", background: "transparent", fontFamily: "inherit", paddingBottom: 2 }}
+                            style={{ flex: 1, fontSize: "0.82rem", border: "none", borderBottom: "1.5px solid #0EA5B7", outline: "none", background: "transparent", fontFamily: "inherit", paddingBottom: 2 }}
                           />
                         ) : (
                           <span style={{ flex: 1, fontSize: "0.82rem", color: "#374151", fontFamily: "inherit" }}>{tag}</span>

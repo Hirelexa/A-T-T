@@ -1,4 +1,5 @@
 import { useNavigate, useLocation } from "react-router-dom"
+import { useEffect } from "react"
 
 const SECONDARY_NAV = [
   { label: "My Trips",    path: "/dashboard" },
@@ -20,7 +21,8 @@ export function DashboardShell({ children }) {
     catch { return null }
   })()
 
-  if (!stored) { navigate("/"); return null }
+  useEffect(() => { if (!stored) navigate("/") }, [])
+  if (!stored) return null
 
   const displayName = stored?.name?.trim() || stored?.email?.split("@")[0] || "Guest"
   const initial = displayName[0]?.toUpperCase() || "U"
@@ -69,7 +71,7 @@ export function DashboardShell({ children }) {
               <li key={item.label}>
                 <button
                   onClick={() => navigate(item.path)}
-                  style={{ display: "inline-flex", alignItems: "center", height: 44, padding: "0 16px", fontFamily: "inherit", fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: active ? "#fff" : "rgba(255,255,255,0.6)", borderBottom: active ? "3px solid #fff" : "3px solid transparent", background: "none", border: "none", borderBottom: active ? "3px solid #fff" : "3px solid transparent", cursor: "pointer", whiteSpace: "nowrap" }}
+                  style={{ display: "inline-flex", alignItems: "center", height: 44, padding: "0 16px", fontFamily: "inherit", fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: active ? "#fff" : "rgba(255,255,255,0.6)", background: "none", border: "none", borderBottom: active ? "3px solid #fff" : "3px solid transparent", cursor: "pointer", whiteSpace: "nowrap" }}
                 >
                   {item.label}
                 </button>
