@@ -13,10 +13,10 @@ const MAIN_TABS = [
     sub: [
       {
         label: "NEXT DEPARTURES",
-        path: "/next-departures",
-        sub: [
-          { label: "Passport Artchitectours", path: "/passport", sub: [] },
-        ],
+        path: "/passport",
+        // sub: [
+        //   { label: "Passport Artchitectours", path: "/passport", sub: [] },
+        // ],
       },
       {
         label: "DESTINATIONS",
@@ -26,32 +26,27 @@ const MAIN_TABS = [
             label: "European Architecture",
             path: "/destinations/european",
             sub: [
-              { label: "Finland: Alvar Aalto", path: "/coming-soon", sub: [] },
-              { label: "Dutch Architecture", path: "/coming-soon", sub: [] },
-              { label: "French Architecture", path: "/coming-soon", sub: [] },
-              { label: "London at the Olympics", path: "/coming-soon", sub: [] },
-              { label: "Basel Architecture", path: "/coming-soon", sub: [] },
-              { label: "Danish / Swedish Architecture", path: "/coming-soon", sub: [] },
-              { label: "Le Corbusier: France & Switzerland", path: "/coming-soon", sub: [] },
-              { label: "Switzerland: Peter Zumthor", path: "/coming-soon", sub: [] },
-              { label: "German Architecture: The Bauhaus", path: "/coming-soon", sub: [] },
-              { label: "Glasgow & Edinburgh: Mackintosh", path: "/coming-soon", sub: [] },
+              { label: "Finland: Alvar Aalto", path: "/destinations/finland-alvar-aalto", sub: [] },
+              { label: "Dutch Architecture", path: "/destinations/dutch-architecture", sub: [] },
+              { label: "French Architecture", path: "/destinations/french-architecture", sub: [] },
+              { label: "London at the Olympics", path: "/destinations/london-olympics", sub: [] },
+              { label: "Basel Architecture", path: "/destinations/basel-architecture", sub: [] },
+              { label: "Danish / Swedish Architecture", path: "/destinations/danish-swedish-architecture", sub: [] },
+              { label: "Le Corbusier: France & Switzerland", path: "/destinations/france-switzerland-le-corbusier", sub: [] },
+              { label: "Switzerland: Peter Zumthor", path: "/destinations/switzerland-peter-zumthor", sub: [] },
+              { label: "German Architecture: The Bauhaus", path: "/destinations/german-bauhaus", sub: [] },
+              { label: "Glasgow & Edinburgh: Mackintosh", path: "/destinations/glasgow-edinburgh", sub: [] },
             ],
           },
           {
             label: "Mediterranean-European",
             path: "/destinations/mediterranean",
             sub: [
-              {
-                label: "Spanish Architecture",
-                path: "/coming-soon",
-                sub: [
-                  { label: "Cultural Activities in Spain", path: "/coming-soon", sub: [] },
-                  { label: "Portugal: Alvaro Siza", path: "/coming-soon", sub: [] },
-                  { label: "Italian Architecture", path: "/coming-soon", sub: [] },
-                  { label: "Greek Architecture", path: "/coming-soon", sub: [] },
-                ],
-              },
+              { label: "Spanish Architecture",          path: "/destinations/spanish-architecture",    sub: [] },
+              { label: "Cultural Activities in Spain",  path: "/destinations/cultural-activities-spain", sub: [] },
+              { label: "Portugal: Alvaro Siza",         path: "/destinations/portugal-alvaro-siza",    sub: [] },
+              { label: "Italian Architecture",          path: "/destinations/italian-architecture",    sub: [] },
+              { label: "Greek Architecture",            path: "/destinations/greek-architecture",      sub: [] },
             ],
           },
           {
@@ -129,17 +124,18 @@ function getChildrenAtPath(items, path) {
   if (!path.length) return []
   const item = items.find(i => i.label === path[0])
   if (!item) return []
-  if (path.length === 1) return item.sub
-  return getChildrenAtPath(item.sub, path.slice(1))
+  if (path.length === 1) return item.sub || []
+  return getChildrenAtPath(item.sub || [], path.slice(1))
 }
 
-function SubPanel({ items, selectedLabel, onSelect }) {
+function SubPanel({ items = [], selectedLabel, onSelect, onHover }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
       {items.map((item) => (
         <button
           key={item.label}
           className="pill-btn"
+          onMouseEnter={() => onHover && onHover(item)}
           onClick={(e) => { e.stopPropagation(); onSelect(item) }}
           style={{
             fontSize: "0.62rem",
@@ -155,7 +151,7 @@ function SubPanel({ items, selectedLabel, onSelect }) {
           }}
         >
           {item.label}
-          {item.sub.length > 0 && <span style={{ fontSize: "0.85em", opacity: 0.85 }}>›</span>}
+          {item.sub?.length > 0 && <span style={{ fontSize: "0.85em", opacity: 0.85 }}>›</span>}
         </button>
       ))}
     </div>
@@ -169,40 +165,37 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
   const [openPath, setOpenPath] = useState([])
 
   useEffect(() => {
+    setOpenTab(null)
     setOpenPath([])
-    if (location.pathname === "/") setOpenTab(null)
-    else setOpenTab(activeTab)
-  }, [location.pathname, activeTab])
+  }, [location.pathname])
 
-  const handleTabClick = (tabObj) => {
-    const { label, path, sub } = tabObj
-    if (label === "SIGN UP" && onSignUpClick) { onSignUpClick(); return }
-    if (sub.length === 0) {
-      onTabChange && onTabChange(label)
-      navigate(path)
+  const handleTabHover = (tabObj) => {
+    if (tabObj.sub?.length) {
+      setOpenTab(tabObj.label)
+      setOpenPath([])
     } else {
-      if (openTab === label) {
-        onTabChange && onTabChange(label)
-        navigate(path)
-      } else {
-        setOpenTab(label)
-        setOpenPath([])
-      }
+      setOpenTab(null)
+      setOpenPath([])
     }
   }
 
-  const handleSubSelect = (item, level) => {
-    if (item.sub.length > 0) {
-      if (openPath[level] === item.label) {
-        // Second click on an already-open item: navigate to its page
-        navigate(item.path)
-      } else {
-        // First click: expand children
-        setOpenPath(prev => [...prev.slice(0, level), item.label])
-      }
+  const handleTabClick = (tabObj) => {
+    const { label, path } = tabObj
+    if (label === "SIGN UP" && onSignUpClick) { onSignUpClick(); return }
+    onTabChange && onTabChange(label)
+    navigate(path)
+  }
+
+  const handleSubHover = (item, level) => {
+    if (item.sub?.length > 0) {
+      setOpenPath(prev => [...prev.slice(0, level), item.label])
     } else {
-      navigate(item.path)
+      setOpenPath(prev => prev.slice(0, level))
     }
+  }
+
+  const handleSubSelect = (item) => {
+    navigate(item.path)
   }
 
   const activeTabData = MAIN_TABS.find(t => t.label === openTab)
@@ -217,12 +210,19 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "row", flexShrink: 0, alignItems: "stretch" }}>
+    <div
+      style={{ display: "flex", flexDirection: "row", flexShrink: 0, alignItems: "stretch" }}
+      onMouseLeave={() => { setOpenTab(null); setOpenPath([]) }}
+    >
       {MAIN_TABS.map((tab) => {
         const isActive = activeTab === tab.label
         const isOpen = openTab === tab.label
         return (
-          <div key={tab.label} style={{ position: "relative", display: "flex", flexDirection: "column", alignSelf: "stretch" }}>
+          <div
+            key={tab.label}
+            style={{ position: "relative", display: "flex", flexDirection: "column", alignSelf: "stretch" }}
+            onMouseEnter={() => handleTabHover(tab)}
+          >
             <div className="nav-col" onClick={() => handleTabClick(tab)}>
               <div className="nav-capsule" style={{ background: isActive ? "#FC6A56" : "#E8EDF5" }}>
                 <span className="dot" style={{ background: isActive ? "#fff" : "#2346C8" }} />
@@ -251,7 +251,8 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
                       key={level}
                       items={items}
                       selectedLabel={openPath[level]}
-                      onSelect={(item) => handleSubSelect(item, level)}
+                      onSelect={(item) => handleSubSelect(item)}
+                      onHover={(item) => handleSubHover(item, level)}
                     />
                   ))}
                 </div>

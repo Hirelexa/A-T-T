@@ -27,6 +27,21 @@ import StudentTripsPage from "./pages/StudentTripsPage"
 import ProfessionalsTripsPage from "./pages/ProfessionalsTripsPage"
 import TailorMadePage from "./pages/TailorMadePage"
 import CreateOptionsPage from "./pages/CreateOptionsPage"
+import FinlandAlvarAaltoPage from "./pages/FinlandAlvarAaltoPage"
+import DutchArchitecturePage from "./pages/DutchArchitecturePage"
+import FrenchArchitecturePage from "./pages/FrenchArchitecturePage"
+import LondonOlympicsPage from "./pages/LondonOlympicsPage"
+import BaselArchitecturePage from "./pages/BaselArchitecturePage"
+import DanishSwedishPage from "./pages/DanishSwedishPage"
+import FranceSwitzerlandLeCorbusierPage from "./pages/FranceSwitzerlandLeCorbusierPage"
+import SwitzerlandPeterZumthorPage from "./pages/SwitzerlandPeterZumthorPage"
+import GermanBauhausPage from "./pages/GermanBauhausPage"
+import GlasgowEdinburghPage from "./pages/GlasgowEdinburghPage"
+import SpanishArchitecturePage from "./pages/SpanishArchitecturePage"
+import CulturalActivitiesSpainPage from "./pages/CulturalActivitiesSpainPage"
+import PortugalAlvaroSizaPage from "./pages/PortugalAlvaroSizaPage"
+import ItalianArchitecturePage from "./pages/ItalianArchitecturePage"
+import GreekArchitecturePage from "./pages/GreekArchitecturePage"
 
 export default function App() {
   const location = useLocation()
@@ -61,6 +76,21 @@ export default function App() {
         <Route path="/services/professionals" element={<ProfessionalsTripsPage />} />
         <Route path="/services/tailor-made" element={<TailorMadePage />} />
         <Route path="/create-options" element={<CreateOptionsPage />} />
+        <Route path="/destinations/finland-alvar-aalto" element={<FinlandAlvarAaltoPage />} />
+        <Route path="/destinations/dutch-architecture" element={<DutchArchitecturePage />} />
+        <Route path="/destinations/french-architecture" element={<FrenchArchitecturePage />} />
+        <Route path="/destinations/london-olympics" element={<LondonOlympicsPage />} />
+        <Route path="/destinations/basel-architecture" element={<BaselArchitecturePage />} />
+        <Route path="/destinations/danish-swedish-architecture" element={<DanishSwedishPage />} />
+        <Route path="/destinations/france-switzerland-le-corbusier" element={<FranceSwitzerlandLeCorbusierPage />} />
+        <Route path="/destinations/switzerland-peter-zumthor" element={<SwitzerlandPeterZumthorPage />} />
+        <Route path="/destinations/german-bauhaus" element={<GermanBauhausPage />} />
+        <Route path="/destinations/glasgow-edinburgh" element={<GlasgowEdinburghPage />} />
+        <Route path="/destinations/spanish-architecture" element={<SpanishArchitecturePage />} />
+        <Route path="/destinations/cultural-activities-spain" element={<CulturalActivitiesSpainPage />} />
+        <Route path="/destinations/portugal-alvaro-siza" element={<PortugalAlvaroSizaPage />} />
+        <Route path="/destinations/italian-architecture" element={<ItalianArchitecturePage />} />
+        <Route path="/destinations/greek-architecture" element={<GreekArchitecturePage />} />
       </Routes>
     </AnimatePresence>
   )
