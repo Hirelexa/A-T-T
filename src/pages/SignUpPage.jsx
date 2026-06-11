@@ -12,8 +12,9 @@ export default function SignUpPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    localStorage.setItem("artch.user", JSON.stringify({ email: form.email, name: form.name || form.email }))
     setSubmitted(true)
-    setTimeout(() => navigate("/"), 1800)
+    setTimeout(() => navigate("/dashboard"), 1800)
   }
 
   return (
