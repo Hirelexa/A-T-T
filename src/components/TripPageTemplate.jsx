@@ -1,0 +1,247 @@
+import { useState } from "react"
+import { useNavigate } from "react-router-dom"
+import { motion } from "framer-motion"
+import PageLayout from "./PageLayout"
+
+const inputStyle = {
+  width: "100%",
+  padding: "8px 10px",
+  border: "1.5px solid #C0CAEE",
+  background: "#fff",
+  fontFamily: "'Space Mono','Courier New',monospace",
+  fontSize: "0.65rem",
+  color: "#2346C8",
+  outline: "none",
+  borderRadius: "2px",
+  letterSpacing: "0.04em",
+  resize: "vertical",
+  boxSizing: "border-box",
+}
+
+const labelStyle = {
+  display: "block",
+  fontSize: "0.58rem",
+  fontWeight: 700,
+  letterSpacing: "0.12em",
+  color: "#2346C8",
+  fontFamily: "inherit",
+  marginBottom: "5px",
+  textTransform: "uppercase",
+}
+
+const sectionHeadStyle = {
+  fontSize: "0.7rem", fontWeight: 700, color: "#111",
+  letterSpacing: "0.08em", fontFamily: "inherit",
+  textTransform: "uppercase", marginBottom: "14px",
+  borderBottom: "2px solid #E8554A", paddingBottom: "6px",
+}
+
+const bodyTextStyle = {
+  fontSize: "0.65rem",
+  color: "#444",
+  lineHeight: 1.85,
+  fontFamily: "inherit",
+  marginBottom: "10px",
+}
+
+const dayHeadStyle = {
+  fontSize: "0.72rem",
+  fontWeight: 700,
+  color: "#8B1A1A",
+  letterSpacing: "0.1em",
+  fontFamily: "inherit",
+  textTransform: "uppercase",
+  marginBottom: "8px",
+  marginTop: "24px",
+}
+
+export default function TripPageTemplate({
+  heroImage,
+  heroTitle,
+  description,
+  photo1,
+  photo2,
+  includesTitle,
+  includesList = [],
+  mainVisits = [],
+  itineraryTitle,
+  itineraryOverview = [],
+  itineraryDetail = [],
+}) {
+  const navigate = useNavigate()
+  const [form, setForm] = useState({
+    firstName: "", lastName: "", email: "", phone: "",
+    destination: "", groupSize: "", inquiryType: "",
+    message: "", newsletter: "", language: "",
+  })
+  const [sent, setSent] = useState(false)
+
+  const handleSubmit = (e) => { e.preventDefault(); setSent(true) }
+
+  const Field = ({ label, fkey, type = "text", required = true }) => (
+    <div style={{ marginBottom: "12px" }}>
+      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
+      <input type={type} required={required} value={form[fkey]}
+        onChange={e => setForm(f => ({ ...f, [fkey]: e.target.value }))} style={inputStyle} />
+    </div>
+  )
+
+  const SelectField = ({ label, fkey, options }) => (
+    <div style={{ marginBottom: "12px" }}>
+      <label style={labelStyle}>{label} <span style={{ color: "#E8554A" }}>*</span></label>
+      <select required value={form[fkey]}
+        onChange={e => setForm(f => ({ ...f, [fkey]: e.target.value }))}
+        style={{ ...inputStyle, appearance: "none", cursor: "pointer" }}>
+        <option value="">Choose one option</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  )
+
+  return (
+    <PageLayout activeTab="TRIPS" onTabChange={(tab) => {
+      if (tab === "TRIPS") navigate("/trips")
+      if (tab === "ABOUT US") navigate("/about")
+      if (tab === "CONTACT") navigate("/contact")
+      if (tab === "TRAVEL SERVICES") navigate("/travel-services")
+    }}>
+      <div style={{ height: "100%", overflowY: "auto", background: "#fff" }}>
+
+        {/* Hero */}
+        <div style={{ position: "relative", height: "42vh", minHeight: "260px", flexShrink: 0 }}>
+          <img src={heroImage} alt={heroTitle}
+            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          <div style={{
+            position: "absolute", inset: 0,
+            background: "linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.58) 100%)",
+            display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "36px",
+          }}>
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
+              style={{
+                color: "#fff", fontWeight: 700,
+                fontSize: "clamp(1.2rem, 2.8vw, 2.2rem)",
+                letterSpacing: "0.06em", textShadow: "0 2px 14px rgba(0,0,0,0.5)",
+                fontFamily: "inherit", textAlign: "center", padding: "0 40px",
+              }}>
+              {heroTitle}
+            </motion.div>
+          </div>
+        </div>
+
+        {/* Two-column: description + form */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", borderBottom: "1.5px solid #C0CAEE" }}>
+          {/* Left */}
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #C0CAEE" }}>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5 }}>
+              {description}
+
+              {/* Photos */}
+              {(photo1 || photo2) && (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", margin: "28px 0" }}>
+                  {photo1 && <img src={photo1} alt="" style={{ width: "100%", height: "200px", objectFit: "cover", borderRadius: "2px" }} />}
+                  {photo2 && <img src={photo2} alt="" style={{ width: "100%", height: "200px", objectFit: "cover", borderRadius: "2px" }} />}
+                </div>
+              )}
+
+              {/* Includes + Itinerary overview */}
+              {(includesList.length > 0 || itineraryOverview.length > 0) && (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "32px", marginTop: "12px" }}>
+                  <div>
+                    {includesList.length > 0 && (
+                      <>
+                        <div style={{ ...sectionHeadStyle }}>{includesTitle || "INCLUDES"}</div>
+                        {includesList.map((item, i) => (
+                          <div key={i} style={{ ...bodyTextStyle, marginBottom: "6px" }}>– {item}</div>
+                        ))}
+                      </>
+                    )}
+                    {mainVisits.length > 0 && (
+                      <>
+                        <div style={{ ...sectionHeadStyle, marginTop: "24px" }}>MAIN INTERIOR VISITS</div>
+                        {mainVisits.map((item, i) => (
+                          <div key={i} style={{ ...bodyTextStyle, marginBottom: "6px" }}>– {item}</div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                  {itineraryOverview.length > 0 && (
+                    <div>
+                      <div style={{ ...sectionHeadStyle }}>{itineraryTitle || "SUGGESTED ITINERARY"}</div>
+                      {itineraryOverview.map((day, i) => (
+                        <div key={i} style={{ ...bodyTextStyle, marginBottom: "8px", paddingBottom: "8px", borderBottom: "1px solid #E8EDF5" }}>
+                          {day}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          </div>
+
+          {/* Right: form */}
+          <div style={{ padding: "40px 32px", background: "#f8f9fd" }}>
+            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.18em", color: "#E8554A", fontFamily: "inherit", marginBottom: "16px" }}>
+              ENQUIRE ABOUT THIS TRIP
+            </div>
+            {sent ? (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                style={{ textAlign: "center", padding: "32px 0", color: "#2346C8", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+                <div style={{ fontSize: "1.8rem", marginBottom: "12px" }}>✓</div>
+                MESSAGE SENT!
+                <div style={{ fontSize: "0.62rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>We'll be in touch shortly.</div>
+              </motion.div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <Field label="First Name" fkey="firstName" />
+                <Field label="Last Name" fkey="lastName" />
+                <Field label="Email" fkey="email" type="email" />
+                <Field label="Phone" fkey="phone" type="tel" required={false} />
+                <Field label="Destination" fkey="destination" />
+                <Field label="Group Size" fkey="groupSize" />
+                <SelectField label="Inquiry Type" fkey="inquiryType"
+                  options={["Individual trip", "Group trip", "Student group", "Professional group", "Tailor made"]} />
+                <div style={{ marginBottom: "12px" }}>
+                  <label style={labelStyle}>Message</label>
+                  <textarea rows={3} value={form.message}
+                    onChange={e => setForm(f => ({ ...f, message: e.target.value }))} style={inputStyle} />
+                </div>
+                <SelectField label="Subscribe Newsletter" fkey="newsletter" options={["Yes", "No"]} />
+                <SelectField label="Language" fkey="language"
+                  options={["English", "Spanish", "French", "German", "Italian"]} />
+                <button type="submit" style={{
+                  width: "100%", padding: "11px", background: "#2346C8", color: "#fff", border: "none",
+                  fontFamily: "inherit", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.14em",
+                  textTransform: "uppercase", cursor: "pointer", borderRadius: "2px", marginTop: "4px",
+                }}>SEND ENQUIRY</button>
+              </form>
+            )}
+          </div>
+        </div>
+
+        {/* Detailed itinerary */}
+        {itineraryDetail.length > 0 && (
+          <div style={{ padding: "48px 40px 64px", maxWidth: "900px" }}>
+            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "8px" }}>
+              FULL ITINERARY
+            </div>
+            <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
+              {itineraryTitle}
+            </div>
+            <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
+            {itineraryDetail.map((item, i) => (
+              <div key={i} style={{ borderBottom: "1px solid #E8EDF5", paddingBottom: "16px" }}>
+                <div style={dayHeadStyle}>{item.day}</div>
+                {item.text.split("\n\n").map((para, j) => (
+                  <p key={j} style={bodyTextStyle}>{para}</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </PageLayout>
+  )
+}
+
+export { bodyTextStyle }
