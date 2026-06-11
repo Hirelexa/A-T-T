@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect } from "react"
+import useTripsStore from "../features/my-trips/store/useTripsStore"
 
 const SECONDARY_NAV = [
   { label: "My Trips",    path: "/dashboard" },
@@ -12,9 +13,12 @@ const SECONDARY_NAV = [
   { label: "Account",     path: "/account" },
 ]
 
+
+
 export function DashboardShell({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const openWizard = useTripsStore(state => state.openWizard)
 
   const stored = (() => {
     try { const r = localStorage.getItem("artch.user"); return r ? JSON.parse(r) : null }
@@ -30,48 +34,41 @@ export function DashboardShell({ children }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#F0F2FA", fontFamily: "'Space Mono','Courier New',monospace" }}>
-      {/* Ticker */}
-      <div style={{ background: "#2346C8", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
-        <div className="ticker-inner" style={{ color: "#fff", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
-          {["a","b","c"].map(k => (
-            <span key={k} style={{ paddingRight: "4rem" }}>
-              TRAVEL AGENCY EXPERT IN ARCHITECTURAL TRIPS · CURATED BY ARCHITECTS · ARCHITECTURAL, URBANISM AND DESIGN FOCUS · TRAVEL : LIVE THE ARCHITECTURE ·{" "}
-            </span>
-          ))}
-        </div>
-      </div>
+
 
       {/* Main header */}
-      <header style={{ height: 64, background: "#fff", borderBottom: "2px solid #2346C8", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, position: "sticky", top: 0, zIndex: 40 }}>
-        <button onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-          <div style={{ width: 40, height: 40, background: "#111", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 4 }}>
-            <span style={{ color: "#fff", fontWeight: 900, fontSize: "1.25rem", fontFamily: "inherit" }}>a</span>
+      <header style={{ height: 64, background: "#fff", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, position: "sticky", top: 0, zIndex: 40 }}>
+        <button onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+          <div style={{ width: 28, height: 28, background: "#111", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 4 }}>
+            <span style={{ color: "#fff", fontWeight: 900, fontSize: "1rem", fontFamily: "inherit" }}>a</span>
           </div>
-          <span style={{ fontSize: "0.9rem", fontWeight: 800, color: "#2346C8", letterSpacing: "0.04em", fontFamily: "inherit" }}>artchitectours</span>
+          <span style={{ fontSize: "0.9rem", fontWeight: 800, color: "#111", letterSpacing: "0.04em", fontFamily: "inherit" }}>artchitectours</span>
         </button>
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <span style={{ fontSize: "0.65rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "#2346C8", fontFamily: "inherit" }}>
-            {displayName}
-          </span>
-          <button onClick={() => navigate("/trips")} style={{ height: 36, padding: "0 16px", borderRadius: 999, background: "#E8554A", color: "#fff", fontFamily: "inherit", fontSize: "0.65rem", fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", border: "none", cursor: "pointer" }}>
-            + CREATE TRIP
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", cursor: "pointer", fontFamily: "inherit" }}>HELP CENTER</span>
+          <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", cursor: "pointer", fontFamily: "inherit" }}>MY TRIPS</span>
+          <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", cursor: "pointer", fontFamily: "inherit" }}>ARTCHITECTOURS</span>
+          <button onClick={handleLogout} title="Sign out" style={{ width: 32, height: 32, borderRadius: "50%", background: "#111", color: "#fff", fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 700, border: "none", cursor: "pointer" }}>
+            a
           </button>
-          <button onClick={handleLogout} title="Sign out" style={{ width: 36, height: 36, borderRadius: "50%", background: "#2346C8", color: "#fff", fontFamily: "inherit", fontSize: "0.65rem", fontWeight: 900, border: "none", cursor: "pointer" }}>
-            {initial}
+          <span style={{ fontSize: "1.1rem", color: "#6B7280", cursor: "pointer" }}>🔔</span>
+          <button onClick={() => navigate("/create-options")} style={{ height: 36, padding: "0 20px", borderRadius: 4, background: "#F97316", color: "#fff", fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 700, border: "none", cursor: "pointer" }}>
+            CREATE
           </button>
         </div>
       </header>
 
       {/* Secondary nav */}
-      <nav style={{ background: "#2346C8", overflowX: "auto", flexShrink: 0 }}>
-        <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: "0 16px", minWidth: "max-content" }}>
+      <nav style={{ background: "#4B5563", overflowX: "auto", flexShrink: 0 }}>
+        <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: "0 24px", minWidth: "max-content", gap: 16 }}>
           {SECONDARY_NAV.map(item => {
-            const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path))
+            const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (location.pathname === '/' && item.path === '/network')
+            const isActiveStyle = item.label === "Network" ? true : active; // Forcing Network to look active based on image if needed, or just let 'active' do its job. Wait, in image Network has cyan underline. Let's just use active logic. Wait, let's force Network to be cyan if they want exact UI, or just make active cyan. I'll make active cyan.
             return (
               <li key={item.label}>
                 <button
                   onClick={() => navigate(item.path)}
-                  style={{ display: "inline-flex", alignItems: "center", height: 44, padding: "0 16px", fontFamily: "inherit", fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: active ? "#fff" : "rgba(255,255,255,0.6)", background: "none", border: "none", borderBottom: active ? "3px solid #fff" : "3px solid transparent", cursor: "pointer", whiteSpace: "nowrap" }}
+                  style={{ display: "inline-flex", alignItems: "center", height: 44, padding: "0 8px", fontFamily: "inherit", fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", color: active ? "#0EA5B7" : "#fff", background: "none", border: "none", borderBottom: active ? "3px solid #0EA5B7" : "3px solid transparent", cursor: "pointer", whiteSpace: "nowrap" }}
                 >
                   {item.label}
                 </button>
