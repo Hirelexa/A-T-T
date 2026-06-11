@@ -30,6 +30,18 @@ const LIBRARY_DATA = [
   { name: "Sample - Accommodation", date: "2025/06/30, 16:29" },
 ]
 
+const ARCHIVED_DATA = [
+  { name: "Untitled Itinerary", date: "2026/06/08, 13:04" },
+  { name: "Untitled Itinerary", date: "2026/06/08, 13:04" },
+  { name: "VIAJE A FINLANDIA - COAG (copy)", date: "2026/06/05, 12:51" },
+  { name: "Untitled Itinerary", date: "2026/05/19, 12:57" },
+  { name: "Copenhague 2027", date: "2026/04/30, 19:42" },
+  { name: "Ilsande - Reperage", date: "2026/04/14, 15:07" },
+  { name: "Rotterdam : ville à l'architecture circulaire", date: "2025/12/15, 18:26" },
+  { name: "Untitled Itinerary", date: "2025/12/15, 18:17" },
+  { name: "AUTRICHE + SUISSE - 4 Jours de voyage entre le Vorarlberg et les Grisons (co..", date: "2025/07/15, 14:45" },
+]
+
 const s = { /* shared inline style helpers */
   sidebarBtn: (active) => ({
     width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: active ? 600 : 500, color: active ? "#374151" : "#4B5563", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", transition: "all 0.15s"
@@ -38,7 +50,7 @@ const s = { /* shared inline style helpers */
 
 export default function ItinerariesPage() {
   const navigate = useNavigate()
-  const [activeCategory, setActiveCategory] = useState("library")
+  const [activeCategory, setActiveCategory] = useState("archived")
   const [view, setView] = useState("list")
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
 
@@ -267,6 +279,41 @@ export default function ItinerariesPage() {
                 ))}
               </div>
             )}
+          </>
+        ) : activeCategory === "archived" ? (
+          <>
+            <div style={{ marginBottom: 24 }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0, letterSpacing: '-0.01em' }}>Archived Itineraries</h1>
+            </div>
+
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, minHeight: '60vh' }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
+                <thead>
+                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                    <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem', width: '70%' }}>Name</th>
+                    <th style={{ padding: "16px", textAlign: "right", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem', paddingRight: 60 }}>Last Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ARCHIVED_DATA.map((row, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}
+                      onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+                      onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                    >
+                      <td style={{ padding: "16px", color: "#4B5563", fontFamily: "inherit" }}>
+                        {row.name}
+                      </td>
+                      <td style={{ padding: "16px", color: "#6B7280", fontFamily: "inherit", textAlign: 'right' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 32 }}>
+                          <span>{row.date}</span>
+                          <button style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', fontSize: '1.1rem', padding: 0 }}>⋮</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
