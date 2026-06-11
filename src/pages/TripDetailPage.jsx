@@ -99,29 +99,28 @@ export default function TripDetailPage() {
     >
       <Ticker />
 
-      {/* Red scrolling title ticker */}
-      <div style={{ background: "#E8554A", padding: "10px 0", overflow: "hidden" }}>
-        <div
-          className="ticker-inner"
-          style={{ color: "#fff", fontSize: "calc(0.72rem + 10px)", fontWeight: 700, letterSpacing: "0.06em" }}
-        >
-          {[...Array(8)].map((_, i) => (
-            <span key={i} style={{ paddingRight: "2rem" }}>
-              {trip.title} &nbsp;·
-            </span>
-          ))}
-        </div>
-      </div>
-
       {/* Main: image + right panel */}
       <div style={{ display: "flex", flex: 1 }}>
         {/* Left: hero image */}
-        <div style={{ flex: "0 0 65%", position: "relative" }}>
+        <div style={{ flex: "0 0 65%", position: "relative", minHeight: "500px", background: "#C0CAEE" }}>
           <img
             src={trip.detailImage}
-            alt={trip.title}
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", minHeight: "500px" }}
+            alt=""
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            onError={e => { e.currentTarget.style.display = "none" }}
           />
+          <div style={{
+            position: "absolute",
+            bottom: "28px",
+            left: "32px",
+            color: "#fff",
+            fontWeight: 700,
+            fontSize: "clamp(1rem, 2.2vw, 1.6rem)",
+            letterSpacing: "0.08em",
+            textShadow: "0 2px 12px rgba(0,0,0,0.55)",
+          }}>
+            {trip.title}
+          </div>
         </div>
 
         {/* Right: tab content + tab nav */}

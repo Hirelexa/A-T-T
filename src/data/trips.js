@@ -26,7 +26,7 @@ export const trips = [
     dates: "05 – 08 OCT 2026",
     price: "2.150",
     image: "https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=600&q=80",
-    detailImage: "https://images.unsplash.com/photo-1529928684602-f4c1e7d87e48?w=900&q=80",
+    detailImage: "https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=1200&q=80",
     description: "Rotterdam—rebuilt after WWII—became Europe's laboratory for bold urban architecture. Visit Cube Houses, the Markthal, Central Station, and the Depot Boijmans Van Beuningen.",
     program: [
       { day: "DAY 01", title: "ARRIVAL + MARKTHAL", desc: "MVRDV's revolutionary Markthal with its stunning interior mural. Dinner in the market." },
