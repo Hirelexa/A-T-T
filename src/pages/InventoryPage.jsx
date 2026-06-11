@@ -20,8 +20,11 @@ function StepIcon({ children, bg, border }) {
   )
 }
 
+import { AnimatePresence } from "framer-motion"
+
 export default function InventoryPage() {
   const [activeCategory, setActiveCategory] = useState("resource-list")
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
 
   return (
     <DashboardShell>
@@ -58,8 +61,8 @@ export default function InventoryPage() {
               {/* Toolbar */}
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: 24, borderBottom: "1px solid #E5E7EB" }}>
                 <h2 style={{ fontFamily: "inherit", fontSize: "1.1rem", fontWeight: 400, color: "#1F2937", margin: 0 }}>Resources</h2>
-                <button style={{ height: 36, padding: "0 16px", borderRadius: 4, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
-                  + Create New Resource
+                <button onClick={() => setIsCreateModalOpen(true)} style={{ height: 36, padding: "0 16px", borderRadius: 4, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
+                  + Create New resource
                 </button>
               </div>
 
@@ -114,6 +117,63 @@ export default function InventoryPage() {
           </div>
         )}
       </main>
+
+      {/* Modals */}
+      <AnimatePresence>
+        {isCreateModalOpen && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" }}>
+             <div style={{ width: 600, background: "#fff", borderRadius: 12, display: "flex", flexDirection: "column", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", overflow: "hidden" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "24px 32px", borderBottom: "1px solid #E5E7EB" }}>
+                   <h2 style={{ fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0, fontFamily: "inherit" }}>Create a new resource</h2>
+                   <button onClick={() => setIsCreateModalOpen(false)} style={{ background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                </div>
+                
+                <div style={{ padding: "32px", overflowY: "auto", maxHeight: "70vh" }}>
+                   <div style={{ marginBottom: 24 }}>
+                      <label style={{ display: "block", fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Resource type</label>
+                      <div style={{ fontSize: "0.95rem", color: "#4B5563", fontWeight: 600 }}>Accommodation</div>
+                   </div>
+
+                   <div style={{ background: "#F0FDFA", border: "1.5px solid #0EA5B7", borderRadius: 6, padding: 16, display: "flex", gap: 12, marginBottom: 24 }}>
+                      <div style={{ color: "#0EA5B7", fontSize: "1.1rem" }}>ⓘ</div>
+                      <div style={{ fontSize: "0.85rem", color: "#4B5563", lineHeight: 1.5 }}>
+                         Rooms are booked for the full trip duration. E.g. a trip from Aug 1-4 blocks a room Aug 1 with a checkout on Aug 4. It's available for new bookings on Aug 4. <a href="#" style={{ color: "#0EA5B7", textDecoration: "underline" }}>Learn more</a>
+                      </div>
+                   </div>
+
+                   <div style={{ marginBottom: 24 }}>
+                      <label style={{ display: "block", fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Resource name</label>
+                      <input placeholder="e.g. Nuqui lodge - Double rooms" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", boxSizing: "border-box", fontFamily: "inherit" }} />
+                   </div>
+
+                   <div style={{ marginBottom: 24 }}>
+                      <label style={{ display: "block", fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Quantity</label>
+                      <input placeholder="Number of rooms" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", boxSizing: "border-box", fontFamily: "inherit" }} />
+                   </div>
+
+                   <div style={{ marginBottom: 24 }}>
+                      <label style={{ display: "block", fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Capacity</label>
+                      <input placeholder="Max. number of participants per room" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", boxSizing: "border-box", fontFamily: "inherit" }} />
+                   </div>
+
+                   <div style={{ marginBottom: 8 }}>
+                      <label style={{ display: "block", fontSize: "0.85rem", color: "#4B5563", marginBottom: 12 }}>Can this room be shared between participants from different bookings (dorm style)?</label>
+                      <div style={{ display: "flex", border: "1px solid #E5E7EB", borderRadius: 6, width: "fit-content", overflow: "hidden" }}>
+                         <button style={{ padding: "8px 20px", background: "#fff", color: "#4B5563", border: "none", fontSize: "0.85rem", cursor: "pointer" }}>Yes</button>
+                         <button style={{ padding: "8px 20px", background: "#E5E7EB", color: "#4B5563", border: "none", borderLeft: "1px solid #E5E7EB", fontSize: "0.85rem", cursor: "pointer" }}>No</button>
+                      </div>
+                   </div>
+                </div>
+
+                <div style={{ padding: "20px 32px", borderTop: "1px solid #E5E7EB", display: "flex", justifyContent: "space-between", background: "#F9FAFB" }}>
+                   <button onClick={() => setIsCreateModalOpen(false)} style={{ height: 40, padding: "0 24px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
+                   <button onClick={() => setIsCreateModalOpen(false)} style={{ height: 40, padding: "0 32px", background: "#22C55E", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Create</button>
+                </div>
+             </div>
+          </div>
+        )}
+      </AnimatePresence>
+
     </DashboardShell>
   )
 }
