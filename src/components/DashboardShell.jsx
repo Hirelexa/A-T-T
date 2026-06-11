@@ -33,7 +33,7 @@ export function DashboardShell({ children }) {
   const handleLogout = () => { localStorage.removeItem("artch.user"); navigate("/") }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#F0F2FA", fontFamily: "'Space Mono','Courier New',monospace" }}>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#F0F2FA", fontFamily: "'Roboto', sans-serif" }}>
 
 
       {/* Main header */}
