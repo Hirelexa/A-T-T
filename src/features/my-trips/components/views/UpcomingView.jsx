@@ -1,0 +1,97 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import useTripsStore from '../../store/useTripsStore'
+import TripCard from '../TripCard'
+import TripsToolbar from '../TripsToolbar'
+import CalendarView from '../CalendarView'
+
+function EmptyUpcoming({ onCreateTrip }) {
+  return (
+    <div style={{
+      marginTop: 24, borderRadius: 16, border: '1.5px solid #E5E7EB',
+      background: '#F8F9FB', minHeight: 380, padding: 48,
+      display: 'flex', flexDirection: 'column', alignItems: 'center',
+      justifyContent: 'center', textAlign: 'center',
+    }}>
+      <div style={{ fontSize: '3.5rem', marginBottom: 16, opacity: 0.5 }}>✈</div>
+      <h3 style={{ margin: '0 0 8px', fontFamily: 'inherit', fontSize: '1.1rem', fontWeight: 700, color: '#111' }}>
+        No upcoming trips yet
+      </h3>
+      <p style={{ margin: '0 0 28px', fontFamily: 'inherit', fontSize: '0.82rem', color: '#6B7280', maxWidth: 360 }}>
+        Create your first trip and start accepting participants.
+      </p>
+      <button
+        onClick={onCreateTrip}
+        style={{
+          height: 44, padding: '0 24px', borderRadius: 8, background: '#16A34A',
+          color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+          fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+        }}
+      >
+        + Create Your First Trip
+      </button>
+    </div>
+  )
+}
+
+export default function UpcomingView() {
+  const { getFilteredTrips, viewMode, openWizard, getCounts } = useTripsStore()
+  const trips = getFilteredTrips()
+  const count = getCounts().upcoming
+
+  return (
+    <div>
+      <TripsToolbar showViewToggle={false} />
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h1 style={{ margin: 0, fontFamily: 'inherit', fontSize: '1.4rem', fontWeight: 600, color: '#4B5563', letterSpacing: '-0.01em' }}>
+          Upcoming Trips
+        </h1>
+        
+        <div style={{ display: 'inline-flex', border: '1.5px solid #0EA5B7', borderRadius: 8, overflow: 'hidden', height: 40 }}>
+          <button
+            onClick={() => setViewMode('list')}
+            title="List view"
+            style={{
+              padding: '0 16px', border: 'none', cursor: 'pointer',
+              background: viewMode === 'list' ? '#0EA5B7' : '#fff',
+              color: viewMode === 'list' ? '#fff' : '#6B7280',
+              fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600,
+              transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
+            }}
+          >
+            <span style={{ fontSize: '1rem', fontWeight: 400 }}>☷</span> List
+          </button>
+          <button
+            onClick={() => setViewMode('calendar')}
+            title="Calendar view"
+            style={{
+              padding: '0 16px', border: 'none', borderLeft: '1px solid #0EA5B7',
+              cursor: 'pointer', background: viewMode === 'calendar' ? '#0EA5B7' : '#fff',
+              color: viewMode === 'calendar' ? '#fff' : '#6B7280',
+              fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600,
+              transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
+            }}
+          >
+            <span style={{ fontSize: '1rem', fontWeight: 400 }}>📅</span> Calendar
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'calendar' ? (
+        <CalendarView />
+      ) : (
+        <AnimatePresence mode="popLayout">
+          {trips.length === 0 ? (
+            <EmptyUpcoming onCreateTrip={() => openWizard()} />
+          ) : (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              {trips.map(trip => (
+                <TripCard key={trip.id} trip={trip} variant="upcoming" layout="list" />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+    </div>
+  )
+}

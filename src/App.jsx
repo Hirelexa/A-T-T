@@ -26,6 +26,7 @@ import AfricaMiddleEastPage from "./pages/AfricaMiddleEastPage"
 import StudentTripsPage from "./pages/StudentTripsPage"
 import ProfessionalsTripsPage from "./pages/ProfessionalsTripsPage"
 import TailorMadePage from "./pages/TailorMadePage"
+import CreateOptionsPage from "./pages/CreateOptionsPage"
 
 export default function App() {
   const location = useLocation()
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/services/student-trips" element={<StudentTripsPage />} />
         <Route path="/services/professionals" element={<ProfessionalsTripsPage />} />
         <Route path="/services/tailor-made" element={<TailorMadePage />} />
+        <Route path="/create-options" element={<CreateOptionsPage />} />
       </Routes>
     </AnimatePresence>
   )

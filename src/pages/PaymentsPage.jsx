@@ -1,12 +1,13 @@
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { AnimatePresence } from "framer-motion"
 
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
   { id: "business-payments", label: "Business Payments" },
   { id: "suppliers",         label: "Suppliers" },
   { id: "payout-accounts",   label: "Payout Accounts" },
-  { id: "voyaria-cards",     label: "Voyaria Cards" },
+  { id: "wetravel-cards",    label: "WeTravel Cards" },
 ]
 
 const s = {
@@ -15,8 +16,59 @@ const s = {
   }),
 }
 
+const RECENT_PAYMENTS = [
+  { icon: "💳", amount: "€1,250.00", currency: "EUR", customer: "arkisanchez1@gmail.com", trip: "Architecture trip to China :", date: "2026/06/10" },
+  { icon: "💳", amount: "€1,430.00", currency: "EUR", customer: "mike_moyo@yahoo.com", trip: "Architecture trip to China :", date: "2026/06/10" },
+  { icon: "💳", amount: "€620.00", currency: "EUR", customer: "rafaelmoguera@coav.es", trip: "Architectural trip to Finland, Alvar Aalto", date: "2026/06/05" },
+  { icon: "💳", amount: "€2,670.00", currency: "EUR", customer: "patjecongen", trip: "COAG - viaje arquitectónico a Finlandia", date: "2026/05/29" },
+  { icon: "🏦", amount: "€1,275.00", currency: "EUR", customer: "michaldayarchitect@gm...", trip: "Architectural trip to Finland, Alvar Aalto", date: "2026/05/21" },
+]
+
+const RECENT_TRANSFERS = [
+  { amount: "-€11,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/06/02" },
+  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/05/12" },
+  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/04/15" },
+  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/04/08" },
+  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/03/30" },
+]
+
+function Dropdown({ isOpen, onClose, children, style }) {
+  const ref = useRef()
+  useEffect(() => {
+    const handleClick = (e) => {
+      if (isOpen && ref.current && !ref.current.contains(e.target)) {
+        onClose()
+      }
+    }
+    document.addEventListener("mousedown", handleClick)
+    return () => document.removeEventListener("mousedown", handleClick)
+  }, [isOpen, onClose])
+
+  if (!isOpen) return null
+  return (
+    <div ref={ref} onClick={e => e.stopPropagation()} style={{ position: "absolute", top: "100%", left: 0, marginTop: 8, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", zIndex: 50, ...style }}>
+      {children}
+    </div>
+  )
+}
+
 export default function PaymentsPage() {
   const [activeCategory, setActiveCategory] = useState("balance")
+  
+  // Modals state
+  const [activeModal, setActiveModal] = useState(null) // 'request' | 'convert' | 'transfer' | 'add_supplier' | 'transfer_money' | null
+  
+  // Internal modal states
+  const [transferMoneyStep, setTransferMoneyStep] = useState(1)
+  const [transferMoneyErrors, setTransferMoneyErrors] = useState(false)
+  
+  // Dropdowns
+  const [activeDropdown, setActiveDropdown] = useState(null)
+  
+  const toggleDropdown = (id, e) => {
+    e.stopPropagation()
+    setActiveDropdown(activeDropdown === id ? null : id)
+  }
 
   return (
     <DashboardShell>
@@ -38,7 +90,7 @@ export default function PaymentsPage() {
       </aside>
 
       {/* Main */}
-      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px" }}>
+      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", background: "#F9FAFB", overflowY: "auto" }}>
         {activeCategory === "balance" ? (
           <>
             {/* Header */}
@@ -49,55 +101,266 @@ export default function PaymentsPage() {
                 <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#111827", margin: 0 }}>Overview</h1>
               </div>
               <div style={{ display: "flex", gap: 12 }}>
-                {["Request","Convert"].map(label => (
-                  <button key={label} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>{label}</button>
-                ))}
-                <button style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
+                <button onClick={() => setActiveModal('request')} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Request</button>
+                <button onClick={() => setActiveModal('convert')} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Convert</button>
+                <button onClick={() => setActiveModal('transfer')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
               </div>
             </div>
 
             {/* Currency Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 24, marginBottom: 48 }}>
-              {/* USD */}
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 16, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ width: 32, height: 32, borderRadius: "50%", overflow: "hidden", border: "1px solid #E5E7EB", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F9FAFB", fontSize: "1.2rem" }}>🇺🇸</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 24, marginBottom: 48 }}>
+              {/* EUR */}
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇪🇺</div>
                 <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.875rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>$0.00</div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 500, color: "#6B7280" }}>USD</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€7,075.98</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>EUR</div>
                 </div>
               </div>
-              {/* EUR */}
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 16, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ width: 32, height: 32, borderRadius: "50%", overflow: "hidden", border: "1px solid #E5E7EB", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F9FAFB", fontSize: "1.2rem" }}>🇪🇺</div>
+              {/* USD */}
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇺🇸</div>
                 <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.875rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€0.00</div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 500, color: "#6B7280" }}>EUR</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>$844.34</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>USD</div>
                 </div>
               </div>
               {/* Add currency */}
-              <button style={{ height: 160, borderRadius: 16, border: "2px dashed #0EA5B7", background: "rgba(255,255,255,0.5)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
-                <div style={{ width: 48, height: 48, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
-                <span style={{ fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, color: "#1F2937" }}>Add a currency</span>
+              <button style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
+                <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
+                <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>Add a currency</span>
               </button>
             </div>
 
-            {/* Recent Payments */}
-            <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#111827", marginBottom: 24 }}>Recent Payments</h2>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+            {/* Recent Payments Table */}
+            <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", marginBottom: 20 }}>Recent Payments</h2>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", marginBottom: 48 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    {["Amount","Customer","Trip"].map(h => (
-                      <th key={h} style={{ padding: "14px 24px", textAlign: "left", fontWeight: 500, color: "#6B7280", fontFamily: "inherit" }}>{h}</th>
-                    ))}
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Customer</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Trip</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
+                    <th style={{ padding: "16px 24px" }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {RECENT_PAYMENTS.map((p, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                      <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
+                        <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
+                        {p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span>
+                      </td>
+                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer}</td>
+                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.trip}</td>
+                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.date}</td>
+                      <td style={{ padding: "16px 24px", textAlign: "right" }}>
+                        <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", fontSize: "0.85rem" }}>
+                 <span style={{ color: "#4B5563", fontWeight: 600 }}>555 <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Payments</span></span>
+                 <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>
+                   Show All <span>→</span>
+                 </button>
+              </div>
+            </div>
+
+            {/* Recent Transfers Table */}
+            <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", marginBottom: 20 }}>Recent Transfers</h2>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", marginBottom: 48 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
+                <thead>
+                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Recipient</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
+                    <th style={{ padding: "16px 24px" }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {RECENT_TRANSFERS.map((t, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                      <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500 }}>
+                        {t.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{t.currency}</span>
+                      </td>
+                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.recipient}</td>
+                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.date}</td>
+                      <td style={{ padding: "16px 24px", textAlign: "right" }}>
+                        <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", fontSize: "0.85rem" }}>
+                 <span style={{ color: "#4B5563", fontWeight: 600 }}>33 <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Transfers</span></span>
+                 <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>
+                   Show All <span>→</span>
+                 </button>
+              </div>
+            </div>
+
+          </>
+        ) : activeCategory === "business-payments" ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Business Payment Requests</h1>
+              <button onClick={() => setActiveModal('request')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Request</button>
+            </div>
+
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+              <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E5E7EB" }}>
+                <div style={{ position: 'relative' }}>
+                  <button onClick={(e) => toggleDropdown('businessFilters', e)} style={{ height: 40, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                    Filters <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▲</span>
+                  </button>
+                  <Dropdown isOpen={activeDropdown === 'businessFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                       <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filters</h3>
+                       <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear All</button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Request Status</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Payment Status</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Due Date</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Amount</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Currency</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Linked Trips</label>
+                    </div>
+                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                  </Dropdown>
+                </div>
+                <button style={{ height: 40, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                  Export <span style={{ fontSize: "1.1rem" }}>⎘</span>
+                </button>
+              </div>
+
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+                <thead>
+                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Status</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Requested</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Received</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Title</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Email</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Due date ▼</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={3} style={{ padding: "32px 24px", textAlign: "center", color: "#6B7280", fontFamily: "inherit" }}>No recent payments</td>
+                    <td colSpan={6} style={{ padding: "80px 24px", textAlign: "center" }}>
+                      <div style={{ fontSize: "4rem", color: "#E5E7EB", marginBottom: 16 }}>📄<span style={{ position: 'relative', left: -20, top: 10, fontSize: "2rem" }}>🔍</span></div>
+                      <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>No payment requests yet</div>
+                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>Create your first payment request to get started</div>
+                    </td>
                   </tr>
                 </tbody>
               </table>
+            </div>
+          </>
+        ) : activeCategory === "suppliers" ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Suppliers</h1>
+              <div style={{ display: "flex", gap: 12 }}>
+                 <button onClick={() => setActiveModal('add_supplier')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>Add Supplier</button>
+                 <button onClick={() => { setActiveModal('transfer_money'); setTransferMoneyStep(1); setTransferMoneyErrors(false); }} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer Money</button>
+              </div>
+            </div>
+
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+              <div style={{ padding: "16px 24px", borderBottom: "1px solid #E5E7EB" }}>
+                <div style={{ position: "relative", width: 300 }}>
+                   <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7", fontSize: "1rem" }}>🔍</span>
+                   <input placeholder="Search" style={{ width: "100%", height: 40, padding: "0 12px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                </div>
+              </div>
+
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+                <thead>
+                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Name</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Email</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Details</th>
+                    <th style={{ padding: "16px 24px" }}></th>
+                    <th style={{ padding: "16px 24px" }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
+                    <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
+                       <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#22C55E", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem" }}>✓</div>
+                       Liberalia
+                    </td>
+                    <td style={{ padding: "16px 24px", color: "#6B7280" }}>contact@liberalia.fr</td>
+                    <td style={{ padding: "16px 24px", color: "#6B7280" }}>-</td>
+                    <td style={{ padding: "16px 24px", color: "#6B7280" }}>Carcassonne, France</td>
+                    <td style={{ padding: "16px 24px", textAlign: "right" }}>
+                      <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : activeCategory === "payout-accounts" ? (
+          <>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 32px 0" }}>My Account</h1>
+
+            {/* Currency Cards */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 24, marginBottom: 48 }}>
+              {/* EUR */}
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇪🇺</div>
+                <div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€7,075.98</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>EUR</div>
+                </div>
+              </div>
+              {/* USD */}
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇺🇸</div>
+                <div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>$844.34</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>USD</div>
+                </div>
+              </div>
+              {/* Add currency */}
+              <button style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
+                <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
+                <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>Add a currency</span>
+              </button>
+            </div>
+
+            {/* Local Payout Accounts */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Local Payout Accounts</h2>
+               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>Add Local Payout Account</button>
+            </div>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "16px 24px", display: "flex", alignItems: "center", gap: 24, marginBottom: 48 }}>
+               <div style={{ width: 80, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>EUR</div>
+               <div style={{ width: 160, fontSize: "0.85rem", color: "#6B7280" }}>Artchitectours</div>
+               <div style={{ flex: 1, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>REVOLUT BANK UAB, SUCURSAL EN ESPAN *****7563</div>
+               <button onClick={() => setActiveModal('transfer_to_account')} style={{ height: 36, padding: "0 24px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
+               <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+            </div>
+
+            {/* Wire Transfer Accounts */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Wire Transfer Accounts</h2>
+               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>Add Wire Transfer Account</button>
+            </div>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "16px 24px", display: "flex", alignItems: "center", gap: 24, marginBottom: 48 }}>
+               <div style={{ width: 180, fontSize: "0.85rem", color: "#6B7280" }}>Arquitectura Ludica SL</div>
+               <div style={{ flex: 1, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>Revolut Bank UAB *****7563</div>
+               <div style={{ width: 120, fontSize: "0.85rem", color: "#6B7280" }}>Spain - USD</div>
+               <button onClick={() => setActiveModal('transfer_to_account')} style={{ height: 36, padding: "0 24px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
+               <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
             </div>
           </>
         ) : (
@@ -111,6 +374,470 @@ export default function PaymentsPage() {
           </div>
         )}
       </main>
+
+      {/* MODALS */}
+      <AnimatePresence>
+        {activeModal === 'request' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F3F4F6", zIndex: 9999, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+            {/* Top navbar simulating the empty header view from the screenshot */}
+            <div style={{ height: 60, background: "#fff", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px" }}>
+              <div style={{ fontWeight: 800, fontSize: "1.2rem", color: "#111827", display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ background: "#111827", color: "#fff", width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 4, fontSize: "1rem" }}>a</span> artchitectours
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                 <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>ARTCHITECTOURS</span>
+                 <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#111827", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 700 }}>a</div>
+                 <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", cursor: "pointer", color: "#6B7280" }}>✕</button>
+              </div>
+            </div>
+
+            <div style={{ flex: 1, display: "flex", justifyContent: "center", padding: "40px 20px" }}>
+              <div style={{ background: "#fff", width: "100%", maxWidth: 640, borderRadius: 12, padding: "40px 60px", boxShadow: "0 4px 6px rgba(0,0,0,0.05)" }}>
+                
+                <div style={{ marginBottom: 24, display: "flex", alignItems: "center", gap: 16 }}>
+                   <label style={{ width: 120, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Title</label>
+                   <div style={{ flex: 1, position: "relative" }}>
+                     <input placeholder="e.g. Epic Japan Trip Payment Request" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                     <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "#9CA3AF", fontSize: "0.8rem" }}>40</span>
+                   </div>
+                </div>
+
+                <div style={{ marginBottom: 24, display: "flex", alignItems: "center", gap: 16 }}>
+                   <label style={{ width: 120, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Request ID</label>
+                   <div style={{ flex: 1, position: "relative" }}>
+                     <input placeholder="e.g. INV-123" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                     <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "#9CA3AF", fontSize: "0.8rem" }}>140</span>
+                   </div>
+                </div>
+
+                <div style={{ marginBottom: 24, display: "flex", alignItems: "center", gap: 16 }}>
+                   <label style={{ width: 120, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Due Date</label>
+                   <div style={{ flex: 1, position: "relative" }}>
+                     <input placeholder="Select a due date" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                     <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "#9CA3AF" }}>📅</span>
+                   </div>
+                </div>
+
+                <div style={{ marginBottom: 24 }}>
+                   <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Amount</label>
+                   <div style={{ display: "flex", gap: 12 }}>
+                     <input defaultValue="0" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                     <select style={{ width: 100, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", background: "#fff" }}>
+                       <option>USD</option>
+                       <option>EUR</option>
+                     </select>
+                   </div>
+                </div>
+
+                <div style={{ marginBottom: 24 }}>
+                   <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Upload a document (e.g. Invoice)?</label>
+                   <div style={{ display: "flex", border: "1px solid #0EA5B7", borderRadius: 6, width: "fit-content", overflow: "hidden", marginBottom: 12 }}>
+                     <button style={{ padding: "8px 24px", background: "#0EA5B7", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Yes</button>
+                     <button style={{ padding: "8px 24px", background: "#fff", color: "#0EA5B7", border: "none", borderLeft: "1px solid #0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>No</button>
+                   </div>
+                   <button style={{ height: 42, padding: "0 24px", background: "#fff", border: "1px solid #0EA5B7", color: "#0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                     <span>↑</span> Upload document
+                   </button>
+                   <div style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>PDF only (up to 20 MB)</div>
+                </div>
+
+                <div style={{ marginBottom: 32 }}>
+                   <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Reference</label>
+                   <div style={{ position: "relative" }}>
+                     <textarea placeholder="Write the purpose of your request here..." style={{ width: "100%", height: 80, padding: "12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", resize: "none" }} />
+                     <span style={{ position: "absolute", right: 12, bottom: 12, color: "#9CA3AF", fontSize: "0.8rem" }}>140</span>
+                   </div>
+                </div>
+
+                <div style={{ borderTop: "1px solid #E5E7EB", borderBottom: "1px solid #E5E7EB", padding: "24px 0", marginBottom: 32 }}>
+                   <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#4B5563", marginBottom: 16 }}>Who pays the fees?</label>
+                   <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 8 }}>Payment fees (when applicable) are paid by:</div>
+                   <div style={{ display: "flex", gap: 16, marginBottom: 16 }}>
+                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="payment_fee" /> Organizer</label>
+                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="payment_fee" defaultChecked style={{ accentColor: "#0EA5B7" }} /> Payer <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
+                   </div>
+                   <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 8 }}>WeTravel fee is paid by:</div>
+                   <div style={{ display: "flex", gap: 16 }}>
+                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="wetravel_fee" /> Organizer</label>
+                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="wetravel_fee" defaultChecked style={{ accentColor: "#0EA5B7" }} /> Payer</label>
+                   </div>
+                </div>
+
+                <div style={{ marginBottom: 40, display: "flex", alignItems: "center", gap: 16 }}>
+                   <label style={{ width: 140, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Link a trip (optional) <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
+                   <select style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#9CA3AF", fontFamily: "inherit", background: "#fff", appearance: "none" }}>
+                     <option>Search for a trip</option>
+                   </select>
+                </div>
+
+                <button style={{ height: 42, padding: "0 32px", background: "#22C55E", border: "none", borderRadius: 8, color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Create Request</button>
+
+              </div>
+            </div>
+            {/* Help Chat floating button */}
+            <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+               💬
+               <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
+            </div>
+          </div>
+        )}
+
+        {activeModal === 'convert' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+             <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+             {/* Logo Top Left */}
+             <div style={{ position: "absolute", top: 24, left: 24, color: "#0EA5B7", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
+             
+             <div style={{ position: "absolute", top: 24, left: "50%", transform: "translateX(-50%)", fontSize: "0.85rem", color: "#4B5563", fontWeight: 600 }}>Amount <span style={{ color: "#9CA3AF" }}>› Confirmation</span></div>
+
+             <div style={{ background: "#fff", width: 400, borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", overflow: "hidden" }}>
+                <div style={{ padding: "32px 24px", textAlign: "center", borderBottom: "1px solid #E5E7EB" }}>
+                   <div style={{ fontSize: "0.9rem", color: "#4B5563", fontWeight: 600, marginBottom: 8 }}>You convert</div>
+                   <input defaultValue="€0.00" style={{ border: "none", borderBottom: "2px solid #0EA5B7", width: 140, textAlign: "center", fontSize: "2rem", color: "#0EA5B7", outline: "none", fontFamily: "inherit" }} />
+                </div>
+                <div style={{ padding: 24 }}>
+                   <div style={{ marginBottom: 16 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>From</label>
+                     <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 42 }}>
+                        <span>🇪🇺</span>
+                        <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#4B5563", appearance: "none" }}>
+                           <option>EUR balance (€7,075.98)</option>
+                        </select>
+                        <span style={{ color: "#9CA3AF", fontSize: "0.7rem" }}>▼</span>
+                     </div>
+                   </div>
+                   <div style={{ marginBottom: 16 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>To</label>
+                     <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 42 }}>
+                        <span>🇺🇸</span>
+                        <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#4B5563", appearance: "none" }}>
+                           <option>USD balance</option>
+                        </select>
+                        <span style={{ color: "#9CA3AF", fontSize: "0.7rem" }}>▼</span>
+                     </div>
+                   </div>
+                   <div style={{ marginBottom: 16 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Converted amount</label>
+                     <input defaultValue="$0.00" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                   </div>
+                   <div style={{ marginBottom: 24 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Reference</label>
+                     <div style={{ position: "relative" }}>
+                        <textarea placeholder="Please add a reference for this conversion" style={{ width: "100%", height: 64, padding: 12, border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", resize: "none" }} />
+                        <span style={{ position: "absolute", right: 12, top: 12, fontSize: "0.75rem", color: "#9CA3AF" }}>140</span>
+                     </div>
+                   </div>
+                   <button style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                </div>
+             </div>
+             {/* Help Chat */}
+             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+                💬
+                <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
+             </div>
+          </div>
+        )}
+
+        {activeModal === 'transfer' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+             <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+             
+             <h2 style={{ fontSize: "1.8rem", fontWeight: 700, color: "#4B5563", marginBottom: 40, fontFamily: "inherit" }}>Transfer funds</h2>
+             
+             <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+                <button style={{ background: "none", border: "none", fontSize: "2rem", color: "#E5E7EB", cursor: "pointer" }}>⟨</button>
+                
+                <div style={{ display: "flex", gap: 24 }}>
+                   {/* Card 1 */}
+                   <div onClick={() => { setActiveCategory('wetravel-cards'); setActiveModal(null); }} style={{ width: 280, height: 160, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, display: "flex", flexDirection: "column", justifyContent: "space-between", boxShadow: "0 2px 4px rgba(0,0,0,0.02)", cursor: "pointer" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                         <div>
+                            <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#4B5563", marginBottom: 8, lineHeight: 1.4 }}>Transfer to WeTravel<br/>Card balance</div>
+                            <div style={{ fontSize: "0.8rem", color: "#0EA5B7" }}>What is this?</div>
+                         </div>
+                         <div style={{ color: "#0EA5B7", fontSize: "2rem" }}>💳</div>
+                      </div>
+                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Instantly Available</div>
+                   </div>
+
+                   {/* Card 2 */}
+                   <div onClick={() => { setActiveCategory('payout-accounts'); setActiveModal(null); }} style={{ width: 280, height: 160, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, display: "flex", flexDirection: "column", justifyContent: "space-between", boxShadow: "0 2px 4px rgba(0,0,0,0.02)", cursor: "pointer" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                         <div>
+                            <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#4B5563", marginBottom: 8, lineHeight: 1.4 }}>Transfer to My Account</div>
+                            <div style={{ fontSize: "0.8rem", color: "#0EA5B7" }}>What is this?</div>
+                         </div>
+                         <div style={{ color: "#0EA5B7", fontSize: "2rem" }}>👤</div>
+                      </div>
+                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Typically 2-5 business days</div>
+                   </div>
+
+                   {/* Card 3 */}
+                   <div onClick={() => { setActiveCategory('suppliers'); setActiveModal(null); }} style={{ width: 280, height: 160, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, display: "flex", flexDirection: "column", justifyContent: "space-between", boxShadow: "0 2px 4px rgba(0,0,0,0.02)", cursor: "pointer" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                         <div>
+                            <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#4B5563", marginBottom: 8, lineHeight: 1.4 }}>Transfer to Supplier</div>
+                            <div style={{ fontSize: "0.8rem", color: "#0EA5B7" }}>What is this?</div>
+                         </div>
+                         <div style={{ color: "#0EA5B7", fontSize: "2rem" }}>🏢</div>
+                      </div>
+                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Pay instantly on WeTravel</div>
+                   </div>
+                </div>
+
+                <button style={{ background: "none", border: "none", fontSize: "2rem", color: "#E5E7EB", cursor: "pointer" }}>⟩</button>
+             </div>
+          </div>
+        )}
+
+        {activeModal === 'add_supplier' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, display: "flex", background: "#374151" }}>
+             {/* Left Dark Area (mock image) */}
+             <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", padding: "64px" }}>
+                <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, background: "linear-gradient(rgba(31, 41, 55, 0.8), rgba(31, 41, 55, 0.9))", zIndex: 1 }}></div>
+                {/* Logo Top Left */}
+                <div style={{ position: "relative", zIndex: 2, color: "#0EA5B7", fontSize: "1.8rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive", marginBottom: "auto" }}>wetravel</div>
+                
+                <div style={{ position: "relative", zIndex: 2, maxWidth: 500 }}>
+                   <h2 style={{ fontSize: "2.5rem", color: "#fff", fontWeight: 700, lineHeight: 1.2, marginBottom: 32, fontFamily: "inherit" }}>
+                     Invite your suppliers to pay them directly on WeTravel.
+                   </h2>
+                   
+                   <div style={{ display: "flex", gap: 24, marginBottom: 48 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#fff", fontWeight: 600, fontSize: "0.95rem" }}>
+                         <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#0EA5B7", display: "flex", alignItems: "center", justifyContent: "center" }}>⚡</div> Fast
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#fff", fontWeight: 600, fontSize: "0.95rem" }}>
+                         <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#0EA5B7", display: "flex", alignItems: "center", justifyContent: "center" }}>🔒</div> Secure
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#fff", fontWeight: 600, fontSize: "0.95rem" }}>
+                         <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#0EA5B7", display: "flex", alignItems: "center", justifyContent: "center" }}>💵</div> Free
+                      </div>
+                   </div>
+
+                   <h3 style={{ fontSize: "1.1rem", color: "#0EA5B7", fontWeight: 700, marginBottom: 16 }}>Advantages for your supplier</h3>
+                   <ul style={{ color: "#fff", fontSize: "0.85rem", lineHeight: 1.6, paddingLeft: 20, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+                      <li>Receive and send international payments with zero fees in seconds through WeTravel Transfer</li>
+                      <li>Access the best currency exchange rates on the market</li>
+                      <li>Keep all transactions and invoices organized in one account</li>
+                      <li>Grow their business and get discovered by 3,000+ travel operators on the <span style={{ color: "#0EA5B7" }}>WeTravel Partner Hub</span></li>
+                   </ul>
+                </div>
+             </div>
+
+             {/* Right White Drawer */}
+             <div style={{ width: 400, background: "#fff", position: "relative", display: "flex", flexDirection: "column", padding: "40px 32px" }}>
+                <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", textAlign: "center" }}>
+                   <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>Add a new Supplier</h2>
+                   <p style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 32, lineHeight: 1.5 }}>Invite your suppliers to pay them instantly and for free on WeTravel.</p>
+                   
+                   <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 32 }}>
+                      <input placeholder="Supplier Name" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      <input placeholder="Email" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      <input placeholder="Confirm Email" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      <div style={{ display: "flex", gap: 8 }}>
+                         <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 42, width: 90 }}>
+                            <span>🇺🇸</span>
+                            <span style={{ fontSize: "0.85rem", color: "#4B5563" }}>+1</span>
+                            <span style={{ color: "#9CA3AF", fontSize: "0.6rem", marginLeft: "auto" }}>▼</span>
+                         </div>
+                         <input placeholder="000-000-0000" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      </div>
+                   </div>
+
+                   <button style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                </div>
+                
+                {/* Help Chat icon inside modal */}
+                <div style={{ position: "absolute", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+                   💬
+                   <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
+                </div>
+             </div>
+          </div>
+        )}
+
+        {activeModal === 'transfer_money' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", flexDirection: "column", zIndex: 9999 }}>
+             <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+             {/* Logo Top Left */}
+             <div style={{ position: "absolute", top: 24, left: 24, color: "#0EA5B7", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
+             
+             {/* Breadcrumbs */}
+             <div style={{ position: "absolute", top: 28, left: "50%", transform: "translateX(-50%)", fontSize: "0.8rem", color: "#9CA3AF", fontWeight: 600 }}>
+                <span style={{ color: transferMoneyStep === 1 ? "#0EA5B7" : "#0EA5B7", cursor: "pointer" }} onClick={() => setTransferMoneyStep(1)}>Recipient</span>
+                <span style={{ margin: "0 8px" }}>›</span>
+                <span style={{ color: transferMoneyStep === 2 ? "#4B5563" : "#9CA3AF" }}>Amount</span>
+                <span style={{ margin: "0 8px" }}>›</span>
+                <span>Confirmation</span>
+             </div>
+
+             {/* Content */}
+             <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", overflowY: "auto", padding: "80px 20px" }}>
+                {transferMoneyStep === 1 ? (
+                   <div style={{ background: "#fff", width: 440, borderRadius: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", padding: 32 }}>
+                      <label style={{ display: "block", fontSize: "0.8rem", color: "#4B5563", fontWeight: 600, marginBottom: 8 }}>To Supplier</label>
+                      <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                         <div style={{ flex: 1, position: "relative" }}>
+                            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7", fontSize: "0.9rem" }}>🔍</span>
+                            <input placeholder="Search" style={{ width: "100%", height: 38, padding: "0 12px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", boxSizing: "border-box" }} />
+                         </div>
+                         <button style={{ height: 38, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Add supplier</button>
+                      </div>
+
+                      {/* Selected Card Option */}
+                      <div style={{ width: "50%", border: "1.5px solid #0EA5B7", borderRadius: 8, padding: 16, textAlign: "center", position: "relative", marginBottom: 32, cursor: "pointer", background: "#F0FDFA" }}>
+                         <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#F3F4F6", margin: "0 auto 12px", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF", fontSize: "1.2rem" }}>🏛️</div>
+                         <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Liberalia</div>
+                         <div style={{ fontSize: "0.75rem", color: "#0EA5B7", wordBreak: "break-all" }}>contact@liberalia.fr</div>
+                         <button style={{ position: "absolute", top: 8, right: 8, background: "none", border: "none", color: "#9CA3AF", fontSize: "1rem", cursor: "pointer" }}>✕</button>
+                      </div>
+
+                      <button onClick={() => setTransferMoneyStep(2)} style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                   </div>
+                ) : (
+                   <div style={{ background: "#fff", width: 440, borderRadius: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", overflow: "hidden" }}>
+                      <div style={{ padding: "32px 24px 24px", textAlign: "center", borderBottom: "1px solid #E5E7EB", position: "relative" }}>
+                         <div style={{ fontSize: "0.95rem", color: "#4B5563", fontWeight: 600, marginBottom: 12 }}>Make a payment of</div>
+                         <div style={{ display: "inline-block", position: "relative" }}>
+                           <input defaultValue="€0.00" style={{ border: "none", borderBottom: `2px solid ${transferMoneyErrors ? "#F97316" : "#0EA5B7"}`, width: 140, textAlign: "center", fontSize: "2.5rem", color: "#0EA5B7", outline: "none", fontFamily: "inherit", paddingBottom: 4 }} />
+                           {transferMoneyErrors && (
+                             <div style={{ position: "absolute", top: "100%", left: "50%", transform: "translateX(-50%)", background: "#F97316", color: "#fff", fontSize: "0.7rem", fontWeight: 600, padding: "4px 8px", borderRadius: 4, marginTop: 4, whiteSpace: "nowrap" }}>Amount is required</div>
+                           )}
+                         </div>
+                      </div>
+                      
+                      <div style={{ padding: "24px" }}>
+                         <div style={{ marginBottom: 20 }}>
+                           <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>From</label>
+                           <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 42 }}>
+                              <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#4B5563", appearance: "none" }}>
+                                 <option>EUR balance (€7,075.98)</option>
+                              </select>
+                              <span style={{ color: "#9CA3AF", fontSize: "0.7rem" }}>▼</span>
+                           </div>
+                         </div>
+
+                         <div style={{ marginBottom: 20 }}>
+                           <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>To Supplier</label>
+                           <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                              <div>
+                                 <div style={{ fontSize: "1rem", fontWeight: 600, color: "#0EA5B7", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>Liberalia <span style={{ width: 14, height: 14, background: "#22C55E", color: "#fff", borderRadius: "50%", fontSize: "0.5rem", display: "flex", alignItems: "center", justifyContent: "center" }}>✓</span></div>
+                                 <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginBottom: 8 }}>⭐⭐⭐⭐⭐ 0 reviews</div>
+                                 <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>contact@liberalia.fr</div>
+                                 <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>https://www.liberalia.fr/</div>
+                              </div>
+                              <div style={{ width: 48, height: 48, borderRadius: "50%", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem" }}>🏛️</div>
+                           </div>
+                         </div>
+
+                         <div style={{ marginBottom: 24, position: "relative" }}>
+                           <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Purpose of Payment</label>
+                           <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${transferMoneyErrors ? "#F97316" : "#E5E7EB"}`, borderRadius: 6, padding: "0 12px", height: 42 }}>
+                              <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#9CA3AF", appearance: "none" }}>
+                                 <option>Select the purpose of your payment</option>
+                              </select>
+                              <span style={{ color: "#0EA5B7", fontSize: "0.7rem" }}>▼</span>
+                           </div>
+                           {transferMoneyErrors && (
+                             <div style={{ position: "absolute", top: "100%", left: 0, background: "#F97316", color: "#fff", fontSize: "0.7rem", fontWeight: 600, padding: "4px 8px", borderRadius: 4, marginTop: 4, whiteSpace: "nowrap", zIndex: 10 }}>Purpose is required</div>
+                           )}
+                         </div>
+
+                         <div style={{ marginBottom: 32, position: "relative" }}>
+                           <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Reference for Liberalia</label>
+                           <div style={{ position: "relative" }}>
+                              <textarea placeholder="Write the purpose of your payment here..." style={{ width: "100%", height: 70, padding: 12, border: `1px solid ${transferMoneyErrors ? "#F97316" : "#E5E7EB"}`, borderRadius: 6, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", resize: "none" }} />
+                              <span style={{ position: "absolute", right: 12, bottom: 12, fontSize: "0.75rem", color: "#9CA3AF" }}>140</span>
+                           </div>
+                           {transferMoneyErrors && (
+                             <div style={{ position: "absolute", top: "100%", left: 0, background: "#F97316", color: "#fff", fontSize: "0.7rem", fontWeight: 600, padding: "4px 8px", borderRadius: 4, marginTop: 4, whiteSpace: "nowrap", zIndex: 10 }}>Please add a reference for this transfer</div>
+                           )}
+                         </div>
+
+                         <div style={{ marginBottom: 32 }}>
+                           <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 4, fontWeight: 600 }}>Invoice (optional)</label>
+                           <p style={{ fontSize: "0.7rem", color: "#9CA3AF", marginBottom: 12 }}>This will be visible to you and your supplier.</p>
+                           <button style={{ height: 42, padding: "0 24px", background: "#fff", border: "1px solid #0EA5B7", color: "#0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                             <span>↑</span> Upload invoice
+                           </button>
+                           <p style={{ fontSize: "0.7rem", color: "#9CA3AF", marginTop: 8 }}>up to 5 MB</p>
+                         </div>
+
+                         <div style={{ display: "flex", gap: 16 }}>
+                            <button onClick={() => setTransferMoneyStep(1)} style={{ width: 80, height: 42, background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Back</button>
+                            <button onClick={() => setTransferMoneyErrors(true)} style={{ flex: 1, height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                         </div>
+                      </div>
+                   </div>
+                )}
+             </div>
+             
+             {/* Help Chat icon inside modal */}
+             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+                💬
+                <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
+             </div>
+          </div>
+        )}
+
+        {activeModal === 'transfer_to_account' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+             <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+             {/* Logo Top Left */}
+             <div style={{ position: "absolute", top: 24, left: 24, color: "#0EA5B7", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
+             
+             {/* Breadcrumb */}
+             <div style={{ position: "absolute", top: 24, left: "50%", transform: "translateX(-50%)", fontSize: "0.85rem", color: "#4B5563", fontWeight: 600 }}>Amount <span style={{ color: "#9CA3AF" }}>› Confirmation</span></div>
+
+             <div style={{ background: "#fff", width: 440, borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", overflow: "hidden" }}>
+                <div style={{ padding: "32px 24px 24px", textAlign: "center", borderBottom: "1px solid #E5E7EB" }}>
+                   <div style={{ fontSize: "1.1rem", color: "#4B5563", fontWeight: 600, marginBottom: 12, fontFamily: "inherit" }}>Transfer to Your Account</div>
+                   <input defaultValue="€0.00" style={{ border: "none", borderBottom: "2px solid #0EA5B7", width: 140, textAlign: "center", fontSize: "2.5rem", color: "#0EA5B7", outline: "none", fontFamily: "inherit", paddingBottom: 4 }} />
+                </div>
+                
+                <div style={{ padding: 24 }}>
+                   <div style={{ marginBottom: 16 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>From</label>
+                     <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 42, background: "#F9FAFB" }}>
+                        <span>🇪🇺</span>
+                        <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#6B7280", appearance: "none" }}>
+                           <option>EUR balance (€7,075.98)</option>
+                        </select>
+                     </div>
+                   </div>
+
+                   <div style={{ marginBottom: 24 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>To My Account</label>
+                     <div style={{ background: "#F3F4F6", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16 }}>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Artchitectours, *****7563</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 4 }}>REVOLUT BANK UAB, SUCURSAL EN ESPAN</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>EUR</div>
+                     </div>
+                   </div>
+
+                   <div style={{ marginBottom: 24 }}>
+                     <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Reference</label>
+                     <div style={{ position: "relative" }}>
+                        <textarea placeholder="Write the purpose of your payment here..." style={{ width: "100%", height: 70, padding: 12, border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", resize: "none" }} />
+                        <span style={{ position: "absolute", right: 12, bottom: 12, fontSize: "0.75rem", color: "#9CA3AF" }}>140</span>
+                     </div>
+                   </div>
+
+                   <button style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                </div>
+             </div>
+             
+             {/* Help Chat */}
+             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+                💬
+                <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
+             </div>
+          </div>
+        )}
+      </AnimatePresence>
     </DashboardShell>
   )
 }
