@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Pencil, Eye, MoreVertical, Trash2 } from 'lucide-react'
 import useTripsStore from '../store/useTripsStore'
 import {
   STATUS_CONFIG, formatDate, formatPrice, formatRevenue,
@@ -11,6 +12,10 @@ const MOCK_USERS = [
   { id: 'u2', name: 'Urbi View', email: 'urbi.view@artchitectours.com', initial: 'U', color: '#7C3AED' },
   { id: 'u3', name: 'Artis Felicitas Jr.', email: 'artis.jr@gmail.com', initial: 'A', color: '#16A34A' },
 ]
+
+const EditIcon = () => <Pencil size={18} strokeWidth={2} />;
+const ViewIcon = () => <Eye size={18} strokeWidth={2} />;
+const DeleteIcon = () => <Trash2 size={18} strokeWidth={2} />;
 
 function StatusBadge({ status }) {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.upcoming
@@ -110,13 +115,14 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
         onClick={() => setOpen(v => !v)}
         title="More options"
         style={{
-          width: 32, height: 32, border: '1.5px solid #E5E7EB', borderRadius: 6,
-          background: '#fff', cursor: 'pointer', display: 'flex',
+          width: 32, height: 32, border: 'none', borderRadius: '50%',
+          background: open ? '#F3F4F6' : 'transparent', cursor: 'pointer', display: 'flex',
           alignItems: 'center', justifyContent: 'center', color: '#6B7280',
-          fontSize: '1.2rem', fontWeight: 700,
         }}
+        onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
+        onMouseLeave={e => e.currentTarget.style.background = open ? '#F3F4F6' : 'transparent'}
       >
-        ⋮
+        <MoreVertical size={18} strokeWidth={2} />
       </button>
 
       <AnimatePresence>
@@ -228,7 +234,7 @@ const btnSecondary = { flex: 1, height: 40, borderRadius: 8, border: '1.5px soli
 const btnDanger = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#E8554A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 
 export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }) {
-  const { openWizard, openPreview } = useTripsStore()
+  const { openWizard, openPreview, deleteTrip } = useTripsStore()
   const daysUntil = variant === 'upcoming' ? getDaysUntilDeparture(trip.startDate) : null
   const availLabel = getAvailabilityLabel(trip)
   const availColor = getAvailabilityColor(trip)
@@ -253,6 +259,11 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
        'Manage Trip'}
     </button>
   )
+
+  const iconBtnStyle = {
+    width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', 
+    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280'
+  }
 
   if (layout === 'list') {
     return (
@@ -316,29 +327,36 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
                 {trip.participants?.current || 1} Going
               </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <button
                   onClick={handleEdit}
                   title="Edit"
-                  style={{ width: 24, height: 24, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280', fontSize: '1.1rem' }}
+                  style={iconBtnStyle}
+                  onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
-                  ✏
+                  <EditIcon />
                 </button>
                 {variant === 'draft' ? (
                   <button
                     title="Delete"
-                    style={{ width: 24, height: 24, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280', fontSize: '1.1rem' }}
+                    onClick={() => deleteTrip(trip.id)}
+                    style={iconBtnStyle}
+                    onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
-                    🗑
+                    <DeleteIcon />
                   </button>
                 ) : (
                   <>
                     <button
                       onClick={handlePreview}
                       title="Preview"
-                      style={{ width: 24, height: 24, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280', fontSize: '1.1rem' }}
+                      style={iconBtnStyle}
+                      onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                     >
-                      👁
+                      <ViewIcon />
                     </button>
                     <ThreeDotsMenu tripId={trip.id} tripTitle={trip.title} status={trip.status} onEdit={handleEdit} onPreview={handlePreview} />
                   </>
@@ -493,12 +511,16 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         )}
       </div>
 
-      <div style={{ padding: '10px 16px', borderTop: '1px solid #F3F4F6', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button onClick={handleEdit} title="Edit" style={{ width: 32, height: 32, border: '1.5px solid #E5E7EB', borderRadius: 6, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280', fontSize: '0.85rem' }}>✏</button>
-        <button onClick={handlePreview} title="Preview" style={{ width: 32, height: 32, border: '1.5px solid #E5E7EB', borderRadius: 6, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280', fontSize: '0.85rem' }}>👁</button>
-        {manageBtn}
-        <div style={{ marginLeft: 'auto' }}>
-          <ThreeDotsMenu tripId={trip.id} tripTitle={trip.title} status={trip.status} onEdit={handleEdit} onPreview={handlePreview} />
+      <div style={{ padding: '10px 16px', borderTop: '1px solid #F3F4F6', display: 'flex', alignItems: 'center', gap: 4 }}>
+        <button onClick={handleEdit} title="Edit" style={iconBtnStyle} onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}><EditIcon /></button>
+        {variant === 'draft' ? (
+          <button title="Delete" onClick={() => deleteTrip(trip.id)} style={iconBtnStyle} onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}><DeleteIcon /></button>
+        ) : (
+          <button onClick={handlePreview} title="Preview" style={iconBtnStyle} onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}><ViewIcon /></button>
+        )}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          {manageBtn}
+          {variant !== 'draft' && <ThreeDotsMenu tripId={trip.id} tripTitle={trip.title} status={trip.status} onEdit={handleEdit} onPreview={handlePreview} />}
         </div>
       </div>
     </motion.div>
