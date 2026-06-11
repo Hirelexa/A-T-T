@@ -37,10 +37,11 @@ function InlineAuthPanel({ onBack }) {
     >
       {/* Logo */}
       <div style={{ marginBottom: "28px", textAlign: "center" }}>
-        <div style={{ width: 64, height: 64, background: "#1a1a1a", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px" }}>
-          <span style={{ color: "#fff", fontWeight: 700, fontSize: "2rem", fontFamily: "inherit" }}>a</span>
-        </div>
-        <div style={{ color: "#2346C8", fontWeight: 700, fontSize: "0.85rem", letterSpacing: "0.06em" }}>artchitectours</div>
+        <img
+          src="/image.png"
+          alt="Artchitectours"
+          style={{ width: "200px", height: "65px", margin: "0 auto", display: "block" }}
+        />
       </div>
 
       {/* Mode toggle */}
@@ -163,7 +164,7 @@ export default function HomePage() {
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
         />
         {/* Hero text overlay */}
-        <div style={{ position: "absolute", bottom: "40px", left: "40px" }}>
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center" }}>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

@@ -12,11 +12,11 @@ export default function Footer() {
     >
       {/* Logo */}
       <img
-        src="/logo.png"
+        src="/image.png"
         alt="Artchitectours"
         style={{
-          width: "150px",
-          height: "50px",
+          width: "200px",
+          height: "65px",
           display: "block",
           background: "#fff",
           padding: "4px 8px",

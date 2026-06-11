@@ -15,6 +15,17 @@ import ReportsPage from "./pages/ReportsPage"
 import InventoryPage from "./pages/InventoryPage"
 import NetworkPage from "./pages/NetworkPage"
 import AccountPage from "./pages/AccountPage"
+import ComingSoonPage from "./pages/ComingSoonPage"
+import NextDeparturesPage from "./pages/NextDeparturesPage"
+import PassportPage from "./pages/PassportPage"
+import EuropeanArchitecturePage from "./pages/EuropeanArchitecturePage"
+import MediterraneanPage from "./pages/MediterraneanPage"
+import AmericaPage from "./pages/AmericaPage"
+import AsiaOceaniaPage from "./pages/AsiaOceaniaPage"
+import AfricaMiddleEastPage from "./pages/AfricaMiddleEastPage"
+import StudentTripsPage from "./pages/StudentTripsPage"
+import ProfessionalsTripsPage from "./pages/ProfessionalsTripsPage"
+import TailorMadePage from "./pages/TailorMadePage"
 import CreateOptionsPage from "./pages/CreateOptionsPage"
 
 export default function App() {
@@ -38,6 +49,17 @@ export default function App() {
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/network" element={<NetworkPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/coming-soon" element={<ComingSoonPage />} />
+        <Route path="/next-departures" element={<NextDeparturesPage />} />
+        <Route path="/passport" element={<PassportPage />} />
+        <Route path="/destinations/european" element={<EuropeanArchitecturePage />} />
+        <Route path="/destinations/mediterranean" element={<MediterraneanPage />} />
+        <Route path="/destinations/america" element={<AmericaPage />} />
+        <Route path="/destinations/asia-oceania" element={<AsiaOceaniaPage />} />
+        <Route path="/destinations/africa-middle-east" element={<AfricaMiddleEastPage />} />
+        <Route path="/services/student-trips" element={<StudentTripsPage />} />
+        <Route path="/services/professionals" element={<ProfessionalsTripsPage />} />
+        <Route path="/services/tailor-made" element={<TailorMadePage />} />
         <Route path="/create-options" element={<CreateOptionsPage />} />
       </Routes>
     </AnimatePresence>

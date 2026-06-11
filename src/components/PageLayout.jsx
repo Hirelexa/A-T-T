@@ -13,7 +13,7 @@ export default function PageLayout({ children, activeTab, onTabChange, tripDetai
       style={{
         display: "flex",
         flexDirection: "column",
-        minHeight: "100vh",
+        height: "100vh",
         background: "#f0f2fa",
       }}
     >

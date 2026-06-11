@@ -6,12 +6,12 @@ export default function Ticker() {
         borderBottom: "1.5px solid #C0CAEE",
         borderTop: "1.5px solid #C0CAEE",
         overflow: "hidden",
-        background: "#2346C8",
+        background: "transparent",
         padding: "7px 0",
         flexShrink: 0,
       }}
     >
-      <div className="ticker-inner" style={{ color: "#fff", fontSize: "calc(0.68rem + 10px)", fontWeight: 700, letterSpacing: "0.08em" }}>
+      <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.08em" }}>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
