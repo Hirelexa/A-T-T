@@ -27,7 +27,7 @@ export function DashboardShell({ children }) {
   const handleLogout = () => { localStorage.removeItem("artch.user"); navigate("/") }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#F0F2FA", fontFamily: "'Space Mono','Courier New',monospace" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#F0F2FA", fontFamily: "'Space Mono','Courier New',monospace" }}>
       {/* Ticker */}
       <div style={{ background: "#2346C8", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
         <div className="ticker-inner" style={{ color: "#fff", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
@@ -80,7 +80,7 @@ export function DashboardShell({ children }) {
       </nav>
 
       {/* Body */}
-      <div style={{ display: "flex", flex: 1 }}>
+      <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
         {children}
       </div>
 

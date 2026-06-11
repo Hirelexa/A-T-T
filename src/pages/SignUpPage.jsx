@@ -21,7 +21,7 @@ export default function SignUpPage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#f0f2fa" }}
+      style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#f0f2fa" }}
     >
       <Ticker />
 
@@ -88,11 +88,11 @@ export default function SignUpPage() {
           {/* Logo */}
           <div style={{ marginBottom: "36px", textAlign: "center" }}>
             <img
-              src="/logo.png"
+              src="/image.png"
               alt="Artchitectours Logo"
               style={{
-                width: "150px",
-                height: "50px",
+                width: "200px",
+                height: "65px",
                 margin: "0 auto",
                 display: "block"
               }}
