@@ -15,6 +15,7 @@ import ReportsPage from "./pages/ReportsPage"
 import InventoryPage from "./pages/InventoryPage"
 import NetworkPage from "./pages/NetworkPage"
 import AccountPage from "./pages/AccountPage"
+import CreateOptionsPage from "./pages/CreateOptionsPage"
 
 export default function App() {
   const location = useLocation()
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/network" element={<NetworkPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/create-options" element={<CreateOptionsPage />} />
       </Routes>
     </AnimatePresence>
   )
