@@ -10,127 +10,249 @@ const MAIN_TABS = [
   {
     label: "TRIPS",
     path: "/trips",
-    sub: ["NEXT DEPARTURES", "DESTINATIONS", "CREATE YOUR TRIP"],
+    sub: [
+      {
+        label: "NEXT DEPARTURES",
+        path: "/next-departures",
+        sub: [
+          { label: "Passport Artchitectours", path: "/passport", sub: [] },
+        ],
+      },
+      {
+        label: "DESTINATIONS",
+        path: "/trips",
+        sub: [
+          {
+            label: "European Architecture",
+            path: "/destinations/european",
+            sub: [
+              { label: "Finland: Alvar Aalto", path: "/coming-soon", sub: [] },
+              { label: "Dutch Architecture", path: "/coming-soon", sub: [] },
+              { label: "French Architecture", path: "/coming-soon", sub: [] },
+              { label: "London at the Olympics", path: "/coming-soon", sub: [] },
+              { label: "Basel Architecture", path: "/coming-soon", sub: [] },
+              { label: "Danish / Swedish Architecture", path: "/coming-soon", sub: [] },
+              { label: "Le Corbusier: France & Switzerland", path: "/coming-soon", sub: [] },
+              { label: "Switzerland: Peter Zumthor", path: "/coming-soon", sub: [] },
+              { label: "German Architecture: The Bauhaus", path: "/coming-soon", sub: [] },
+              { label: "Glasgow & Edinburgh: Mackintosh", path: "/coming-soon", sub: [] },
+            ],
+          },
+          {
+            label: "Mediterranean-European",
+            path: "/destinations/mediterranean",
+            sub: [
+              {
+                label: "Spanish Architecture",
+                path: "/coming-soon",
+                sub: [
+                  { label: "Cultural Activities in Spain", path: "/coming-soon", sub: [] },
+                  { label: "Portugal: Alvaro Siza", path: "/coming-soon", sub: [] },
+                  { label: "Italian Architecture", path: "/coming-soon", sub: [] },
+                  { label: "Greek Architecture", path: "/coming-soon", sub: [] },
+                ],
+              },
+            ],
+          },
+          {
+            label: "America",
+            path: "/destinations/america",
+            sub: [
+              { label: "New York Architecture", path: "/coming-soon", sub: [] },
+              { label: "Brazil: Oscar Niemeyer", path: "/coming-soon", sub: [] },
+              { label: "Chicago Architecture", path: "/coming-soon", sub: [] },
+              { label: "Chile: Landscape Architecture", path: "/coming-soon", sub: [] },
+              { label: "Architecture of Peru", path: "/coming-soon", sub: [] },
+              { label: "Mexico: Luis Barragan", path: "/coming-soon", sub: [] },
+            ],
+          },
+          {
+            label: "Asia & Oceania",
+            path: "/destinations/asia-oceania",
+            sub: [
+              { label: "Indian Architecture", path: "/coming-soon", sub: [] },
+              { label: "Japanese Architecture", path: "/coming-soon", sub: [] },
+              { label: "China: Beijing & Shanghai", path: "/coming-soon", sub: [] },
+            ],
+          },
+          {
+            label: "Africa & Middle East",
+            path: "/destinations/africa-middle-east",
+            sub: [
+              { label: "Dubai & Abu Dhabi Architecture", path: "/coming-soon", sub: [] },
+            ],
+          },
+        ],
+      },
+      {
+        label: "ARCHITECTURE TRAVEL SERVICES",
+        path: "/coming-soon",
+        sub: [
+          { label: "Student Trips for Groups", path: "/services/student-trips", sub: [] },
+          { label: "Trips for Professionals", path: "/services/professionals", sub: [] },
+          { label: "Tailor Made", path: "/services/tailor-made", sub: [] },
+        ],
+      },
+    ],
   },
   {
     label: "TRAVEL SERVICES",
     path: "/travel-services",
-    sub: [],
+    sub: [
+      { label: "Student Trips for Groups", path: "/coming-soon", sub: [] },
+      { label: "Trips for Professionals", path: "/coming-soon", sub: [] },
+      { label: "Tailor Made", path: "/coming-soon", sub: [] },
+    ],
   },
   {
     label: "ABOUT US",
     path: "/about",
-    sub: ["OUR MISSION", "REVIEWS", "CRS"],
+    sub: [
+      { label: "Our Mission", path: "/about", sub: [] },
+      { label: "Reviews", path: "/coming-soon", sub: [] },
+      { label: "CRS", path: "/coming-soon", sub: [] },
+    ],
   },
   {
     label: "CONTACT",
     path: "/contact",
-    sub: ["GET IN TOUCH", "SOCIAL MEDIA", "ARTCHITECTOURS PASSPORT", "SUBSCRIBE NEWSLETTER"],
+    sub: [
+      { label: "Get in Touch", path: "/contact", sub: [] },
+      { label: "Social Media", path: "/coming-soon", sub: [] },
+      { label: "Artchitectours Passport", path: "/coming-soon", sub: [] },
+      { label: "Subscribe Newsletter", path: "/coming-soon", sub: [] },
+    ],
   },
 ]
 
-export function NavRail({ activeTab, onTabChange, onSignUpClick }) {
+function getChildrenAtPath(items, path) {
+  if (!path.length) return []
+  const item = items.find(i => i.label === path[0])
+  if (!item) return []
+  if (path.length === 1) return item.sub
+  return getChildrenAtPath(item.sub, path.slice(1))
+}
+
+function SubPanel({ items, selectedLabel, onSelect }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
+      {items.map((item) => (
+        <button
+          key={item.label}
+          className="pill-btn"
+          onClick={(e) => { e.stopPropagation(); onSelect(item) }}
+          style={{
+            fontSize: "0.62rem",
+            padding: "8px 16px",
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            whiteSpace: "nowrap",
+            lineHeight: "1.3",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
+            borderRadius: "10px",
+            background: selectedLabel === item.label ? "#c0392b" : "#E8554A",
+          }}
+        >
+          {item.label}
+          {item.sub.length > 0 && <span style={{ fontSize: "0.85em", opacity: 0.85 }}>›</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignUpClick = null }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [openTab, setOpenTab] = useState(() => {
-    return location.pathname === "/" ? null : activeTab
-  })
+  const [openTab, setOpenTab] = useState(null)
+  const [openPath, setOpenPath] = useState([])
 
   useEffect(() => {
-    if (location.pathname === "/") {
-      setOpenTab(null)
-    } else {
-      setOpenTab(activeTab)
-    }
-  }, [activeTab, location.pathname])
+    setOpenPath([])
+    if (location.pathname === "/") setOpenTab(null)
+    else setOpenTab(activeTab)
+  }, [location.pathname, activeTab])
 
-  const handleTab = (tabObj) => {
+  const handleTabClick = (tabObj) => {
     const { label, path, sub } = tabObj
+    if (label === "SIGN UP" && onSignUpClick) { onSignUpClick(); return }
     if (sub.length === 0) {
-      if (label === "SIGN UP" && onSignUpClick) { onSignUpClick(); return; }
       onTabChange && onTabChange(label)
-      if (path) navigate(path)
+      navigate(path)
     } else {
       if (openTab === label) {
         onTabChange && onTabChange(label)
-        if (path) navigate(path)
+        navigate(path)
       } else {
         setOpenTab(label)
+        setOpenPath([])
       }
+    }
+  }
+
+  const handleSubSelect = (item, level) => {
+    if (item.sub.length > 0) {
+      if (openPath[level] === item.label) {
+        // Second click on an already-open item: navigate to its page
+        navigate(item.path)
+      } else {
+        // First click: expand children
+        setOpenPath(prev => [...prev.slice(0, level), item.label])
+      }
+    } else {
+      navigate(item.path)
+    }
+  }
+
+  const activeTabData = MAIN_TABS.find(t => t.label === openTab)
+
+  const panels = []
+  if (activeTabData && activeTabData.sub.length > 0) {
+    panels.push({ items: activeTabData.sub, level: 0 })
+    for (let i = 0; i < openPath.length; i++) {
+      const children = getChildrenAtPath(activeTabData.sub, openPath.slice(0, i + 1))
+      if (children.length > 0) panels.push({ items: children, level: i + 1 })
     }
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "row", flexShrink: 0, alignItems: "stretch" }}>
-      {MAIN_TABS.map((tab, index) => {
+      {MAIN_TABS.map((tab) => {
         const isActive = activeTab === tab.label
         const isOpen = openTab === tab.label
-        const isLast = index === MAIN_TABS.length - 1
         return (
           <div key={tab.label} style={{ position: "relative", display: "flex", flexDirection: "column", alignSelf: "stretch" }}>
-            {/* Column (full height via flex-1) */}
-            <div
-              className="nav-col"
-              onClick={() => handleTab(tab)}
-            >
-              {/* Capsule Container */}
-              <div
-                className="nav-capsule"
-                style={{
-                  background: isActive ? "#FC6A56" : "#E8EDF5",
-                }}
-              >
-                <span
-                  className="dot"
-                  style={{ background: isActive ? "#fff" : "#2346C8" }}
-                />
-                <span
-                  className="vert-text"
-                  style={{ fontSize: "calc(0.68rem + 10px)", color: "#2346C8" }}
-                >
+            <div className="nav-col" onClick={() => handleTabClick(tab)}>
+              <div className="nav-capsule" style={{ background: isActive ? "#FC6A56" : "#E8EDF5" }}>
+                <span className="dot" style={{ background: isActive ? "#fff" : "#2346C8" }} />
+                <span className="vert-text" style={{ fontSize: "1.1rem", color: "#2346C8" }}>
                   {tab.label}
                 </span>
               </div>
 
-              {/* Sub-items block (in-flow, centered below capsule) */}
-              {isOpen && tab.sub.length > 0 && (
+              {isOpen && panels.length > 0 && (
                 <div
                   style={{
+                    position: "absolute",
+                    top: "170px",
+                    right: "100%",
                     display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: "8px",
-                    marginTop: "16px",
-                    width: "100%",
+                    flexDirection: "row-reverse",
+                    alignItems: "flex-start",
+                    gap: "6px",
+                    paddingRight: "10px",
                     zIndex: 200,
-                    transform: isLast ? "translateX(-19px)" : "none",
                   }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {tab.sub.map((s) => (
-                    <button
-                      key={s}
-                      className="pill-btn"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onTabChange && onTabChange(tab.label)
-                        if (tab.path) navigate(tab.path)
-                      }}
-                      style={{
-                        fontSize: "calc(0.56rem + 5px)",
-                        padding: "6px 4px",
-                        width: "90px",
-                        textAlign: "center",
-                        display: "block",
-                        whiteSpace: "normal",
-                        wordBreak: "break-word",
-                        lineHeight: "1.1",
-                        boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
-                        borderRadius: "4px",
-                      }}
-                    >
-                      {s}
-                    </button>
+                  {panels.map(({ items, level }) => (
+                    <SubPanel
+                      key={level}
+                      items={items}
+                      selectedLabel={openPath[level]}
+                      onSelect={(item) => handleSubSelect(item, level)}
+                    />
                   ))}
                 </div>
               )}
