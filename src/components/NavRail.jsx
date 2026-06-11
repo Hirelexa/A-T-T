@@ -235,7 +235,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
                 <div
                   style={{
                     position: "absolute",
-                    top: "170px",
+                    top: "260px",
                     right: "100%",
                     display: "flex",
                     flexDirection: "row-reverse",

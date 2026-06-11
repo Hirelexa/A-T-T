@@ -86,52 +86,25 @@ export default function TripsPage() {
                     style={{ width: "100%", height: "320px", objectFit: "cover", display: "block" }}
                   />
                   {/* Price badge */}
-                  {i === 0 ? (
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: "50%",
-                        left: "50%",
-                        transform: "translate(-50%, -50%)",
-                        background: "#E8554A",
-                        color: "#fff",
-                        borderRadius: "50%",
-                        width: 80,
-                        height: 80,
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "calc(0.65rem + 10px)",
-                        fontWeight: 700,
-                        letterSpacing: "0.06em",
-                        fontFamily: "inherit",
-                        textAlign: "center",
-                      }}
-                    >
-                      <span>PRICE</span>
-                      <span>€ {trip.price}</span>
-                    </div>
-                  ) : (
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: i === 1 ? "55%" : i === 2 ? "18%" : "55%",
-                        left: i === 1 ? "auto" : i === 2 ? "10px" : "auto",
-                        right: i === 1 ? "0" : i === 3 ? "0" : "auto",
-                        background: "#E8554A",
-                        color: "#fff",
-                        borderRadius: "999px",
-                        padding: "5px 12px",
-                        fontSize: "calc(0.6rem + 10px)",
-                        fontWeight: 700,
-                        fontFamily: "inherit",
-                        letterSpacing: "0.06em",
-                      }}
-                    >
-                      price € {trip.price}
-                    </div>
-                  )}
+                  <div
+                    style={{
+                      position: "absolute",
+                      bottom: "12px",
+                      left: i % 2 === 0 ? "10px" : "auto",
+                      right: i % 2 !== 0 ? "10px" : "auto",
+                      background: "#E8554A",
+                      color: "#fff",
+                      borderRadius: "999px",
+                      padding: "3px 10px",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      fontFamily: "inherit",
+                      letterSpacing: "0.05em",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    price € {trip.price}
+                  </div>
                 </div>
 
                 {/* Date bar */}
