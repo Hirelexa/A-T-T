@@ -38,21 +38,36 @@ export default function CalendarView() {
     <div>
       {/* Month nav */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <button
-          onClick={prevMonth}
-          style={{ width: 36, height: 36, border: '1.5px solid #E5E7EB', borderRadius: 8, background: '#fff', cursor: 'pointer', fontSize: '1rem', color: '#374151' }}
-        >
-          ‹
-        </button>
-        <h2 style={{ margin: 0, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 700, color: '#111', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <button
+            onClick={prevMonth}
+            style={{ width: 36, height: 36, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', cursor: 'pointer', fontSize: '1rem', color: '#374151' }}
+          >
+            ‹
+          </button>
+          <button
+            onClick={nextMonth}
+            style={{ width: 36, height: 36, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', cursor: 'pointer', fontSize: '1rem', color: '#374151' }}
+          >
+            ›
+          </button>
+          <button style={{ height: 36, padding: '0 16px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 500, color: '#374151', fontFamily: 'inherit' }}>
+            Today
+          </button>
+        </div>
+        
+        <h2 style={{ margin: 0, fontFamily: 'inherit', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>
           {getMonthName(month)} {year}
         </h2>
-        <button
-          onClick={nextMonth}
-          style={{ width: 36, height: 36, border: '1.5px solid #E5E7EB', borderRadius: 8, background: '#fff', cursor: 'pointer', fontSize: '1rem', color: '#374151' }}
-        >
-          ›
-        </button>
+        
+        <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', height: 36, background: '#fff' }}>
+          <button style={{ padding: '0 16px', border: 'none', cursor: 'pointer', background: '#fff', color: '#0EA5B7', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600 }}>
+            Month
+          </button>
+          <button style={{ padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB', cursor: 'pointer', background: '#fff', color: '#6B7280', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 500 }}>
+            Week
+          </button>
+        </div>
       </div>
 
       {/* Calendar grid */}

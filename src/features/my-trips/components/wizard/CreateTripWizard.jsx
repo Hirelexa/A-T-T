@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { MapPin, Calendar, Lock, Unlock, Lightbulb, Pencil, Trash2, ClipboardList, FileText, Bell, Sparkles, Upload, ArrowUpDown, GripVertical, List, ListOrdered, Link as LinkIcon, Smile, Clock, ChevronUp, ChevronDown, BellOff } from 'lucide-react'
 import useTripsStore from '../../store/useTripsStore'
 
 // --- Step1Basics.jsx ---
@@ -63,7 +64,7 @@ function Step1Basics() {
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       {/* Form Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
         {/* Trip Title */}
         <div style={S_Step1.row}>
           <div style={S_Step1.rowLabel}>Trip Title</div>
@@ -101,7 +102,7 @@ function Step1Basics() {
               onChange={e => set('destination', e.target.value)}
               placeholder="What's the destination?"
             />
-            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.9rem' }}>📍</span>
+            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><MapPin size={16} /></span>
           </div>
         </div>
         {/* Trip Is Offered */}
@@ -121,51 +122,45 @@ function Step1Basics() {
                 style={{ ...S_Step1.input, paddingRight: 40 }}
                 placeholder="Start Date  →  End Date"
               />
-              <span style={{ position: 'absolute', right: 14, color: '#9CA3AF', fontSize: '0.9rem' }}>📅</span>
+              <span style={{ position: 'absolute', right: 14, color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Calendar size={16} /></span>
             </div>
           </div>
         </div>
         {/* Photos */}
         <div style={{ marginBottom: 32 }}>
           <label style={S_Step1.label}>Photos</label>
-          <div style={{ 
-            background: '#8BE3EA', 
-            height: 200, 
-            borderRadius: 6, 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            gap: 16,
-            backgroundImage: `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 50 Q 25 20 40 50 T 70 50' fill='none' stroke='rgba(255,255,255,0.15)' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E")`,
-            backgroundSize: '150px 150px'
-          }}>
-            <button style={{ height: 42, padding: '0 24px', borderRadius: 6, border: 'none', background: '#fff', color: '#4B5563', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-              Search Photos Online
-            </button>
-            <button style={{ height: 42, padding: '0 24px', borderRadius: 6, border: 'none', background: '#fff', color: '#4B5563', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-              Upload
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {coverImg ? (
+              <div style={{ width: '100%', height: 260, borderRadius: 8, overflow: 'hidden' }}>
+                <img src={coverImg} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+            ) : (
+              <div style={{ width: '100%', height: 260, borderRadius: 8, background: '#F3F4F6' }} />
+            )}
+            <button style={{ width: 160, height: 100, border: '1px dashed #0EA5B7', borderRadius: 8, background: '#fff', color: '#0EA5B7', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              Add More Photos
             </button>
           </div>
         </div>
         {/* Group Size */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 32 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 32, alignItems: 'center' }}>
           <div>
             <label style={S_Step1.label}>Group Size</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ position: 'relative', width: 100 }}>
                 <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#6B7280', fontSize: '0.75rem' }}>Min:</span>
-                <input style={{ ...S_Step1.input, paddingLeft: 42 }} type="number" value={d.groupSize?.min || 1} onChange={e => set('groupSize', { ...d.groupSize, min: Number(e.target.value) })} />
+                <input style={{ ...S_Step1.input, paddingLeft: 42 }} type="number" value={d.groupSize?.min || 40} onChange={e => set('groupSize', { ...d.groupSize, min: Number(e.target.value) })} />
               </div>
               <div style={{ position: 'relative', width: 100 }}>
                 <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#6B7280', fontSize: '0.75rem' }}>Max:</span>
-                <input style={{ ...S_Step1.input, paddingLeft: 46 }} type="number" value={d.groupSize?.max || 25} onChange={e => set('groupSize', { ...d.groupSize, max: Number(e.target.value) })} />
+                <input style={{ ...S_Step1.input, paddingLeft: 46 }} type="number" value={d.groupSize?.max || 49} onChange={e => set('groupSize', { ...d.groupSize, max: Number(e.target.value) })} />
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#6B7280' }}>0 sold</span>
+              <span style={{ fontSize: '0.75rem', color: '#6B7280' }}>48 sold</span>
             </div>
           </div>
           <div>
             <label style={{ ...S_Step1.label, fontWeight: 400 }}>Enable waitlist when sold out?</label>
-            <ToggleYesNo_Step1 value={d.enableWaitlist || false} onChange={v => set('enableWaitlist', v)} />
+            <ToggleYesNo_Step1 value={d.enableWaitlist !== false} onChange={v => set('enableWaitlist', v)} />
           </div>
         </div>
         {/* Who can see your trip? */}
@@ -173,8 +168,8 @@ function Step1Basics() {
           <label style={S_Step1.label}>Who can see your trip?</label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             {[
-              { value: 'private', icon: '🔒', title: 'Private', desc: 'Only people I invite via the private link' },
-              { value: 'public', icon: '🌐', title: 'Public', desc: 'The trip is indexed by search engines and shown on your profile' },
+              { value: 'private', icon: <Lock size={18} />, title: 'Private', desc: 'Only people I invite via the private link' },
+              { value: 'public', icon: <Unlock size={18} />, title: 'Public', desc: 'The trip is indexed by search engines and shown on your profile' },
             ].map(opt => {
               const active = (d.visibility || 'public') === opt.value
               return (
@@ -183,17 +178,18 @@ function Step1Basics() {
                   onClick={() => set('visibility', opt.value)}
                   style={{
                     padding: '20px', borderRadius: 8, textAlign: 'left', cursor: 'pointer',
-                    border: '1px solid #E5E7EB', background: '#fff',
+                    border: active ? '1px solid #0EA5B7' : '1px solid #E5E7EB',
+                    background: '#fff', color: active ? '#0EA5B7' : '#374151',
                     fontFamily: 'inherit', transition: 'all 0.15s',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 600, fontFamily: 'inherit', color: active ? '#0EA5B7' : '#374151' }}>
                       {opt.title}
                     </span>
-                    <span style={{ fontSize: '1.2rem', color: '#E5E7EB' }}>{opt.icon}</span>
+                    <span style={{ fontSize: '1.2rem', color: active ? '#0EA5B7' : '#E5E7EB' }}>{opt.icon}</span>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.5 }}>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: active ? '#0EA5B7' : '#6B7280', fontFamily: 'inherit', lineHeight: 1.5 }}>
                     {opt.desc}
                   </p>
                 </button>
@@ -207,7 +203,7 @@ function Step1Basics() {
         <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>Create Your Booking Page</h4>
-            <span style={{ fontSize: '1.2rem', color: '#0EA5B7' }}>💡</span>
+            <span style={{ color: '#0EA5B7', display: 'flex', alignItems: 'center' }}><Lightbulb size={20} /></span>
           </div>
           <p style={{ margin: '0 0 20px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6, fontFamily: 'inherit' }}>
             We will give you tips along the way. Use the preview button to see what this booking page will look like to participants.
@@ -240,7 +236,7 @@ function ToggleYesNo_Step2({ value, onChange }) {
   return (
     <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' }}>
       {['Yes', 'No'].map(opt => (
-        <button key={opt} onClick={() => onChange(opt === 'Yes')} style={{ height: 36, padding: '0 16px', border: 'none', cursor: 'pointer', background: (opt === 'Yes' ? value : !value) ? '#E5E7EB' : '#fff', color: '#374151', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' }}>
+        <button key={opt} onClick={() => onChange(opt === 'Yes')} style={{ height: 36, padding: '0 16px', border: 'none', cursor: 'pointer', background: (opt === 'Yes' ? value : !value) ? '#F3F4F6' : '#fff', color: '#374151', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' }}>
           {opt}
         </button>
       ))}
@@ -269,7 +265,7 @@ function ItemList_Step2({ items, setItems, addLabel }) {
     <div>
       {items.map((item, i) => (
         <div key={item.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid #E5E7EB' }}>
-          <span style={{ color: '#9CA3AF', fontSize: '1rem', cursor: 'grab' }}>=</span>
+          <span style={{ color: '#9CA3AF', fontSize: '1rem', cursor: 'grab' }}><GripVertical size={16} /></span>
           {editingIdx === i ? (
             <div style={{ flex: 1, display: 'flex', gap: 8, alignItems: 'center' }}>
               <input value={draft.label} onChange={e => setDraft({ label: e.target.value })} placeholder="Untitled item" style={{ flex: 1, height: 36, padding: '0 12px', borderRadius: 6, border: '1px solid #0EA5B7', fontFamily: 'inherit', fontSize: '0.75rem', outline: 'none' }} autoFocus onKeyDown={e => e.key === 'Enter' && saveEdit()} />
@@ -281,9 +277,9 @@ function ItemList_Step2({ items, setItems, addLabel }) {
             </div>
           )}
           {editingIdx !== i && (
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button onClick={() => startEdit(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', fontSize: '0.9rem' }}>✏️</button>
-              <button onClick={() => deleteItem(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', fontSize: '0.9rem' }}>🗑️</button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => startEdit(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex', alignItems: 'center' }}><Pencil size={14} /></button>
+              <button onClick={() => deleteItem(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex', alignItems: 'center' }}><Trash2 size={14} /></button>
             </div>
           )}
         </div>
@@ -301,12 +297,12 @@ function CustomParagraph_Step2({ para, updatePara, deletePara }) {
     <div style={{ paddingBottom: 24, borderBottom: '1px solid #E5E7EB', marginBottom: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ color: '#9CA3AF', fontSize: '1rem' }}>=</span>
+          <span style={{ color: '#9CA3AF', fontSize: '1rem' }}><GripVertical size={16} /></span>
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Paragraph Title</span>
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
           <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '0.9rem' }}>{open ? '∧' : '∨'}</button>
-          <button onClick={deletePara} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '0.9rem' }}>🗑️</button>
+          <button onClick={deletePara} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Trash2 size={14} /></button>
         </div>
       </div>
       {open && (
@@ -349,11 +345,11 @@ function Step2TripPage() {
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       {/* Form Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
         {/* Banner */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: '#F0FDFA', border: '1px solid #CCFBF1', borderRadius: 8, marginBottom: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0D9488', background: '#CCFBF1', padding: '4px 8px', borderRadius: 4 }}>New 🎉</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '0.65rem', fontWeight: 700, color: '#0D9488', background: '#CCFBF1', padding: '4px 8px', borderRadius: 4 }}>New <Sparkles size={12} style={{ marginLeft: 4 }} /></span>
             <span style={{ fontSize: '0.75rem', color: '#111', fontWeight: 500 }}>Build stunning trip pages in minutes</span>
           </div>
           <button style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #0EA5B7', background: '#fff', color: '#0EA5B7', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -423,7 +419,7 @@ function Step2TripPage() {
         <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>Included Items</h4>
-            <span style={{ fontSize: '1.2rem', color: '#0EA5B7' }}>💡</span>
+            <span style={{ color: '#0EA5B7', display: 'flex', alignItems: 'center' }}><Lightbulb size={20} /></span>
           </div>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6, fontFamily: 'inherit' }}>
             Add any included items (e.g. Accommodation, Food, Drinks, Internal Flights, Classes, Attractions).
@@ -444,7 +440,7 @@ function ToggleYesNo_Step3({ value, onChange }) {
   return (
     <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' }}>
       {['Yes', 'No'].map(opt => (
-        <button key={opt} onClick={() => onChange(opt === 'Yes')} style={{ height: 36, padding: '0 16px', border: 'none', cursor: 'pointer', background: (opt === 'Yes' ? value : !value) ? '#E5E7EB' : '#fff', color: '#374151', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' }}>
+        <button key={opt} onClick={() => onChange(opt === 'Yes')} style={{ height: 36, padding: '0 16px', border: 'none', cursor: 'pointer', background: (opt === 'Yes' ? value : !value) ? '#0EA5B7' : '#fff', color: (opt === 'Yes' ? value : !value) ? '#fff' : '#374151', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' }}>
           {opt}
         </button>
       ))}
@@ -478,7 +474,7 @@ function PackageForm_Step3({ pkg, onChange, onDelete, isLast }) {
         <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Package name</span>
         <div style={{ display: 'flex', gap: 12 }}>
           <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '0.9rem' }}>{open ? '∧' : '∨'}</button>
-          {onDelete && <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '0.9rem' }}>🗑️</button>}
+          {onDelete && <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Trash2 size={14} /></button>}
         </div>
       </div>
       {open && (
@@ -520,9 +516,16 @@ function PackageForm_Step3({ pkg, onChange, onDelete, isLast }) {
             </div>
           </div>
           {/* Add Deposit / Payment Plan */}
-          <div>
-            <label style={S_Step3.label}>Add Deposit / Payment Plan</label>
-            <ToggleYesNo_Step3 value={pkg.installmentEnabled || false} onChange={v => up('installmentEnabled', v)} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <label style={S_Step3.label}>Add Deposit / Payment Plan</label>
+              <ToggleYesNo_Step3 value={pkg.installmentEnabled !== false} onChange={v => up('installmentEnabled', v)} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
+              <span style={{ fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit' }}>€720.00 Deposit / 5 Payments</span>
+              <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex', alignItems: 'center' }}><Pencil size={14} /></button>
+              <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex', alignItems: 'center' }}><Trash2 size={14} /></button>
+            </div>
           </div>
           {/* Connect resources */}
           <div>
@@ -575,7 +578,7 @@ function Step3Packages() {
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       {/* Form Content */}
-      <div style={{ flex: 1, minWidth: 0, padding: 24, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
         {packages.map((pkg, i) => (
           <PackageForm_Step3 
             key={pkg.id} 
@@ -595,7 +598,7 @@ function Step3Packages() {
         <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>Packages</h4>
-            <span style={{ fontSize: '1.2rem', color: '#0EA5B7' }}>💡</span>
+            <span style={{ color: '#0EA5B7', display: 'flex', alignItems: 'center' }}><Lightbulb size={20} /></span>
           </div>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6, fontFamily: 'inherit', marginBottom: 16 }}>
             Create one package if your trip has the same price for all participants.
@@ -630,8 +633,8 @@ function ToggleYesNo_Step4({ value, onChange }) {
             onClick={() => onChange(opt === 'Yes')} 
             style={{ 
               height: 36, padding: '0 16px', border: 'none', cursor: 'pointer', 
-              background: isActive ? '#0EA5B7' : '#fff', 
-              color: isActive ? '#fff' : '#374151', 
+              background: isActive ? (opt === 'Yes' ? '#0EA5B7' : '#E5E7EB') : '#fff', 
+              color: isActive ? (opt === 'Yes' ? '#fff' : '#374151') : '#6B7280', 
               fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, 
               borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' 
             }}
@@ -659,22 +662,76 @@ function AddonRow_Step4({ addon, onChange, onDelete }) {
   const up = (field, val) => onChange({ ...addon, [field]: val })
   return (
     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: '#F9FAFB', cursor: 'pointer', borderBottom: expanded ? '1px solid #E5E7EB' : 'none' }} onClick={() => setExpanded(v => !v)}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: '#fff', cursor: 'pointer', borderBottom: expanded ? '1px solid #E5E7EB' : 'none' }} onClick={() => setExpanded(v => !v)}>
+        <span style={{ color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><GripVertical size={16} /></span>
         <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>
           {addon.name || 'New Add-on'}
         </span>
-        <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '0.9rem' }}>🗑️</button>
         <span style={{ color: '#9CA3AF', fontSize: '0.9rem' }}>{expanded ? '∧' : '∨'}</span>
+        <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Trash2 size={14} /></button>
       </div>
       {expanded && (
-        <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div>
-            <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Add-on Name</label>
-            <input value={addon.name || ''} onChange={e => up('name', e.target.value)} placeholder="Enter add-on name" style={{ ...S_Step4.input, width: '100%' }} />
+        <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Add-on Name Input with Char Count */}
+          <div style={{ position: 'relative' }}>
+            <input value={addon.name || ''} onChange={e => up('name', e.target.value)} placeholder="Enter add-on name" style={{ ...S_Step4.input, width: '100%', paddingRight: 40 }} />
+            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>{addon.name?.length || 0}</span>
           </div>
+          
+          {/* Description Editor */}
+          <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' }}>
+             <div style={{ display: 'flex', gap: 12, padding: '10px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
+                 {['B', 'I', 'U', 'S', 'list-ul', 'list-ol', 'link', 'smile'].map((b, i) => (
+                     <button key={i} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', color: '#6B7280', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}>
+                        {b === 'list-ul' ? <List size={14} /> : b === 'list-ol' ? <ListOrdered size={14} /> : b === 'link' ? <LinkIcon size={14} /> : b === 'smile' ? <Smile size={14} /> : b}
+                     </button>
+                 ))}
+             </div>
+             <textarea style={{ width: '100%', height: 80, padding: 12, border: 'none', outline: 'none', fontFamily: 'inherit', fontSize: '0.8rem', resize: 'vertical' }} placeholder="Description..." value={addon.description || ''} onChange={e => up('description', e.target.value)} />
+          </div>
+
+          {/* Price and Type Columns */}
+          <div style={{ display: 'flex', gap: 16 }}>
+             <div style={{ flex: 1 }}>
+                <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Price</label>
+                <input type="number" min="0" value={addon.price || ''} onChange={e => up('price', e.target.value)} placeholder="0" style={{ ...S_Step4.input, width: '100%' }} />
+             </div>
+             <div style={{ flex: 1 }}>
+                <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Add-on type</label>
+                <div style={{ position: 'relative' }}>
+                  <select value={addon.type || 'priced_per_booking'} onChange={e => up('type', e.target.value)} style={{ ...S_Step4.select, width: '100%' }}>
+                     <option value="priced_per_booking">Priced per booking</option>
+                     <option value="priced_per_participant">Priced per participant</option>
+                  </select>
+                  <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                </div>
+             </div>
+          </div>
+
+          {/* Add Deposit / Payment Plan */}
           <div>
-            <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Price</label>
-            <input type="number" min="0" value={addon.price || ''} onChange={e => up('price', e.target.value)} placeholder="0" style={{ ...S_Step4.input, width: 120 }} />
+             <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Add Deposit / Payment Plan</label>
+             <ToggleYesNo_Step4 value={addon.hasDeposit || false} onChange={v => up('hasDeposit', v)} />
+          </div>
+
+          {/* Availability */}
+          <div>
+             <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Availability</label>
+             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ position: 'relative', width: 90 }}>
+                   <select value={addon.availability || 40} onChange={e => up('availability', Number(e.target.value))} style={{ ...S_Step4.select, width: '100%' }}>
+                      <option value={40}>40</option>
+                   </select>
+                   <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                </div>
+                <span style={{ fontSize: '0.75rem', color: '#6B7280' }}>34 sold</span>
+             </div>
+          </div>
+
+          {/* Is there a booking deadline? */}
+          <div>
+             <label style={{ ...S_Step4.label, marginBottom: 8, fontSize: '0.75rem' }}>Is there a booking deadline?</label>
+             <ToggleYesNo_Step4 value={addon.hasDeadline || false} onChange={v => up('hasDeadline', v)} />
           </div>
         </div>
       )}
@@ -757,7 +814,7 @@ function Step4Addons() {
         <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>Offer a Carbon Offset</h4>
-            <span style={{ fontSize: '1.2rem', color: '#0EA5B7' }}>💡</span>
+            <span style={{ color: '#0EA5B7', display: 'flex', alignItems: 'center' }}><Lightbulb size={20} /></span>
           </div>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6, fontFamily: 'inherit', marginBottom: 16 }}>
             Offering a carbon offset is a great way to help secure our planet's future.
@@ -852,73 +909,221 @@ function AddQuestionModal_Step5({ onSave, onClose }) {
     </Modal_Step5>
   )
 }
+function TaskBlock_Step5({ isCheckout, task, questions, showAddQ = true, onAddQ, onUpdateTask, onDeleteTask, onDeleteQ, onEditQ }) {
+  const [expanded, setExpanded] = useState(true);
+  const title = isCheckout ? "Checkout Info" : task.title;
+  const subtitle = isCheckout ? "Information collected at checkout" : task.subtitle;
+  const dueText = isCheckout ? "At checkout" : task.dueText;
+  const lockText = isCheckout ? "Set lock date (optional)" : task.lockText;
+  const remindersText = isCheckout ? null : task.remindersText;
+  const dueColor = isCheckout ? '#9CA3AF' : '#0EA5B7';
+
+  return (
+    <div style={{ padding: '24px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 24 }}>
+      {/* Header Row */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24 }}>
+         {/* Left Side */}
+         <div>
+            {isCheckout ? (
+              <h4 style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>{title}</h4>
+            ) : (
+              <input 
+                value={title} 
+                onChange={e => onUpdateTask({ ...task, title: e.target.value })} 
+                style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 600, color: '#374151', border: 'none', background: 'transparent', outline: 'none', width: '100%' }} 
+                placeholder="Task title..."
+              />
+            )}
+            <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280' }}>{subtitle}</p>
+         </div>
+         {/* Right Side */}
+         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+            {/* Top Right Actions */}
+            <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
+               {!isCheckout && (
+                 <>
+                   <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Pencil size={16} /></button>
+                   <button onClick={onDeleteTask} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Trash2 size={16} /></button>
+                 </>
+               )}
+               <button onClick={() => setExpanded(!expanded)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}>
+                 {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+               </button>
+            </div>
+            {/* Metadata tags */}
+            {dueText && (
+               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: dueColor }}>
+                 <Clock size={14} /> Due: {dueText}
+               </div>
+            )}
+            {lockText && (
+               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: '#0EA5B7' }}>
+                 <Lock size={14} /> {lockText}
+               </div>
+            )}
+            {remindersText && (
+               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: '#F97316' }}>
+                 <BellOff size={14} /> {remindersText}
+               </div>
+            )}
+         </div>
+      </div>
+      
+      {/* Questions List */}
+      {expanded && (
+        <>
+          <div>
+            {questions.map((q, i) => (
+                <div key={q.id || i} style={{ display: 'flex', alignItems: 'center', padding: '14px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none' }}>
+                    <span style={{ color: '#9CA3AF', display: 'flex', alignItems: 'center', marginRight: 16, cursor: 'grab' }}><GripVertical size={16} /></span>
+                    <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>
+                      {q.label} {q.required && <span style={{ color: '#EF4444' }}>*</span>}
+                    </span>
+                    {q.editable ? (
+                      <div style={{ display: 'flex', gap: 16, color: '#9CA3AF' }}>
+                        <span style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }} onClick={() => onEditQ && onEditQ(q.id)}><Pencil size={14} /></span>
+                        <span style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }} onClick={() => onDeleteQ && onDeleteQ(q.id)}><Trash2 size={14} /></span>
+                        <span style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}><ArrowUpDown size={14} /></span>
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: '0.75rem', color: '#9CA3AF' }}>{q.defaultText}</span>
+                    )}
+                </div>
+            ))}
+          </div>
+          
+          {showAddQ && (
+            <button onClick={onAddQ} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0, marginTop: 24 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>+</span>
+              <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600, fontFamily: 'inherit' }}>Add question</span>
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 function Step5ParticipantInfo() {
   const { wizardData, updateWizardData } = useTripsStore()
   const d = wizardData
-  const defaultQs = [
-    { id: 'cq1', label: 'First Name', required: true, editable: false },
-    { id: 'cq2', label: 'Last Name', required: true, editable: false },
-    { id: 'cq3', label: 'Email', required: true, editable: false },
-    { id: 'cq4', label: 'Notes to Organizer', required: false, editable: true },
+  
+  const defaultCheckoutQs = [
+    { id: 'cq1', label: 'First Name', required: true, editable: false, defaultText: 'Collected by default' },
+    { id: 'cq2', label: 'Last Name', required: true, editable: false, defaultText: 'Collected by default' },
+    { id: 'cq3', label: 'Email', required: true, editable: false, defaultText: 'Collected by default' },
+    { id: 'cq4', label: 'DNI o N° Pasaporte', required: true, editable: true },
+    { id: 'cq5', label: 'Teléfono', required: true, editable: true },
+    { id: 'cq6', label: 'Dirección', required: true, editable: true },
+    { id: 'cq7', label: 'Notas', required: false, editable: true },
   ]
-  const checkoutQs = d.checkoutQuestions || defaultQs
-  const tasks = d.tasks || []
-  const [showAddQ, setShowAddQ] = useState(true) // Open by default for screenshot replication
+  const checkoutQs = d.checkoutQuestions || defaultCheckoutQs
+
+  const defaultTasks = [
+    {
+      id: 'task1',
+      title: 'Cuéntanos sobre ti',
+      subtitle: 'Information collected after checkout',
+      dueText: 'Right after checkout',
+      lockText: 'Set lock date (optional)',
+      remindersText: 'Auto-reminders inactive',
+      questions: [
+        { id: 't1q1', label: 'Tienes dificultades de movilidad?', required: true, editable: true },
+        { id: 't1q2', label: 'Tienes restricciones alimenticias?', required: true, editable: true },
+        { id: 't1q3', label: 'Presentas alguna enfermedad?', required: true, editable: true },
+        { id: 't1q4', label: '¿Con quien compartirás habitación?', required: true, editable: true },
+        { id: 't1q5', label: 'Si deseas una factura a otro nombre / empresa, especifica: Razón social / VAT / Dirección / Teléfono.', required: true, editable: true },
+      ]
+    },
+    {
+      id: 'task2',
+      title: 'Google Review',
+      subtitle: 'Information collected after checkout',
+      dueText: 'Jun 18, 2026',
+      lockText: 'Set lock date (optional)',
+      remindersText: null,
+      questions: [
+        { id: 't2q1', label: 'Comparte tu opinión con nosotros, déjanos una review en Google', required: true, editable: true },
+      ]
+    }
+  ]
+  const tasks = d.tasks && d.tasks.length > 0 ? d.tasks : defaultTasks;
+
+  const [activeTaskForNewQ, setActiveTaskForNewQ] = useState(null) // 'checkout' or taskId
+
   const setCheckoutQs = (qs) => updateWizardData({ checkoutQuestions: qs })
-  const addQuestion = (q) => setCheckoutQs([...checkoutQs, q])
+  const setTasks = (t) => updateWizardData({ tasks: t })
+
+  const handleAddQuestion = (q) => {
+    if (activeTaskForNewQ === 'checkout') {
+      setCheckoutQs([...checkoutQs, q])
+    } else {
+      setTasks(tasks.map(t => t.id === activeTaskForNewQ ? { ...t, questions: [...t.questions, q] } : t))
+    }
+  }
+
+  const handleDeleteCheckoutQ = (qid) => setCheckoutQs(checkoutQs.filter(q => q.id !== qid))
+  
+  const handleUpdateTask = (updatedTask) => setTasks(tasks.map(t => t.id === updatedTask.id ? updatedTask : t))
+  const handleDeleteTask = (tid) => setTasks(tasks.filter(t => t.id !== tid))
+  const handleDeleteTaskQ = (tid, qid) => setTasks(tasks.map(t => t.id === tid ? { ...t, questions: t.questions.filter(q => q.id !== qid) } : t))
+
+  const handleAddNewTask = () => {
+    const newTask = {
+      id: `task-${Date.now()}`,
+      title: 'New Task',
+      subtitle: 'Information collected after checkout',
+      dueText: 'Specify date',
+      lockText: 'Set lock date (optional)',
+      remindersText: 'Auto-reminders inactive',
+      questions: []
+    }
+    setTasks([...tasks, newTask])
+  }
+  
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       {/* Form Content */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        {/* Checkout Info Section */}
-        <div style={{ padding: '24px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 32 }}>
-          <div style={{ marginBottom: 24 }}>
-            <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Checkout Info</span>
-            <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit' }}>Information collected at checkout</p>
-          </div>
-          <div style={{ marginBottom: 24 }}>
-            {checkoutQs.map((q, i) => (
-              <div key={q.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i < checkoutQs.length - 1 ? '1px solid #F3F4F6' : 'none' }}>
-                <span style={{ color: '#9CA3AF', fontSize: '0.85rem' }}>≡</span>
-                <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>
-                  {q.label} {q.required && <span style={{ color: '#374151' }}>*</span>}
-                </span>
-                {q.editable && (
-                  <div style={{ display: 'flex', gap: 12, color: '#9CA3AF' }}>
-                    <span style={{ cursor: 'pointer', fontSize: '0.9rem' }}>✏️</span>
-                    <span style={{ cursor: 'pointer', fontSize: '0.9rem' }}>🗑️</span>
-                    <span style={{ cursor: 'pointer', fontSize: '0.9rem' }}>⇅</span>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          <button onClick={() => setShowAddQ(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>+</span>
-            <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600, fontFamily: 'inherit' }}>Add question</span>
-          </button>
+        
+        <TaskBlock_Step5 
+          isCheckout={true}
+          questions={checkoutQs}
+          onAddQ={() => setActiveTaskForNewQ('checkout')}
+          onDeleteQ={handleDeleteCheckoutQ}
+        />
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: '#9CA3AF', fontFamily: 'inherit', marginBottom: 24 }}>
+          <span style={{ flex: 1, height: 1, background: '#F3F4F6' }}></span>
+          <span style={{ padding: '0 12px' }}>After booking is confirmed</span>
+          <span style={{ flex: 1, height: 1, background: '#F3F4F6' }}></span>
         </div>
-        <div style={{ textAlign: 'center', fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', marginBottom: 16 }}>
-          After booking is confirmed
-        </div>
-        {/* Participant Tasks Section */}
-        <div style={{ padding: '24px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 24 }}>
-          <div style={{ marginBottom: 24 }}>
-            <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Participant Tasks</span>
-            <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit' }}>Information collected after checkout</p>
-          </div>
-          <button style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '4px', background: '#E0F2FE', color: '#0EA5B7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: 400, lineHeight: 1 }}>📋</span>
-            <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600, fontFamily: 'inherit' }}>Add task</span>
-          </button>
-        </div>
+
+        {tasks.map(task => (
+          <TaskBlock_Step5 
+            key={task.id}
+            task={task}
+            questions={task.questions}
+            onUpdateTask={handleUpdateTask}
+            onDeleteTask={() => handleDeleteTask(task.id)}
+            onDeleteQ={(qid) => handleDeleteTaskQ(task.id, qid)}
+            onAddQ={() => setActiveTaskForNewQ(task.id)}
+          />
+        ))}
+
+        <button onClick={handleAddNewTask} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '16px 24px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <span style={{ width: 22, height: 22, borderRadius: '4px', background: '#E0F2FE', color: '#0EA5B7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={14} /></span>
+          <span style={{ fontSize: '0.85rem', color: '#0EA5B7', fontWeight: 600 }}>Add another task</span>
+        </button>
+
       </div>
+
       {/* Right Sidebar Info */}
       <div style={{ width: 280, flexShrink: 0 }}>
         <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>Participant Info</h4>
-            <span style={{ fontSize: '1.2rem', color: '#0EA5B7' }}>💡</span>
+            <span style={{ color: '#0EA5B7', display: 'flex', alignItems: 'center' }}><Lightbulb size={20} /></span>
           </div>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6, fontFamily: 'inherit' }}>
             Gather information from participants either at checkout or afterwards. When collecting info afterwards you can set due dates and follow up with auto-reminders.
@@ -926,7 +1131,7 @@ function Step5ParticipantInfo() {
         </div>
       </div>
       <AnimatePresence>
-        {showAddQ && <AddQuestionModal_Step5 onSave={addQuestion} onClose={() => setShowAddQ(false)} />}
+        {activeTaskForNewQ && <AddQuestionModal_Step5 onSave={handleAddQuestion} onClose={() => setActiveTaskForNewQ(null)} />}
       </AnimatePresence>
     </div>
   )
@@ -989,14 +1194,13 @@ function Step6ESignature() {
   const set = (key, val) => updateWizardData({ [key]: val })
   const eSign = d.eSignature || {}
   const setESig = (updates) => set('eSignature', { ...eSign, ...updates })
-  // Based on the screenshot, Yes is selected.
-  const enabled = eSign.enabled !== false // defaults to true or user can toggle it.
+  const enabled = eSign.enabled !== false
   const hasDoc = !!eSign.documentName
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       {/* Form Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ padding: '32px 32px 48px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 24 }}>
+      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+        <div style={{ marginBottom: 24 }}>
           {/* Main prompt */}
           <div style={{ marginBottom: 24 }}>
             <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 8 }}>
@@ -1012,23 +1216,17 @@ function Step6ESignature() {
               {/* Document upload */}
               {!hasDoc ? (
                 <div style={{ marginBottom: 32 }}>
-                  <div style={{ display: 'inline-block', background: '#F97316', color: '#fff', padding: '6px 14px', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600, fontFamily: 'inherit', marginBottom: 8 }}>
-                    Please upload a document or select "No"
-                  </div>
-                  <div>
-                    <button
-                      onClick={() => setESig({ documentName: 'Signed_Agreement.pdf' })}
-                      style={{ height: 42, padding: '0 20px', borderRadius: 6, border: '1px solid #0EA5B7', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#0EA5B7', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}
-                    >
-                      <span style={{ fontSize: '1.1rem' }}>⇪</span> Upload Document
-                    </button>
-                  </div>
-                  <p style={{ margin: 0, fontSize: '0.7rem', color: '#9CA3AF', fontFamily: 'inherit' }}>PDF only | Up to 25 MB</p>
+                  <button onClick={() => setESig({ documentName: 'Waiver_Release.pdf' })} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 42, width: '100%', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, color: '#374151', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    <span style={{ display: 'flex', alignItems: 'center' }}><Upload size={16} /></span> Upload Document
+                  </button>
+                  <p style={{ marginTop: 8, fontSize: '0.7rem', color: '#9CA3AF', fontFamily: 'inherit' }}>PDF only | Up to 25 MB</p>
                 </div>
               ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: '#F9FAFB', borderRadius: 8, border: '1px solid #E5E7EB', marginBottom: 32 }}>
-                  <span style={{ color: '#6B7280' }}>📄</span>
-                  <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151', fontFamily: 'inherit', fontWeight: 600 }}>{eSign.documentName}</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', border: '1px solid #E5E7EB', borderRadius: 6, marginBottom: 32 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ color: '#6B7280', display: 'flex', alignItems: 'center' }}><FileText size={16} /></span>
+                    <span style={{ fontSize: '0.8rem', color: '#374151', fontWeight: 500 }}>{eSign.documentName}</span>
+                  </div>
                   <button onClick={() => setESig({ documentName: null })} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1rem' }}>✕</button>
                 </div>
               )}
@@ -1076,22 +1274,13 @@ function Step6ESignature() {
             </>
           )}
         </div>
-        {/* Info note */}
-        <div style={{ display: 'flex', gap: 10, padding: '0 8px' }}>
-          <div style={{ width: 18, height: 18, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>
-            i
-          </div>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.6 }}>
-            Use the eSignature platform at your discretion. WeTravel is not responsible for the content or legality of any documents uploaded or created. For details, see our <a href="#" style={{ color: '#0EA5B7', textDecoration: 'none' }}>FAQ</a>.
-          </p>
-        </div>
       </div>
       {/* Right Sidebar Info */}
       <div style={{ width: 280, flexShrink: 0 }}>
         <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>Document eSignatures</h4>
-            <span style={{ fontSize: '1.2rem', color: '#0EA5B7' }}>💡</span>
+            <span style={{ color: '#0EA5B7', display: 'flex', alignItems: 'center' }}><Lightbulb size={20} /></span>
           </div>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6, fontFamily: 'inherit', marginBottom: 16 }}>
             We've integrated legally-binding eSignatures into the booking & payment process on WeTravel. This feature provides you with additional peace of mind and offers your customers a hassle-free signing experience. To learn more about setting up eSignature documents, click <a href="#" style={{ color: '#0EA5B7', textDecoration: 'none' }}>here</a>
@@ -1377,38 +1566,30 @@ export default function CreateTripWizard() {
         onClick={e => e.stopPropagation()}
         style={{
           position: 'fixed', inset: 0, zIndex: 501,
-          display: 'flex', flexDirection: 'column',
           fontFamily: "'Poppins', sans-serif",
-          background: '#F0F2FA',
+          background: '#fff',
+          overflowY: 'auto',
+          paddingBottom: 80
         }}
       >
-        {/* Top bar */}
-        <div style={{ height: 52, background: '#fff', borderBottom: '1.5px solid #E5E7EB', padding: '0 20px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-          <button
-            onClick={handleClose}
-            style={{ width: 32, height: 32, border: '1.5px solid #E5E7EB', borderRadius: 6, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#374151', fontSize: '1rem' }}
-          >
-            ✕
-          </button>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>
-            {editingTripId ? `Edit Trip` : 'Create New Trip'}
-          </span>
-          {wizardData.title && (
-            <>
-              <span style={{ color: '#D1D5DB' }}>·</span>
-              <span style={{ fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 300 }}>
-                {wizardData.title}
-              </span>
-            </>
-          )}
+        {/* Header matching screenshot */}
+        <div style={{ height: 70, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 40px', marginBottom: 40 }}>
+           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+             <div style={{ width: 36, height: 36, background: '#111', color: '#fff', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.2rem' }}>a</div>
+             <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#111', letterSpacing: '-0.02em' }}>artchitectours</div>
+           </div>
+           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+             <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6B7280', letterSpacing: '0.05em' }}>ARTCHITECTOURS</span>
+             <div style={{ width: 1, height: 32, background: '#E5E7EB', margin: '0 8px' }} />
+             <button onClick={handleClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Bell size={18} /></button>
+             <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#F3F4F6', border: '1px solid #E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9CA3AF', fontSize: '0.8rem', fontWeight: 600 }}>A</div>
+           </div>
         </div>
 
-        {/* Body: sidebar + content */}
-        <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        <div style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', gap: 40, alignItems: 'flex-start', padding: '0 20px' }}>
           {/* Left Sidebar */}
-          <div style={{ width: 220, background: '#fff', borderRight: '1.5px solid #E5E7EB', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-            {/* Steps */}
-            <nav style={{ flex: 1, padding: '16px 0', overflowY: 'auto' }}>
+          <div style={{ width: 220, flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 32 }}>
               {WIZARD_STEPS.map((step, idx) => {
                 const n = idx + 1
                 const isActive = n === wizardStep
@@ -1419,108 +1600,91 @@ export default function CreateTripWizard() {
                     key={n}
                     onClick={() => goToStep(n)}
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                      padding: '10px 16px', border: 'none', background: isActive ? '#F0F2FA' : 'none',
-                      borderLeft: `3px solid ${isActive ? '#2346C8' : 'transparent'}`,
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+                      padding: '12px 16px', border: 'none', background: 'none',
                       cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-                      transition: 'all 0.15s',
                     }}
-                    onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = '#F9FAFB' }}
-                    onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'none' }}
                   >
                     <StepCircle number={n} status={status} />
-                    <span style={{ fontSize: '0.7rem', fontWeight: isActive ? 700 : 500, color: isActive ? '#2346C8' : isDone ? '#374151' : '#9CA3AF', fontFamily: 'inherit', flex: 1 }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isActive ? '#0EA5B7' : isDone ? '#16A34A' : '#9CA3AF', fontFamily: 'inherit', flex: 1 }}>
                       {step.label}
                     </span>
-                    {isActive && <span style={{ color: '#2346C8', fontSize: '0.8rem' }}>›</span>}
+                    {isActive && <span style={{ color: '#0EA5B7', fontSize: '1.1rem' }}>›</span>}
                   </button>
                 )
               })}
             </nav>
 
-            {/* Sidebar footer */}
-            <div style={{ padding: '16px', borderTop: '1px solid #E5E7EB' }}>
+            <div style={{ padding: '0 16px' }}>
               <button
                 onClick={handlePreview}
-                style={{ width: '100%', height: 38, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700, color: '#374151', marginBottom: 8, letterSpacing: '0.04em' }}
+                style={{ width: '100%', height: 42, borderRadius: 8, border: '1px solid #0EA5B7', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#0EA5B7', marginBottom: 12 }}
               >
                 Preview
               </button>
               <button
                 onClick={handlePublish}
-                style={{ width: '100%', height: 38, borderRadius: 8, border: 'none', background: '#16A34A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700, color: '#fff', letterSpacing: '0.04em' }}
+                style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#E5E7EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#9CA3AF' }}
               >
                 Publish
               </button>
 
               {stepsLeft > 0 && (
-                <p style={{ margin: '10px 0 0', fontSize: '0.58rem', color: '#F59E0B', fontFamily: 'inherit', lineHeight: 1.5 }}>
-                  {stepsLeft} step{stepsLeft > 1 ? 's' : ''} left before you can publish
-                </p>
+                <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+                  <div style={{ width: 18, height: 18, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>!</div>
+                  <p style={{ margin: 0, fontSize: '0.7rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.4 }}>
+                    {stepsLeft} step{stepsLeft > 1 ? 's' : ''} left before you can publish
+                  </p>
+                </div>
               )}
               {hasUnsaved && editingTripId && (
-                <p style={{ margin: '6px 0 0', fontSize: '0.58rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.5 }}>
-                  You have unpublished changes.{' '}
-                  <button onClick={handlePublish} style={{ color: '#2346C8', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.58rem', fontFamily: 'inherit', fontWeight: 700, padding: 0, textDecoration: 'underline' }}>
-                    Discard changes
-                  </button>
-                </p>
+                <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+                  <div style={{ width: 18, height: 18, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>!</div>
+                  <p style={{ margin: 0, fontSize: '0.7rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.4 }}>
+                    You have unpublished changes.
+                    <button onClick={handlePublish} style={{ display: 'block', color: '#0EA5B7', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.7rem', fontFamily: 'inherit', padding: 0, textDecoration: 'underline', marginTop: 4 }}>
+                      Discard changes
+                    </button>
+                  </p>
+                </div>
               )}
             </div>
           </div>
 
-          {/* Right: content */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            {/* Scrollable step form */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px' }}>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={wizardStep}
-                  initial={{ opacity: 0, x: isDir ? 16 : -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: isDir ? -16 : 16 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  {StepComponent && <StepComponent />}
-                </motion.div>
-              </AnimatePresence>
-            </div>
+          {/* Right Content */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={wizardStep}
+                initial={{ opacity: 0, x: isDir ? 16 : -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: isDir ? -16 : 16 }}
+                transition={{ duration: 0.2 }}
+                style={{ width: '100%' }}
+              >
+                {StepComponent && <StepComponent />}
+              </motion.div>
+            </AnimatePresence>
 
-            {/* Step footer */}
-            <div style={{ background: '#fff', borderTop: '1.5px solid #E5E7EB', padding: '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {wizardStep > 1 && (
-                  <button
-                    onClick={() => goToStep(wizardStep - 1)}
-                    style={{ height: 40, padding: '0 18px', borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', color: '#374151', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700 }}
-                  >
-                    ← Back
-                  </button>
-                )}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
+              {wizardStep < 7 ? (
                 <button
-                  onClick={() => { saveDraft(); setAutoSaveMsg('Saved as draft just now'); setHasUnsaved(false) }}
-                  style={{ height: 40, padding: '0 18px', borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', color: '#374151', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700 }}
+                  onClick={() => { goToStep(wizardStep + 1); saveDraft(); }}
+                  style={{ height: 42, padding: '0 32px', borderRadius: 6, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}
                 >
-                  Save Draft
+                  Next
                 </button>
-                {wizardStep < 7 ? (
-                  <button
-                    onClick={() => goToStep(wizardStep + 1)}
-                    style={{ height: 40, padding: '0 24px', borderRadius: 8, border: 'none', background: '#2346C8', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700 }}
-                  >
-                    Next →
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => setShowPublishConfirm(true)}
-                    style={{ height: 40, padding: '0 24px', borderRadius: 8, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700 }}
-                  >
-                    Publish Trip
-                  </button>
-                )}
-              </div>
-              <span style={{ fontSize: '0.62rem', color: '#9CA3AF', fontFamily: 'inherit' }}>
-                {autoSaveMsg || (editingTripId ? 'Saved as draft' : '')}
+              ) : (
+                <button
+                  onClick={() => setShowPublishConfirm(true)}
+                  style={{ height: 42, padding: '0 32px', borderRadius: 6, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}
+                >
+                  Publish Trip
+                </button>
+              )}
+              
+              <span style={{ fontSize: '0.7rem', color: '#9CA3AF', fontFamily: 'inherit' }}>
+                {autoSaveMsg || (editingTripId ? 'Saved as draft 5 minutes ago' : 'Saved as draft just now')}
               </span>
             </div>
           </div>
