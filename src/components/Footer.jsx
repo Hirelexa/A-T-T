@@ -29,7 +29,7 @@ export default function Footer() {
       <span
         style={{
           color: "#fff",
-          fontSize: "calc(0.68rem + 10px)",
+          fontSize: "0.85rem",
           letterSpacing: "0.06em",
           fontFamily: "inherit",
         }}

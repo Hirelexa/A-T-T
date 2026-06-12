@@ -11,7 +11,7 @@ export default function Ticker() {
         flexShrink: 0,
       }}
     >
-      <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+      <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.9rem", fontWeight: 700, letterSpacing: "0.08em" }}>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
         <span style={{ paddingRight: "4rem" }}>{text}</span>

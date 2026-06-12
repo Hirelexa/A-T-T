@@ -18,7 +18,7 @@ export default function TripsPage() {
         if (tab === "CONTACT") navigate("/contact")
       }}
     >
-      <div style={{ padding: "20px", background: "#f0f2fa", minHeight: "100%" }}>
+      <div style={{ padding: "20px", background: "#fff", minHeight: "100%" }}>
         {/* Main box container */}
         <div className="arch-box" style={{ display: "flex", flexDirection: "column" }}>
 
@@ -30,7 +30,7 @@ export default function TripsPage() {
               justifyContent: "flex-end",
               padding: "16px 20px",
               borderBottom: "1.5px solid #C0CAEE",
-              background: "#f8f9fd",
+              background: "#fff",
             }}
           >
             <button className="pill-btn" style={{ fontSize: "calc(0.72rem + 10px)", padding: "8px 22px" }}>
@@ -79,32 +79,41 @@ export default function TripsPage() {
                 </div>
 
                 {/* Image + price badge */}
-                <div style={{ position: "relative", flex: 1 }}>
+                <div style={{ position: "relative", flex: 1, padding: "0 14px", background: "#fff" }}>
                   <img
                     src={trip.image}
                     alt={trip.title}
                     style={{ width: "100%", height: "320px", objectFit: "cover", display: "block" }}
                   />
                   {/* Price badge */}
-                  <div
-                    style={{
-                      position: "absolute",
-                      bottom: "12px",
-                      left: i % 2 === 0 ? "10px" : "auto",
-                      right: i % 2 !== 0 ? "10px" : "auto",
-                      background: "#E8554A",
-                      color: "#fff",
-                      borderRadius: "999px",
-                      padding: "3px 10px",
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      fontFamily: "inherit",
-                      letterSpacing: "0.05em",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    price € {trip.price}
-                  </div>
+                  {(() => {
+                    const positions = [
+                      { top: "35%", right: "0px" },    // card 0: right white space, upper
+                      { bottom: "18%", right: "0px" }, // card 1: right white space, lower
+                      { top: "12%", left: "0px" },     // card 2: left white space, upper
+                      { top: "45%", right: "0px" },    // card 3: right white space, middle
+                    ]
+                    const pos = positions[i] ?? { bottom: "12px", right: "0px" }
+                    return (
+                      <div
+                        style={{
+                          position: "absolute",
+                          ...pos,
+                          background: "#E8554A",
+                          color: "#fff",
+                          borderRadius: "999px",
+                          padding: "2px 7px",
+                          fontSize: "0.6rem",
+                          fontWeight: 700,
+                          fontFamily: "inherit",
+                          letterSpacing: "0.05em",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        price € {trip.price}
+                      </div>
+                    )
+                  })()}
                 </div>
 
                 {/* Date bar */}
