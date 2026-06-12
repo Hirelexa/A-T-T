@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function PeruArchitecturePage() {
   return (
     <TripPageTemplate
+      mapQuery="Lima, Peru"
       heroImage="https://images.unsplash.com/photo-1526392060635-9d6019884377?w=1400&q=80"
       heroTitle="THE ARCHITECTURE OF PERU"
       description={<>

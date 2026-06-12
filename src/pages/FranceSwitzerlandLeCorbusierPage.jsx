@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function FranceSwitzerlandLeCorbusierPage() {
   return (
     <TripPageTemplate
+      mapQuery="Ronchamp, France"
       heroImage="https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=1400&q=80"
       heroTitle="ARCHITECTURE OF FRANCE AND SWITZERLAND THROUGH LE CORBUSIER"
       description={<>

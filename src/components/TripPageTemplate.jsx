@@ -67,6 +67,8 @@ export default function TripPageTemplate({
   itineraryTitle,
   itineraryOverview = [],
   itineraryDetail = [],
+  showMap = true,
+  mapQuery = "",
 }) {
   const navigate = useNavigate()
   const [form, setForm] = useState({
@@ -219,24 +221,52 @@ export default function TripPageTemplate({
           </div>
         </div>
 
-        {/* Detailed itinerary */}
-        {itineraryDetail.length > 0 && (
-          <div style={{ padding: "48px 40px 64px", maxWidth: "900px" }}>
-            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "8px" }}>
-              FULL ITINERARY
-            </div>
-            <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
-              {itineraryTitle}
-            </div>
-            <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
-            {itineraryDetail.map((item, i) => (
-              <div key={i} style={{ borderBottom: "1px solid #E8EDF5", paddingBottom: "16px" }}>
-                <div style={dayHeadStyle}>{item.day}</div>
-                {item.text.split("\n\n").map((para, j) => (
-                  <p key={j} style={bodyTextStyle}>{para}</p>
+        {/* Detailed itinerary + Map */}
+        {(itineraryDetail.length > 0 || showMap) && (
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: itineraryDetail.length > 0 && showMap ? "1fr 433px" : "1fr",
+            gap: "48px",
+            padding: "48px 40px 64px",
+            alignItems: "start",
+          }}>
+            {itineraryDetail.length > 0 && (
+              <div>
+                <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "8px" }}>
+                  FULL ITINERARY
+                </div>
+                <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
+                  {itineraryTitle}
+                </div>
+                <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
+                {itineraryDetail.map((item, i) => (
+                  <div key={i} style={{ borderBottom: "1px solid #E8EDF5", paddingBottom: "16px" }}>
+                    <div style={dayHeadStyle}>{item.day}</div>
+                    {item.text.split("\n\n").map((para, j) => (
+                      <p key={j} style={bodyTextStyle}>{para}</p>
+                    ))}
+                  </div>
                 ))}
               </div>
-            ))}
+            )}
+            {showMap && (
+              <div style={{ position: "sticky", top: "20px" }}>
+                <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "16px", textTransform: "uppercase" }}>
+                  LOCATION
+                </div>
+                <div style={{ overflow: "hidden", height: "283px", width: "433px" }}>
+                  <iframe
+                    width="433"
+                    height="283"
+                    src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=13&ie=UTF8&iwloc=&output=embed`}
+                    style={{ border: 0 }}
+                    allowFullScreen
+                    loading="lazy"
+                    title="Location Map"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

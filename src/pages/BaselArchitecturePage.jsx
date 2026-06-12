@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function BaselArchitecturePage() {
   return (
     <TripPageTemplate
+      mapQuery="Basel, Switzerland"
       heroImage="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1400&q=80"
       heroTitle="BASEL ARCHITECTURE: VISIT RONCHAMP THROUGH LE CORBUSIER"
       description={<>

@@ -3,419 +3,329 @@ import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
 
-const BENEFITS = [
-  {
-    icon: "✦",
-    title: "PRIORITY ACCESS",
-    desc: "First access to new trip announcements and limited-seat departures before public release.",
-  },
-  {
-    icon: "◈",
-    title: "EXCLUSIVE DISCOUNTS",
-    desc: "Up to 15% off all scheduled architectural trips for passport holders.",
-  },
-  {
-    icon: "⬡",
-    title: "ARCHITECT-LED TOURS",
-    desc: "Private guided visits with practicing architects not available on standard itineraries.",
-  },
-  {
-    icon: "▲",
-    title: "CULTURAL EVENTS",
-    desc: "Invitations to architecture lectures, openings, and Biennale events worldwide.",
-  },
-  {
-    icon: "◉",
-    title: "DIGITAL ARCHIVE",
-    desc: "Access to our full library of trip documentation, photography, and architectural essays.",
-  },
-  {
-    icon: "⬦",
-    title: "COMMUNITY",
-    desc: "Join a global network of architects, designers, and cultural travellers.",
-  },
-]
+const inputStyle = {
+  width: "100%",
+  padding: "8px 10px",
+  border: "1.5px solid #C0CAEE",
+  background: "#fff",
+  fontFamily: "'Space Mono','Courier New',monospace",
+  fontSize: "0.65rem",
+  color: "#2346C8",
+  outline: "none",
+  borderRadius: "2px",
+  letterSpacing: "0.04em",
+  boxSizing: "border-box",
+}
 
-const TIERS = [
-  {
-    name: "STANDARD",
-    price: "€ 49",
-    period: "/ year",
-    color: "#C0CAEE",
-    textColor: "#2346C8",
-    features: [
-      "Priority booking access",
-      "5% trip discount",
-      "Digital archive access",
-      "Community membership",
-    ],
-  },
-  {
-    name: "PROFESSIONAL",
-    price: "€ 99",
-    period: "/ year",
-    color: "#2346C8",
-    textColor: "#fff",
-    features: [
-      "All Standard benefits",
-      "10% trip discount",
-      "Architect-led private tours",
-      "Cultural event invitations",
-      "Exclusive trip previews",
-    ],
-  },
-  {
-    name: "STUDIO",
-    price: "€ 199",
-    period: "/ year",
-    color: "#E8554A",
-    textColor: "#fff",
-    features: [
-      "All Professional benefits",
-      "15% trip discount",
-      "Group booking for up to 5",
-      "Tailor-made trip consultations",
-      "VIP Biennale access",
-      "Annual architecture publication",
-    ],
-  },
-]
+const labelStyle = {
+  display: "block",
+  fontSize: "0.58rem",
+  fontWeight: 700,
+  letterSpacing: "0.12em",
+  color: "#2346C8",
+  fontFamily: "inherit",
+  marginBottom: "5px",
+  textTransform: "uppercase",
+}
+
+const bodyText = {
+  fontSize: "0.65rem",
+  color: "#444",
+  lineHeight: 1.85,
+  fontFamily: "inherit",
+  marginBottom: "8px",
+}
+
+const sectionHead = {
+  fontSize: "0.7rem",
+  fontWeight: 700,
+  color: "#111",
+  fontFamily: "inherit",
+  marginBottom: "6px",
+  marginTop: "20px",
+}
+
+const B = ({ children }) => <strong>{children}</strong>
 
 export default function PassportPage() {
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState("TRIPS")
-  const [selectedTier, setSelectedTier] = useState("PROFESSIONAL")
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", country: "", phone: "", interested: "" })
+  const [sent, setSent] = useState(false)
+
+  const handleSubmit = (e) => { e.preventDefault(); setSent(true) }
+
+  const Field = ({ label, fkey, type = "text" }) => (
+    <div>
+      <label style={labelStyle}>{label} <span style={{ color: "#E8554A" }}>*</span></label>
+      <input
+        type={type}
+        required
+        value={form[fkey]}
+        onChange={e => setForm(f => ({ ...f, [fkey]: e.target.value }))}
+        style={inputStyle}
+      />
+    </div>
+  )
 
   return (
-    <PageLayout
-      activeTab={activeTab}
-      onTabChange={(tab) => {
-        setActiveTab(tab)
-        if (tab === "TRIPS") navigate("/trips")
-        if (tab === "ABOUT US") navigate("/about")
-        if (tab === "CONTACT") navigate("/contact")
-        if (tab === "TRAVEL SERVICES") navigate("/travel-services")
-      }}
-    >
+    <PageLayout activeTab="TRIPS" onTabChange={(tab) => {
+      if (tab === "TRIPS") navigate("/trips")
+      if (tab === "ABOUT US") navigate("/about")
+      if (tab === "CONTACT") navigate("/contact")
+      if (tab === "TRAVEL SERVICES") navigate("/travel-services")
+    }}>
       <div style={{ height: "100%", overflowY: "auto", background: "#fff" }}>
 
-        {/* ── Hero ── */}
-        <div style={{ position: "relative", height: "44vh", minHeight: "280px", flexShrink: 0 }}>
-          <img
-            src="https://images.unsplash.com/photo-1488085061387-422e29b40080?w=1400&q=80"
+        {/* Hero */}
+        <div style={{ position: "relative", flexShrink: 0 }}>
+          <motion.img
+            src="https://artchitectourstravel.com/wp-content/uploads/2025/05/Cover-passport-ENG2.png"
             alt="Passport Artchitectours"
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }}
+            style={{ width: "100%", display: "block" }}
           />
+
+          {/* Title bar */}
           <div style={{
-            position: "absolute",
-            inset: 0,
-            background: "linear-gradient(to bottom, rgba(35,70,200,0.3) 0%, rgba(10,20,60,0.72) 100%)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            paddingBottom: "40px",
+            background: "#000", padding: "14px 24px",
             textAlign: "center",
-            gap: "12px",
           }}>
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-            >
-              <div style={{
-                display: "inline-block",
-                border: "1.5px solid rgba(255,255,255,0.6)",
-                padding: "4px 16px",
-                fontSize: "0.6rem",
-                fontWeight: 700,
-                letterSpacing: "0.2em",
-                color: "rgba(255,255,255,0.8)",
-                fontFamily: "inherit",
-                marginBottom: "10px",
-              }}>
-                ARTCHITECTOURS MEMBERSHIP
-              </div>
-              <div style={{
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: "clamp(1.8rem, 4vw, 3rem)",
-                letterSpacing: "0.06em",
-                textShadow: "0 2px 12px rgba(0,0,0,0.4)",
-                fontFamily: "inherit",
-                lineHeight: 1.1,
-              }}>
-                PASSPORT ARTCHITECTOURS
-              </div>
-            </motion.div>
+            <span style={{
+              color: "#fff", fontWeight: 700,
+              fontSize: "clamp(1rem, 2vw, 1.4rem)",
+              letterSpacing: "0.1em", fontFamily: "inherit",
+            }}>
+              PASSPORT ARTCHITECTOURS
+            </span>
           </div>
         </div>
 
-        {/* ── Intro ── */}
-        <div style={{ background: "#2346C8", padding: "36px 48px", textAlign: "center" }}>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3, duration: 0.6 }}
+        {/* Tagline */}
+        <div style={{ padding: "40px 48px 0", textAlign: "center" }}>
+          <motion.p
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 0.5 }}
+            style={{
+              fontSize: "0.8rem", color: "#444", fontStyle: "italic",
+              fontFamily: "inherit", letterSpacing: "0.02em",
+            }}
           >
+            Artchitectours wants to reward your loyalty, thank you for trusting us.
+          </motion.p>
+        </div>
+
+        {/* Passport card image */}
+        <div style={{ display: "flex", justifyContent: "center", padding: "32px 48px" }}>
+          <motion.div
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.5 }}
+            style={{
+              width: "280px",
+              border: "2px solid #111",
+              borderRadius: "16px",
+              overflow: "hidden",
+              boxShadow: "0 4px 24px rgba(0,0,0,0.12)",
+              background: "#f8f9fd",
+              padding: "32px 24px 24px",
+              textAlign: "center",
+            }}
+          >
+            {/* Logo */}
             <div style={{
-              color: "#fff",
-              fontSize: "clamp(0.85rem, 1.4vw, 1.1rem)",
-              fontWeight: 700,
-              letterSpacing: "0.04em",
-              lineHeight: 1.6,
-              maxWidth: "680px",
-              margin: "0 auto",
-              fontFamily: "inherit",
+              width: "80px", height: "80px", borderRadius: "50%",
+              border: "2.5px solid #111", margin: "0 auto 16px",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              overflow: "hidden", background: "#fff",
             }}>
-              Your key to the world of architectural travel.
-              <br />
-              <span style={{ fontWeight: 400, opacity: 0.85, fontSize: "0.85em" }}>
-                Join thousands of architects and cultural travellers who explore the built world with Artchitectours.
-              </span>
+              <img src="/logo.png" alt="Artchitectours" style={{ width: "70px", objectFit: "contain" }} />
+            </div>
+            <div style={{ fontWeight: 900, fontSize: "1.3rem", letterSpacing: "0.15em", fontFamily: "inherit", color: "#111", borderBottom: "2px solid #111", paddingBottom: "6px", marginBottom: "6px" }}>
+              PASSPORT
+            </div>
+            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#444", fontFamily: "inherit", marginBottom: "20px" }}>
+              TRIPS &amp; TOURS
+            </div>
+            <div style={{
+              display: "flex", alignItems: "center", gap: "10px",
+              border: "1.5px solid #111", borderRadius: "4px",
+              padding: "6px 10px", justifyContent: "flex-start",
+            }}>
+              <img src="/logo.png" alt="Artchitectours" style={{ height: "28px", objectFit: "contain" }} />
             </div>
           </motion.div>
         </div>
 
-        {/* ── Benefits grid ── */}
-        <div style={{ padding: "56px 48px", background: "#f8f9fd" }}>
-          <div style={{ textAlign: "center", marginBottom: "40px" }}>
-            <div style={{
-              fontSize: "0.62rem",
-              fontWeight: 700,
-              letterSpacing: "0.2em",
-              color: "#E8554A",
-              fontFamily: "inherit",
-              marginBottom: "10px",
-            }}>
-              PASSPORT BENEFITS
+        {/* Passport info section — passport page style */}
+        <div style={{ position: "relative", background: "#ede8cf", overflow: "hidden", border: "1px solid #c8be9f" }}>
+
+          {/* Stamp: Blue triangle IMMIGRATION (top center) */}
+          <div style={{ position: "absolute", top: "3%", left: "27%", width: "210px", opacity: 0.22, pointerEvents: "none" }}>
+            <svg viewBox="0 0 230 210" width="100%" height="100%">
+              <polygon points="115,6 6,198 224,198" stroke="#5a8ab5" strokeWidth="3.5" fill="none" strokeDasharray="9,4"/>
+              <polygon points="115,24 24,185 206,185" stroke="#5a8ab5" strokeWidth="1.5" fill="none"/>
+              <text x="115" y="180" textAnchor="middle" fontSize="15" fill="#5a8ab5" fontFamily="serif" letterSpacing="5" fontWeight="bold">IMMIGRATION</text>
+              <text x="115" y="128" textAnchor="middle" fontSize="52" fill="#5a8ab5">✈</text>
+            </svg>
+          </div>
+
+          {/* Stamp: Blue circle ARRIVAL (top right) */}
+          <div style={{ position: "absolute", top: "2%", right: "4%", width: "195px", opacity: 0.2, pointerEvents: "none" }}>
+            <svg viewBox="0 0 200 200" width="100%" height="100%">
+              <circle cx="100" cy="100" r="92" stroke="#5a8ab5" strokeWidth="3" fill="none" strokeDasharray="6,3"/>
+              <circle cx="100" cy="100" r="80" stroke="#5a8ab5" strokeWidth="1.2" fill="none"/>
+              <text x="100" y="44" textAnchor="middle" fontSize="16" fill="#5a8ab5" fontFamily="serif" fontWeight="bold" letterSpacing="7">ARRIVAL</text>
+              <text x="100" y="125" textAnchor="middle" fontSize="60" fill="#5a8ab5">✈</text>
+            </svg>
+          </div>
+
+          {/* Stamp: Red DEPARTURE diagonal (middle left) */}
+          <div style={{ position: "absolute", top: "42%", left: "5%", opacity: 0.3, transform: "rotate(-28deg)", pointerEvents: "none" }}>
+            <div style={{ border: "4px solid #c03030", padding: "4px 18px", display: "inline-block" }}>
+              <div style={{ fontSize: "2.2rem", fontWeight: 900, color: "#c03030", fontFamily: "Georgia, serif", letterSpacing: "0.12em", lineHeight: 1 }}>
+                DEPARTURE
+              </div>
             </div>
-            <div style={{
-              fontSize: "clamp(1rem, 2vw, 1.4rem)",
-              fontWeight: 700,
-              color: "#2346C8",
-              letterSpacing: "0.04em",
-              fontFamily: "inherit",
-            }}>
-              WHAT YOU GET
+          </div>
+
+          {/* Stamp: Blue small circle (bottom center-left) */}
+          <div style={{ position: "absolute", bottom: "7%", left: "35%", width: "135px", opacity: 0.2, pointerEvents: "none" }}>
+            <svg viewBox="0 0 200 200" width="100%" height="100%">
+              <circle cx="100" cy="100" r="92" stroke="#5a8ab5" strokeWidth="3" fill="none" strokeDasharray="6,3"/>
+              <circle cx="100" cy="100" r="80" stroke="#5a8ab5" strokeWidth="1.2" fill="none"/>
+              <text x="100" y="122" textAnchor="middle" fontSize="62" fill="#5a8ab5">✈</text>
+            </svg>
+          </div>
+
+          {/* Stamp: Pink VISA APPROVED rect (bottom right) */}
+          <div style={{ position: "absolute", bottom: "7%", right: "4%", opacity: 0.32, transform: "rotate(-4deg)", pointerEvents: "none" }}>
+            <div style={{ border: "4px solid #d05080", borderRadius: "6px", padding: "8px 22px", display: "inline-block" }}>
+              <div style={{ fontSize: "3rem", fontWeight: 900, color: "#d05080", fontFamily: "Georgia, serif", letterSpacing: "0.08em", lineHeight: 1.1, textAlign: "center" }}>
+                VISA<br/>APPROVED
+              </div>
             </div>
-            <div style={{ width: "40px", height: "3px", background: "#E8554A", margin: "14px auto 0" }} />
           </div>
 
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            gap: "0",
-            border: "1.5px solid #C0CAEE",
-            maxWidth: "820px",
-            margin: "0 auto",
-          }}>
-            {BENEFITS.map((b, i) => (
-              <motion.div
-                key={b.title}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 * i, duration: 0.4 }}
-                style={{
-                  padding: "28px 24px",
-                  borderRight: (i + 1) % 3 !== 0 ? "1.5px solid #C0CAEE" : "none",
-                  borderBottom: i < 3 ? "1.5px solid #C0CAEE" : "none",
-                  background: "#fff",
-                }}
-              >
-                <div style={{
-                  fontSize: "1.4rem",
-                  color: "#2346C8",
-                  marginBottom: "12px",
-                }}>
-                  {b.icon}
-                </div>
-                <div style={{
-                  fontSize: "0.62rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.12em",
-                  color: "#2346C8",
-                  fontFamily: "inherit",
-                  marginBottom: "8px",
-                }}>
-                  {b.title}
-                </div>
-                <div style={{
-                  fontSize: "0.65rem",
-                  color: "#556080",
-                  lineHeight: 1.6,
-                  fontFamily: "inherit",
-                  fontWeight: 400,
-                }}>
-                  {b.desc}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Membership tiers ── */}
-        <div style={{ padding: "56px 48px", background: "#fff" }}>
-          <div style={{ textAlign: "center", marginBottom: "40px" }}>
-            <div style={{
-              fontSize: "0.62rem",
-              fontWeight: 700,
-              letterSpacing: "0.2em",
-              color: "#E8554A",
-              fontFamily: "inherit",
-              marginBottom: "10px",
-            }}>
-              MEMBERSHIP PLANS
+          {/* Stamp: Green VISA APPROVED rect (bottom left, partially cut) */}
+          <div style={{ position: "absolute", bottom: "-2%", left: "-2%", opacity: 0.28, transform: "rotate(6deg)", pointerEvents: "none" }}>
+            <div style={{ border: "4px solid #359960", borderRadius: "6px", padding: "8px 22px", display: "inline-block" }}>
+              <div style={{ fontSize: "2.4rem", fontWeight: 900, color: "#359960", fontFamily: "Georgia, serif", letterSpacing: "0.08em", lineHeight: 1.1, textAlign: "center" }}>
+                VISA<br/>APPROVED
+              </div>
             </div>
-            <div style={{
-              fontSize: "clamp(1rem, 2vw, 1.4rem)",
-              fontWeight: 700,
-              color: "#2346C8",
-              letterSpacing: "0.04em",
-              fontFamily: "inherit",
-            }}>
-              CHOOSE YOUR PASSPORT
-            </div>
-            <div style={{ width: "40px", height: "3px", background: "#E8554A", margin: "14px auto 0" }} />
           </div>
 
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            gap: "0",
-            border: "1.5px solid #C0CAEE",
-            maxWidth: "820px",
-            margin: "0 auto",
-          }}>
-            {TIERS.map((tier, i) => (
-              <motion.div
-                key={tier.name}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 * i, duration: 0.5 }}
-                onClick={() => setSelectedTier(tier.name)}
-                style={{
-                  cursor: "pointer",
-                  borderRight: i < 2 ? "1.5px solid #C0CAEE" : "none",
-                  display: "flex",
-                  flexDirection: "column",
-                  outline: selectedTier === tier.name ? `3px solid ${tier.color}` : "none",
-                  outlineOffset: "-3px",
-                }}
-              >
-                {/* Tier header */}
-                <div style={{
-                  background: tier.color,
-                  color: tier.textColor,
-                  padding: "20px 24px",
-                  textAlign: "center",
-                }}>
-                  <div style={{
-                    fontSize: "0.62rem",
-                    fontWeight: 700,
-                    letterSpacing: "0.18em",
-                    fontFamily: "inherit",
-                    marginBottom: "10px",
-                    opacity: tier.textColor === "#fff" ? 0.75 : 0.65,
-                  }}>
-                    {tier.name}
-                  </div>
-                  <div style={{
-                    fontSize: "clamp(1.4rem, 2vw, 2rem)",
-                    fontWeight: 700,
-                    fontFamily: "inherit",
-                    letterSpacing: "0.04em",
-                    lineHeight: 1,
-                  }}>
-                    {tier.price}
-                    <span style={{ fontSize: "0.55em", fontWeight: 400, opacity: 0.75 }}>{tier.period}</span>
-                  </div>
-                </div>
-
-                {/* Features */}
-                <div style={{ padding: "24px", flex: 1, background: "#fff" }}>
-                  {tier.features.map((f) => (
-                    <div key={f} style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: "8px",
-                      marginBottom: "10px",
-                      fontSize: "0.62rem",
-                      color: "#2346C8",
-                      fontFamily: "inherit",
-                      lineHeight: 1.5,
-                    }}>
-                      <span style={{ color: "#E8554A", flexShrink: 0, marginTop: "1px" }}>▸</span>
-                      {f}
-                    </div>
-                  ))}
-                </div>
-
-                {/* CTA */}
-                <div style={{ padding: "0 24px 24px" }}>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); navigate("/signup") }}
-                    style={{
-                      width: "100%",
-                      padding: "10px",
-                      background: tier.color,
-                      color: tier.textColor,
-                      border: "none",
-                      fontFamily: "inherit",
-                      fontSize: "0.6rem",
-                      fontWeight: 700,
-                      letterSpacing: "0.12em",
-                      textTransform: "uppercase",
-                      cursor: "pointer",
-                      borderRadius: "2px",
-                    }}
-                  >
-                    GET THIS PASSPORT
-                  </button>
-                </div>
-              </motion.div>
-            ))}
+          {/* Stamp: Pink triangle IMMIGRATION (bottom center-right) */}
+          <div style={{ position: "absolute", bottom: "-2%", left: "54%", width: "165px", opacity: 0.22, pointerEvents: "none" }}>
+            <svg viewBox="0 0 230 210" width="100%" height="100%">
+              <polygon points="115,6 6,198 224,198" stroke="#d05880" strokeWidth="3.5" fill="none" strokeDasharray="9,4"/>
+              <polygon points="115,24 24,185 206,185" stroke="#d05880" strokeWidth="1.5" fill="none"/>
+              <text x="115" y="180" textAnchor="middle" fontSize="15" fill="#d05880" fontFamily="serif" letterSpacing="5" fontWeight="bold">IMMIGRATION</text>
+              <text x="115" y="128" textAnchor="middle" fontSize="52" fill="#d05880">✈</text>
+            </svg>
           </div>
-        </div>
 
-        {/* ── Footer strip ── */}
-        <div style={{
-          background: "#2346C8",
-          padding: "32px 48px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "16px",
-        }}>
-          <div style={{
-            color: "#fff",
-            fontFamily: "inherit",
-            fontSize: "0.75rem",
-            fontWeight: 700,
-            letterSpacing: "0.06em",
-          }}>
-            ALREADY A MEMBER?
-          </div>
-          <button
-            onClick={() => navigate("/signup")}
-            style={{
-              background: "#E8554A",
-              color: "#fff",
-              border: "none",
-              borderRadius: "999px",
-              padding: "10px 28px",
-              fontFamily: "inherit",
-              fontSize: "0.62rem",
-              fontWeight: 700,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              cursor: "pointer",
-            }}
+          {/* Content */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.5 }}
+            style={{ position: "relative", zIndex: 1, padding: "40px 48px", maxWidth: "900px" }}
           >
-            SIGN IN TO MY PASSPORT
-          </button>
+            <p style={{ ...sectionHead, fontFamily: "Georgia,'Times New Roman',serif" }}><strong>What is it?</strong></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>
+              The Artchitectours Passport is a subscription that allows you to <B>collect visas and receive discounts</B> and benefits on future trips and tours.
+            </p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>
+              The Artchitectours Passport is provided in PDF format and digital "visas" can be added.
+            </p>
+
+            <p style={{ ...sectionHead, fontFamily: "Georgia,'Times New Roman',serif" }}><strong>How does it work?</strong></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>
+              When <B>traveling</B> with Artchitectours, a visa is issued for each registered participant.
+            </p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>
+              By accumulating visas, you gain <B>access to better discounts and benefits.</B>
+            </p>
+
+            <p style={{ ...sectionHead, marginTop: "24px", fontFamily: "Georgia,'Times New Roman',serif" }}><strong>Trips</strong></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 2 trips – <B>5% discount</B></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 3 to 4 trips – <B>10% discount</B></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 5 to 6 trips – <B>15% discount</B></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 7 to 8 trips – <B>20% discount</B></p>
+
+            <p style={{ ...bodyText, marginTop: "16px", fontFamily: "Georgia,'Times New Roman',serif" }}>
+              For <B>guided tours by hours (4 or 8 hours)</B>, one visa is granted per tour contracted for a person plus companion.
+            </p>
+
+            <p style={{ ...sectionHead, marginTop: "24px", fontFamily: "Georgia,'Times New Roman',serif" }}><strong>Tours</strong></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 2 guided visits – <B>10% discount</B></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 3 to 4 guided visits – <B>20% discount</B></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 5 to 6 guided visits – <B>25% discount</B></p>
+            <p style={{ ...bodyText, fontFamily: "Georgia,'Times New Roman',serif" }}>From 7 to 8 guided visits – <B>Free tour</B></p>
+
+            <p style={{ ...bodyText, marginTop: "16px", fontFamily: "Georgia,'Times New Roman',serif" }}>
+              Artchitectours will update each client's passport and email it after every trip or tour booked with us.
+            </p>
+            <p style={{ ...bodyText, fontStyle: "italic", color: "#666", fontFamily: "Georgia,'Times New Roman',serif" }}>
+              * This offer cannot be combined with other promotions.
+            </p>
+          </motion.div>
         </div>
+
+        <div style={{ borderTop: "1.5px solid #C0CAEE" }} />
+
+        {/* Registration form */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.5 }}
+          style={{ padding: "40px 48px 64px" }}
+        >
+          <p style={{
+            fontSize: "0.72rem", fontWeight: 700, color: "#111",
+            fontFamily: "inherit", marginBottom: "28px", letterSpacing: "0.04em",
+          }}>
+            Register for the Artchitectours Passport program now!
+          </p>
+
+          {sent ? (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              style={{
+                textAlign: "center", padding: "40px 0",
+                color: "#2346C8", fontFamily: "inherit",
+                fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em",
+              }}>
+              <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
+              MESSAGE SENT!
+              <div style={{ fontSize: "0.62rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>
+                We'll be in touch shortly.
+              </div>
+            </motion.div>
+          ) : (
+            <form onSubmit={handleSubmit}>
+              {/* Row 1 */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px", marginBottom: "20px" }}>
+                <Field label="First name" fkey="firstName" />
+                <Field label="Last name" fkey="lastName" />
+                <Field label="Email" fkey="email" type="email" />
+              </div>
+              {/* Row 2 */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px", marginBottom: "28px" }}>
+                <Field label="Country" fkey="country" />
+                <Field label="Phone number" fkey="phone" type="tel" />
+                <Field label="I'm interested in" fkey="interested" />
+              </div>
+              <button type="submit" style={{
+                padding: "10px 32px",
+                background: "#fff",
+                color: "#111",
+                border: "1.5px solid #111",
+                fontFamily: "inherit",
+                fontSize: "0.65rem",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                cursor: "pointer",
+                borderRadius: "2px",
+              }}>
+                Send
+              </button>
+            </form>
+          )}
+        </motion.div>
 
       </div>
     </PageLayout>

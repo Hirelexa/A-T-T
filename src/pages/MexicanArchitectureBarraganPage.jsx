@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function MexicanArchitectureBarraganPage() {
   return (
     <TripPageTemplate
+      mapQuery="Mexico City, Mexico"
       heroImage="https://images.unsplash.com/photo-1518638150340-f706e86654de?w=1400&q=80"
       heroTitle="MEXICAN ARCHITECTURE: LUIS BARRAGAN"
       description={<>

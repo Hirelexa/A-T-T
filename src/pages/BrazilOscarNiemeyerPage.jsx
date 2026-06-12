@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function BrazilOscarNiemeyerPage() {
   return (
     <TripPageTemplate
+      mapQuery="Brasilia, Brazil"
       heroImage="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1400&q=80"
       heroTitle="BRAZILIAN ARCHITECTURE: BRASILIA, SÃO PAULO AND RIO DE JANEIRO"
       description={<>

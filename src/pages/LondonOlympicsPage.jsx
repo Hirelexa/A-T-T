@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function LondonOlympicsPage() {
   return (
     <TripPageTemplate
+      mapQuery="London, UK"
       heroImage="https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=1400&q=80"
       heroTitle="THE CONTEMPORARY ARCHITECTURE OF LONDON AT THE OLYMPICS"
       description={<>

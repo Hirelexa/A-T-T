@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function GlasgowEdinburghPage() {
   return (
     <TripPageTemplate
+      mapQuery="Glasgow, Scotland"
       heroImage="https://images.unsplash.com/photo-1559329007-40df8a9345d8?w=1400&q=80"
       heroTitle="GLASGOW AND EDINBURGH: MACKINTOSH'S MODERNISM"
       description={<>

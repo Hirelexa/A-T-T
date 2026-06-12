@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function CulturalActivitiesSpainPage() {
   return (
     <TripPageTemplate
+      showMap={false}
       heroImage="https://images.unsplash.com/photo-1555993539-1732b0258235?w=1400&q=80"
       heroTitle="CULTURAL ACTIVITIES"
       description={<>

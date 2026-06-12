@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function ItalianArchitecturePage() {
   return (
     <TripPageTemplate
+      mapQuery="Rome, Italy"
       heroImage="https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=1400&q=80"
       heroTitle="ITALIAN ARCHITECTURE: VISIT MILAN, VENICE, FLORENCE AND ROME"
       description={<>
