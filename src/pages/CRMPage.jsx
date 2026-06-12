@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
+import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical } from "lucide-react"
 
 const CATEGORIES = [
   { id: "opportunities", label: "Opportunities" },
@@ -106,7 +107,8 @@ export default function CRMPage() {
   
   // Contacts
   const [selectedContactId, setSelectedContactId] = useState(null)
-  
+  const [selectedOpportunity, setSelectedOpportunity] = useState(null)
+  const [opportunityDetailsTab, setOpportunityDetailsTab] = useState("activity")
   // Fields
   const [fieldsTab, setFieldsTab] = useState("contacts") // 'contacts' | 'opportunities'
   const [isCreateFieldModalOpen, setIsCreateFieldModalOpen] = useState(false)
@@ -139,6 +141,200 @@ export default function CRMPage() {
   }
 
   // --- RENDERING DETAIL VIEW ---
+  if (selectedOpportunity) {
+    return (
+      <DashboardShell>
+        <main style={{ flex: 1, display: "flex", overflow: "hidden", background: "#fff", fontFamily: "inherit" }}>
+          
+          {/* Left Sidebar Profile */}
+          <div style={{ width: 340, flexShrink: 0, borderRight: "1px solid #E5E7EB", background: "#F9FAFB", display: "flex", flexDirection: "column", overflowY: "auto" }}>
+            
+            {/* Header */}
+            <div style={{ padding: 24, borderBottom: "1px solid #E5E7EB" }}>
+              <button onClick={() => setSelectedOpportunity(null)} style={{ background: "none", border: "none", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, padding: 0, marginBottom: 24 }}>
+                ← Opportunities
+              </button>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: "#4B5563", lineHeight: 1.4 }}>
+                    {selectedOpportunity.email} - {selectedOpportunity.title}
+                  </h2>
+                  <p style={{ margin: "8px 0", fontSize: "0.85rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontSize: "0.8rem" }}>✉</span> {selectedOpportunity.email}
+                  </p>
+                  <button style={{ background: "none", border: "none", color: "#0EA5B7", fontSize: "0.8rem", cursor: "pointer", padding: 0 }}>View contact</button>
+                </div>
+                <button style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#6B7280", cursor: "pointer", padding: 0 }}>⋮</button>
+              </div>
+            </div>
+
+            {/* Accordions */}
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 24 }}>
+              
+              {/* Overview (Expanded) */}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem", color: "#4B5563" }}>
+                  <span style={{ fontSize: "0.7rem" }}>▼</span> Overview
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: "12px 16px", fontSize: "0.85rem" }}>
+                  <span style={{ color: "#6B7280" }}>Stage</span>
+                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, background: COLUMNS.find(c => c.id === selectedOpportunity.stage)?.bg || "#E0F2FE", color: COLUMNS.find(c => c.id === selectedOpportunity.stage)?.color || "#0EA5B7", fontSize: "0.75rem", fontWeight: 600, width: "fit-content" }}>{COLUMNS.find(c => c.id === selectedOpportunity.stage)?.label || "New"}</span>
+                  
+                  <span style={{ color: "#6B7280" }}>Source</span>
+                  <span style={{ color: "#4B5563" }}>Brochure Download (Trip Page)</span>
+                  
+                  <span style={{ color: "#6B7280" }}>Last Activity</span>
+                  <span style={{ color: "#4B5563" }}>{selectedOpportunity.lastActivity || "2 days ago"}</span>
+                  
+                  <span style={{ color: "#6B7280" }}>Created Date</span>
+                  <span style={{ color: "#4B5563" }}>{selectedOpportunity.created || "2026-06-10"}</span>
+                  
+                  <span style={{ color: "#6B7280" }}>Assigned To</span>
+                  <span style={{ color: "#4B5563" }}>Unassigned</span>
+                  
+                  <span style={{ color: "#6B7280" }}>Tags</span>
+                  <span style={{ color: "#0EA5B7", cursor: "pointer" }}>+ Add tag</span>
+                </div>
+              </div>
+
+              {/* Interested Trips */}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem", color: "#4B5563" }}>
+                  <span style={{ fontSize: "0.7rem" }}>▼</span> Interested Trips
+                </div>
+                <div style={{ fontSize: "0.85rem" }}>
+                   <div style={{ color: "#0EA5B7", cursor: "pointer", marginBottom: 4 }}>{selectedOpportunity.title}</div>
+                   <div style={{ color: "#6B7280" }}>Brochure Download (Trip Page)</div>
+                </div>
+              </div>
+
+              {/* Opportunity Details */}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem", color: "#4B5563" }}>
+                  <span style={{ fontSize: "0.7rem" }}>▼</span> Opportunity Details
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 16, fontSize: "0.8rem" }}>
+                   {[
+                     "Additional Information", "Budget", "Interested in Having a Call",
+                     "Number of Travellers", "Potential Value", "Preferred Activities",
+                     "Preferred Communication Method", "Preferred Destinations",
+                     "Preferred Trip Dates", "Preferred Trip Length"
+                   ].map(detail => (
+                     <div key={detail}>
+                        <div style={{ color: "#6B7280", marginBottom: 4 }}>{detail}</div>
+                        <div style={{ color: "#9CA3AF" }}>-</div>
+                     </div>
+                   ))}
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Right Main Content */}
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", background: "#fff" }}>
+            
+            {/* Tabs */}
+            <div style={{ display: "flex", borderBottom: "1px solid #E5E7EB", padding: "0 24px", paddingTop: 16, gap: 24 }}>
+              <button onClick={() => setOpportunityDetailsTab('activity')} style={{ background: "none", border: "none", borderBottom: opportunityDetailsTab === 'activity' ? "2px solid #0EA5B7" : "2px solid transparent", color: opportunityDetailsTab === 'activity' ? "#0EA5B7" : "#6B7280", fontWeight: 600, fontSize: "0.85rem", padding: "0 0 16px 0", cursor: "pointer" }}>Activity</button>
+              <button onClick={() => setOpportunityDetailsTab('messages')} style={{ background: "none", border: "none", borderBottom: opportunityDetailsTab === 'messages' ? "2px solid #0EA5B7" : "2px solid transparent", color: opportunityDetailsTab === 'messages' ? "#0EA5B7" : "#6B7280", fontWeight: 600, fontSize: "0.85rem", padding: "0 0 16px 0", cursor: "pointer" }}>Messages <span style={{ fontSize: '0.8rem' }}>✨</span></button>
+              <button onClick={() => setOpportunityDetailsTab('trips')} style={{ background: "none", border: "none", borderBottom: opportunityDetailsTab === 'trips' ? "2px solid #0EA5B7" : "2px solid transparent", color: opportunityDetailsTab === 'trips' ? "#0EA5B7" : "#6B7280", fontWeight: 600, fontSize: "0.85rem", padding: "0 0 16px 0", cursor: "pointer" }}>Trips</button>
+            </div>
+
+            {/* Content Area */}
+            <div style={{ flex: 1, overflowY: "auto", padding: 32, background: "#fff" }}>
+              {opportunityDetailsTab === 'activity' && (
+                 <div style={{ maxWidth: 800 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+                       <h3 style={{ margin: 0, fontSize: "0.9rem", color: "#4B5563" }}>Activity</h3>
+                       <button style={{ height: 32, padding: "0 12px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontSize: "0.8rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>Actions ▼</button>
+                    </div>
+                    
+                    <div style={{ position: "relative", paddingLeft: 24, borderLeft: "2px solid #E5E7EB", display: "flex", flexDirection: "column", gap: 24 }}>
+                       <div style={{ position: "relative" }}>
+                          <span style={{ position: "absolute", left: -31, top: 2, background: "#fff", width: 12, height: 12, borderRadius: "50%", border: "2px solid #E5E7EB" }}></span>
+                          <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff" }}>
+                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+                                <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
+                                   <strong>Opportunity created</strong> by {selectedOpportunity.email} (Lead) from Brochure Download (Trip Page)
+                                </div>
+                                <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>2 days ago</div>
+                             </div>
+                          </div>
+                       </div>
+                       
+                       <div style={{ position: "relative" }}>
+                          <span style={{ position: "absolute", left: -31, top: 2, background: "#fff", width: 12, height: 12, borderRadius: "50%", border: "2px solid #E5E7EB" }}></span>
+                          <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff" }}>
+                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+                                <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
+                                   <strong>Brochure downloaded</strong> by {selectedOpportunity.email} (Lead) for <span style={{ color: "#0EA5B7" }}>{selectedOpportunity.title}</span>
+                                </div>
+                                <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>2 days ago</div>
+                             </div>
+                          </div>
+                       </div>
+                       
+                       <div style={{ color: "#9CA3AF", fontSize: "0.85rem", marginTop: 8 }}>No more activities</div>
+                    </div>
+                 </div>
+              )}
+              {opportunityDetailsTab === 'messages' && (
+                 <div style={{ maxWidth: 1000 }}>
+                    <h3 style={{ margin: "0 0 16px 0", fontSize: "0.9rem", color: "#4B5563" }}>Messages</h3>
+                    
+                    <div style={{ border: "1px solid #E879F9", borderRadius: 8, padding: 16, background: "#FDF4FF", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
+                       <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
+                          <span style={{ color: "#C026D3", fontWeight: 600 }}>✨ Suggested response</span> Hello, Thank you for your interest in the "{selectedOpportunity.title}" trip with Artchitectours. This journey, taking place from December ...
+                       </div>
+                       <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Review</button>
+                    </div>
+                    
+                    <div style={{ textAlign: "center", marginTop: 80 }}>
+                       <div style={{ width: 80, height: 80, margin: "0 auto 24px", background: "#F3F4F6", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <span style={{ fontSize: "2rem" }}>✉</span>
+                       </div>
+                       <div style={{ fontSize: "0.9rem", color: "#6B7280", marginBottom: 16 }}>Connect Gmail or Outlook to send and track emails with your contacts.</div>
+                       <button style={{ height: 40, padding: "0 24px", background: "#22C55E", border: "none", color: "#fff", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Connect Email</button>
+                    </div>
+                 </div>
+              )}
+              {opportunityDetailsTab === 'trips' && (
+                 <div style={{ maxWidth: 1000 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                       <h3 style={{ margin: 0, fontSize: "0.9rem", color: "#4B5563" }}>Interested Trips (1)</h3>
+                       <div style={{ display: "flex", gap: 12 }}>
+                          <button style={{ height: 36, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Add Existing Trip</button>
+                          <button style={{ height: 36, padding: "0 16px", border: "none", borderRadius: 6, background: "#22C55E", color: "#fff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Create New Trip</button>
+                       </div>
+                    </div>
+                    
+                    <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff", display: "flex", justifyContent: "space-between" }}>
+                       <div style={{ display: "flex", gap: 16 }}>
+                          <div style={{ width: 80, height: 80, borderRadius: 8, background: "#E5E7EB", overflow: "hidden" }}>
+                             <img src="https://images.unsplash.com/photo-1539020140153-e479b8c22e70?q=80&w=400&auto=format&fit=crop" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
+                             <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginBottom: 4 }}>Brochure Download (Trip Page)</div>
+                             <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>{selectedOpportunity.title}</div>
+                             <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 8 }}>Dec 5 - 12, 2026</div>
+                             <button style={{ background: "none", border: "none", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 4, padding: 0 }}>
+                                📋 Copy trip link
+                             </button>
+                          </div>
+                       </div>
+                       <div style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>2 days ago</div>
+                    </div>
+                 </div>
+              )}
+            </div>
+
+          </div>
+        </main>
+      </DashboardShell>
+    )
+  }
+
   if (selectedContact) {
     return (
       <DashboardShell>
@@ -345,13 +541,21 @@ export default function CRMPage() {
             {/* Action Row 1 */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
               <div style={{ position: "relative", flex: 1 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}><Search size={16} /></span>
                 <input placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
               </div>
-              <button style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
-                More Actions <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
-              </button>
-              <button style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", fontWeight: 500 }}>
+              
+              <div style={{ position: 'relative' }}>
+                <button onClick={(e) => toggleDropdown('moreActions', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
+                  More Actions <ChevronUp size={16} color="#0EA5B7" />
+                </button>
+                <Dropdown isOpen={activeDropdown === 'moreActions'} onClose={() => setActiveDropdown(null)} style={{ width: 280, right: 0, left: 'auto', padding: "8px 0" }}>
+                  <button style={{ width: "100%", padding: "10px 16px", background: "none", border: "none", textAlign: "left", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>Export Opportunities</button>
+                  <button style={{ width: "100%", padding: "10px 16px", background: "none", border: "none", textAlign: "left", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>Export Leads created before 2026</button>
+                </Dropdown>
+              </div>
+
+              <button onClick={() => setActiveCategory('opportunities-settings')} style={{ height: 42, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", fontWeight: 500 }}>
                 Settings
               </button>
             </div>
@@ -359,22 +563,31 @@ export default function CRMPage() {
             {/* Action Row 2 (Filters) */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-                <button style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "#0EA5B7" }}>↓↑</span> Date created: Latest <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
-                </button>
+                
+                <div style={{ position: 'relative' }}>
+                  <button onClick={(e) => toggleDropdown('sort', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #4B5563", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                    <ArrowUpDown size={16} color="#0EA5B7" /> Date created: Latest <ChevronDown size={16} color="#0EA5B7" />
+                  </button>
+                  <Dropdown isOpen={activeDropdown === 'sort'} onClose={() => setActiveDropdown(null)} style={{ width: '100%', padding: 0, overflow: 'hidden' }}>
+                     <button style={{ width: '100%', padding: '10px 16px', background: '#1D4ED8', color: '#fff', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Date created: Latest</button>
+                     <button style={{ width: '100%', padding: '10px 16px', background: '#fff', color: '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Date created: Earliest</button>
+                     <button style={{ width: '100%', padding: '10px 16px', background: '#fff', color: '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Last activity: Latest</button>
+                     <button style={{ width: '100%', padding: '10px 16px', background: '#fff', color: '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Last activity: Earliest</button>
+                  </Dropdown>
+                </div>
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('trips', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Trips <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
+                    Trips <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'trips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
                     <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
                     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                       <div style={{ padding: '12px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
-                        Please select trips <span style={{ color: '#0EA5B7', fontSize: '0.7rem' }}>▲</span>
+                        Please select trips <ChevronUp size={14} color="#0EA5B7" />
                       </div>
                       <div style={{ position: 'relative', borderBottom: '1px solid #E5E7EB' }}>
-                         <span style={{ position: 'absolute', left: 14, top: 10, color: '#0EA5B7' }}>🔍</span>
+                         <span style={{ position: 'absolute', left: 14, top: 10, color: '#0EA5B7' }}><Search size={14} /></span>
                          <input placeholder="Search" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
                       </div>
                       <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
@@ -392,13 +605,13 @@ export default function CRMPage() {
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('assignedTo', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Assigned To <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
+                    Assigned To <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'assignedTo'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
                     <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Assigned To</h3>
                     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                       <div style={{ padding: '12px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
-                        Please select assignees <span style={{ color: '#0EA5B7', fontSize: '0.7rem' }}>▲</span>
+                        Please select assignees <ChevronUp size={14} color="#0EA5B7" />
                       </div>
                       <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
                          {["Unassigned", "Artchitectours", "Only View", "Artchitectours Travel", "Mattia - WeTravel"].map((assignee, idx) => (
@@ -415,81 +628,265 @@ export default function CRMPage() {
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('moreFilters', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ color: "#0EA5B7" }}>⧖</span> More Filters
-                    <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>1</span>
+                    <SlidersHorizontal size={16} color="#0EA5B7" /> More Filters
+                    <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>5</span>
                   </button>
-                  <Dropdown isOpen={activeDropdown === 'moreFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 20 }}>
-                    <h3 style={{ margin: '0 0 20px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>More Filters</h3>
+                  <Dropdown isOpen={activeDropdown === 'moreFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 300, padding: 20 }}>
+                    <h3 style={{ margin: '0 0 20px 0', fontSize: '0.9rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>More Filters</h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}>
-                          <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Opportunity status <span style={{ color: '#9CA3AF' }}>ⓘ</span>
-                       </label>
-                       <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
-                          <option>Active only</option>
-                       </select>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Created at</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Last activity</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Tags</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Sources</label>
+                       
+                       <div>
+                         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
+                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Opportunity status <Info size={14} color="#D1D5DB" />
+                         </label>
+                         <div style={{ position: 'relative' }}>
+                           <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
+                              <option>Active only</option>
+                           </select>
+                           <ChevronDown size={14} color="#0EA5B7" style={{ position: 'absolute', right: 12, top: 13 }} />
+                         </div>
+                       </div>
+
+                       <div>
+                         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
+                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Created at
+                         </label>
+                         <div style={{ position: 'relative', marginBottom: 8 }}>
+                           <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
+                              <option>Is Between</option>
+                           </select>
+                           <ChevronDown size={14} color="#0EA5B7" style={{ position: 'absolute', right: 12, top: 13 }} />
+                         </div>
+                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #E5E7EB', borderRadius: 6, padding: '0 12px', height: 40 }}>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>Start Date</span>
+                           <span style={{ color: '#9CA3AF' }}>→</span>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>End Date</span>
+                           <CalendarIcon size={16} color="#0EA5B7" />
+                         </div>
+                       </div>
+
+                       <div>
+                         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
+                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Last activity
+                         </label>
+                         <div style={{ position: 'relative', marginBottom: 8 }}>
+                           <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
+                              <option>Is Between</option>
+                           </select>
+                           <ChevronDown size={14} color="#0EA5B7" style={{ position: 'absolute', right: 12, top: 13 }} />
+                         </div>
+                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #E5E7EB', borderRadius: 6, padding: '0 12px', height: 40 }}>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>Start Date</span>
+                           <span style={{ color: '#9CA3AF' }}>→</span>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>End Date</span>
+                           <CalendarIcon size={16} color="#0EA5B7" />
+                         </div>
+                       </div>
+
+                       <div>
+                         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
+                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Tags
+                         </label>
+                         <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>No results found</span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                               <ChevronUp size={10} color="#9CA3AF" />
+                               <ChevronDown size={10} color="#9CA3AF" />
+                            </div>
+                         </div>
+                       </div>
+
+                       <div>
+                         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
+                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Sources
+                         </label>
+                         <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, padding: '8px' }}>
+                            <div style={{ position: 'relative', marginBottom: 8 }}>
+                              <Search size={14} color="#0EA5B7" style={{ position: 'absolute', left: 8, top: 10 }} />
+                              <input placeholder="Search" style={{ width: '100%', height: 34, border: '1px solid #E5E7EB', borderRadius: 4, paddingLeft: 28, fontSize: '0.8rem', outline: 'none' }} />
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 120, overflowY: 'auto' }}>
+                               {['Brochure Download (Embed)', 'Brochure Download (Trip Page)', 'Contact Form (Embed)', 'Itinerary Download (Itinerary Page)', 'Itinerary Question (Itinerary Page)'].map(src => (
+                                 <label key={src} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: '#6B7280' }}>
+                                    <input type="checkbox" /> {src}
+                                 </label>
+                               ))}
+                            </div>
+                         </div>
+                       </div>
+
                     </div>
                     <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
                   </Dropdown>
                 </div>
 
-                <button style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Clear filters</button>
+                <button onClick={() => setActiveDropdown(null)} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Clear filters</button>
               </div>
 
               {/* Board / List toggle */}
               <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
-                {[["board","⊞ Board"],["list","☷ List"]].map(([v, label]) => (
-                  <button key={v} onClick={() => setView(v)} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", borderLeft: v === "list" ? "1px solid #E5E7EB" : "none", cursor: "pointer", background: view === v ? "#0EA5B7" : "#fff", color: view === v ? "#fff" : "#9CA3AF" }}>
-                    {label}
-                  </button>
-                ))}
+                <button onClick={() => setView('board')} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "board" ? "#0EA5B7" : "#fff", color: view === "board" ? "#fff" : "#9CA3AF" }}>
+                  ⊞ Board
+                </button>
+                <button onClick={() => setView('list')} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "list" ? "#0EA5B7" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF" }}>
+                  ☷ List
+                </button>
               </div>
             </div>
 
-            {/* Kanban Board Area */}
-            <div style={{ flex: 1, overflowX: "auto" }}>
-              <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content", alignItems: 'flex-start' }}>
-                {COLUMNS.map(col => (
-                  <div key={col.id} style={{ width: 340, display: "flex", flexDirection: "column" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                      <span style={{ display: "inline-block", padding: "4px 12px", borderRadius: 4, background: col.bg, color: col.color, fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>
-                        {col.label}
-                      </span>
-                      {col.count !== null && <span style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", fontWeight: 600 }}>{col.count}</span>}
-                    </div>
+            {/* Kanban Board / List Area */}
+            {view === 'board' ? (
+              <div style={{ flex: 1, overflowX: "auto" }}>
+                <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content", alignItems: 'flex-start' }}>
+                  {COLUMNS.map(col => (
+                    <div key={col.id} style={{ width: 340, display: "flex", flexDirection: "column" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                        <span style={{ display: "inline-block", padding: "4px 12px", borderRadius: 4, background: col.bg, color: col.color, fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>
+                          {col.label}
+                        </span>
+                        {col.count !== null && <span style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", fontWeight: 600 }}>{col.count}</span>}
+                      </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                       {BOARD_DATA[col.id]?.map((card, i) => (
-                         <div key={i} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                            <div style={{ fontSize: '0.85rem', color: '#4B5563', fontWeight: 600, marginBottom: 12, lineHeight: 1.4, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                               <span style={{ color: '#0EA5B7', fontSize: '0.5rem', marginTop: 4 }}>●</span>
-                               <span>
-                                 {card.email} - <br />{card.title}
-                               </span>
-                            </div>
-                            {card.lastActivity && (
-                              <div style={{ fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 12 }}>
-                                Last activity: {card.lastActivity}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                         {BOARD_DATA[col.id]?.map((card, i) => (
+                           <div key={i} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                              <div style={{ fontSize: '0.85rem', color: '#4B5563', fontWeight: 600, marginBottom: 12, lineHeight: 1.4, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                                 <span style={{ color: '#0EA5B7', fontSize: '0.5rem', marginTop: 4 }}>●</span>
+                                 <span>
+                                   {card.email} - <br />{card.title}
+                                 </span>
                               </div>
-                            )}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                               <div style={{ fontSize: '0.75rem', color: '#E5E7EB' }}>
-                                 {card.created && `Created: ${card.created}`}
-                               </div>
-                               <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", color: "#9CA3AF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, fontFamily: "inherit", border: '1px solid #E5E7EB' }}>
-                                 {card.avatar ? '👤' : ''}
-                               </div>
-                            </div>
-                         </div>
-                       ))}
+                              {card.lastActivity && (
+                                <div style={{ fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 12 }}>
+                                  Last activity: {card.lastActivity}
+                                </div>
+                              )}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                                 <div style={{ fontSize: '0.75rem', color: '#E5E7EB' }}>
+                                   {card.created && `Created: ${card.created}`}
+                                 </div>
+                                 <div onClick={() => setSelectedOpportunity({...card, stage: col.id})} style={{ cursor: "pointer", width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", color: "#9CA3AF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, fontFamily: "inherit", border: '1px solid #E5E7EB' }}>
+                                   {card.avatar ? '👤' : '👁'}
+                                 </div>
+                              </div>
+                           </div>
+                         ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
+            ) : (
+              <div style={{ flex: 1, overflow: "auto", borderTop: "1px solid #E5E7EB", margin: "0 -24px", padding: "0 24px" }}>
+                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 1000 }}>
+                   <thead>
+                     <tr>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Opportunity title</th>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Stage</th>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>First Name</th>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Last Name</th>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Email</th>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Last activity</th>
+                       <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Created</th>
+                       <th style={{ padding: '16px', borderBottom: '1px solid #E5E7EB' }}></th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                      {Object.keys(BOARD_DATA).flatMap(key => BOARD_DATA[key].map(item => ({ ...item, stage: key }))).map((row, idx) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid #E5E7EB', background: '#fff' }}>
+                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563', maxWidth: 300, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                               <span style={{ color: '#0EA5B7', fontSize: '0.5rem' }}>●</span>
+                               {row.email} - {row.title}
+                             </div>
+                           </td>
+                           <td style={{ padding: '16px' }}>
+                              <span style={{ padding: '4px 12px', borderRadius: 4, background: COLUMNS.find(c => c.id === row.stage)?.bg, color: COLUMNS.find(c => c.id === row.stage)?.color, fontSize: '0.75rem', fontWeight: 600 }}>
+                                 {COLUMNS.find(c => c.id === row.stage)?.label}
+                              </span>
+                           </td>
+                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#9CA3AF', fontStyle: 'italic' }}>Not added</td>
+                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#9CA3AF', fontStyle: 'italic' }}>Not added</td>
+                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563' }}>{row.email}</td>
+                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563' }}>{row.lastActivity || '-'}</td>
+                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563' }}>{row.created || '-'}</td>
+                           <td style={{ padding: '16px', textAlign: 'right', position: 'relative' }}>
+                              <MoreVertical size={16} color="#4B5563" style={{ cursor: 'pointer' }} onClick={(e) => toggleDropdown(`row-${idx}`, e)} />
+                              <Dropdown isOpen={activeDropdown === `row-${idx}`} onClose={() => setActiveDropdown(null)} style={{ width: 140, right: 32, top: '50%', transform: 'translateY(-50%)', padding: "8px 0" }}>
+                                 <button onClick={() => { setActiveDropdown(null); setSelectedOpportunity(row); }} style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}>View Details</button>
+                              </Dropdown>
+                           </td>
+                        </tr>
+                      ))}
+                   </tbody>
+                 </table>
+              </div>
+            )}
+          </div>
+        ) : activeCategory === "opportunities-settings" ? (
+          <div style={{ background: "#fff", padding: "24px 32px", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", flexDirection: "column", height: "100%", overflow: 'auto' }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 24, cursor: "pointer", color: "#0EA5B7", fontSize: "0.9rem", fontWeight: 600 }} onClick={() => setActiveCategory('opportunities')}>
+               ← Opportunities
             </div>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 24px 0" }}>Settings</h1>
+            
+            <div style={{ borderBottom: "2px solid #0EA5B7", display: "inline-block", paddingBottom: 8, marginBottom: 32, fontSize: "0.9rem", fontWeight: 600, color: "#0EA5B7" }}>Pipeline</div>
+            
+            <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: "#4B5563" }}>Stages</h3>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 32, maxWidth: 800 }}>
+               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <Lock size={16} color="#111827" />
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#E0F2FE", border: "1px solid #0EA5B7", flexShrink: 0 }}></div>
+                  <div style={{ width: 140, fontSize: "0.9rem", color: "#4B5563" }}>New</div>
+                  <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>Created automatically from inquiries or added manually on the board.</div>
+                  <Pencil size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+                  <Trash2 size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+               </div>
+               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <span style={{ fontSize: '1rem', color: '#9CA3AF', fontWeight: 600 }}>=</span>
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#FFEDD5", border: "1px solid #F97316", flexShrink: 0 }}></div>
+                  <div style={{ width: 140, fontSize: "0.9rem", color: "#4B5563" }}>Itinerary Shared</div>
+                  <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>An initial proposal has been shared with the contact.</div>
+                  <Pencil size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+                  <Trash2 size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+               </div>
+               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <Lock size={16} color="#111827" />
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#DCFCE7", border: "1px solid #22C55E", flexShrink: 0 }}></div>
+                  <div style={{ width: 140, fontSize: "0.9rem", color: "#4B5563" }}>Booked</div>
+                  <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>Moved automatically once there's a booking confirmation, or manually on the board.</div>
+                  <Pencil size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+                  <Trash2 size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+               </div>
+               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <span style={{ fontSize: '1rem', color: '#9CA3AF', fontWeight: 600 }}>=</span>
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#FEE2E2", border: "1px solid #EF4444", flexShrink: 0 }}></div>
+                  <div style={{ width: 140, fontSize: "0.9rem", color: "#4B5563" }}>Lost</div>
+                  <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>Not interested at this point in time, or not relevant for your current trips.</div>
+                  <Pencil size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+                  <Trash2 size={16} color="#9CA3AF" style={{ cursor: "pointer" }} />
+               </div>
+               <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 8 }}>
+                  <span style={{ fontSize: '1rem', color: '#9CA3AF', fontWeight: 600 }}>=</span>
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#FEF3C7", border: "1px solid #F59E0B", flexShrink: 0 }}></div>
+                  <div style={{ position: "relative", width: 140 }}>
+                     <input placeholder="Stage name" style={{ width: "100%", height: 38, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", outline: "none", fontSize: "0.85rem" }} />
+                     <span style={{ position: "absolute", right: 8, top: 11, fontSize: "0.7rem", color: "#9CA3AF" }}>24</span>
+                  </div>
+                  <div style={{ position: "relative", flex: 1 }}>
+                     <input placeholder="Stage description" style={{ width: "100%", height: 38, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", outline: "none", fontSize: "0.85rem" }} />
+                     <span style={{ position: "absolute", right: 8, top: 11, fontSize: "0.7rem", color: "#9CA3AF" }}>200</span>
+                  </div>
+                  <button style={{ height: 38, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Save</button>
+                  <button style={{ height: 38, padding: "0 16px", border: "none", background: "none", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
+               </div>
+            </div>
+            
+            <button style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", color: "#0EA5B7", fontSize: "0.9rem", fontWeight: 600, cursor: "pointer", padding: 0 }}>
+               <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem" }}>+</span> Add new stage
+            </button>
+
           </div>
         ) : activeCategory === "contacts" ? (
           <div style={{ background: "#fff", padding: "24px 0 0 0", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", flexDirection: "column", height: "100%", overflow: 'hidden' }}>
