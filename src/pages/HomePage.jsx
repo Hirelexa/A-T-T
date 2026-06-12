@@ -170,10 +170,10 @@ export default function HomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.6 }}
           >
-            <div style={{ color: "#fff", fontWeight: 700, fontSize: "clamp(1.6rem, 3vw, 2.8rem)", letterSpacing: "0.05em", lineHeight: 1.1, textShadow: "0 1px 10px rgba(0,0,0,0.35)" }}>
+            <div style={{ color: "#3f0eedfff", fontWeight: 700, fontSize: "clamp(1.6rem, 3vw, 2.8rem)", letterSpacing: "0.05em", lineHeight: 1.1, textShadow: "0 1px 10px rgba(0,0,0,0.35)" }}>
               LIVE THE<br />ARCHITECTURE
             </div>
-            <div style={{ color: "rgba(255,255,255,0.85)", fontSize: "0.7rem", letterSpacing: "0.1em", marginTop: "10px", textShadow: "0 1px 6px rgba(0,0,0,0.4)" }}>
+            <div style={{ color: "#2346C8", fontSize: "0.7rem", letterSpacing: "0.1em", marginTop: "10px", textShadow: "none" }}>
               CURATED TRIPS · EXPERT ARCHITECTS · UNIQUE EXPERIENCES
             </div>
           </motion.div>

@@ -96,8 +96,8 @@ body {
 
 /* Nav columns */
 .nav-col {
-  width: 52px;
-  min-width: 52px;
+  width: 100%;
+  min-width: 44px;
   flex: 1;
   border-left: 1.5px solid #C0CAEE;
   border-top: 1.5px solid #C0CAEE;
@@ -114,6 +114,42 @@ body {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+/* Resizable sidebar container */
+.resizable-sidebar {
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  overflow: visible;
+}
+
+/* Drag handle on the left edge of the sidebar */
+.sidebar-resize-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 50;
+  background: transparent;
+  transition: background 0.18s ease;
+}
+.sidebar-resize-handle::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 0.18s ease;
+  border-radius: 1px;
+}
+.sidebar-resize-handle:hover::after,
+.sidebar-resize-handle.is-resizing::after {
+  background: #2346C8;
 }
 
 /* Nav capsule */
@@ -150,6 +186,28 @@ body {
   align-items: flex-end;
   gap: 8px;
   padding-top: 16px;
+}
+
+/* Responsive nav rail */
+@media (max-width: 600px) {
+  .nav-col {
+    width: 100%;
+    min-width: 28px;
+    font-size: 0.65rem;
+    padding: 8px 0;
+  }
+  .nav-capsule {
+    width: clamp(22px, 6vw, 32px);
+    padding: 12px 0 10px;
+    gap: 6px;
+  }
+  .nav-capsule .vert-text,
+  .vert-text {
+    font-size: 0.6rem !important;
+  }
+  .sidebar-resize-handle {
+    display: none;
+  }
 }
 
 /* Scrollbar */
