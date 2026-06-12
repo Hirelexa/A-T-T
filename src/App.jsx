@@ -42,6 +42,16 @@ import CulturalActivitiesSpainPage from "./pages/CulturalActivitiesSpainPage"
 import PortugalAlvaroSizaPage from "./pages/PortugalAlvaroSizaPage"
 import ItalianArchitecturePage from "./pages/ItalianArchitecturePage"
 import GreekArchitecturePage from "./pages/GreekArchitecturePage"
+import NewYorkArchitecturePage from "./pages/NewYorkArchitecturePage"
+import BrazilOscarNiemeyerPage from "./pages/BrazilOscarNiemeyerPage"
+import ChicagoArchitecturePage from "./pages/ChicagoArchitecturePage"
+import ChileLandscapeArchitecturePage from "./pages/ChileLandscapeArchitecturePage"
+import PeruArchitecturePage from "./pages/PeruArchitecturePage"
+import MexicanArchitectureBarraganPage from "./pages/MexicanArchitectureBarraganPage"
+import IndianArchitecturePage from "./pages/IndianArchitecturePage"
+import JapaneseArchitecturePage from "./pages/JapaneseArchitecturePage"
+import ChinaBeijingShanghaiPage from "./pages/ChinaBeijingShanghaiPage"
+import DubaiAbuDhabiPage from "./pages/DubaiAbuDhabiPage"
 
 export default function App() {
   const location = useLocation()
@@ -91,6 +101,16 @@ export default function App() {
         <Route path="/destinations/portugal-alvaro-siza" element={<PortugalAlvaroSizaPage />} />
         <Route path="/destinations/italian-architecture" element={<ItalianArchitecturePage />} />
         <Route path="/destinations/greek-architecture" element={<GreekArchitecturePage />} />
+        <Route path="/destinations/new-york-architecture" element={<NewYorkArchitecturePage />} />
+        <Route path="/destinations/brazil-oscar-niemeyer" element={<BrazilOscarNiemeyerPage />} />
+        <Route path="/destinations/chicago-architecture" element={<ChicagoArchitecturePage />} />
+        <Route path="/destinations/chile-landscape-architecture" element={<ChileLandscapeArchitecturePage />} />
+        <Route path="/destinations/architecture-of-peru" element={<PeruArchitecturePage />} />
+        <Route path="/destinations/mexican-architecture-luis-barragan" element={<MexicanArchitectureBarraganPage />} />
+        <Route path="/destinations/indian-architecture" element={<IndianArchitecturePage />} />
+        <Route path="/destinations/japanese-architecture" element={<JapaneseArchitecturePage />} />
+        <Route path="/destinations/china-beijing-shanghai" element={<ChinaBeijingShanghaiPage />} />
+        <Route path="/destinations/dubai-abu-dhabi" element={<DubaiAbuDhabiPage />} />
       </Routes>
     </AnimatePresence>
   )

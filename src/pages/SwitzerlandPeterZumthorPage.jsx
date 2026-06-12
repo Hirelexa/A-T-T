@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function SwitzerlandPeterZumthorPage() {
   return (
     <TripPageTemplate
+      mapQuery="Vals, Switzerland"
       heroImage="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1400&q=80"
       heroTitle="SWISS ARCHITECTURE THROUGH PETER ZUMTHOR"
       description={<>

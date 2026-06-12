@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function GreekArchitecturePage() {
   return (
     <TripPageTemplate
+      mapQuery="Athens, Greece"
       heroImage="https://images.unsplash.com/photo-1555993539-1732b0258235?w=1400&q=80"
       heroTitle="THE GREEK ARCHITECTURE: VISIT ATHENS, THE TEMPLE OF POSEIDON, HYDRA, POROS AND AEGINA"
       description={<>
