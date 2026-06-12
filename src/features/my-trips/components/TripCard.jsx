@@ -274,7 +274,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         transition={{ duration: 0.18 }}
         style={{
           background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 8,
-          display: 'flex', alignItems: 'stretch', overflow: 'hidden',
+          display: 'flex', alignItems: 'stretch',
           marginBottom: 16, transition: 'box-shadow 0.2s, border-color 0.2s',
           height: 180
         }}
@@ -282,7 +282,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
       >
         {/* Image */}
-        <div style={{ width: 260, flexShrink: 0, position: 'relative', overflow: 'hidden', background: variant === 'draft' ? '#D1D5DB' : '#EEF1FA' }}>
+        <div style={{ width: 260, flexShrink: 0, position: 'relative', overflow: 'hidden', background: variant === 'draft' ? '#D1D5DB' : '#EEF1FA', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }}>
           {trip.coverImage ? (
             <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
           ) : (
@@ -436,13 +436,13 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
       transition={{ duration: 0.2 }}
       style={{
         background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 12,
-        overflow: 'hidden', display: 'flex', flexDirection: 'column',
+        display: 'flex', flexDirection: 'column',
         transition: 'box-shadow 0.2s, border-color 0.2s',
       }}
       onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(35,70,200,0.08)'; e.currentTarget.style.borderColor = '#C0CAEE' }}
       onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
     >
-      <div style={{ height: 160, position: 'relative', overflow: 'hidden', background: '#F0F2FA', flexShrink: 0 }}>
+      <div style={{ height: 160, position: 'relative', overflow: 'hidden', background: '#F0F2FA', flexShrink: 0, borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
         {trip.coverImage ? (
           <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
         ) : (
