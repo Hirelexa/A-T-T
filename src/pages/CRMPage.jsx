@@ -11,38 +11,12 @@ const CATEGORIES = [
   { id: "email-settings",label: "Email Settings" },
 ]
 
-const COLUMNS = [
-  { id: "new",    label: "New",               count: 9, bg: "#E0F2FE", color: "#0EA5B7" },
-  { id: "shared", label: "Itinerary Shared",  count: 0, bg: "#FFEDD5", color: "#F97316" },
-  { id: "booked", label: "Booked",            count: 8, bg: "#DCFCE7", color: "#22C55E" },
-  { id: "lost",   label: "Lost",              count: 0, bg: "#FEE2E2", color: "#EF4444" },
-]
+const API_BASE = "http://localhost:8000/api"
 
-const BOARD_DATA = {
-  new: [
-    { email: "aartchitectours@gmail.com", title: "MARRUECOS : Earthen Architecture & Heritage", lastActivity: "Yesterday at 17:34", created: "2026/06/10", avatar: "a" },
-    { email: "paul@cpna-uk.com", title: "South of France : Modern & Contemporary Architecture", lastActivity: "15 days ago", created: "2026/05/27", avatar: "p" },
-    { email: "atto@apm-inc.com", title: "Architecture trip to China :", lastActivity: "22 days ago", created: "2026/05/20", avatar: "a" },
-    { email: "ahugue@artchitectours.com", title: "Le Corbusier Route : France and Switzerland", lastActivity: "", created: "", avatar: "a" }
-  ],
-  shared: [],
-  booked: [
-    { email: "lauoncel948@gmail.com", title: "South of France : Major Figures of Modern & Contemporary Architecture", lastActivity: "2 months ago", created: "2026/04/09", avatar: "l" },
-    { email: "crferrer@arquiqpro.com", title: "South of France : Modern & Contemporary Architecture", lastActivity: "22 days ago", created: "2026/04/08", avatar: "c" },
-    { email: "Sophie Godin godin", title: "South of France : Major Figures of Modern & Contemporary Architecture", lastActivity: "2 months ago", created: "2026/04/02", avatar: "s" },
-    { email: "Florian MASSOT", title: "Architectural trip to...", lastActivity: "", created: "", avatar: "f" }
-  ],
-  lost: []
-}
-
-const CONTACTS_DATA = [
-  { id: 1, firstName: "LUIS", lastName: "SEGUNDO", email: "lsegund01@gmail.com", trips: 1, amount: "€4,825.00", lastBooked: "2026/06/10", status: "Customer", created: "2026/06/10", source: "Booking Confirmation" },
-  { id: 2, firstName: "JOSE LUIS", lastName: "SANCHEZ", email: "arkisanchez1@gmail.com", trips: 1, amount: "€9,650.00", lastBooked: "2026/06/10", status: "Customer", created: "2026/06/12", source: "Booking Confirmation" },
-  { id: 3, firstName: "Not added", lastName: "Not added", email: "aartchitectours@gmail.com", trips: "-", amount: "-", lastBooked: "-", status: "Lead", created: "2026/06/10", source: "Brochure Download (Trip Page)" },
-  { id: 4, firstName: "Desamparados", lastName: "Perez Mestre", email: "963515582@telefonica.net", trips: 1, amount: "€2,860.00", lastBooked: "2026/06/05", status: "Customer", created: "2026/06/05", source: "Booking Confirmation" },
-  { id: 5, firstName: "Rafael", lastName: "Muguruza Gambarona", email: "rafaelmuguruza@coav.es", trips: 1, amount: "€5,720.00", lastBooked: "2026/06/05", status: "Customer", created: "2026/06/05", source: "Booking Confirmation" },
-  { id: 6, firstName: "Patricia", lastName: "AMELA WEBER", email: "pa1@coag.es", trips: 1, amount: "€2,572.00", lastBooked: "2026/05/29", status: "Customer", created: "2026/05/29", source: "Booking Confirmation" },
-]
+// We will fetch these from the API instead of hardcoding
+// const COLUMNS = [...]
+// const BOARD_DATA = [...]
+// const CONTACTS_DATA = [...]
 
 const CONTACT_FIELDS = [
   { name: "Preferred Activities", type: "Checkboxes", createdBy: "WT", updated: "2026/03/24, 00:21" },
@@ -99,25 +73,87 @@ function Dropdown({ isOpen, onClose, children, style }) {
 
 export default function CRMPage() {
   const navigate = useNavigate()
-  const [activeCategory, setActiveCategory] = useState("fields")
+  const [activeCategory, setActiveCategory] = useState("opportunities")
   const [view, setView] = useState("board")
+  
+  // Backend Data States
+  const [contacts, setContacts] = useState([])
+  const [opportunities, setOpportunities] = useState([])
+  const [pipelineStages, setPipelineStages] = useState([])
   
   // Opportunities / Contacts Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [newOppTitle, setNewOppTitle] = useState("")
   
-  // Contacts
+  // Details View States
   const [selectedContactId, setSelectedContactId] = useState(null)
   const [selectedOpportunity, setSelectedOpportunity] = useState(null)
   const [opportunityDetailsTab, setOpportunityDetailsTab] = useState("activity")
+  
   // Fields
-  const [fieldsTab, setFieldsTab] = useState("contacts") // 'contacts' | 'opportunities'
+  const [fieldsTab, setFieldsTab] = useState("contacts")
   const [isCreateFieldModalOpen, setIsCreateFieldModalOpen] = useState(false)
   const [fieldModalErrors, setFieldModalErrors] = useState({ name: false, type: false })
   const [newFieldData, setNewFieldData] = useState({ name: "", type: "" })
   
   const [activeDropdown, setActiveDropdown] = useState(null)
 
-  const selectedContact = CONTACTS_DATA.find(c => c.id === selectedContactId)
+  const selectedContact = contacts.find(c => c.id === selectedContactId)
+
+  // Fetch Data from Backend
+  const fetchData = async () => {
+    try {
+      const [contactsRes, oppsRes, stagesRes] = await Promise.all([
+        fetch(`${API_BASE}/contacts`),
+        fetch(`${API_BASE}/opportunities`),
+        fetch(`${API_BASE}/pipeline-stages`)
+      ])
+      
+      if (contactsRes.ok) setContacts(await contactsRes.json())
+      if (oppsRes.ok) setOpportunities(await oppsRes.json())
+      if (stagesRes.ok) setPipelineStages(await stagesRes.json())
+    } catch (error) {
+      console.error("Failed to fetch CRM data:", error)
+    }
+  }
+
+  useEffect(() => {
+    fetchData()
+  }, [])
+
+  // Create Opportunity Handler
+  const handleCreateOpportunity = async () => {
+    if (!newOppTitle) return;
+    try {
+      // Find or default to first stage and first contact for demo purposes
+      // In a real app, the user selects a contact from the dropdown
+      const stageId = pipelineStages.length > 0 ? pipelineStages[0].id : null;
+      const contactId = contacts.length > 0 ? contacts[0].id : null;
+      
+      if (!stageId || !contactId) {
+         alert("Please create at least one Pipeline Stage and one Contact first.");
+         return;
+      }
+
+      const res = await fetch(`${API_BASE}/opportunities`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newOppTitle,
+          contact_id: contactId,
+          stage_id: stageId
+        })
+      });
+      
+      if (res.ok) {
+        setIsCreateModalOpen(false);
+        setNewOppTitle("");
+        fetchData(); // Refresh board
+      }
+    } catch (error) {
+      console.error("Failed to create opportunity:", error)
+    }
+  }
 
   const toggleDropdown = (id, e) => {
     e.stopPropagation()
@@ -178,7 +214,7 @@ export default function CRMPage() {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: "12px 16px", fontSize: "0.85rem" }}>
                   <span style={{ color: "#6B7280" }}>Stage</span>
-                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, background: COLUMNS.find(c => c.id === selectedOpportunity.stage)?.bg || "#E0F2FE", color: COLUMNS.find(c => c.id === selectedOpportunity.stage)?.color || "#0EA5B7", fontSize: "0.75rem", fontWeight: 600, width: "fit-content" }}>{COLUMNS.find(c => c.id === selectedOpportunity.stage)?.label || "New"}</span>
+                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, background: selectedOpportunity.stage?.color_code || "#E0F2FE", color: "#0EA5B7", fontSize: "0.75rem", fontWeight: 600, width: "fit-content" }}>{selectedOpportunity.stage?.name || "New"}</span>
                   
                   <span style={{ color: "#6B7280" }}>Source</span>
                   <span style={{ color: "#4B5563" }}>Brochure Download (Trip Page)</span>
@@ -738,42 +774,41 @@ export default function CRMPage() {
             {view === 'board' ? (
               <div style={{ flex: 1, overflowX: "auto" }}>
                 <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content", alignItems: 'flex-start' }}>
-                  {COLUMNS.map(col => (
-                    <div key={col.id} style={{ width: 340, display: "flex", flexDirection: "column" }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                        <span style={{ display: "inline-block", padding: "4px 12px", borderRadius: 4, background: col.bg, color: col.color, fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>
-                          {col.label}
-                        </span>
-                        {col.count !== null && <span style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", fontWeight: 600 }}>{col.count}</span>}
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                         {BOARD_DATA[col.id]?.map((card, i) => (
-                           <div key={i} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                              <div style={{ fontSize: '0.85rem', color: '#4B5563', fontWeight: 600, marginBottom: 12, lineHeight: 1.4, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                                 <span style={{ color: '#0EA5B7', fontSize: '0.5rem', marginTop: 4 }}>●</span>
-                                 <span>
-                                   {card.email} - <br />{card.title}
-                                 </span>
-                              </div>
-                              {card.lastActivity && (
-                                <div style={{ fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 12 }}>
-                                  Last activity: {card.lastActivity}
-                                </div>
-                              )}
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                                 <div style={{ fontSize: '0.75rem', color: '#E5E7EB' }}>
-                                   {card.created && `Created: ${card.created}`}
-                                 </div>
-                                 <div onClick={() => setSelectedOpportunity({...card, stage: col.id})} style={{ cursor: "pointer", width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", color: "#9CA3AF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, fontFamily: "inherit", border: '1px solid #E5E7EB' }}>
-                                   {card.avatar ? '👤' : '👁'}
-                                 </div>
-                              </div>
+                  {pipelineStages.map((col, idx) => {
+                    const colOpps = opportunities.filter(o => o.stage_id === col.id);
+                    return (
+                      <div key={idx} style={{ width: 340, display: "flex", flexDirection: "column" }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                             <span style={{ display: "inline-block", padding: "4px 12px", borderRadius: 4, background: col.color_code || "#E0F2FE", color: "#0EA5B7", fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>{col.name}</span>
+                             <span style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", fontWeight: 600 }}>{colOpps.length}</span>
                            </div>
-                         ))}
+                           <MoreVertical size={16} color="#9CA3AF" style={{ cursor: "pointer" }} onClick={(e) => toggleDropdown(`col-${idx}`, e)} />
+                        </div>
+                        
+                        <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
+                           {colOpps.map((card, cIdx) => (
+                             <div key={cIdx} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, cursor: "grab", position: "relative" }}>
+                                <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span>✉</span> {card.contact?.email || 'No email'}
+                                </div>
+                                <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#111827", marginBottom: 16, lineHeight: 1.4 }}>
+                                  {card.title}
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                                   <div style={{ fontSize: '0.75rem', color: '#E5E7EB' }}>
+                                     {card.created_at && `Created: ${new Date(card.created_at).toLocaleDateString()}`}
+                                   </div>
+                                   <div onClick={() => setSelectedOpportunity(card)} style={{ cursor: "pointer", width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", color: "#9CA3AF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, fontFamily: "inherit", border: '1px solid #E5E7EB' }}>
+                                     👁
+                                   </div>
+                                </div>
+                             </div>
+                           ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             ) : (
@@ -792,24 +827,20 @@ export default function CRMPage() {
                      </tr>
                    </thead>
                    <tbody>
-                      {Object.keys(BOARD_DATA).flatMap(key => BOARD_DATA[key].map(item => ({ ...item, stage: key }))).map((row, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid #E5E7EB', background: '#fff' }}>
-                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563', maxWidth: 300, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                               <span style={{ color: '#0EA5B7', fontSize: '0.5rem' }}>●</span>
-                               {row.email} - {row.title}
-                             </div>
-                           </td>
+                      {opportunities.map((row, idx) => (
+                        <tr key={idx} style={{ borderBottom: "1px solid #E5E7EB", background: "#fff" }}
+                           onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+                           onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                        >
+                           <td style={{ padding: '16px', color: '#4B5563' }}>{row.title}</td>
+                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.first_name} {row.contact?.last_name}</td>
+                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.email}</td>
                            <td style={{ padding: '16px' }}>
-                              <span style={{ padding: '4px 12px', borderRadius: 4, background: COLUMNS.find(c => c.id === row.stage)?.bg, color: COLUMNS.find(c => c.id === row.stage)?.color, fontSize: '0.75rem', fontWeight: 600 }}>
-                                 {COLUMNS.find(c => c.id === row.stage)?.label}
+                              <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 4, background: row.stage?.color_code || "#E0F2FE", color: "#0EA5B7", fontSize: '0.75rem', fontWeight: 600 }}>
+                                 {row.stage?.name}
                               </span>
                            </td>
-                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#9CA3AF', fontStyle: 'italic' }}>Not added</td>
-                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#9CA3AF', fontStyle: 'italic' }}>Not added</td>
-                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563' }}>{row.email}</td>
-                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563' }}>{row.lastActivity || '-'}</td>
-                           <td style={{ padding: '16px', fontSize: '0.85rem', color: '#4B5563' }}>{row.created || '-'}</td>
+                           <td style={{ padding: '16px', color: '#9CA3AF' }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ''}</td>
                            <td style={{ padding: '16px', textAlign: 'right', position: 'relative' }}>
                               <MoreVertical size={16} color="#4B5563" style={{ cursor: 'pointer' }} onClick={(e) => toggleDropdown(`row-${idx}`, e)} />
                               <Dropdown isOpen={activeDropdown === `row-${idx}`} onClose={() => setActiveDropdown(null)} style={{ width: 140, right: 32, top: '50%', transform: 'translateY(-50%)', padding: "8px 0" }}>
@@ -1017,17 +1048,17 @@ export default function CRMPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {CONTACTS_DATA.map((row, i) => (
+                  {contacts.map((row, i) => (
                     <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", position: "relative" }}
                       onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
                       onMouseLeave={e => e.currentTarget.style.background = "#fff"}
                     >
-                      <td style={{ padding: "14px 16px", color: row.firstName === "Not added" ? "#9CA3AF" : "#4B5563" }}>{row.firstName}</td>
-                      <td style={{ padding: "14px 16px", color: row.lastName === "Not added" ? "#9CA3AF" : "#4B5563" }}>{row.lastName}</td>
+                      <td style={{ padding: "14px 16px", color: !row.first_name ? "#9CA3AF" : "#4B5563" }}>{row.first_name || "Not added"}</td>
+                      <td style={{ padding: "14px 16px", color: !row.last_name ? "#9CA3AF" : "#4B5563" }}>{row.last_name || "Not added"}</td>
                       <td style={{ padding: "14px 16px", color: "#4B5563" }}>{row.email}</td>
-                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.trips}</td>
-                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.amount}</td>
-                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.lastBooked}</td>
+                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>-</td>
+                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>-</td>
+                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>-</td>
                       <td style={{ padding: "14px 16px" }}>
                         {row.status === "Customer" ? (
                           <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 4, background: "#DCFCE7", color: "#16A34A", fontSize: "0.75rem", fontWeight: 600 }}>Customer</span>
@@ -1035,7 +1066,7 @@ export default function CRMPage() {
                           <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 4, background: "#E0F2FE", color: "#0284C7", fontSize: "0.75rem", fontWeight: 600 }}>Lead</span>
                         )}
                       </td>
-                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.created}</td>
+                      <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}</td>
                       <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.source}</td>
                       <td style={{ padding: "14px 16px", textAlign: "right" }}>
                         <div style={{ position: 'relative', display: 'inline-block' }}>
@@ -1172,11 +1203,11 @@ export default function CRMPage() {
                 </div>
                 <div style={{ marginBottom: 24 }}>
                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Opportunity Title <span style={{ color: '#F97316' }}>*</span></label>
-                   <input placeholder="Enter opportunity title" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                   <input value={newOppTitle} onChange={(e) => setNewOppTitle(e.target.value)} placeholder="Enter opportunity title" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
                    <button onClick={() => setIsCreateModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-                   <button style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Opportunity</button>
+                   <button onClick={handleCreateOpportunity} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Opportunity</button>
                 </div>
              </div>
           </div>
