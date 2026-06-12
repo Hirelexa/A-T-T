@@ -47,11 +47,8 @@ export function DashboardShell({ children }) {
 
       {/* Main header */}
       <header style={{ height: 64, background: "#fff", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, position: "sticky", top: 0, zIndex: 40 }}>
-        <button onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-          <div style={{ width: 28, height: 28, background: "#111", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 4 }}>
-            <span style={{ color: "#fff", fontWeight: 900, fontSize: "1rem", fontFamily: "inherit" }}>a</span>
-          </div>
-          <span style={{ fontSize: "0.9rem", fontWeight: 800, color: "#111", letterSpacing: "0.04em", fontFamily: "inherit" }}>artchitectours</span>
+        <button onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+          <img src="/image.png" alt="Artchitectours" style={{ height: 44, width: "auto", display: "block" }} />
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", cursor: "pointer", fontFamily: "inherit" }}>HELP CENTER</span>
@@ -94,11 +91,8 @@ export function DashboardShell({ children }) {
 
       {/* Footer */}
       <footer style={{ background: "#2346C8", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 44, height: 44, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <span style={{ fontFamily: "inherit", fontWeight: 900, fontSize: "1.5rem", color: "#1a1a1a" }}>a</span>
-          </div>
-          <span style={{ color: "#fff", fontWeight: 700, fontSize: "0.9rem", fontFamily: "inherit" }}>artchitectours</span>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <img src="/image.png" alt="Artchitectours" style={{ height: 52, width: "auto", display: "block", background: "#fff", padding: "4px 8px", boxSizing: "border-box" }} />
         </div>
         <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.65rem", fontFamily: "inherit" }}>© Artchitectours. All rights reserved</span>
       </footer>
