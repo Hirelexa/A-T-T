@@ -133,7 +133,7 @@ function SubPanel({ items = [], selectedLabel, onSelect, onHover }) {
           onMouseEnter={() => onHover && onHover(item)}
           onClick={(e) => { e.stopPropagation(); onSelect(item) }}
           style={{
-            fontSize: "0.62rem",
+            fontSize: "0.75rem",
             padding: "8px 16px",
             display: "flex",
             alignItems: "center",
@@ -206,7 +206,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
 
   return (
     <div
-      style={{ display: "flex", flexDirection: "row", flexShrink: 0, alignItems: "stretch" }}
+      style={{ display: "flex", flexDirection: "row", width: "100%", alignItems: "stretch" }}
       onMouseLeave={() => { setOpenTab(null); setOpenPath([]) }}
     >
       {MAIN_TABS.map((tab) => {
@@ -215,7 +215,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
         return (
           <div
             key={tab.label}
-            style={{ position: "relative", display: "flex", flexDirection: "column", alignSelf: "stretch" }}
+            style={{ position: "relative", display: "flex", flexDirection: "column", alignSelf: "stretch", flex: 1 }}
             onMouseEnter={() => handleTabHover(tab)}
           >
             <div className="nav-col" onClick={() => handleTabClick(tab)}>

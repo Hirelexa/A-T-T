@@ -9,7 +9,7 @@ const inputStyle = {
   border: "1.5px solid #C0CAEE",
   background: "#fff",
   fontFamily: "'Space Mono','Courier New',monospace",
-  fontSize: "0.65rem",
+  fontSize: "0.85rem",
   color: "#2346C8",
   outline: "none",
   borderRadius: "2px",
@@ -19,7 +19,7 @@ const inputStyle = {
 
 const labelStyle = {
   display: "block",
-  fontSize: "0.58rem",
+  fontSize: "0.75rem",
   fontWeight: 700,
   letterSpacing: "0.12em",
   color: "#2346C8",

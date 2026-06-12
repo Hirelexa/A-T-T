@@ -147,29 +147,31 @@ export default function NextDeparturesPage() {
                   {trip.title}
                 </div>
 
-                {/* Image */}
+                {/* Image + price badge */}
                 <div style={{ position: "relative", overflow: "hidden" }}>
                   <img
                     src={trip.image}
                     alt={trip.title}
                     style={{ width: "100%", height: "200px", objectFit: "cover", display: "block" }}
                   />
-                  {/* Price badge */}
+                  {/* Price badge — alternates left/right per card */}
                   <div style={{
                     position: "absolute",
-                    top: "10px",
-                    right: "10px",
+                    bottom: "12px",
+                    left: i % 2 === 0 ? "10px" : "auto",
+                    right: i % 2 !== 0 ? "10px" : "auto",
                     background: "#E8554A",
                     color: "#fff",
                     borderRadius: "999px",
-                    padding: "4px 10px",
-                    fontSize: "0.58rem",
+                    padding: "5px 12px",
+                    fontSize: "0.62rem",
                     fontWeight: 700,
                     fontFamily: "inherit",
                     letterSpacing: "0.06em",
                     whiteSpace: "nowrap",
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
                   }}>
-                    € {trip.price}
+                    price € {trip.price}
                   </div>
                 </div>
 
