@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function GermanBauhausPage() {
   return (
     <TripPageTemplate
+      mapQuery="Dessau, Germany"
       heroImage="https://images.unsplash.com/photo-1560969184-10fe8719e047?w=1400&q=80"
       heroTitle="GERMAN ARCHITECTURE, TRIP THROUGH THE BAUHAUS"
       description={<>

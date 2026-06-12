@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function ChinaBeijingShanghaiPage() {
   return (
     <TripPageTemplate
+      mapQuery="Beijing, China"
       heroImage="https://images.unsplash.com/photo-1508804185872-d7badad00f7d?w=1400&q=80"
       heroTitle="CHINESE ARCHITECTURE: BEIJING AND SHANGHAI"
       description={<>

@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function DubaiAbuDhabiPage() {
   return (
     <TripPageTemplate
+      mapQuery="Dubai, UAE"
       heroImage="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=1400&q=80"
       heroTitle="DUBAI AND ABU DHABI ARCHITECTURE"
       description={<>

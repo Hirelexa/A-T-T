@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function DanishSwedishPage() {
   return (
     <TripPageTemplate
+      mapQuery="Copenhagen, Denmark"
       heroImage="https://images.unsplash.com/photo-1513622470522-26c3c8a854bc?w=1400&q=80"
       heroTitle="DANISH ARCHITECTURE / SWEDISH ARCHITECTURE"
       description={<>

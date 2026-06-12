@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function ChicagoArchitecturePage() {
   return (
     <TripPageTemplate
+      mapQuery="Chicago, USA"
       heroImage="https://images.unsplash.com/photo-1494522855154-9297ac14b55f?w=1400&q=80"
       heroTitle="THE ARCHITECTURE OF CHICAGO THROUGH F. LL. WRIGHT AND MIES VAN DER ROHE"
       description={<>

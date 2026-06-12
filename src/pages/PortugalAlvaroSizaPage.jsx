@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function PortugalAlvaroSizaPage() {
   return (
     <TripPageTemplate
+      mapQuery="Porto, Portugal"
       heroImage="https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=1400&q=80"
       heroTitle="PORTUGUESE ARCHITECTURE: ALVARO SIZA AND THE ARCHITECTURE OF LIGHT"
       description={<>

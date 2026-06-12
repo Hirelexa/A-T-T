@@ -6,6 +6,7 @@ const P = ({ children }) => <p style={{ fontSize: "0.65rem", color: "#444", line
 export default function ChileLandscapeArchitecturePage() {
   return (
     <TripPageTemplate
+      mapQuery="Santiago, Chile"
       heroImage="https://images.unsplash.com/photo-1501854140801-50d01698950b?w=1400&q=80"
       heroTitle="CHILE: THE LANDSCAPE ARCHITECTURE"
       description={<>
