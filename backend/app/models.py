@@ -455,3 +455,13 @@ class KnowledgeDoc(Base):
     source           = Column(String, nullable=True)
     embedding_vector = Column(Text, nullable=True)
     created_at       = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+    id         = Column(String, primary_key=True, default=generate_uuid)
+    user_id    = Column(String, ForeignKey("users.id"))
+    token      = Column(String, unique=True, index=True)
+    expires_at = Column(DateTime(timezone=True))
+    used       = Column(Boolean, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
