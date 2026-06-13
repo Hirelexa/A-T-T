@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { MOCK_TRIPS } from '../data/mockTrips'
+import { tripsApi } from '../../../lib/api'
 
 let nextId = 36
 
@@ -38,6 +39,41 @@ const useTripsStore = create((set, get) => ({
 
   /* ── Loading ── */
   isLoading: false,
+
+  /* ─────────────────────────────────────────
+     API INIT
+  ───────────────────────────────────────── */
+  initFromAPI: async () => {
+    set({ isLoading: true })
+    try {
+      const data = await tripsApi.list()
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(t => ({
+          id: t.id,
+          title: t.title || 'Untitled',
+          destination: t.destination || '',
+          status: t.status || 'draft',
+          startDate: t.start_date ? t.start_date.slice(0, 10) : '',
+          endDate: t.end_date ? t.end_date.slice(0, 10) : '',
+          duration: t.duration_days || 0,
+          price: 0,
+          currency: 'USD',
+          owner: '',
+          tags: [],
+          coverImage: t.cover_image || '',
+          createdAt: t.created_at ? t.created_at.slice(0, 10) : '',
+          participants: { current: 0, max: t.max_pax || 20 },
+          description: t.description || '',
+          category: t.category || '',
+        }))
+        set({ trips: mapped })
+      }
+    } catch {
+      // keep mock data on error
+    } finally {
+      set({ isLoading: false })
+    }
+  },
 
   /* ─────────────────────────────────────────
      COMPUTED HELPERS
@@ -149,11 +185,22 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      CRUD OPERATIONS
   ───────────────────────────────────────── */
-  saveDraft: () => {
-    const { editingTripId, wizardData, trips } = get()
+  saveDraft: async () => {
+    const { editingTripId, wizardData } = get()
     const now = new Date().toISOString().split('T')[0]
+    const payload = {
+      title: wizardData.title || 'Untitled',
+      destination: wizardData.destination || '',
+      description: wizardData.about || wizardData.description || '',
+      duration_days: wizardData.duration || 0,
+      start_date: wizardData.startDate || null,
+      end_date: wizardData.endDate || null,
+      cover_image: wizardData.coverImage || null,
+      status: 'draft',
+    }
 
     if (editingTripId) {
+      tripsApi.update(editingTripId, payload).catch(() => {})
       set(s => ({
         trips: s.trips.map(t => t.id === editingTripId
           ? { ...t, ...wizardData, status: 'draft', lastSavedStep: s.wizardStep }
@@ -170,6 +217,11 @@ const useTripsStore = create((set, get) => ({
         participants: { current: 0, max: wizardData.groupSize?.max || 20 },
         lastSavedStep: get().wizardStep,
       }
+      tripsApi.create(payload).then(created => {
+        if (created?.id) {
+          set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
+        }
+      }).catch(() => {})
       set(s => ({
         trips: [newTrip, ...s.trips],
         isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
@@ -254,6 +306,7 @@ const useTripsStore = create((set, get) => ({
   },
 
   deleteTrip: (tripId) => {
+    tripsApi.delete(tripId).catch(() => {})
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
     get().addToast({ type: 'error', message: 'Trip deleted permanently.' })
   },

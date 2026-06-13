@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
+import { paymentsApi } from "../lib/api"
 
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
@@ -54,7 +55,27 @@ function Dropdown({ isOpen, onClose, children, style }) {
 
 export default function PaymentsPage() {
   const [activeCategory, setActiveCategory] = useState("balance")
-  
+  const [payments, setPayments] = useState(RECENT_PAYMENTS)
+  const [paymentsLoading, setPaymentsLoading] = useState(true)
+
+  useEffect(() => {
+    paymentsApi.list().then(data => {
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(p => ({
+          icon: "💳",
+          amount: `€${Number(p.amount || 0).toFixed(2)}`,
+          currency: p.currency || "EUR",
+          customer: p.customer_email || p.customer_id || "",
+          trip: p.booking_id || "",
+          date: p.created_at ? p.created_at.slice(0, 10) : "",
+          status: p.status || "",
+          id: p.id,
+        }))
+        setPayments(mapped)
+      }
+    }).catch(() => {}).finally(() => setPaymentsLoading(false))
+  }, [])
+
   // Modals state
   const [activeModal, setActiveModal] = useState(null) // 'request' | 'convert' | 'transfer' | 'add_supplier' | 'transfer_money' | null
   
@@ -146,7 +167,7 @@ export default function PaymentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {RECENT_PAYMENTS.map((p, i) => (
+                  {payments.map((p, i) => (
                     <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
                       <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
                         <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>

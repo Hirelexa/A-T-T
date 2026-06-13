@@ -52,6 +52,18 @@ def update_tour(
     return TourCRUD.update(db, tour, data.model_dump(exclude_none=True))
 
 
+@router.delete("/{tour_id}", status_code=204)
+def delete_tour(
+    tour_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    tour = TourCRUD.get_by_id(db, tour_id)
+    if not tour:
+        raise HTTPException(status_code=404, detail="Tour not found")
+    TourCRUD.delete(db, tour)
+
+
 @router.post("/{tour_id}/assign-guide", response_model=schemas.GuideAssignmentResponse, status_code=201)
 def assign_guide(
     tour_id: str,
