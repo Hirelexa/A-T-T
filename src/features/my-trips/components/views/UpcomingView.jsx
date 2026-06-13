@@ -34,7 +34,7 @@ function EmptyUpcoming({ onCreateTrip }) {
 }
 
 export default function UpcomingView() {
-  const { getFilteredTrips, viewMode, openWizard, getCounts } = useTripsStore()
+  const { getFilteredTrips, viewMode, setViewMode, openWizard, getCounts } = useTripsStore()
   const trips = getFilteredTrips()
   const count = getCounts().upcoming
 
@@ -43,11 +43,11 @@ export default function UpcomingView() {
       <TripsToolbar showViewToggle={false} />
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h1 style={{ margin: 0, fontFamily: 'inherit', fontSize: '1.4rem', fontWeight: 600, color: '#4B5563', letterSpacing: '-0.01em' }}>
+        <h1 style={{ margin: 0, fontFamily: 'inherit', fontSize: '1.4rem', fontWeight: 600, color: '#374151', letterSpacing: '-0.01em' }}>
           Upcoming Trips
         </h1>
         
-        <div style={{ display: 'inline-flex', border: '1.5px solid #0EA5B7', borderRadius: 8, overflow: 'hidden', height: 40 }}>
+        <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', height: 40, background: '#fff' }}>
           <button
             onClick={() => setViewMode('list')}
             title="List view"
@@ -55,24 +55,24 @@ export default function UpcomingView() {
               padding: '0 16px', border: 'none', cursor: 'pointer',
               background: viewMode === 'list' ? '#0EA5B7' : '#fff',
               color: viewMode === 'list' ? '#fff' : '#6B7280',
-              fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600,
+              fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
-            <span style={{ fontSize: '1rem', fontWeight: 400 }}>☷</span> List
+            <span style={{ fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>☷</span> List
           </button>
           <button
             onClick={() => setViewMode('calendar')}
             title="Calendar view"
             style={{
-              padding: '0 16px', border: 'none', borderLeft: '1px solid #0EA5B7',
+              padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
               cursor: 'pointer', background: viewMode === 'calendar' ? '#0EA5B7' : '#fff',
               color: viewMode === 'calendar' ? '#fff' : '#6B7280',
-              fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600,
+              fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
-            <span style={{ fontSize: '1rem', fontWeight: 400 }}>📅</span> Calendar
+            <span style={{ fontSize: '1rem', fontWeight: 400, lineHeight: 1 }}>📅</span> Calendar
           </button>
         </div>
       </div>

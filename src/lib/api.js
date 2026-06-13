@@ -1,0 +1,155 @@
+const BASE = "http://localhost:8000/api/v1"
+
+const storage = {
+  getAccess:   () => localStorage.getItem("artch.access_token"),
+  getRefresh:  () => localStorage.getItem("artch.refresh_token"),
+  setTokens:   ({ access_token, refresh_token }) => {
+    localStorage.setItem("artch.access_token", access_token)
+    if (refresh_token) localStorage.setItem("artch.refresh_token", refresh_token)
+  },
+  clear: () => {
+    localStorage.removeItem("artch.access_token")
+    localStorage.removeItem("artch.refresh_token")
+    localStorage.removeItem("artch.user")
+  },
+  getUser:  () => { try { return JSON.parse(localStorage.getItem("artch.user") || "null") } catch { return null } },
+  saveUser: (u) => localStorage.setItem("artch.user", JSON.stringify(u)),
+}
+
+let refreshPromise = null
+
+async function request(path, options = {}) {
+  const headers = { ...options.headers }
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  }
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+
+  let res = await fetch(`${BASE}${path}`, { ...options, headers })
+
+  if (res.status === 401 && storage.getRefresh()) {
+    if (!refreshPromise) {
+      refreshPromise = fetch(`${BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: storage.getRefresh() }),
+      })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(data => { storage.setTokens(data) })
+        .catch(() => { storage.clear(); window.location.href = "/signup" })
+        .finally(() => { refreshPromise = null })
+    }
+    await refreshPromise
+    headers["Authorization"] = `Bearer ${storage.getAccess()}`
+    res = await fetch(`${BASE}${path}`, { ...options, headers })
+  }
+
+  return res
+}
+
+async function json(path, options = {}) {
+  const res = await request(path, options)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || "Request failed")
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+// ── Auth ────────────────────────────────────────────────
+export const authApi = {
+  register: (data) => json("/auth/register", { method: "POST", body: JSON.stringify(data) }),
+  login:    (data) => json("/auth/login",    { method: "POST", body: JSON.stringify(data) }),
+  me:       ()     => json("/auth/me"),
+  logout: () => {
+    const refresh_token = storage.getRefresh()
+    storage.clear()
+    return request("/auth/logout", {
+      method: "POST",
+      body: JSON.stringify({ refresh_token: refresh_token || "" }),
+    }).catch(() => {})
+  },
+  forgotPassword: (email)              => json("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
+  resetPassword:  (token, new_password) => json("/auth/reset-password",  { method: "POST", body: JSON.stringify({ token, new_password }) }),
+  setTokens:  storage.setTokens,
+  clearTokens: storage.clear,
+  getUser:    storage.getUser,
+  saveUser:   storage.saveUser,
+}
+
+// ── Trips ───────────────────────────────────────────────
+export const tripsApi = {
+  list:    (skip = 0, limit = 200)  => json(`/trips?skip=${skip}&limit=${limit}`),
+  get:     (id)                     => json(`/trips/${id}`),
+  create:  (data)                   => json("/trips",              { method: "POST",   body: JSON.stringify(data) }),
+  update:  (id, data)               => json(`/trips/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
+  delete:  (id)                     => json(`/trips/${id}`,        { method: "DELETE" }),
+  publish: (id)                     => json(`/trips/${id}/publish`,{ method: "POST" }),
+}
+
+// ── CRM ─────────────────────────────────────────────────
+export const crmApi = {
+  listContacts:        (skip = 0, limit = 200) => json(`/contacts?skip=${skip}&limit=${limit}`),
+  createContact:       (data)    => json("/contacts",              { method: "POST",   body: JSON.stringify(data) }),
+  updateContact:       (id, data)=> json(`/contacts/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
+  deleteContact:       (id)      => json(`/contacts/${id}`,        { method: "DELETE" }),
+  convertLead:         (id)      => json(`/contacts/${id}/convert`,{ method: "POST" }),
+  listNotes:           (id)      => json(`/contacts/${id}/notes`),
+  addNote:             (id, body)=> json(`/contacts/${id}/notes`,  { method: "POST",   body: JSON.stringify({ body }) }),
+  listOpportunities:   (skip = 0, limit = 200) => json(`/opportunities?skip=${skip}&limit=${limit}`),
+  createOpportunity:   (data)    => json("/opportunities",         { method: "POST",   body: JSON.stringify(data) }),
+  updateOpportunity:   (id, data)=> json(`/opportunities/${id}`,   { method: "PUT",    body: JSON.stringify(data) }),
+  deleteOpportunity:   (id)      => json(`/opportunities/${id}`,   { method: "DELETE" }),
+  listPipelineStages:  ()        => json("/pipeline-stages"),
+}
+
+// ── Payments ────────────────────────────────────────────
+export const paymentsApi = {
+  list:            (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
+  get:             (id)        => json(`/payments/${id}`),
+  refund:          (data)      => json("/payments/stripe/refund",   { method: "POST",   body: JSON.stringify(data) }),
+  downloadInvoice: (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
+}
+
+// ── Bookings ────────────────────────────────────────────
+export const bookingsApi = {
+  list:         (skip = 0, limit = 200) => json(`/bookings?skip=${skip}&limit=${limit}`),
+  get:          (id)          => json(`/bookings/${id}`),
+  create:       (data)        => json("/bookings",            { method: "POST", body: JSON.stringify(data) }),
+  updateStatus: (id, status)  => json(`/bookings/${id}/status`,{ method: "PUT",  body: JSON.stringify({ status }) }),
+}
+
+// ── Analytics ───────────────────────────────────────────
+export const analyticsApi = {
+  dashboard: () => json("/analytics/dashboard"),
+  revenue:   () => json("/analytics/revenue"),
+  bookings:  () => json("/analytics/bookings"),
+}
+
+// ── Portal / Profile ────────────────────────────────────
+export const portalApi = {
+  getProfile:    ()     => json("/portal/profile"),
+  updateProfile: (data) => json("/portal/profile", { method: "PUT", body: JSON.stringify(data) }),
+  myBookings:    ()     => json("/portal/bookings"),
+}
+
+// ── Users (admin) ───────────────────────────────────────
+export const usersApi = {
+  list:   ()          => json("/users"),
+  get:    (id)        => json(`/users/${id}`),
+  update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
+  delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
+}
+
+// ── File upload ─────────────────────────────────────────
+export const uploadsApi = {
+  upload: async (file) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    const res = await request("/upload", { method: "POST", body: formData })
+    if (!res.ok) throw new Error("Upload failed")
+    return res.json()
+  },
+}

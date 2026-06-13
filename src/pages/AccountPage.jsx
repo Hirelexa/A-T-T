@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { portalApi, authApi } from "../lib/api"
 
 const CATEGORIES = [
   { id: "profile",          label: "Profile" },
@@ -65,6 +66,27 @@ function ProfileContent() {
   const [paymentLink, setPaymentLink] = useState(true)
   const [partnerInsurance, setPartnerInsurance] = useState(false)
   const [abandonedCart, setAbandonedCart] = useState(true)
+  const [userEmail, setUserEmail] = useState("")
+  const [emailSaving, setEmailSaving] = useState(false)
+
+  useEffect(() => {
+    const cached = authApi.getUser()
+    if (cached?.email) setUserEmail(cached.email)
+    portalApi.getProfile().then(u => {
+      if (u?.email) {
+        setUserEmail(u.email)
+        authApi.saveUser({ ...cached, ...u })
+      }
+    }).catch(() => {})
+  }, [])
+
+  const handleEmailSave = () => {
+    setEmailSaving(true)
+    portalApi.updateProfile({ email: userEmail })
+      .then(u => { if (u?.email) authApi.saveUser(u) })
+      .catch(() => {})
+      .finally(() => setEmailSaving(false))
+  }
 
   return (
     <div style={{ maxWidth: 1000 }}>
@@ -78,10 +100,18 @@ function ProfileContent() {
         <div style={s.row}>
           <div style={s.label}>Email</div>
           <div style={{ flex: 1 }}>
-            <div style={{ height: 42, padding: "0 16px", display: "flex", alignItems: "center", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 4, fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", marginBottom: 8 }}>
-              cbaccino@artchitectours.com
-            </div>
-            <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Change Email</span>
+            <input
+              type="email"
+              value={userEmail}
+              onChange={e => setUserEmail(e.target.value)}
+              style={{ ...s.input, marginBottom: 8 }}
+            />
+            <span
+              style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: emailSaving ? "not-allowed" : "pointer", opacity: emailSaving ? 0.7 : 1 }}
+              onClick={handleEmailSave}
+            >
+              {emailSaving ? "Saving..." : "Save Email"}
+            </span>
           </div>
         </div>
 
