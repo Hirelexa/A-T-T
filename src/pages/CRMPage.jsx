@@ -11,7 +11,12 @@ const CATEGORIES = [
   { id: "email-settings",label: "Email Settings" },
 ]
 
-const API_BASE = "http://localhost:8000/api"
+const API_BASE = "http://localhost:8000/api/v1"
+
+function authHeaders() {
+  const token = localStorage.getItem("artch.access_token")
+  return token ? { "Content-Type": "application/json", "Authorization": `Bearer ${token}` } : { "Content-Type": "application/json" }
+}
 
 // We will fetch these from the API instead of hardcoding
 // const COLUMNS = [...]
@@ -103,10 +108,11 @@ export default function CRMPage() {
   // Fetch Data from Backend
   const fetchData = async () => {
     try {
+      const headers = authHeaders()
       const [contactsRes, oppsRes, stagesRes] = await Promise.all([
-        fetch(`${API_BASE}/contacts`),
-        fetch(`${API_BASE}/opportunities`),
-        fetch(`${API_BASE}/pipeline-stages`)
+        fetch(`${API_BASE}/contacts`,        { headers }),
+        fetch(`${API_BASE}/opportunities`,   { headers }),
+        fetch(`${API_BASE}/pipeline-stages`, { headers })
       ])
       
       if (contactsRes.ok) setContacts(await contactsRes.json())
@@ -137,7 +143,7 @@ export default function CRMPage() {
 
       const res = await fetch(`${API_BASE}/opportunities`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(),
         body: JSON.stringify({
           title: newOppTitle,
           contact_id: contactId,

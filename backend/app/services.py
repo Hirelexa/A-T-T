@@ -2,13 +2,15 @@ from datetime import datetime, timedelta
 from typing import Optional, List
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
+import secrets
+import os
 
 from . import models, schemas
 from .crud import (
     UserCRUD, SessionCRUD, ContactCRUD, OpportunityCRUD, NoteCRUD,
     CRMTaskCRUD, ActivityLogCRUD, TripCRUD, TourCRUD, BookingCRUD,
     PaymentCRUD, DiscountCRUD, InvoiceCRUD, GuideCRUD, SupplierCRUD,
-    AIConversationCRUD, KnowledgeDocCRUD,
+    AIConversationCRUD, KnowledgeDocCRUD, RefundCRUD, PasswordResetCRUD,
 )
 from .utils.security import (
     hash_password, verify_password, create_access_token, create_refresh_token, decode_token,
@@ -172,6 +174,7 @@ class BookingService:
         TourCRUD.update(db, tour, {"booked_slots": tour.booked_slots + 1})
         invoice_number = f"INV-{booking.id[:8].upper()}"
         InvoiceCRUD.create(db, booking.id, invoice_number)
+        EmailService.send_booking_confirmation(db, booking.id)
         return booking
 
     @staticmethod
@@ -245,6 +248,8 @@ class PaymentService:
                         booking.deposit_paid = booking.total_price
                         booking.balance_due = 0.0
                         db.commit()
+                        EmailService.send_payment_receipt(db, payment.id)
+                        EmailService.send_invoice(db, booking.id)
             return {"status": "processed"}
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e))
@@ -287,6 +292,8 @@ class PaymentService:
                 booking = BookingCRUD.get_by_id(db, payment.booking_id)
                 if booking:
                     BookingCRUD.update_status(db, booking, models.BookingStatus.CONFIRMED)
+                    EmailService.send_payment_receipt(db, payment.id)
+                    EmailService.send_invoice(db, booking.id)
             return result
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e))
@@ -445,3 +452,174 @@ class AIService:
         docs = KnowledgeDocCRUD.get_all(db)
         q = query.lower()
         return [d for d in docs if q in d.content.lower() or q in d.title.lower()]
+
+
+# ════════════════════════════════════════
+#  PASSWORD RESET SERVICE
+# ════════════════════════════════════════
+class PasswordResetService:
+    @staticmethod
+    def request_reset(db: Session, email: str) -> None:
+        user = UserCRUD.get_by_email(db, email)
+        if not user:
+            return  # silent — don't leak whether email exists
+        PasswordResetCRUD.delete_for_user(db, user.id)
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.utcnow() + timedelta(hours=1)
+        PasswordResetCRUD.create(db, user.id, token, expires_at)
+        EmailService.send_password_reset(db, user.id, token)
+
+    @staticmethod
+    def reset_password(db: Session, token: str, new_password: str) -> None:
+        prt = PasswordResetCRUD.get_by_token(db, token)
+        if not prt or prt.used:
+            raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+        expires = prt.expires_at
+        if expires.tzinfo is not None:
+            expires = expires.replace(tzinfo=None)
+        if expires < datetime.utcnow():
+            raise HTTPException(status_code=400, detail="Reset token expired")
+        user = UserCRUD.get_by_id(db, prt.user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        UserCRUD.update(db, user, {"hashed_password": hash_password(new_password)})
+        PasswordResetCRUD.mark_used(db, prt)
+
+
+# ════════════════════════════════════════
+#  PAYPAL WEBHOOK SERVICE
+# ════════════════════════════════════════
+class PayPalWebhookService:
+    @staticmethod
+    def handle(db: Session, payload: dict) -> dict:
+        event_type = payload.get("event_type", "")
+        if event_type in ("PAYMENT.CAPTURE.COMPLETED", "CHECKOUT.ORDER.APPROVED"):
+            resource = payload.get("resource", {})
+            order_id = resource.get("id") or resource.get("supplementary_data", {}).get("related_ids", {}).get("order_id")
+            if order_id:
+                payment = (
+                    db.query(models.Payment)
+                    .filter(models.Payment.provider_ref == order_id)
+                    .first()
+                )
+                if payment:
+                    PaymentCRUD.update_status(db, payment, "completed")
+                    booking = BookingCRUD.get_by_id(db, payment.booking_id)
+                    if booking:
+                        BookingCRUD.update_status(db, booking, models.BookingStatus.CONFIRMED)
+                        EmailService.send_payment_receipt(db, payment.id)
+                        EmailService.send_invoice(db, booking.id)
+        return {"status": "processed", "event_type": event_type}
+
+
+# ════════════════════════════════════════
+#  REFUND SERVICE
+# ════════════════════════════════════════
+class RefundService:
+    @staticmethod
+    def create_stripe_refund(
+        db: Session, payment_id: str, amount: float, reason: Optional[str] = None
+    ) -> dict:
+        if not settings.STRIPE_SECRET_KEY:
+            raise HTTPException(status_code=503, detail="Stripe not configured")
+        payment = PaymentCRUD.get_by_id(db, payment_id)
+        if not payment:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        if payment.status != "completed":
+            raise HTTPException(status_code=400, detail="Only completed payments can be refunded")
+        try:
+            from .integrations.stripe import StripeClient
+            result = StripeClient.create_refund(
+                payment_intent_id=payment.provider_ref,
+                amount_cents=int(amount * 100),
+            )
+            refund = RefundCRUD.create(db, payment_id=payment.id, amount=amount, reason=reason)
+            RefundCRUD.update_status(db, refund, result["status"])
+            return {"refund_id": refund.id, "provider_refund_id": result["refund_id"], "status": result["status"]}
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+
+# ════════════════════════════════════════
+#  PDF SERVICE
+# ════════════════════════════════════════
+class PDFService:
+    @staticmethod
+    def generate_invoice_pdf(db: Session, booking_id: str) -> bytes:
+        booking = BookingCRUD.get_by_id(db, booking_id)
+        if not booking:
+            raise HTTPException(status_code=404, detail="Booking not found")
+        invoice = InvoiceCRUD.get_by_booking(db, booking_id)
+        if not invoice:
+            raise HTTPException(status_code=404, detail="Invoice not found")
+        user = UserCRUD.get_by_id(db, booking.customer_id)
+        customer_email = user.email if user else "unknown"
+        from .integrations.pdf import PDFClient
+        return PDFClient.generate_invoice(
+            invoice_number=invoice.number,
+            booking_id=booking_id,
+            customer_email=customer_email,
+            total_price=booking.total_price,
+            deposit_paid=booking.deposit_paid,
+            balance_due=booking.balance_due,
+            issued_at=invoice.issued_at,
+        )
+
+
+# ════════════════════════════════════════
+#  ANALYTICS SERVICE
+# ════════════════════════════════════════
+class AnalyticsService:
+    @staticmethod
+    def get_dashboard_stats(db: Session) -> dict:
+        from sqlalchemy import func as sqlfunc
+        total_bookings = db.query(models.Booking).count()
+        confirmed = db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.CONFIRMED).count()
+        pending = db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.PENDING).count()
+        cancelled = db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.CANCELLED).count()
+        revenue_row = db.query(sqlfunc.coalesce(sqlfunc.sum(models.Payment.amount), 0)).filter(
+            models.Payment.status == "completed"
+        ).scalar()
+        return {
+            "total_bookings": total_bookings,
+            "confirmed_bookings": confirmed,
+            "pending_bookings": pending,
+            "cancelled_bookings": cancelled,
+            "total_revenue": float(revenue_row),
+            "total_contacts": db.query(models.Contact).count(),
+            "total_tours": db.query(models.Tour).count(),
+            "total_trips": db.query(models.Trip).count(),
+        }
+
+    @staticmethod
+    def get_revenue_stats(db: Session) -> dict:
+        from sqlalchemy import func as sqlfunc
+        total = db.query(sqlfunc.coalesce(sqlfunc.sum(models.Payment.amount), 0)).filter(
+            models.Payment.status == "completed"
+        ).scalar()
+        stripe_total = db.query(sqlfunc.coalesce(sqlfunc.sum(models.Payment.amount), 0)).filter(
+            models.Payment.status == "completed",
+            models.Payment.method == "stripe",
+        ).scalar()
+        paypal_total = db.query(sqlfunc.coalesce(sqlfunc.sum(models.Payment.amount), 0)).filter(
+            models.Payment.status == "completed",
+            models.Payment.method == "paypal",
+        ).scalar()
+        count = db.query(models.Payment).filter(models.Payment.status == "completed").count()
+        return {
+            "period": "all_time",
+            "total": float(total),
+            "stripe_total": float(stripe_total),
+            "paypal_total": float(paypal_total),
+            "payment_count": count,
+        }
+
+    @staticmethod
+    def get_booking_stats(db: Session) -> dict:
+        return {
+            "total": db.query(models.Booking).count(),
+            "confirmed": db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.CONFIRMED).count(),
+            "pending": db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.PENDING).count(),
+            "cancelled": db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.CANCELLED).count(),
+            "completed": db.query(models.Booking).filter(models.Booking.status == models.BookingStatus.COMPLETED).count(),
+        }
