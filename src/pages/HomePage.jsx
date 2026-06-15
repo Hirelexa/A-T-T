@@ -166,6 +166,7 @@ export default function HomePage() {
   return (
     <PageLayout
       activeTab={activeTab}
+      maxSubDepth={1}
       onTabChange={(tab) => {
         setActiveTab(tab)
         if (tab === "TRIPS") navigate("/trips")

@@ -73,6 +73,7 @@ export default function PageLayout({
   showNavRail = true,
   onSignUpClick = null,
   authPanel = null,
+  maxSubDepth = 1,
 }) {
   const { width, isResizing, sidebarRef, handleMouseDown } = useResizableSidebar()
 
@@ -111,7 +112,7 @@ export default function PageLayout({
       )}
 
       <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-        <div style={{ flex: 1, overflow: "auto" }}>
+        <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column" }}>
           {children}
         </div>
 
@@ -133,6 +134,7 @@ export default function PageLayout({
                   onTabChange={onTabChange}
                   tripDetailNav={tripDetailNav}
                   onSignUpClick={onSignUpClick}
+                  maxSubDepth={maxSubDepth}
                 />
               </div>
             )
