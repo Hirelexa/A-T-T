@@ -227,11 +227,11 @@ const useTripsStore = create((set, get) => ({
     set({ isLoading: true })
     try {
       if (editingTripId) {
-        await tripsService.updateTrip(editingTripId, { ...wizardData, status: 'draft' })
+        await tripsApi.update(editingTripId, { ...wizardData, status: 'draft' })
       } else {
-        await tripsService.createTrip({ ...wizardData, status: 'draft' })
+        await tripsApi.create({ ...wizardData, status: 'draft' })
       }
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, isLoading: false })
       get().addToast({ type: 'success', message: 'Draft saved successfully.' })
     } catch (err) {
@@ -241,14 +241,35 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  autoSaveDraft: async () => {
+    const { editingTripId, wizardData } = get()
+    set({ isLoading: true })
+    try {
+      let trip;
+      if (editingTripId) {
+        trip = await tripsApi.update(editingTripId, { ...wizardData, status: 'draft' })
+      } else {
+        trip = await tripsApi.create({ ...wizardData, status: 'draft' })
+        set({ editingTripId: trip.id })
+      }
+      await get().fetchTripsFromAPI()
+      set({ isLoading: false })
+      return trip
+    } catch (err) {
+      set({ isLoading: false })
+      console.error('autoSaveDraft:', err)
+      throw err
+    }
+  },
+
   publishTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
     try {
-      await tripsService.updateTrip(tripId, { status: 'upcoming' })
-      await get()._refreshTrips()
+      await tripsApi.update(tripId, { status: 'upcoming' })
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'success', message: 'Trip published and is now live!' })
     } catch (err) {
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to publish trip.' })
     }
   },
@@ -258,11 +279,11 @@ const useTripsStore = create((set, get) => ({
     set({ isLoading: true })
     try {
       if (editingTripId) {
-        await tripsService.updateTrip(editingTripId, { ...wizardData, status: 'upcoming' })
+        await tripsApi.update(editingTripId, { ...wizardData, status: 'upcoming' })
       } else {
-        await tripsService.createTrip({ ...wizardData, status: 'upcoming' })
+        await tripsApi.create({ ...wizardData, status: 'upcoming' })
       }
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
       get().addToast({ type: 'success', message: 'Trip published successfully!' })
     } catch (err) {
@@ -275,10 +296,10 @@ const useTripsStore = create((set, get) => ({
   archiveTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'archived' } : t) }))
     try {
-      await tripsService.updateTrip(tripId, { status: 'archived' })
+      await tripsApi.update(tripId, { status: 'archived' })
       get().addToast({ type: 'info', message: 'Trip archived.' })
     } catch (err) {
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to archive trip.' })
     }
   },
@@ -287,10 +308,10 @@ const useTripsStore = create((set, get) => ({
     // Backend has no deactivated status — store as Draft on server, show deactivated locally
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'deactivated' } : t) }))
     try {
-      await tripsService.updateTrip(tripId, { status: 'draft' })
+      await tripsApi.update(tripId, { status: 'draft' })
       get().addToast({ type: 'warning', message: 'Trip deactivated.' })
     } catch (err) {
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to deactivate trip.' })
     }
   },
@@ -298,10 +319,10 @@ const useTripsStore = create((set, get) => ({
   reactivateTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
     try {
-      await tripsService.updateTrip(tripId, { status: 'upcoming' })
+      await tripsApi.update(tripId, { status: 'upcoming' })
       get().addToast({ type: 'success', message: 'Trip reactivated and is now upcoming.' })
     } catch (err) {
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to reactivate trip.' })
     }
   },
@@ -309,10 +330,10 @@ const useTripsStore = create((set, get) => ({
   restoreTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
     try {
-      await tripsService.updateTrip(tripId, { status: 'upcoming' })
+      await tripsApi.update(tripId, { status: 'upcoming' })
       get().addToast({ type: 'success', message: 'Trip restored to upcoming.' })
     } catch (err) {
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to restore trip.' })
     }
   },
@@ -324,7 +345,7 @@ const useTripsStore = create((set, get) => ({
       await tripsService.deleteTrip(tripId)
       get().addToast({ type: 'error', message: 'Trip deleted permanently.' })
     } catch (err) {
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to delete trip.' })
     }
   },
@@ -335,7 +356,7 @@ const useTripsStore = create((set, get) => ({
     set({ isLoading: true })
     try {
       await tripsService.createTrip({ ...trip, title: `${trip.title} (Copy)`, status: 'draft' })
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       set({ isLoading: false })
       get().addToast({ type: 'success', message: 'Trip duplicated as a new draft.' })
     } catch (err) {
@@ -348,7 +369,7 @@ const useTripsStore = create((set, get) => ({
     set({ isLoading: true })
     try {
       await tripsService.updateTrip(tripId, data)
-      await get()._refreshTrips()
+      await get().fetchTripsFromAPI()
       set({ isLoading: false })
     } catch (err) {
       set({ isLoading: false })

@@ -127,7 +127,7 @@ class TripService:
         trip = TripCRUD.get_by_id(db, trip_id)
         if not trip:
             raise HTTPException(status_code=404, detail="Trip not found")
-        return TripCRUD.update(db, trip, {"status": models.TripStatus.PUBLISHED})
+        return TripCRUD.update(db, trip, {"status": models.TripStatus.UPCOMING})
 
 
 # ════════════════════════════════════════
