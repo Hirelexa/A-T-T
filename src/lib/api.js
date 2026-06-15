@@ -153,3 +153,18 @@ export const uploadsApi = {
     return res.json()
   },
 }
+
+// ── Generic axios-style default export ──────────────────
+export default {
+  get: (path, opts = {}) => {
+    let url = path
+    if (opts.params) {
+      const qs = new URLSearchParams(opts.params).toString()
+      if (qs) url = `${path}?${qs}`
+    }
+    return json(url).then(data => ({ data }))
+  },
+  post:   (path, body)  => json(path, { method: 'POST',   body: JSON.stringify(body) }).then(data => ({ data })),
+  put:    (path, body)  => json(path, { method: 'PUT',    body: JSON.stringify(body) }).then(data => ({ data })),
+  delete: (path)        => json(path, { method: 'DELETE' }).then(data => ({ data })),
+}

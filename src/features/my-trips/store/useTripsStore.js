@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { MOCK_TRIPS } from '../data/mockTrips'
 import { tripsApi } from '../../../lib/api'
 
 let nextId = 36
@@ -317,7 +316,7 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
-  deleteTrip: (tripId) => {
+  deleteTrip: async (tripId) => {
     tripsApi.delete(tripId).catch(() => {})
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
     try {
