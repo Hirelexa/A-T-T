@@ -1,10 +1,11 @@
+import { forwardRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
 import CalendarView from '../CalendarView'
 
-function EmptyUpcoming({ onCreateTrip }) {
+const EmptyUpcoming = forwardRef(function EmptyUpcoming({ onCreateTrip }, ref) {
   return (
     <div style={{
       marginTop: 24, borderRadius: 16, border: '1.5px solid #E5E7EB',
@@ -31,7 +32,7 @@ function EmptyUpcoming({ onCreateTrip }) {
       </button>
     </div>
   )
-}
+})
 
 export default function UpcomingView() {
   const { getFilteredTrips, viewMode, setViewMode, openWizard, getCounts } = useTripsStore()
