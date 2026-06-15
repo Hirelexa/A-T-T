@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import useTripsStore from './store/useTripsStore'
 import TripsSidebar from './components/TripsSidebar'
@@ -66,6 +67,12 @@ function MainContent() {
 }
 
 export default function MyTripsModule() {
+  const { fetchTripsFromAPI } = useTripsStore()
+
+  useEffect(() => {
+    fetchTripsFromAPI()
+  }, [])
+
   return (
     <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
       <TripsSidebar />

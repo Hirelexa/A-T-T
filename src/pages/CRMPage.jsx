@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical } from "lucide-react"
+import * as crmService from "../services/crm.service"
 
 const CATEGORIES = [
   { id: "opportunities", label: "Opportunities" },
@@ -10,8 +11,6 @@ const CATEGORIES = [
   { id: "fields",        label: "Fields" },
   { id: "email-settings",label: "Email Settings" },
 ]
-
-const API_BASE = "http://localhost:8000/api"
 
 // We will fetch these from the API instead of hardcoding
 // const COLUMNS = [...]
@@ -103,15 +102,14 @@ export default function CRMPage() {
   // Fetch Data from Backend
   const fetchData = async () => {
     try {
-      const [contactsRes, oppsRes, stagesRes] = await Promise.all([
-        fetch(`${API_BASE}/contacts`),
-        fetch(`${API_BASE}/opportunities`),
-        fetch(`${API_BASE}/pipeline-stages`)
+      const [contacts, opportunities, stages] = await Promise.all([
+        crmService.getContacts(),
+        crmService.getOpportunities(),
+        crmService.getPipelineStages(),
       ])
-      
-      if (contactsRes.ok) setContacts(await contactsRes.json())
-      if (oppsRes.ok) setOpportunities(await oppsRes.json())
-      if (stagesRes.ok) setPipelineStages(await stagesRes.json())
+      setContacts(contacts)
+      setOpportunities(opportunities)
+      setPipelineStages(stages)
     } catch (error) {
       console.error("Failed to fetch CRM data:", error)
     }
@@ -123,33 +121,24 @@ export default function CRMPage() {
 
   // Create Opportunity Handler
   const handleCreateOpportunity = async () => {
-    if (!newOppTitle) return;
+    if (!newOppTitle) return
     try {
-      // Find or default to first stage and first contact for demo purposes
-      // In a real app, the user selects a contact from the dropdown
-      const stageId = pipelineStages.length > 0 ? pipelineStages[0].id : null;
-      const contactId = contacts.length > 0 ? contacts[0].id : null;
-      
+      const stageId = pipelineStages.length > 0 ? pipelineStages[0].id : null
+      const contactId = contacts.length > 0 ? contacts[0].id : null
+
       if (!stageId || !contactId) {
-         alert("Please create at least one Pipeline Stage and one Contact first.");
-         return;
+        alert("Please create at least one Pipeline Stage and one Contact first.")
+        return
       }
 
-      const res = await fetch(`${API_BASE}/opportunities`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newOppTitle,
-          contact_id: contactId,
-          stage_id: stageId
-        })
-      });
-      
-      if (res.ok) {
-        setIsCreateModalOpen(false);
-        setNewOppTitle("");
-        fetchData(); // Refresh board
-      }
+      await crmService.createOpportunity({
+        title: newOppTitle,
+        contact_id: contactId,
+        stage_id: stageId,
+      })
+      setIsCreateModalOpen(false)
+      setNewOppTitle("")
+      fetchData()
     } catch (error) {
       console.error("Failed to create opportunity:", error)
     }
@@ -412,22 +401,22 @@ export default function CRMPage() {
                 <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: "12px 16px", fontSize: "0.85rem" }}>
                   <span style={{ color: "#6B7280" }}>Status</span>
                   <span style={{ color: "#111827" }}>{selectedContact.status}</span>
-                  
+
                   <span style={{ color: "#6B7280" }}>Number of Trips</span>
                   <span style={{ color: "#111827" }}>{selectedContact.trips}</span>
-                  
+
                   <span style={{ color: "#6B7280" }}>Type</span>
                   <span style={{ color: "#111827" }}>Participant</span>
-                  
+
                   <span style={{ color: "#6B7280" }}>Amount Booked</span>
                   <span style={{ color: "#111827", fontWeight: 600 }}>{selectedContact.amount}</span>
-                  
+
                   <span style={{ color: "#6B7280" }}>Last Booked at</span>
                   <span style={{ color: "#111827" }}>{selectedContact.lastBooked}</span>
-                  
+
                   <span style={{ color: "#6B7280" }}>Created at</span>
                   <span style={{ color: "#111827" }}>{selectedContact.created}</span>
-                  
+
                   <span style={{ color: "#6B7280" }}>Source</span>
                   <span style={{ color: "#111827" }}>{selectedContact.source}</span>
                   

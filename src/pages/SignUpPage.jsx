@@ -3,18 +3,42 @@ import { useNavigate } from "react-router-dom"
 import Ticker from "../components/Ticker"
 import Footer from "../components/Footer"
 import { motion } from "framer-motion"
+import useAuthStore from "../store/useAuthStore"
 
 export default function SignUpPage() {
   const navigate = useNavigate()
+  const { login, register } = useAuthStore()
   const [mode, setMode] = useState("signup") // "signup" | "login"
   const [form, setForm] = useState({ name: "", email: "", password: "" })
   const [submitted, setSubmitted] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    localStorage.setItem("artch.user", JSON.stringify({ email: form.email, name: form.name || form.email }))
-    setSubmitted(true)
-    setTimeout(() => navigate("/dashboard"), 1800)
+    setError("")
+    setLoading(true)
+    try {
+      if (mode === "signup") {
+        await register({ email: form.email, password: form.password, full_name: form.name })
+        await login(form.email, form.password)
+      } else {
+        await login(form.email, form.password)
+      }
+      setSubmitted(true)
+      setTimeout(() => navigate("/dashboard"), 1800)
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      if (detail === "Email already registered") {
+        setError("This email is already registered. Try logging in.")
+      } else if (detail === "Invalid credentials") {
+        setError("Incorrect email or password.")
+      } else {
+        setError(detail || "Something went wrong. Please try again.")
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -105,7 +129,7 @@ export default function SignUpPage() {
             {["signup", "login"].map((m) => (
               <button
                 key={m}
-                onClick={() => setMode(m)}
+                onClick={() => { setMode(m); setError("") }}
                 style={{
                   padding: "8px 28px",
                   fontFamily: "inherit",
@@ -184,9 +208,14 @@ export default function SignUpPage() {
                   placeholder="••••••••"
                 />
               </div>
+              {error && (
+                <div style={{ color: "#EF4444", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px 12px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "4px" }}>
+                  {error}
+                </div>
+              )}
               <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
-                <button type="submit" className="pill-btn" style={{ flex: 1, textAlign: "center", padding: "10px 0", fontSize: "0.72rem" }}>
-                  {mode === "signup" ? "CREATE ACCOUNT" : "LOG IN"}
+                <button type="submit" disabled={loading} className="pill-btn" style={{ flex: 1, textAlign: "center", padding: "10px 0", fontSize: "0.72rem", opacity: loading ? 0.7 : 1 }}>
+                  {loading ? "..." : mode === "signup" ? "CREATE ACCOUNT" : "LOG IN"}
                 </button>
                 <button
                   type="button"

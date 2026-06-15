@@ -1,16 +1,30 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from .db_config import engine, Base
 from .routers.v1 import auth, crm, trips, tours, bookings, payments, guides, suppliers, portal, content, ai
 
 Base.metadata.create_all(bind=engine)
 
+# Safe column migrations (run once; IF NOT EXISTS = idempotent)
+with engine.connect() as _conn:
+    _conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR"))
+    _conn.execute(text("ALTER TABLE trips ADD COLUMN IF NOT EXISTS metadata TEXT"))
+    _conn.commit()
+
 app = FastAPI(title="Artchitectours API")
+
+_origins = [
+    os.getenv("FRONTEND_URL", "http://localhost:5173"),
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:5173",
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_URL", "http://localhost:3000")],
+    allow_origins=_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

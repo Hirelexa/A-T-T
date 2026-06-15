@@ -10,6 +10,7 @@ from .models import ContactStatus, TripStatus, PackageType, UserRole, BookingSta
 class UserRegister(BaseModel):
     email: EmailStr
     password: str
+    full_name: Optional[str] = None
     role: Optional[UserRole] = UserRole.CUSTOMER
 
 class UserLogin(BaseModel):
@@ -27,6 +28,7 @@ class TokenResponse(BaseModel):
 class UserResponse(BaseModel):
     id: str
     email: str
+    full_name: Optional[str] = None
     role: UserRole
     is_active: bool
     created_at: datetime
@@ -65,6 +67,9 @@ class ContactResponse(ContactBase):
     id: str
     created_at: datetime
     updated_at: Optional[datetime] = None
+    trips_count: int = 0
+    total_booked: float = 0.0
+    last_booked_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -109,6 +114,7 @@ class OpportunityResponse(OpportunityBase):
     updated_at: Optional[datetime] = None
     contact: Optional[ContactResponse] = None
     stage: Optional[PipelineStageResponse] = None
+    email: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -224,6 +230,7 @@ class TripBase(BaseModel):
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
     status: Optional[TripStatus] = TripStatus.DRAFT
+    metadata: Optional[str] = None
 
 class TripCreate(TripBase):
     pass
@@ -244,6 +251,7 @@ class TripUpdate(BaseModel):
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
     status: Optional[TripStatus] = None
+    metadata: Optional[str] = None
 
 class TripResponse(TripBase):
     id: str
