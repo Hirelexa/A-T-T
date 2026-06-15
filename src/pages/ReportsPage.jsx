@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { analyticsApi } from "../lib/api"
 
 const PERFORMANCE_CATEGORIES = [
   { id: "trips",             label: "Trips",          badge: "BETA" },
@@ -25,8 +26,15 @@ const s = {
 
 export default function ReportsPage() {
   const [activeCategory, setActiveCategory] = useState("trips")
-  const [activeDropdown, setActiveDropdown] = useState(null) // 'filters'
-  
+  const [activeDropdown, setActiveDropdown] = useState(null)
+  const [analytics, setAnalytics] = useState({ dashboard: null, revenue: null, bookings: null })
+
+  useEffect(() => {
+    analyticsApi.dashboard().then(d => setAnalytics(a => ({ ...a, dashboard: d }))).catch(() => {})
+    analyticsApi.revenue().then(d => setAnalytics(a => ({ ...a, revenue: d }))).catch(() => {})
+    analyticsApi.bookings().then(d => setAnalytics(a => ({ ...a, bookings: d }))).catch(() => {})
+  }, [])
+
   const closeDropdown = () => setActiveDropdown(null)
 
   return (
@@ -78,6 +86,21 @@ export default function ReportsPage() {
 
       {/* Main */}
       <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflowY: "auto" }}>
+        {analytics.dashboard && (
+          <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+            {[
+              { label: "Total Trips",    value: analytics.dashboard.total_trips    ?? "—" },
+              { label: "Total Bookings", value: analytics.dashboard.total_bookings ?? "—" },
+              { label: "Total Revenue",  value: analytics.dashboard.total_revenue != null ? `€${Number(analytics.dashboard.total_revenue).toLocaleString()}` : "—" },
+              { label: "Active Users",   value: analytics.dashboard.active_users   ?? "—" },
+            ].map(stat => (
+              <div key={stat.label} style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "16px 20px" }}>
+                <div style={{ fontSize: "0.75rem", color: "#6B7280", fontFamily: "inherit", marginBottom: 6 }}>{stat.label}</div>
+                <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>{stat.value}</div>
+              </div>
+            ))}
+          </div>
+        )}
         {activeCategory === "trips" ? (
           <div style={{ maxWidth: 1200, margin: "0 auto" }}>
              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 24px 0" }}>Trips Report</h1>

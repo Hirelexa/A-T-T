@@ -1,5 +1,10 @@
 import { create } from 'zustand'
-import * as tripsService from '../../../services/trips.service'
+import { MOCK_TRIPS } from '../data/mockTrips'
+import { tripsApi } from '../../../lib/api'
+
+let nextId = 36
+
+const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
 
 const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`
 
@@ -35,6 +40,41 @@ const useTripsStore = create((set, get) => ({
   /* ── Loading ── */
   isLoading: false,
   apiError: null,
+
+  /* ─────────────────────────────────────────
+     API INIT
+  ───────────────────────────────────────── */
+  initFromAPI: async () => {
+    set({ isLoading: true })
+    try {
+      const data = await tripsApi.list()
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(t => ({
+          id: t.id,
+          title: t.title || 'Untitled',
+          destination: t.destination || '',
+          status: t.status || 'draft',
+          startDate: t.start_date ? t.start_date.slice(0, 10) : '',
+          endDate: t.end_date ? t.end_date.slice(0, 10) : '',
+          duration: t.duration_days || 0,
+          price: 0,
+          currency: 'USD',
+          owner: '',
+          tags: [],
+          coverImage: t.cover_image || '',
+          createdAt: t.created_at ? t.created_at.slice(0, 10) : '',
+          participants: { current: 0, max: t.max_pax || 20 },
+          description: t.description || '',
+          category: t.category || '',
+        }))
+        set({ trips: mapped })
+      }
+    } catch {
+      // keep mock data on error
+    } finally {
+      set({ isLoading: false })
+    }
+  },
 
   /* ─────────────────────────────────────────
      COMPUTED HELPERS
@@ -137,36 +177,48 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      INTERNAL REFRESH
   ───────────────────────────────────────── */
-  _refreshTrips: async () => {
-    try {
-      const trips = await tripsService.getTrips()
-      set({ trips })
-    } catch (err) {
-      console.error('refresh trips failed:', err)
-    }
-  },
-
-  /* ─────────────────────────────────────────
-     CRUD OPERATIONS — all API-backed
-  ───────────────────────────────────────── */
-  // Auto-save: persists current wizard state to API WITHOUT closing the wizard.
-  // Creates the trip on first call (setting editingTripId) and updates on all subsequent calls.
-  // Returns the saved trip so callers can use trip.id (e.g. for Preview).
-  autoSaveDraft: async () => {
+  saveDraft: async () => {
     const { editingTripId, wizardData } = get()
-    try {
-      let trip
-      if (editingTripId) {
-        trip = await tripsService.updateTrip(editingTripId, { ...wizardData, status: 'draft' })
-        set(s => ({ trips: s.trips.map(t => t.id === editingTripId ? { ...t, ...trip } : t) }))
-      } else {
-        trip = await tripsService.createTrip({ ...wizardData, status: 'draft' })
-        set(s => ({ editingTripId: trip.id, trips: [trip, ...s.trips] }))
+    const now = new Date().toISOString().split('T')[0]
+    const payload = {
+      title: wizardData.title || 'Untitled',
+      destination: wizardData.destination || '',
+      description: wizardData.about || wizardData.description || '',
+      duration_days: wizardData.duration || 0,
+      start_date: wizardData.startDate || null,
+      end_date: wizardData.endDate || null,
+      cover_image: wizardData.coverImage || null,
+      status: 'draft',
+    }
+
+    if (editingTripId) {
+      tripsApi.update(editingTripId, payload).catch(() => {})
+      set(s => ({
+        trips: s.trips.map(t => t.id === editingTripId
+          ? { ...t, ...wizardData, status: 'draft', lastSavedStep: s.wizardStep }
+          : t),
+        isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
+      }))
+      get().addToast({ type: 'success', message: 'Draft saved successfully.' })
+    } else {
+      const newTrip = {
+        ...wizardData,
+        id: generateId(),
+        status: 'draft',
+        createdAt: now,
+        participants: { current: 0, max: wizardData.groupSize?.max || 20 },
+        lastSavedStep: get().wizardStep,
       }
-      return trip
-    } catch (err) {
-      console.error('autoSaveDraft:', err)
-      return null
+      tripsApi.create(payload).then(created => {
+        if (created?.id) {
+          set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
+        }
+      }).catch(() => {})
+      set(s => ({
+        trips: [newTrip, ...s.trips],
+        isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
+      }))
+      get().addToast({ type: 'success', message: 'Trip saved as draft.' })
     }
   },
 
@@ -265,7 +317,8 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
-  deleteTrip: async (tripId) => {
+  deleteTrip: (tripId) => {
+    tripsApi.delete(tripId).catch(() => {})
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
     try {
       await tripsService.deleteTrip(tripId)

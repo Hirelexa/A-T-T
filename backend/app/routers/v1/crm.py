@@ -86,6 +86,16 @@ def delete_contact(
     ContactCRUD.delete(db, contact)
 
 
+# ─── Lead Convert ────────────────────────────────────────
+@router.post("/contacts/{contact_id}/convert", response_model=schemas.ContactResponse)
+def convert_lead(
+    contact_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return CRMService.convert_lead(db, contact_id)
+
+
 # ─── Notes ───────────────────────────────────────────────
 @router.post("/contacts/{contact_id}/notes", response_model=schemas.NoteResponse, status_code=201)
 def add_note(

@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect } from "react"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
+import { authApi } from "../lib/api"
 
 const SECONDARY_NAV = [
   { label: "My Trips",    path: "/dashboard" },
@@ -25,12 +26,13 @@ export function DashboardShell({ children }) {
     catch { return null }
   })()
 
-  useEffect(() => { if (!stored) navigate("/") }, [])
-  if (!stored) return null
+  const hasToken = !!localStorage.getItem("artch.access_token")
+  useEffect(() => { if (!stored && !hasToken) navigate("/signup") }, [])
+  if (!stored && !hasToken) return null
 
   const displayName = stored?.name?.trim() || stored?.email?.split("@")[0] || "Guest"
   const initial = displayName[0]?.toUpperCase() || "U"
-  const handleLogout = () => { localStorage.removeItem("artch.user"); navigate("/") }
+  const handleLogout = () => { authApi.logout(); navigate("/") }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#F0F2FA", fontFamily: "'Poppins', sans-serif" }}>

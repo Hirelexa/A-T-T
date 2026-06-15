@@ -12,6 +12,13 @@ const CATEGORIES = [
   { id: "email-settings",label: "Email Settings" },
 ]
 
+const API_BASE = "http://localhost:8000/api/v1"
+
+function authHeaders() {
+  const token = localStorage.getItem("artch.access_token")
+  return token ? { "Content-Type": "application/json", "Authorization": `Bearer ${token}` } : { "Content-Type": "application/json" }
+}
+
 // We will fetch these from the API instead of hardcoding
 // const COLUMNS = [...]
 // const BOARD_DATA = [...]
@@ -102,10 +109,11 @@ export default function CRMPage() {
   // Fetch Data from Backend
   const fetchData = async () => {
     try {
-      const [contacts, opportunities, stages] = await Promise.all([
-        crmService.getContacts(),
-        crmService.getOpportunities(),
-        crmService.getPipelineStages(),
+      const headers = authHeaders()
+      const [contactsRes, oppsRes, stagesRes] = await Promise.all([
+        fetch(`${API_BASE}/contacts`,        { headers }),
+        fetch(`${API_BASE}/opportunities`,   { headers }),
+        fetch(`${API_BASE}/pipeline-stages`, { headers })
       ])
       setContacts(contacts)
       setOpportunities(opportunities)
@@ -131,14 +139,21 @@ export default function CRMPage() {
         return
       }
 
-      await crmService.createOpportunity({
-        title: newOppTitle,
-        contact_id: contactId,
-        stage_id: stageId,
-      })
-      setIsCreateModalOpen(false)
-      setNewOppTitle("")
-      fetchData()
+      const res = await fetch(`${API_BASE}/opportunities`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title: newOppTitle,
+          contact_id: contactId,
+          stage_id: stageId
+        })
+      });
+      
+      if (res.ok) {
+        setIsCreateModalOpen(false);
+        setNewOppTitle("");
+        fetchData(); // Refresh board
+      }
     } catch (error) {
       console.error("Failed to create opportunity:", error)
     }

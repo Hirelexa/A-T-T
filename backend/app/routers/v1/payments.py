@@ -1,17 +1,32 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from typing import List
 from datetime import datetime
+import io
 
 from ...db_config import get_db
 from ... import schemas
-from ...crud import DiscountCRUD
-from ...services import PaymentService
+from ...crud import DiscountCRUD, PaymentCRUD
+from ...services import PaymentService, RefundService, PDFService, PayPalWebhookService
 from ...middleware.auth import get_current_user, require_admin
 from ...models import User
 
 router = APIRouter()
 
 
+# ─── Payments list (admin) ───────────────────────────────
+@router.get("", response_model=List[schemas.PaymentResponse])
+def list_payments(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return PaymentCRUD.get_all(db, skip=skip, limit=limit)
+
+
+# ─── Stripe ─────────────────────────────────────────────
 @router.post("/stripe/create-intent")
 def stripe_create_intent(
     data: schemas.StripeIntentRequest,
@@ -28,6 +43,16 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
     return PaymentService.handle_stripe_webhook(db, payload, sig_header)
 
 
+@router.post("/stripe/refund", response_model=schemas.RefundResponse)
+def stripe_refund(
+    data: schemas.StripeRefundRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return RefundService.create_stripe_refund(db, data.payment_id, data.amount, data.reason)
+
+
+# ─── PayPal ─────────────────────────────────────────────
 @router.post("/paypal/create-order")
 def paypal_create_order(
     data: schemas.PayPalOrderRequest,
@@ -49,7 +74,22 @@ def paypal_capture(
 @router.post("/paypal/webhook")
 async def paypal_webhook(request: Request, db: Session = Depends(get_db)):
     payload = await request.json()
-    return {"status": "received"}
+    return PayPalWebhookService.handle(db, payload)
+
+
+# ─── Invoice PDF ─────────────────────────────────────────
+@router.get("/invoices/{booking_id}/pdf")
+def download_invoice_pdf(
+    booking_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    pdf_bytes = PDFService.generate_invoice_pdf(db, booking_id)
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=invoice-{booking_id[:8]}.pdf"},
+    )
 
 
 # ─── Discounts ───────────────────────────────────────────

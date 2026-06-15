@@ -67,11 +67,8 @@ function MainContent() {
 }
 
 export default function MyTripsModule() {
-  const { fetchTripsFromAPI } = useTripsStore()
-
-  useEffect(() => {
-    fetchTripsFromAPI()
-  }, [])
+  const initFromAPI = useTripsStore(s => s.initFromAPI)
+  useEffect(() => { initFromAPI() }, [])
 
   return (
     <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>

@@ -40,6 +40,13 @@ class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     is_active: Optional[bool] = None
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
 
 # ════════════════════════════════════════
 #  CRM
@@ -414,6 +421,11 @@ class StripeIntentRequest(BaseModel):
     amount: float
     currency: str = "usd"
 
+class StripeRefundRequest(BaseModel):
+    payment_id: str
+    amount: float
+    reason: Optional[str] = None
+
 class PayPalOrderRequest(BaseModel):
     booking_id: str
     amount: float
@@ -584,3 +596,40 @@ class KnowledgeDocResponse(KnowledgeDocCreate):
 
     class Config:
         from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ANALYTICS
+# ════════════════════════════════════════
+class DashboardStats(BaseModel):
+    total_bookings: int
+    confirmed_bookings: int
+    pending_bookings: int
+    cancelled_bookings: int
+    total_revenue: float
+    total_contacts: int
+    total_tours: int
+    total_trips: int
+
+class RevenueStats(BaseModel):
+    period: str
+    total: float
+    stripe_total: float
+    paypal_total: float
+    payment_count: int
+
+class BookingStats(BaseModel):
+    total: int
+    confirmed: int
+    pending: int
+    cancelled: int
+    completed: int
+
+
+# ════════════════════════════════════════
+#  FILE UPLOAD
+# ════════════════════════════════════════
+class FileUploadResponse(BaseModel):
+    filename: str
+    url: str
+    size: int

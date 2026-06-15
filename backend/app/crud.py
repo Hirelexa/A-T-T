@@ -16,8 +16,12 @@ class UserCRUD:
         return db.query(models.User).filter(models.User.id == user_id).first()
 
     @staticmethod
-    def create(db: Session, email: str, hashed_password: str, role: str = "customer", full_name: Optional[str] = None) -> models.User:
-        user = models.User(email=email, hashed_password=hashed_password, role=role, full_name=full_name)
+    def get_all(db: Session, skip: int = 0, limit: int = 100) -> List[models.User]:
+        return db.query(models.User).offset(skip).limit(limit).all()
+
+    @staticmethod
+    def create(db: Session, email: str, hashed_password: str, role: str = "customer") -> models.User:
+        user = models.User(email=email, hashed_password=hashed_password, role=role)
         db.add(user)
         db.commit()
         db.refresh(user)
@@ -30,6 +34,11 @@ class UserCRUD:
         db.commit()
         db.refresh(user)
         return user
+
+    @staticmethod
+    def delete(db: Session, user: models.User):
+        db.delete(user)
+        db.commit()
 
 
 # ════════════════════════════════════════
@@ -311,6 +320,11 @@ class TourCRUD:
         db.refresh(tour)
         return tour
 
+    @staticmethod
+    def delete(db: Session, tour: models.Tour):
+        db.delete(tour)
+        db.commit()
+
 
 # ════════════════════════════════════════
 #  ITINERARY
@@ -406,6 +420,10 @@ class PaymentCRUD:
     @staticmethod
     def get_by_booking(db: Session, booking_id: str) -> List[models.Payment]:
         return db.query(models.Payment).filter(models.Payment.booking_id == booking_id).all()
+
+    @staticmethod
+    def get_all(db: Session, skip: int = 0, limit: int = 100) -> List[models.Payment]:
+        return db.query(models.Payment).order_by(models.Payment.created_at.desc()).offset(skip).limit(limit).all()
 
     @staticmethod
     def update_status(
@@ -662,3 +680,58 @@ class KnowledgeDocCRUD:
         db.commit()
         db.refresh(doc)
         return doc
+
+
+# ════════════════════════════════════════
+#  REFUND
+# ════════════════════════════════════════
+class RefundCRUD:
+    @staticmethod
+    def create(db: Session, payment_id: str, amount: float, reason: Optional[str] = None) -> models.Refund:
+        refund = models.Refund(payment_id=payment_id, amount=amount, reason=reason, status="pending")
+        db.add(refund)
+        db.commit()
+        db.refresh(refund)
+        return refund
+
+    @staticmethod
+    def get_by_payment(db: Session, payment_id: str) -> List[models.Refund]:
+        return db.query(models.Refund).filter(models.Refund.payment_id == payment_id).all()
+
+    @staticmethod
+    def update_status(db: Session, refund: models.Refund, status: str) -> models.Refund:
+        refund.status = status
+        db.commit()
+        db.refresh(refund)
+        return refund
+
+
+# ════════════════════════════════════════
+#  PASSWORD RESET
+# ════════════════════════════════════════
+class PasswordResetCRUD:
+    @staticmethod
+    def create(db: Session, user_id: str, token: str, expires_at) -> models.PasswordResetToken:
+        prt = models.PasswordResetToken(user_id=user_id, token=token, expires_at=expires_at)
+        db.add(prt)
+        db.commit()
+        db.refresh(prt)
+        return prt
+
+    @staticmethod
+    def get_by_token(db: Session, token: str) -> Optional[models.PasswordResetToken]:
+        return db.query(models.PasswordResetToken).filter(
+            models.PasswordResetToken.token == token
+        ).first()
+
+    @staticmethod
+    def mark_used(db: Session, prt: models.PasswordResetToken):
+        prt.used = True
+        db.commit()
+
+    @staticmethod
+    def delete_for_user(db: Session, user_id: str):
+        db.query(models.PasswordResetToken).filter(
+            models.PasswordResetToken.user_id == user_id
+        ).delete()
+        db.commit()

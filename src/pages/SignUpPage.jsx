@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import Ticker from "../components/Ticker"
 import Footer from "../components/Footer"
 import { motion } from "framer-motion"
-import useAuthStore from "../store/useAuthStore"
+import { authApi } from "../lib/api"
 
 export default function SignUpPage() {
   const navigate = useNavigate()
@@ -11,8 +11,8 @@ export default function SignUpPage() {
   const [mode, setMode] = useState("signup") // "signup" | "login"
   const [form, setForm] = useState({ name: "", email: "", password: "" })
   const [submitted, setSubmitted] = useState(false)
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -20,22 +20,16 @@ export default function SignUpPage() {
     setLoading(true)
     try {
       if (mode === "signup") {
-        await register({ email: form.email, password: form.password, full_name: form.name })
-        await login(form.email, form.password)
-      } else {
-        await login(form.email, form.password)
+        await authApi.register({ email: form.email, password: form.password })
       }
+      const tokens = await authApi.login({ email: form.email, password: form.password })
+      authApi.setTokens(tokens)
+      const user = await authApi.me()
+      authApi.saveUser({ ...user, name: form.name || user.email })
       setSubmitted(true)
-      setTimeout(() => navigate("/dashboard"), 1800)
+      setTimeout(() => navigate("/dashboard"), 1200)
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      if (detail === "Email already registered") {
-        setError("This email is already registered. Try logging in.")
-      } else if (detail === "Invalid credentials") {
-        setError("Incorrect email or password.")
-      } else {
-        setError(detail || "Something went wrong. Please try again.")
-      }
+      setError(err.message || "Something went wrong. Please try again.")
     } finally {
       setLoading(false)
     }
@@ -209,12 +203,12 @@ export default function SignUpPage() {
                 />
               </div>
               {error && (
-                <div style={{ color: "#EF4444", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px 12px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "4px" }}>
+                <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
                   {error}
                 </div>
               )}
               <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
-                <button type="submit" disabled={loading} className="pill-btn" style={{ flex: 1, textAlign: "center", padding: "10px 0", fontSize: "0.72rem", opacity: loading ? 0.7 : 1 }}>
+                <button type="submit" disabled={loading} className="pill-btn" style={{ flex: 1, textAlign: "center", padding: "10px 0", fontSize: "0.72rem", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}>
                   {loading ? "..." : mode === "signup" ? "CREATE ACCOUNT" : "LOG IN"}
                 </button>
                 <button
