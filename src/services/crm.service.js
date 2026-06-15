@@ -1,4 +1,16 @@
-import api from '../lib/api'
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: 'http://localhost:8000/api/v1'
+})
+
+api.interceptors.request.use(config => {
+  const token = localStorage.getItem("artch.access_token")
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
 
 // ─── Mappers (snake_case API → camelCase UI) ──────────────────────────────────
 
