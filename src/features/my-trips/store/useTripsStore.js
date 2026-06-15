@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+
 import { tripsApi } from '../../../lib/api'
 
 let nextId = 36

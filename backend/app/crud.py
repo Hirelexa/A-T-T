@@ -20,8 +20,8 @@ class UserCRUD:
         return db.query(models.User).offset(skip).limit(limit).all()
 
     @staticmethod
-    def create(db: Session, email: str, hashed_password: str, role: str = "customer") -> models.User:
-        user = models.User(email=email, hashed_password=hashed_password, role=role)
+    def create(db: Session, email: str, hashed_password: str, role: str = "customer", full_name: Optional[str] = None) -> models.User:
+        user = models.User(email=email, hashed_password=hashed_password, role=role, full_name=full_name)
         db.add(user)
         db.commit()
         db.refresh(user)
