@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { MOCK_TRIPS } from '../data/mockTrips'
+
 import { tripsApi } from '../../../lib/api'
 
 let nextId = 36
@@ -10,10 +10,10 @@ const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 
 
 const useTripsStore = create((set, get) => ({
   /* ── Data ── */
-  trips: MOCK_TRIPS,
+  trips: [],
 
   /* ── Navigation ── */
-  currentView: 'upcoming', // 'upcoming' | 'past' | 'draft' | 'deactivated' | 'archived'
+  currentView: 'upcoming',
 
   /* ── Search / Filter / Sort ── */
   searchQuery: '',
@@ -23,7 +23,7 @@ const useTripsStore = create((set, get) => ({
   filterAvailability: '',
 
   /* ── View Mode ── */
-  viewMode: 'list', // 'list' | 'calendar'
+  viewMode: 'list',
 
   /* ── Wizard ── */
   isWizardOpen: false,
@@ -39,6 +39,7 @@ const useTripsStore = create((set, get) => ({
 
   /* ── Loading ── */
   isLoading: false,
+  apiError: null,
 
   /* ─────────────────────────────────────────
      API INIT
@@ -96,16 +97,16 @@ const useTripsStore = create((set, get) => ({
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       list = list.filter(t =>
-        t.title.toLowerCase().includes(q) ||
-        t.destination.toLowerCase().includes(q) ||
-        t.id.toLowerCase().includes(q) ||
-        t.owner.toLowerCase().includes(q) ||
-        t.tags.some(tag => tag.toLowerCase().includes(q))
+        t.title?.toLowerCase().includes(q) ||
+        t.destination?.toLowerCase().includes(q) ||
+        t.id?.toLowerCase().includes(q) ||
+        (t.owner || '').toLowerCase().includes(q) ||
+        (t.tags || []).some(tag => tag.toLowerCase().includes(q))
       )
     }
 
     if (selectedTags.length > 0) {
-      list = list.filter(t => selectedTags.some(tag => t.tags.includes(tag)))
+      list = list.filter(t => selectedTags.some(tag => (t.tags || []).includes(tag)))
     }
 
     switch (sortBy) {
@@ -113,10 +114,10 @@ const useTripsStore = create((set, get) => ({
       case 'date-created-oldest':  list = [...list].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)); break
       case 'departure-earliest':   list = [...list].sort((a, b) => new Date(a.startDate) - new Date(b.startDate)); break
       case 'departure-latest':     list = [...list].sort((a, b) => new Date(b.startDate) - new Date(a.startDate)); break
-      case 'name-asc':             list = [...list].sort((a, b) => a.title.localeCompare(b.title)); break
-      case 'name-desc':            list = [...list].sort((a, b) => b.title.localeCompare(a.title)); break
-      case 'price-low':            list = [...list].sort((a, b) => a.price - b.price); break
-      case 'price-high':           list = [...list].sort((a, b) => b.price - a.price); break
+      case 'name-asc':             list = [...list].sort((a, b) => (a.title||'').localeCompare(b.title||'')); break
+      case 'name-desc':            list = [...list].sort((a, b) => (b.title||'').localeCompare(a.title||'')); break
+      case 'price-low':            list = [...list].sort((a, b) => (a.price||0) - (b.price||0)); break
+      case 'price-high':           list = [...list].sort((a, b) => (b.price||0) - (a.price||0)); break
       default: break
     }
 
@@ -137,22 +138,15 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      NAVIGATION
   ───────────────────────────────────────── */
-  setCurrentView: (view) => {
-    set({ currentView: view, searchQuery: '', selectedTags: [] })
-  },
-
+  setCurrentView: (view) => set({ currentView: view, searchQuery: '', selectedTags: [] }),
   setSearchQuery: (q) => set({ searchQuery: q }),
-
   setSortBy: (sort) => set({ sortBy: sort }),
-
   toggleTag: (tag) => set(s => ({
     selectedTags: s.selectedTags.includes(tag)
       ? s.selectedTags.filter(t => t !== tag)
       : [...s.selectedTags, tag],
   })),
-
   clearTags: () => set({ selectedTags: [] }),
-
   setViewMode: (mode) => set({ viewMode: mode }),
 
   /* ─────────────────────────────────────────
@@ -167,7 +161,7 @@ const useTripsStore = create((set, get) => ({
       wizardData: trip ? { ...trip } : {
         title: '', destination: '', tripType: '', startDate: '', endDate: '',
         duration: 0, coverImage: '', gallery: [], visibility: 'public',
-        groupSize: { min: 2, max: 20 }, price: 0, currency: 'USD', owner: '',
+        groupSize: { min: 2, max: 20 }, price: 0, currency: 'EUR', owner: '',
         about: '', itinerary: [], cancellationCharges: '', includedItems: [],
         notIncludedItems: [], brochure: null, packages: [], addons: [],
         checkoutQuestions: [], eSignature: { enabled: false },
@@ -177,13 +171,11 @@ const useTripsStore = create((set, get) => ({
   },
 
   closeWizard: () => set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} }),
-
   setWizardStep: (step) => set({ wizardStep: step }),
-
   updateWizardData: (data) => set(s => ({ wizardData: { ...s.wizardData, ...data } })),
 
   /* ─────────────────────────────────────────
-     CRUD OPERATIONS
+     INTERNAL REFRESH
   ───────────────────────────────────────── */
   saveDraft: async () => {
     const { editingTripId, wizardData } = get()
@@ -230,105 +222,138 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
-  publishTrip: (tripId) => {
-    set(s => ({
-      trips: s.trips.map(t => t.id === tripId
-        ? { ...t, status: 'upcoming', publishedAt: new Date().toISOString().split('T')[0] }
-        : t),
-    }))
-    get().addToast({ type: 'success', message: 'Trip published and is now live!' })
-  },
-
-  publishFromWizard: () => {
+  saveDraft: async () => {
     const { editingTripId, wizardData } = get()
-    const now = new Date().toISOString().split('T')[0]
-
-    if (editingTripId) {
-      set(s => ({
-        trips: s.trips.map(t => t.id === editingTripId
-          ? { ...t, ...wizardData, status: 'upcoming', publishedAt: now }
-          : t),
-        isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
-        currentView: 'upcoming',
-      }))
-    } else {
-      const newTrip = {
-        ...wizardData,
-        id: generateId(),
-        status: 'upcoming',
-        createdAt: now,
-        publishedAt: now,
-        participants: { current: 0, max: wizardData.groupSize?.max || 20 },
+    set({ isLoading: true })
+    try {
+      if (editingTripId) {
+        await tripsService.updateTrip(editingTripId, { ...wizardData, status: 'draft' })
+      } else {
+        await tripsService.createTrip({ ...wizardData, status: 'draft' })
       }
-      set(s => ({
-        trips: [newTrip, ...s.trips],
-        isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
-        currentView: 'upcoming',
-      }))
+      await get()._refreshTrips()
+      set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, isLoading: false })
+      get().addToast({ type: 'success', message: 'Draft saved successfully.' })
+    } catch (err) {
+      set({ isLoading: false })
+      get().addToast({ type: 'error', message: 'Failed to save draft. Please try again.' })
+      console.error('saveDraft:', err)
     }
-    get().addToast({ type: 'success', message: 'Trip published successfully!' })
   },
 
-  archiveTrip: (tripId) => {
-    set(s => ({
-      trips: s.trips.map(t => t.id === tripId
-        ? { ...t, status: 'archived', archivedAt: new Date().toISOString().split('T')[0] }
-        : t),
-    }))
-    get().addToast({ type: 'info', message: 'Trip archived.' })
+  publishTrip: async (tripId) => {
+    set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
+    try {
+      await tripsService.updateTrip(tripId, { status: 'upcoming' })
+      await get()._refreshTrips()
+      get().addToast({ type: 'success', message: 'Trip published and is now live!' })
+    } catch (err) {
+      await get()._refreshTrips()
+      get().addToast({ type: 'error', message: 'Failed to publish trip.' })
+    }
   },
 
-  deactivateTrip: (tripId) => {
-    set(s => ({
-      trips: s.trips.map(t => t.id === tripId
-        ? { ...t, status: 'deactivated', deactivatedAt: new Date().toISOString().split('T')[0] }
-        : t),
-    }))
-    get().addToast({ type: 'warning', message: 'Trip deactivated.' })
+  publishFromWizard: async () => {
+    const { editingTripId, wizardData } = get()
+    set({ isLoading: true })
+    try {
+      if (editingTripId) {
+        await tripsService.updateTrip(editingTripId, { ...wizardData, status: 'upcoming' })
+      } else {
+        await tripsService.createTrip({ ...wizardData, status: 'upcoming' })
+      }
+      await get()._refreshTrips()
+      set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
+      get().addToast({ type: 'success', message: 'Trip published successfully!' })
+    } catch (err) {
+      set({ isLoading: false })
+      get().addToast({ type: 'error', message: 'Failed to publish trip. Please try again.' })
+      console.error('publishFromWizard:', err)
+    }
   },
 
-  reactivateTrip: (tripId) => {
-    set(s => ({
-      trips: s.trips.map(t => t.id === tripId
-        ? { ...t, status: 'upcoming', deactivatedAt: undefined }
-        : t),
-    }))
-    get().addToast({ type: 'success', message: 'Trip reactivated and is now upcoming.' })
+  archiveTrip: async (tripId) => {
+    set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'archived' } : t) }))
+    try {
+      await tripsService.updateTrip(tripId, { status: 'archived' })
+      get().addToast({ type: 'info', message: 'Trip archived.' })
+    } catch (err) {
+      await get()._refreshTrips()
+      get().addToast({ type: 'error', message: 'Failed to archive trip.' })
+    }
   },
 
-  restoreTrip: (tripId) => {
-    set(s => ({
-      trips: s.trips.map(t => t.id === tripId
-        ? { ...t, status: 'upcoming', archivedAt: undefined }
-        : t),
-    }))
-    get().addToast({ type: 'success', message: 'Trip restored to upcoming.' })
+  deactivateTrip: async (tripId) => {
+    // Backend has no deactivated status — store as Draft on server, show deactivated locally
+    set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'deactivated' } : t) }))
+    try {
+      await tripsService.updateTrip(tripId, { status: 'draft' })
+      get().addToast({ type: 'warning', message: 'Trip deactivated.' })
+    } catch (err) {
+      await get()._refreshTrips()
+      get().addToast({ type: 'error', message: 'Failed to deactivate trip.' })
+    }
   },
 
-  deleteTrip: (tripId) => {
+  reactivateTrip: async (tripId) => {
+    set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
+    try {
+      await tripsService.updateTrip(tripId, { status: 'upcoming' })
+      get().addToast({ type: 'success', message: 'Trip reactivated and is now upcoming.' })
+    } catch (err) {
+      await get()._refreshTrips()
+      get().addToast({ type: 'error', message: 'Failed to reactivate trip.' })
+    }
+  },
+
+  restoreTrip: async (tripId) => {
+    set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
+    try {
+      await tripsService.updateTrip(tripId, { status: 'upcoming' })
+      get().addToast({ type: 'success', message: 'Trip restored to upcoming.' })
+    } catch (err) {
+      await get()._refreshTrips()
+      get().addToast({ type: 'error', message: 'Failed to restore trip.' })
+    }
+  },
+
+  deleteTrip: async (tripId) => {
     tripsApi.delete(tripId).catch(() => {})
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
-    get().addToast({ type: 'error', message: 'Trip deleted permanently.' })
+    try {
+      await tripsService.deleteTrip(tripId)
+      get().addToast({ type: 'error', message: 'Trip deleted permanently.' })
+    } catch (err) {
+      await get()._refreshTrips()
+      get().addToast({ type: 'error', message: 'Failed to delete trip.' })
+    }
   },
 
-  duplicateTrip: (tripId) => {
+  duplicateTrip: async (tripId) => {
     const trip = get().trips.find(t => t.id === tripId)
     if (!trip) return
-    const now = new Date().toISOString().split('T')[0]
-    const duplicate = {
-      ...trip,
-      id: generateId(),
-      title: `${trip.title} (Copy)`,
-      status: 'draft',
-      createdAt: now,
-      participants: { current: 0, max: trip.groupSize?.max || 20 },
+    set({ isLoading: true })
+    try {
+      await tripsService.createTrip({ ...trip, title: `${trip.title} (Copy)`, status: 'draft' })
+      await get()._refreshTrips()
+      set({ isLoading: false })
+      get().addToast({ type: 'success', message: 'Trip duplicated as a new draft.' })
+    } catch (err) {
+      set({ isLoading: false })
+      get().addToast({ type: 'error', message: 'Failed to duplicate trip.' })
     }
-    set(s => ({ trips: [duplicate, ...s.trips] }))
-    get().addToast({ type: 'success', message: 'Trip duplicated as a new draft.' })
   },
 
-  updateTrip: (tripId, data) => {
-    set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, ...data } : t) }))
+  updateTrip: async (tripId, data) => {
+    set({ isLoading: true })
+    try {
+      await tripsService.updateTrip(tripId, data)
+      await get()._refreshTrips()
+      set({ isLoading: false })
+    } catch (err) {
+      set({ isLoading: false })
+      get().addToast({ type: 'error', message: 'Failed to update trip.' })
+    }
   },
 
   /* ─────────────────────────────────────────
@@ -343,12 +368,23 @@ const useTripsStore = create((set, get) => ({
   addToast: (toast) => {
     const id = generateToastId()
     set(s => ({ toasts: [...s.toasts, { id, ...toast }] }))
-    setTimeout(() => {
-      set(s => ({ toasts: s.toasts.filter(t => t.id !== id) }))
-    }, 4000)
+    setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), 4000)
   },
-
   removeToast: (id) => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
+
+  /* ─────────────────────────────────────────
+     FETCH
+  ───────────────────────────────────────── */
+  fetchTripsFromAPI: async () => {
+    set({ isLoading: true, apiError: null })
+    try {
+      const trips = await tripsService.getTrips()
+      set({ trips, isLoading: false })
+    } catch (err) {
+      set({ isLoading: false, apiError: err.message })
+      console.error('fetchTripsFromAPI failed:', err)
+    }
+  },
 }))
 
 export default useTripsStore

@@ -27,7 +27,11 @@ class AuthService:
         if UserCRUD.get_by_email(db, data.email):
             raise HTTPException(status_code=400, detail="Email already registered")
         return UserCRUD.create(
-            db, email=data.email, hashed_password=hash_password(data.password), role=data.role
+            db,
+            email=data.email,
+            hashed_password=hash_password(data.password),
+            role=data.role,
+            full_name=data.full_name,
         )
 
     @staticmethod

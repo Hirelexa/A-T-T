@@ -3,18 +3,36 @@ import { useNavigate } from "react-router-dom"
 import PageLayout from "../components/PageLayout"
 import { motion, AnimatePresence } from "framer-motion"
 
+import { authApi } from "../lib/api"
+
 /* ── Inline auth panel — same design as SignUpPage.jsx ── */
 function InlineAuthPanel({ onBack }) {
   const navigate = useNavigate()
   const [mode, setMode] = useState("signup")
   const [form, setForm] = useState({ name: "", email: "", password: "" })
   const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    localStorage.setItem("artch.user", JSON.stringify({ email: form.email, name: form.name || form.email }))
-    setSubmitted(true)
-    setTimeout(() => { window.location.href = "/dashboard" }, 1800)
+    setError("")
+    setLoading(true)
+    try {
+      if (mode === "signup") {
+        await authApi.register({ email: form.email, password: form.password })
+      }
+      const tokens = await authApi.login({ email: form.email, password: form.password })
+      authApi.setTokens(tokens)
+      const user = await authApi.me()
+      authApi.saveUser({ ...user, name: form.name || user.email })
+      setSubmitted(true)
+      setTimeout(() => navigate("/dashboard"), 1200)
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.")
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -49,7 +67,7 @@ function InlineAuthPanel({ onBack }) {
         {["signup", "login"].map((m) => (
           <button
             key={m}
-            onClick={() => setMode(m)}
+            onClick={() => { setMode(m); setError("") }}
             style={{
               padding: "8px 28px",
               fontFamily: "inherit",
@@ -80,7 +98,7 @@ function InlineAuthPanel({ onBack }) {
           >
             <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
             WELCOME TO ARTCHITECTOURS
-            <div style={{ fontSize: "0.65rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>Redirecting to dashboard...</div>
+            <div style={{ fontSize: "0.65rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>Redirecting...</div>
           </motion.div>
         ) : (
           <motion.form
@@ -105,9 +123,14 @@ function InlineAuthPanel({ onBack }) {
               <label style={labelStyle}>PASSWORD</label>
               <input type="password" required value={form.password} onChange={(e) => setForm(f => ({ ...f, password: e.target.value }))} style={inputStyle} placeholder="••••••••" />
             </div>
+            {error && (
+              <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
+                {error}
+              </div>
+            )}
             <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
-              <button type="submit" className="pill-btn" style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem" }}>
-                {mode === "signup" ? "CREATE ACCOUNT" : "LOG IN"}
+              <button type="submit" disabled={loading} className="pill-btn" style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}>
+                {loading ? "..." : mode === "signup" ? "CREATE ACCOUNT" : "LOG IN"}
               </button>
               <button
                 type="button"
