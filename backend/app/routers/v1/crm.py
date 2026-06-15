@@ -32,7 +32,16 @@ def list_contacts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return ContactCRUD.get_all(db, skip=skip, limit=limit)
+    contacts = ContactCRUD.get_all(db, skip=skip, limit=limit)
+    result = []
+    for c in contacts:
+        stats = ContactCRUD._booking_stats(db, c)
+        row = schemas.ContactResponse.model_validate(c)
+        row.trips_count = stats["trips_count"]
+        row.total_booked = stats["total_booked"]
+        row.last_booked_at = stats["last_booked_at"]
+        result.append(row)
+    return result
 
 
 @router.get("/contacts/{contact_id}", response_model=schemas.ContactResponse)
@@ -44,7 +53,12 @@ def get_contact(
     contact = ContactCRUD.get_by_id(db, contact_id)
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
-    return contact
+    stats = ContactCRUD._booking_stats(db, contact)
+    row = schemas.ContactResponse.model_validate(contact)
+    row.trips_count = stats["trips_count"]
+    row.total_booked = stats["total_booked"]
+    row.last_booked_at = stats["last_booked_at"]
+    return row
 
 
 @router.put("/contacts/{contact_id}", response_model=schemas.ContactResponse)
@@ -151,13 +165,20 @@ def list_stages(
 
 
 # ─── Opportunities ───────────────────────────────────────
+def _enrich_opp(opp) -> schemas.OpportunityResponse:
+    row = schemas.OpportunityResponse.model_validate(opp)
+    row.email = opp.contact.email if opp.contact else None
+    return row
+
+
 @router.post("/opportunities", response_model=schemas.OpportunityResponse, status_code=201)
 def create_opportunity(
     data: schemas.OpportunityCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return OpportunityCRUD.create(db, data)
+    opp = OpportunityCRUD.create(db, data)
+    return _enrich_opp(opp)
 
 
 @router.get("/opportunities", response_model=List[schemas.OpportunityResponse])
@@ -167,7 +188,8 @@ def list_opportunities(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return OpportunityCRUD.get_all(db, skip=skip, limit=limit)
+    opps = OpportunityCRUD.get_all(db, skip=skip, limit=limit)
+    return [_enrich_opp(o) for o in opps]
 
 
 @router.put("/opportunities/{opp_id}", response_model=schemas.OpportunityResponse)
@@ -180,7 +202,8 @@ def update_opportunity(
     opp = OpportunityCRUD.get_by_id(db, opp_id)
     if not opp:
         raise HTTPException(status_code=404, detail="Opportunity not found")
-    return OpportunityCRUD.update(db, opp, data.model_dump(exclude_none=True))
+    opp = OpportunityCRUD.update(db, opp, data.model_dump(exclude_none=True))
+    return _enrich_opp(opp)
 
 
 @router.delete("/opportunities/{opp_id}", status_code=204)

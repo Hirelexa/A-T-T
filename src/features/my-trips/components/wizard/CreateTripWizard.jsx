@@ -117,12 +117,20 @@ function Step1Basics() {
               <option value="oneTime">One Time</option>
               <option value="recurring">Recurring</option>
             </select>
-            <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center' }}>
+            <div style={{ flex: 1, display: 'flex', gap: 8, alignItems: 'center' }}>
               <input
-                style={{ ...S_Step1.input, paddingRight: 40 }}
-                placeholder="Start Date  →  End Date"
+                type="date"
+                value={d.startDate || ''}
+                onChange={e => handleDateChange('startDate', e.target.value)}
+                style={{ ...S_Step1.input, flex: 1 }}
               />
-              <span style={{ position: 'absolute', right: 14, color: '#9CA3AF', display: 'flex', alignItems: 'center' }}><Calendar size={16} /></span>
+              <span style={{ color: '#9CA3AF', fontSize: '0.8rem' }}>→</span>
+              <input
+                type="date"
+                value={d.endDate || ''}
+                onChange={e => handleDateChange('endDate', e.target.value)}
+                style={{ ...S_Step1.input, flex: 1 }}
+              />
             </div>
           </div>
         </div>
@@ -137,9 +145,47 @@ function Step1Basics() {
             ) : (
               <div style={{ width: '100%', height: 260, borderRadius: 8, background: '#F3F4F6' }} />
             )}
-            <button style={{ width: 160, height: 100, border: '1px dashed #0EA5B7', borderRadius: 8, background: '#fff', color: '#0EA5B7', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              Add More Photos
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {/* Existing gallery thumbnails */}
+              {photos.length > 1 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {photos.slice(1).map((img, i) => (
+                    <div key={i} style={{ position: 'relative', width: 90, height: 70, borderRadius: 6, overflow: 'hidden', flexShrink: 0 }}>
+                      <img src={img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <button
+                        onClick={() => {
+                          const updated = photos.filter((_, idx) => idx !== i + 1)
+                          setPhotos(updated)
+                          updateWizardData({ gallery: updated, coverImage: updated[0] || '' })
+                        }}
+                        style={{ position: 'absolute', top: 3, right: 3, width: 18, height: 18, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '0.65rem', lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      >✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button
+                onClick={() => setShowAddPhoto(!showAddPhoto)}
+                style={{ width: 160, height: 80, border: '1px dashed #0EA5B7', borderRadius: 8, background: '#fff', color: '#0EA5B7', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                + Add More Photos
+              </button>
+              {showAddPhoto && (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={newPhotoUrl}
+                    onChange={e => setNewPhotoUrl(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && addPhoto()}
+                    placeholder="Paste image URL..."
+                    autoFocus
+                    style={{ flex: 1, height: 38, padding: '0 12px', borderRadius: 6, border: '1px solid #0EA5B7', fontFamily: 'inherit', fontSize: '0.75rem', outline: 'none' }}
+                  />
+                  <button onClick={addPhoto} style={{ height: 38, padding: '0 16px', borderRadius: 6, border: 'none', background: '#0EA5B7', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600 }}>Add</button>
+                  <button onClick={() => { setShowAddPhoto(false); setNewPhotoUrl('') }} style={{ height: 38, padding: '0 12px', borderRadius: 6, border: '1px solid #E5E7EB', background: '#fff', color: '#6B7280', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem' }}>Cancel</button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         {/* Group Size */}
@@ -1493,13 +1539,14 @@ function ConfirmModal({ title, onClose, children }) {
 export default function CreateTripWizard() {
   const {
     isWizardOpen, wizardStep, setWizardStep, closeWizard,
-    saveDraft, publishFromWizard, editingTripId, wizardData, openPreview,
+    saveDraft, autoSaveDraft, publishFromWizard, editingTripId, wizardData, openPreview,
   } = useTripsStore()
 
   const [autoSaveMsg, setAutoSaveMsg] = useState('')
   const [autoSaveTime, setAutoSaveTime] = useState(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [showPublishConfirm, setShowPublishConfirm] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [hasUnsaved, setHasUnsaved] = useState(false)
   const [prevStep, setPrevStep] = useState(wizardStep)
 
@@ -1530,15 +1577,16 @@ export default function CreateTripWizard() {
   }
 
   const handlePublish = () => {
-    if (wizardStep < 7) {
-      goToStep(7)
-    } else {
-      setShowPublishConfirm(true)
-    }
+    setShowPublishConfirm(true)
   }
 
-  const handlePreview = () => {
-    if (editingTripId) openPreview(editingTripId)
+  const handlePreview = async () => {
+    if (!editingTripId) {
+      const trip = await autoSaveDraft()
+      if (trip) openPreview(trip.id)
+    } else {
+      openPreview(editingTripId)
+    }
   }
 
   const StepComponent = WIZARD_STEPS[wizardStep - 1]?.component
@@ -1624,7 +1672,7 @@ export default function CreateTripWizard() {
               </button>
               <button
                 onClick={handlePublish}
-                style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#E5E7EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#9CA3AF' }}
+                style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}
               >
                 Publish
               </button>
@@ -1669,7 +1717,7 @@ export default function CreateTripWizard() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
               {wizardStep < 7 ? (
                 <button
-                  onClick={() => { goToStep(wizardStep + 1); saveDraft(); }}
+                  onClick={() => { goToStep(wizardStep + 1); autoSaveDraft(); }}
                   style={{ height: 42, padding: '0 32px', borderRadius: 6, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}
                 >
                   Next
@@ -1727,9 +1775,18 @@ export default function CreateTripWizard() {
               ))}
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setShowPublishConfirm(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={() => { publishFromWizard(); setShowPublishConfirm(false) }} style={{ flex: 2, height: 40, borderRadius: 8, border: 'none', background: '#16A34A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }}>
-                Publish Now
+              <button onClick={() => setShowPublishConfirm(false)} disabled={publishing} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: publishing ? 'not-allowed' : 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
+              <button
+                disabled={publishing}
+                onClick={async () => {
+                  setPublishing(true)
+                  await publishFromWizard()
+                  setPublishing(false)
+                  setShowPublishConfirm(false)
+                }}
+                style={{ flex: 2, height: 40, borderRadius: 8, border: 'none', background: publishing ? '#86EFAC' : '#16A34A', cursor: publishing ? 'not-allowed' : 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }}
+              >
+                {publishing ? 'Publishing…' : 'Publish Now'}
               </button>
             </div>
           </ConfirmModal>

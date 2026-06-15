@@ -7,6 +7,7 @@ import { authApi } from "../lib/api"
 
 export default function SignUpPage() {
   const navigate = useNavigate()
+  const { login, register } = useAuthStore()
   const [mode, setMode] = useState("signup") // "signup" | "login"
   const [form, setForm] = useState({ name: "", email: "", password: "" })
   const [submitted, setSubmitted] = useState(false)
@@ -122,7 +123,7 @@ export default function SignUpPage() {
             {["signup", "login"].map((m) => (
               <button
                 key={m}
-                onClick={() => setMode(m)}
+                onClick={() => { setMode(m); setError("") }}
                 style={{
                   padding: "8px 28px",
                   fontFamily: "inherit",

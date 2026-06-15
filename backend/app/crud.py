@@ -68,6 +68,18 @@ class SessionCRUD:
 # ════════════════════════════════════════
 class ContactCRUD:
     @staticmethod
+    def _booking_stats(db: Session, contact: models.Contact) -> dict:
+        """Compute trips_count, total_booked, last_booked_at by matching contact email to user."""
+        user = db.query(models.User).filter(models.User.email == contact.email).first()
+        if not user:
+            return {"trips_count": 0, "total_booked": 0.0, "last_booked_at": None}
+        bookings = db.query(models.Booking).filter(models.Booking.customer_id == user.id).all()
+        trips_count = len(bookings)
+        total_booked = sum(b.total_price for b in bookings)
+        last_booked_at = max((b.created_at for b in bookings), default=None)
+        return {"trips_count": trips_count, "total_booked": total_booked, "last_booked_at": last_booked_at}
+
+    @staticmethod
     def get_all(db: Session, skip: int = 0, limit: int = 100) -> List[models.Contact]:
         return db.query(models.Contact).offset(skip).limit(limit).all()
 

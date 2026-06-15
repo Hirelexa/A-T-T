@@ -13,6 +13,13 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Artchitectours API", version="1.0.0")
 
+_origins = [
+    os.getenv("FRONTEND_URL", "http://localhost:5173"),
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:5173",
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.FRONTEND_URL],
