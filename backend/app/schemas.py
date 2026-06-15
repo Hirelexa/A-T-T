@@ -237,7 +237,7 @@ class TripBase(BaseModel):
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
     status: Optional[TripStatus] = TripStatus.DRAFT
-    metadata: Optional[str] = None
+    trip_metadata: Optional[str] = None
 
 class TripCreate(TripBase):
     pass
@@ -258,7 +258,7 @@ class TripUpdate(BaseModel):
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
     status: Optional[TripStatus] = None
-    metadata: Optional[str] = None
+    trip_metadata: Optional[str] = None
 
 class TripResponse(TripBase):
     id: str
