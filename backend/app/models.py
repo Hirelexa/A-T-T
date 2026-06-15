@@ -19,9 +19,12 @@ class ContactStatus(str, enum.Enum):
     CUSTOMER = "Customer"
 
 class TripStatus(str, enum.Enum):
-    DRAFT = "Draft"
-    PUBLISHED = "Published"
-    ARCHIVED = "Archived"
+    DRAFT = "draft"
+    UPCOMING = "upcoming"
+    ACTIVE = "active"
+    PAST = "past"
+    ARCHIVED = "archived"
+    CANCELLED = "cancelled"
 
 class PackageType(str, enum.Enum):
     SHARED = "Shared"
