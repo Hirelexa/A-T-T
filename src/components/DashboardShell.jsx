@@ -37,8 +37,8 @@ export function DashboardShell({ children }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#F0F2FA", fontFamily: "'Poppins', sans-serif" }}>
       {/* Ticker */}
-      <div style={{ background: "#2346C8", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
-        <div className="ticker-inner" style={{ color: "#fff", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+      <div style={{ background: "#fff", borderBottom: "1.5px solid #C0CAEE", borderTop: "1.5px solid #C0CAEE", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
+        <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
           {["a","b","c"].map(k => (
             <span key={k} style={{ paddingRight: "4rem" }}>
               TRAVEL AGENCY EXPERT IN ARCHITECTURAL TRIPS · CURATED BY ARCHITECTS · ARCHITECTURAL, URBANISM AND DESIGN FOCUS · TRAVEL : LIVE THE ARCHITECTURE ·{" "}
