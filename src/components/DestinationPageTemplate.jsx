@@ -26,7 +26,7 @@ export default function DestinationPageTemplate({
         fontSize: "0.58rem",
         fontWeight: 700,
         letterSpacing: "0.12em",
-        color: "#2346C8",
+        color: "#333",
         fontFamily: "inherit",
         marginBottom: "5px",
         textTransform: "uppercase",
@@ -103,10 +103,10 @@ export default function DestinationPageTemplate({
           display: "grid",
           gridTemplateColumns: "1fr 360px",
           gap: "0",
-          borderBottom: "1.5px solid #C0CAEE",
+          borderBottom: "1.5px solid #D0D0D0",
         }}>
           {/* Left: tagline + description */}
-          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #C0CAEE" }}>
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #D0D0D0" }}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -137,7 +137,7 @@ export default function DestinationPageTemplate({
           </div>
 
           {/* Right: enquiry form */}
-          <div style={{ padding: "40px 32px", background: "#f8f9fd" }}>
+          <div style={{ padding: "40px 32px", background: "#F8F8F8" }}>
             <div style={{
               fontSize: "0.6rem",
               fontWeight: 700,
@@ -156,7 +156,7 @@ export default function DestinationPageTemplate({
                 style={{
                   textAlign: "center",
                   padding: "32px 0",
-                  color: "#2346C8",
+                  color: "#000",
                   fontFamily: "inherit",
                   fontSize: "0.72rem",
                   fontWeight: 700,
@@ -165,7 +165,7 @@ export default function DestinationPageTemplate({
               >
                 <div style={{ fontSize: "1.8rem", marginBottom: "12px" }}>✓</div>
                 MESSAGE SENT!
-                <div style={{ fontSize: "0.62rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>
+                <div style={{ fontSize: "0.62rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>
                   We'll be in touch shortly.
                 </div>
               </motion.div>
@@ -181,7 +181,7 @@ export default function DestinationPageTemplate({
                   style={{
                     width: "100%",
                     padding: "11px",
-                    background: "#2346C8",
+                    background: "#000",
                     color: "#fff",
                     border: "none",
                     fontFamily: "inherit",
@@ -203,7 +203,7 @@ export default function DestinationPageTemplate({
 
         {/* ── Destination cards grid ── */}
         {destinations.length > 0 && (
-          <div style={{ padding: "48px 40px 64px", background: "#f8f9fd" }}>
+          <div style={{ padding: "48px 40px 64px", background: "#F8F8F8" }}>
             <div style={{ textAlign: "center", marginBottom: "36px" }}>
               <div style={{
                 fontSize: "0.6rem",
@@ -218,7 +218,7 @@ export default function DestinationPageTemplate({
               <div style={{
                 fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)",
                 fontWeight: 700,
-                color: "#2346C8",
+                color: "#000",
                 letterSpacing: "0.06em",
                 fontFamily: "inherit",
               }}>
@@ -231,7 +231,7 @@ export default function DestinationPageTemplate({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
               gap: "0",
-              border: "1.5px solid #C0CAEE",
+              border: "1.5px solid #D0D0D0",
             }}>
               {destinations.map((dest, i) => (
                 <motion.div
@@ -243,8 +243,8 @@ export default function DestinationPageTemplate({
                   onClick={() => navigate("/coming-soon")}
                   style={{
                     cursor: "pointer",
-                    borderRight: "1.5px solid #C0CAEE",
-                    borderBottom: "1.5px solid #C0CAEE",
+                    borderRight: "1.5px solid #D0D0D0",
+                    borderBottom: "1.5px solid #D0D0D0",
                     display: "flex",
                     flexDirection: "column",
                     background: "#fff",
@@ -259,11 +259,11 @@ export default function DestinationPageTemplate({
                     <div style={{
                       position: "absolute",
                       inset: 0,
-                      background: "rgba(35,70,200,0.12)",
+                      background: "rgba(0,0,0,0.08)",
                     }} />
                   </div>
                   <div style={{
-                    background: "#2346C8",
+                    background: "#000",
                     color: "#fff",
                     padding: "10px 12px",
                     fontSize: "0.6rem",
@@ -292,11 +292,11 @@ export default function DestinationPageTemplate({
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #C0CAEE",
+  border: "1.5px solid #D0D0D0",
   background: "#fff",
-  fontFamily: "'Space Mono','Courier New',monospace",
+  fontFamily: "inherit",
   fontSize: "0.65rem",
-  color: "#2346C8",
+  color: "#000",
   outline: "none",
   borderRadius: "2px",
   letterSpacing: "0.04em",

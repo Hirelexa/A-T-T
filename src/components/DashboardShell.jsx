@@ -35,10 +35,10 @@ export function DashboardShell({ children }) {
   const handleLogout = () => { authApi.logout(); navigate("/") }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#F0F2FA", fontFamily: "'Poppins', sans-serif" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#f5f5f5", fontFamily: "inherit" }}>
       {/* Ticker */}
-      <div style={{ background: "#fff", borderBottom: "1.5px solid #C0CAEE", borderTop: "1.5px solid #C0CAEE", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
-        <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+      <div style={{ background: "#fff", borderBottom: "1.5px solid #D0D0D0", borderTop: "1.5px solid #D0D0D0", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
+        <div className="ticker-inner" style={{ color: "#000", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
           {["a","b","c"].map(k => (
             <span key={k} style={{ paddingRight: "4rem" }}>
               TRAVEL AGENCY EXPERT IN ARCHITECTURAL TRIPS · CURATED BY ARCHITECTS · ARCHITECTURAL, URBANISM AND DESIGN FOCUS · TRAVEL : LIVE THE ARCHITECTURE ·{" "}
@@ -92,7 +92,7 @@ export function DashboardShell({ children }) {
       </div>
 
       {/* Footer */}
-      <footer style={{ background: "#2346C8", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
+      <footer style={{ background: "#000", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center" }}>
           <img src="/image.png" alt="Artchitectours" style={{ height: 52, width: "auto", display: "block", background: "#fff", padding: "4px 8px", boxSizing: "border-box" }} />
         </div>

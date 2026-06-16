@@ -185,17 +185,13 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
     setOpenPath([])
   }, [location.pathname])
 
-  // Recalculate available height for the dropdown so it never overflows below the viewport
   const recalcPanelHeight = useCallback(() => {
     if (!navRef.current) return
     const rect = navRef.current.getBoundingClientRect()
-    // Dropdown starts 260px below the top of the nav container.
-    // Reserve 80px at the bottom (footer ~70px + 10px buffer).
-    const available = window.innerHeight - rect.top - 260 - 80
+    const available = window.innerHeight - rect.top - 60 - 80
     setPanelMaxHeight(Math.max(available, 120))
   }, [])
 
-  // Recalculate on window resize so the dropdown stays constrained
   useEffect(() => {
     window.addEventListener("resize", recalcPanelHeight)
     return () => window.removeEventListener("resize", recalcPanelHeight)
@@ -260,9 +256,9 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
             onMouseEnter={() => handleTabHover(tab)}
           >
             <div className="nav-col" onClick={() => handleTabClick(tab)}>
-              <div className="nav-capsule" style={{ background: isActive ? "#FC6A56" : "#E8EDF5" }}>
-                <span className="dot" style={{ background: isActive ? "#fff" : "#2346C8" }} />
-                <span className="vert-text" style={{ fontSize: "1.1rem", color: "#2346C8" }}>
+              <div className="nav-capsule" style={{ background: isActive ? "#FC6A56" : "#EBEBEB" }}>
+                <span className="dot" style={{ background: isActive ? "#fff" : "#000" }} />
+                <span className="vert-text" style={{ fontSize: "1.1rem", color: "#000" }}>
                   {tab.label}
                 </span>
               </div>

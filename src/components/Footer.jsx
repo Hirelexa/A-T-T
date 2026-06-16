@@ -1,37 +1,35 @@
+import { useNavigate } from "react-router-dom"
+import Logo from "./Logo"
+
 export default function Footer() {
+  const navigate = useNavigate()
+
   return (
     <footer
       style={{
-        background: "#2346C8",
-        padding: "18px 24px",
+        background: "#000",
+        padding: "14px 24px",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
         flexShrink: 0,
+        position: "relative",
+        zIndex: 100,
       }}
     >
-      {/* Logo */}
-      <img
-        src="/image.png"
-        alt="Artchitectours"
-        style={{
-          width: "200px",
-          height: "65px",
-          display: "block",
-          background: "#fff",
-          padding: "4px 8px",
-          borderRadius: "4px",
-          boxSizing: "border-box"
-        }}
-      />
+      {/* Logo — white version for black background */}
+      <div style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => navigate("/")}>
+        <Logo inverted height={42} />
+      </div>
 
       {/* Copyright */}
       <span
         style={{
-          color: "#fff",
-          fontSize: "0.85rem",
-          letterSpacing: "0.06em",
+          color: "#888",
+          fontSize: "0.72rem",
+          letterSpacing: "0.04em",
           fontFamily: "inherit",
+          whiteSpace: "nowrap",
         }}
       >
         © Artchitectours. All rights reserved

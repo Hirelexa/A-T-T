@@ -8,7 +8,7 @@ import {
 } from '../utils/tripUtils'
 
 const MOCK_USERS = [
-  { id: 'u1', name: 'Artis Felicitas', email: 'artis@artchitectours.com', initial: 'A', color: '#2346C8' },
+  { id: 'u1', name: 'Artis Felicitas', email: 'artis@artchitectours.com', initial: 'A', color: '#000' },
   { id: 'u2', name: 'Urbi View', email: 'urbi.view@artchitectours.com', initial: 'U', color: '#7C3AED' },
   { id: 'u3', name: 'Artis Felicitas Jr.', email: 'artis.jr@gmail.com', initial: 'A', color: '#16A34A' },
 ]
@@ -50,7 +50,7 @@ function Modal({ title, onClose, children }) {
           transform: 'translate(-50%,-50%)', zIndex: 801,
           background: '#fff', borderRadius: 12, padding: '24px 24px 20px',
           width: 440, maxWidth: '90vw',
-          fontFamily: "'Space Mono','Courier New',monospace",
+          fontFamily: "inherit",
           boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
         }}
       >
@@ -180,8 +180,8 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
           <Modal title="Change Owner" onClose={close}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
               {MOCK_USERS.map(user => (
-                <label key={user.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 8, border: `1.5px solid ${selectedOwner === user.id ? '#2346C8' : '#E5E7EB'}`, cursor: 'pointer', background: selectedOwner === user.id ? '#F0F2FA' : '#fff' }}>
-                  <input type="radio" name="newOwner" checked={selectedOwner === user.id} onChange={() => setSelectedOwner(user.id)} style={{ accentColor: '#2346C8', width: 16, height: 16 }} />
+                <label key={user.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 8, border: `1.5px solid ${selectedOwner === user.id ? '#000' : '#E5E7EB'}`, cursor: 'pointer', background: selectedOwner === user.id ? '#F0F2FA' : '#fff' }}>
+                  <input type="radio" name="newOwner" checked={selectedOwner === user.id} onChange={() => setSelectedOwner(user.id)} style={{ accentColor: '#000', width: 16, height: 16 }} />
                   <div style={{ width: 34, height: 34, borderRadius: '50%', background: user.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.78rem', flexShrink: 0 }}>{user.initial}</div>
                   <div>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{user.name}</div>
@@ -229,7 +229,7 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
   )
 }
 
-const btnPrimary = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#2346C8', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
+const btnPrimary = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 const btnSecondary = { flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#374151' }
 const btnDanger = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#E8554A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 
@@ -439,7 +439,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         display: 'flex', flexDirection: 'column',
         transition: 'box-shadow 0.2s, border-color 0.2s',
       }}
-      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(35,70,200,0.08)'; e.currentTarget.style.borderColor = '#C0CAEE' }}
+      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.08)'; e.currentTarget.style.borderColor = '#D0D0D0' }}
       onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
     >
       <div style={{ height: 160, position: 'relative', overflow: 'hidden', background: '#F0F2FA', flexShrink: 0, borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
@@ -458,7 +458,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         )}
         {variant === 'upcoming' && daysUntil !== null && daysUntil > 0 && (
           <div style={{ position: 'absolute', bottom: 10, right: 10 }}>
-            <span style={{ padding: '3px 8px', borderRadius: 999, fontSize: '0.56rem', fontWeight: 700, background: 'rgba(35,70,200,0.85)', color: '#fff', fontFamily: 'inherit' }}>
+            <span style={{ padding: '3px 8px', borderRadius: 999, fontSize: '0.56rem', fontWeight: 700, background: 'rgba(0,0,0,0.08)', color: '#fff', fontFamily: 'inherit' }}>
               {daysUntil}d to go
             </span>
           </div>

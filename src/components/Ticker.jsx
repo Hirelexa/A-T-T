@@ -3,15 +3,15 @@ export default function Ticker() {
   return (
     <div
       style={{
-        borderBottom: "1.5px solid #C0CAEE",
-        borderTop: "1.5px solid #C0CAEE",
+        borderBottom: "1.5px solid #D0D0D0",
+        borderTop: "1.5px solid #D0D0D0",
         overflow: "hidden",
         background: "transparent",
         padding: "7px 0",
         flexShrink: 0,
       }}
     >
-      <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.9rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+      <div className="ticker-inner" style={{ color: "#000", fontSize: "0.9rem", fontWeight: 700, letterSpacing: "0.08em" }}>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
         <span style={{ paddingRight: "4rem" }}>{text}</span>
