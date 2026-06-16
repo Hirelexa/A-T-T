@@ -2,6 +2,7 @@ import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect } from "react"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
 import { authApi } from "../lib/api"
+import Logo from "./Logo"
 
 const SECONDARY_NAV = [
   { label: "My Trips",    path: "/dashboard" },
@@ -50,7 +51,7 @@ export function DashboardShell({ children }) {
       {/* Main header */}
       <header style={{ height: 64, background: "#fff", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, position: "sticky", top: 0, zIndex: 40 }}>
         <button onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-          <img src="/image.png" alt="Artchitectours" style={{ height: 44, width: "auto", display: "block" }} />
+          <Logo height={44} />
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", cursor: "pointer", fontFamily: "inherit" }}>HELP CENTER</span>
@@ -93,10 +94,13 @@ export function DashboardShell({ children }) {
 
       {/* Footer */}
       <footer style={{ background: "#000", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center" }}>
-          <img src="/image.png" alt="Artchitectours" style={{ height: 52, width: "auto", display: "block", background: "#fff", padding: "4px 8px", boxSizing: "border-box" }} />
-        </div>
-        <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.65rem", fontFamily: "inherit" }}>© Artchitectours. All rights reserved</span>
+        <Logo inverted height={42} />
+        <nav style={{ display: "flex", alignItems: "center", gap: 28 }}>
+          {[{ label: "SIGN UP", path: "/" }, { label: "TRIPS", path: "/trips" }, { label: "TRAVEL SERVICES", path: "/travel-services" }, { label: "ABOUT US", path: "/about" }, { label: "CONTACT", path: "/contact" }].map(({ label, path }) => (
+            <button key={label} onClick={() => navigate(path)} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", fontFamily: "inherit", fontSize: "0.65rem", fontWeight: 700, letterSpacing: "0.1em", padding: 0, whiteSpace: "nowrap" }}>{label}</button>
+          ))}
+        </nav>
+        <span style={{ color: "#888", fontSize: "0.75rem", fontFamily: "inherit", whiteSpace: "nowrap" }}>© Artchitectours. All rights reserved</span>
       </footer>
     </div>
   )
