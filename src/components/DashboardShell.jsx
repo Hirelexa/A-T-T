@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
 import { authApi } from "../lib/api"
 import Logo from "./Logo"
+import Footer from "./Footer"
 
 const SECONDARY_NAV = [
   { label: "My Trips",    path: "/dashboard" },
@@ -92,16 +93,7 @@ export function DashboardShell({ children }) {
         {children}
       </div>
 
-      {/* Footer */}
-      <footer style={{ background: "#000", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <Logo inverted height={42} />
-        <nav style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          {[{ label: "SIGN UP", path: "/" }, { label: "TRIPS", path: "/trips" }, { label: "TRAVEL SERVICES", path: "/travel-services" }, { label: "ABOUT US", path: "/about" }, { label: "CONTACT", path: "/contact" }].map(({ label, path }) => (
-            <button key={label} onClick={() => navigate(path)} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", fontFamily: "inherit", fontSize: "0.65rem", fontWeight: 700, letterSpacing: "0.1em", padding: 0, whiteSpace: "nowrap" }}>{label}</button>
-          ))}
-        </nav>
-        <span style={{ color: "#888", fontSize: "0.75rem", fontFamily: "inherit", whiteSpace: "nowrap" }}>© Artchitectours. All rights reserved</span>
-      </footer>
+      <Footer />
     </div>
   )
 }
