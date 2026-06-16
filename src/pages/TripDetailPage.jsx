@@ -16,7 +16,7 @@ export default function TripDetailPage() {
   const [navTab, setNavTab] = useState("TRIPS")
 
   if (!trip) {
-    return <div style={{ padding: 40, color: "#2346C8", fontFamily: "inherit" }}>Trip not found.</div>
+    return <div style={{ padding: 40, color: "#000", fontFamily: "inherit" }}>Trip not found.</div>
   }
 
   const tabContent = {
@@ -25,20 +25,20 @@ export default function TripDetailPage() {
         {trip.program.map((p) => (
           <div key={p.day} style={{ marginBottom: "24px" }}>
             <div style={{ fontSize: "calc(0.65rem + 10px)", fontWeight: 700, color: "#E8554A", letterSpacing: "0.12em", marginBottom: "4px" }}>{p.day}</div>
-            <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#2346C8", marginBottom: "6px", letterSpacing: "0.06em" }}>{p.title}</div>
+            <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#000", marginBottom: "6px", letterSpacing: "0.06em" }}>{p.title}</div>
             <div style={{ fontSize: "calc(0.72rem + 10px)", color: "#4a5a99", lineHeight: 1.6 }}>{p.desc}</div>
-            <div style={{ height: "1px", background: "#C0CAEE", marginTop: "20px" }} />
+            <div style={{ height: "1px", background: "#D0D0D0", marginTop: "20px" }} />
           </div>
         ))}
       </div>
     ),
     HIGHLIGHTS: (
       <div style={{ padding: "28px 32px" }}>
-        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.1em", marginBottom: "18px" }}>ARCHITECTURAL HIGHLIGHTS</div>
+        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "18px" }}>ARCHITECTURAL HIGHLIGHTS</div>
         {trip.highlights.map((h, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
             <div style={{ width: 8, height: 8, background: "#E8554A", borderRadius: "50%", flexShrink: 0 }} />
-            <span style={{ fontSize: "calc(0.75rem + 10px)", color: "#2346C8", letterSpacing: "0.06em" }}>{h}</span>
+            <span style={{ fontSize: "calc(0.75rem + 10px)", color: "#000", letterSpacing: "0.06em" }}>{h}</span>
           </div>
         ))}
       </div>
@@ -47,7 +47,7 @@ export default function TripDetailPage() {
       <div style={{ padding: "28px 32px" }}>
         {trip.hotels.map((h) => (
           <div key={h.name} style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.06em", marginBottom: "4px" }}>{h.name}</div>
+            <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.06em", marginBottom: "4px" }}>{h.name}</div>
             <div style={{ fontSize: "calc(0.65rem + 10px)", color: "#E8554A", fontWeight: 700, letterSpacing: "0.1em", marginBottom: "6px" }}>{"★".repeat(h.stars)}</div>
             <div style={{ fontSize: "calc(0.7rem + 10px)", color: "#4a5a99" }}>{h.location}</div>
           </div>
@@ -56,16 +56,16 @@ export default function TripDetailPage() {
     ),
     "PRICE / TERMS": (
       <div style={{ padding: "28px 32px" }}>
-        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.1em", marginBottom: "8px" }}>PRICE</div>
+        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "8px" }}>PRICE</div>
         <div style={{ fontSize: "calc(2rem + 10px)", fontWeight: 700, color: "#E8554A", marginBottom: "24px" }}>€ {trip.price}</div>
-        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.1em", marginBottom: "10px" }}>INCLUDED</div>
+        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "10px" }}>INCLUDED</div>
         {trip.included.map((it) => (
           <div key={it} style={{ display: "flex", gap: "10px", marginBottom: "8px", fontSize: "calc(0.7rem + 10px)", color: "#4a5a99", alignItems: "center" }}>
-            <span style={{ color: "#2346C8" }}>+</span> {it}
+            <span style={{ color: "#000" }}>+</span> {it}
           </div>
         ))}
-        <div style={{ height: "1px", background: "#C0CAEE", margin: "16px 0" }} />
-        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.1em", marginBottom: "10px" }}>NOT INCLUDED</div>
+        <div style={{ height: "1px", background: "#D0D0D0", margin: "16px 0" }} />
+        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "10px" }}>NOT INCLUDED</div>
         {trip.notIncluded.map((it) => (
           <div key={it} style={{ display: "flex", gap: "10px", marginBottom: "8px", fontSize: "calc(0.7rem + 10px)", color: "#4a5a99", alignItems: "center" }}>
             <span style={{ color: "#E8554A" }}>—</span> {it}
@@ -78,10 +78,10 @@ export default function TripDetailPage() {
     ),
     "ADD ONS": (
       <div style={{ padding: "28px 32px" }}>
-        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.1em", marginBottom: "18px" }}>OPTIONAL ADD-ONS</div>
+        <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "18px" }}>OPTIONAL ADD-ONS</div>
         {["Private Architecture Consultation", "Extra Night in Hotel", "Photography Workshop", "Architectural Book Set"].map((item) => (
-          <div key={item} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: "1px solid #C0CAEE" }}>
-            <span style={{ fontSize: "calc(0.7rem + 10px)", color: "#2346C8" }}>{item}</span>
+          <div key={item} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: "1px solid #D0D0D0" }}>
+            <span style={{ fontSize: "calc(0.7rem + 10px)", color: "#000" }}>{item}</span>
             <button className="pill-btn" style={{ fontSize: "calc(0.6rem + 10px)", padding: "4px 14px" }}>+ ADD</button>
           </div>
         ))}
@@ -95,14 +95,14 @@ export default function TripDetailPage() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
-      style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#f0f2fa" }}
+      style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#f5f5f5" }}
     >
       <Ticker />
 
       {/* Main: image + right panel */}
       <div style={{ display: "flex", flex: 1 }}>
         {/* Left: hero image */}
-        <div style={{ flex: "0 0 65%", position: "relative", minHeight: "500px", background: "#C0CAEE" }}>
+        <div style={{ flex: "0 0 65%", position: "relative", minHeight: "500px", background: "#D0D0D0" }}>
           <img
             src={trip.detailImage}
             alt=""
@@ -141,7 +141,7 @@ export default function TripDetailPage() {
           </div>
 
           {/* Tab nav columns */}
-          <div style={{ display: "flex", borderLeft: "1.5px solid #C0CAEE" }}>
+          <div style={{ display: "flex", borderLeft: "1.5px solid #D0D0D0" }}>
             {DETAIL_TABS.map((tab) => (
               <div
                 key={tab}
@@ -158,7 +158,7 @@ export default function TripDetailPage() {
                   className="vert-text"
                   style={{
                     fontSize: "calc(0.65rem + 10px)",
-                    color: activeTab === tab ? "#fff" : "#2346C8",
+                    color: activeTab === tab ? "#fff" : "#000",
                   }}
                 >
                   {tab}

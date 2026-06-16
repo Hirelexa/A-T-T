@@ -93,7 +93,7 @@ function DestinationsDropdown({ onClose }) {
       <div style={{
         width: "220px",
         flexShrink: 0,
-        borderRight: "1px solid rgba(35,70,200,0.15)",
+        borderRight: "1px solid rgba(0,0,0,0.1)",
         overflowY: "auto",
         background: "rgba(255,255,255,0.18)",
         backdropFilter: "blur(12px)",
@@ -111,7 +111,7 @@ function DestinationsDropdown({ onClose }) {
                 justifyContent: "space-between",
                 padding: "13px 18px",
                 cursor: "default",
-                borderBottom: "1px solid rgba(35,70,200,0.1)",
+                borderBottom: "1px solid rgba(0,0,0,0.08)",
                 background: isActive ? "rgba(232,85,74,0.12)" : "transparent",
                 color: isActive ? "#E8554A" : "#222",
                 fontFamily: "inherit",
@@ -151,7 +151,7 @@ function DestinationsDropdown({ onClose }) {
             style={{
               padding: "12px 20px",
               cursor: "pointer",
-              borderBottom: "1px solid rgba(35,70,200,0.1)",
+              borderBottom: "1px solid rgba(0,0,0,0.08)",
               color: "#333",
               fontFamily: "inherit",
               fontSize: "0.75rem",
@@ -203,7 +203,7 @@ export default function TripsPage() {
             justifyContent: "flex-end",
             gap: "10px",
             padding: "16px 20px",
-            borderBottom: "1.5px solid #C0CAEE",
+            borderBottom: "1.5px solid #D0D0D0",
             background: "#fff",
             flexWrap: "wrap",
           }}>
@@ -266,14 +266,14 @@ export default function TripsPage() {
                 onClick={() => navigate(`/trips/${trip.id}`)}
                 style={{
                   cursor: "pointer",
-                  borderRight: i < trips.length - 1 ? "1.5px solid #C0CAEE" : "none",
+                  borderRight: i < trips.length - 1 ? "1.5px solid #D0D0D0" : "none",
                   display: "flex",
                   flexDirection: "column",
                   background: "#fff",
                 }}
               >
                 <div style={{
-                  background: "#2346C8",
+                  background: "#000",
                   color: "#fff",
                   padding: "8px 10px",
                   fontSize: "calc(0.62rem + 10px)",
@@ -320,7 +320,7 @@ export default function TripsPage() {
                 </div>
 
                 <div style={{
-                  background: "#2346C8",
+                  background: "#000",
                   color: "#fff",
                   padding: "8px 10px",
                   fontSize: "calc(0.62rem + 10px)",

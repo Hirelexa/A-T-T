@@ -1504,9 +1504,9 @@ function StepCircle({ number, status }) {
       width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontSize: '0.65rem', fontWeight: 700, fontFamily: 'inherit',
-      background: isCompleted ? '#16A34A' : isActive ? '#2346C8' : '#E5E7EB',
+      background: isCompleted ? '#16A34A' : isActive ? '#000' : '#E5E7EB',
       color: isCompleted || isActive ? '#fff' : '#9CA3AF',
-      border: isActive ? '2px solid #2346C8' : 'none',
+      border: isActive ? '2px solid #000' : 'none',
     }}>
       {isCompleted ? '✓' : number}
     </div>
@@ -1614,7 +1614,7 @@ export default function CreateTripWizard() {
         onClick={e => e.stopPropagation()}
         style={{
           position: 'fixed', inset: 0, zIndex: 501,
-          fontFamily: "'Poppins', sans-serif",
+          fontFamily: "inherit",
           background: '#fff',
           overflowY: 'auto',
           paddingBottom: 80
@@ -1748,7 +1748,7 @@ export default function CreateTripWizard() {
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setConfirmClose(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={() => { saveDraft(); setConfirmClose(false) }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#2346C8', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
+              <button onClick={() => { saveDraft(); setConfirmClose(false) }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
               <button onClick={() => { closeWizard(); setConfirmClose(false) }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#E8554A' }}>Discard</button>
             </div>
           </ConfirmModal>
@@ -1762,7 +1762,7 @@ export default function CreateTripWizard() {
             <p style={{ margin: '0 0 16px', fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.6 }}>
               Publishing will make <strong>{wizardData.title || 'this trip'}</strong> live and visible to participants.
             </p>
-            <div style={{ padding: '12px 14px', background: '#F0F2FA', borderRadius: 8, marginBottom: 16 }}>
+            <div style={{ padding: '12px 14px', background: '#f5f5f5', borderRadius: 8, marginBottom: 16 }}>
               {[
                 { label: 'Trip', value: wizardData.title || '—' },
                 { label: 'Destination', value: wizardData.destination || '—' },

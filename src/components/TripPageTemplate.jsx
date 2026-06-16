@@ -6,11 +6,11 @@ import PageLayout from "./PageLayout"
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #C0CAEE",
+  border: "1.5px solid #D0D0D0",
   background: "#fff",
-  fontFamily: "'Space Mono','Courier New',monospace",
+  fontFamily: "inherit",
   fontSize: "0.65rem",
-  color: "#2346C8",
+  color: "#000",
   outline: "none",
   borderRadius: "2px",
   letterSpacing: "0.04em",
@@ -23,7 +23,7 @@ const labelStyle = {
   fontSize: "0.58rem",
   fontWeight: 700,
   letterSpacing: "0.12em",
-  color: "#2346C8",
+  color: "#000",
   fontFamily: "inherit",
   marginBottom: "5px",
   textTransform: "uppercase",
@@ -131,9 +131,9 @@ export default function TripPageTemplate({
         </div>
 
         {/* Two-column: description + form */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", borderBottom: "1.5px solid #C0CAEE" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", borderBottom: "1.5px solid #D0D0D0" }}>
           {/* Left */}
-          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #C0CAEE" }}>
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #D0D0D0" }}>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5 }}>
               {description}
 
@@ -170,7 +170,7 @@ export default function TripPageTemplate({
                     <div>
                       <div style={{ ...sectionHeadStyle }}>{itineraryTitle || "SUGGESTED ITINERARY"}</div>
                       {itineraryOverview.map((day, i) => (
-                        <div key={i} style={{ ...bodyTextStyle, marginBottom: "8px", paddingBottom: "8px", borderBottom: "1px solid #E8EDF5" }}>
+                        <div key={i} style={{ ...bodyTextStyle, marginBottom: "8px", paddingBottom: "8px", borderBottom: "1px solid #EBEBEB" }}>
                           {day}
                         </div>
                       ))}
@@ -182,16 +182,16 @@ export default function TripPageTemplate({
           </div>
 
           {/* Right: form */}
-          <div style={{ padding: "40px 32px", background: "#f8f9fd" }}>
+          <div style={{ padding: "40px 32px", background: "#F8F8F8" }}>
             <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.18em", color: "#E8554A", fontFamily: "inherit", marginBottom: "16px" }}>
               ENQUIRE ABOUT THIS TRIP
             </div>
             {sent ? (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                style={{ textAlign: "center", padding: "32px 0", color: "#2346C8", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+                style={{ textAlign: "center", padding: "32px 0", color: "#000", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em" }}>
                 <div style={{ fontSize: "1.8rem", marginBottom: "12px" }}>✓</div>
                 MESSAGE SENT!
-                <div style={{ fontSize: "0.62rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>We'll be in touch shortly.</div>
+                <div style={{ fontSize: "0.62rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>We'll be in touch shortly.</div>
               </motion.div>
             ) : (
               <form onSubmit={handleSubmit}>
@@ -212,7 +212,7 @@ export default function TripPageTemplate({
                 <SelectField label="Language" fkey="language"
                   options={["English", "Spanish", "French", "German", "Italian"]} />
                 <button type="submit" style={{
-                  width: "100%", padding: "11px", background: "#2346C8", color: "#fff", border: "none",
+                  width: "100%", padding: "11px", background: "#000", color: "#fff", border: "none",
                   fontFamily: "inherit", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.14em",
                   textTransform: "uppercase", cursor: "pointer", borderRadius: "2px", marginTop: "4px",
                 }}>SEND ENQUIRY</button>
@@ -235,12 +235,12 @@ export default function TripPageTemplate({
                 <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "8px" }}>
                   FULL ITINERARY
                 </div>
-                <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
+                <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#000", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
                   {itineraryTitle}
                 </div>
                 <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
                 {itineraryDetail.map((item, i) => (
-                  <div key={i} style={{ borderBottom: "1px solid #E8EDF5", paddingBottom: "16px" }}>
+                  <div key={i} style={{ borderBottom: "1px solid #EBEBEB", paddingBottom: "16px" }}>
                     <div style={dayHeadStyle}>{item.day}</div>
                     {item.text.split("\n\n").map((para, j) => (
                       <p key={j} style={bodyTextStyle}>{para}</p>

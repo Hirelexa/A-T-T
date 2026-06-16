@@ -105,7 +105,7 @@ export default function CalendarView() {
                   <>
                     <div style={{
                       width: 24, height: 24, borderRadius: '50%',
-                      background: today_ ? '#2346C8' : 'transparent',
+                      background: today_ ? '#000' : 'transparent',
                       color: today_ ? '#fff' : '#374151',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       fontSize: '0.72rem', fontWeight: today_ ? 700 : 400,
@@ -168,7 +168,7 @@ export default function CalendarView() {
               transition={{ duration: 0.25 }}
               style={{
                 position: 'fixed', right: 0, top: 0, bottom: 0, width: 340,
-                background: '#fff', borderLeft: '2px solid #C0CAEE', zIndex: 201,
+                background: '#fff', borderLeft: '2px solid #D0D0D0', zIndex: 201,
                 display: 'flex', flexDirection: 'column', fontFamily: 'inherit',
               }}
             >
@@ -202,13 +202,13 @@ export default function CalendarView() {
               <div style={{ padding: '14px 20px', borderTop: '1px solid #E5E7EB', display: 'flex', gap: 8 }}>
                 <button
                   onClick={() => { openPreview(selectedTrip.id); setSelectedTrip(null) }}
-                  style={{ flex: 1, height: 38, borderRadius: 6, background: '#F0F2FA', color: '#2346C8', border: '1.5px solid #C0CAEE', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
+                  style={{ flex: 1, height: 38, borderRadius: 6, background: '#F0F2FA', color: '#000', border: '1.5px solid #D0D0D0', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
                 >
                   Preview
                 </button>
                 <button
                   onClick={() => { useTripsStore.getState().openWizard(selectedTrip.id); setSelectedTrip(null) }}
-                  style={{ flex: 1, height: 38, borderRadius: 6, background: '#2346C8', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
+                  style={{ flex: 1, height: 38, borderRadius: 6, background: '#000', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
                 >
                   Manage
                 </button>

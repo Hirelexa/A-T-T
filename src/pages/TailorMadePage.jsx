@@ -100,7 +100,7 @@ export default function TailorMadePage() {
             Read more +
           </p>
 
-          <div style={{ borderTop: "1.5px solid #C0CAEE", paddingTop: "28px" }}>
+          <div style={{ borderTop: "1.5px solid #D0D0D0", paddingTop: "28px" }}>
             <p style={{ ...boldText, textAlign: "center" }}>
               Make the first step,{" "}
               <span

@@ -41,13 +41,13 @@ export default function TripPreview() {
           position: 'fixed', right: 0, top: 0, bottom: 0, width: '100%', maxWidth: 680,
           background: '#F0F2FA', zIndex: 401,
           display: 'flex', flexDirection: 'column',
-          fontFamily: "'Space Mono','Courier New',monospace",
+          fontFamily: "inherit",
           boxShadow: '-4px 0 40px rgba(0,0,0,0.12)',
         }}
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div style={{ background: '#fff', borderBottom: '2px solid #2346C8', padding: '0 20px', height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+        <div style={{ background: '#fff', borderBottom: '2px solid #000', padding: '0 20px', height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ padding: '3px 8px', borderRadius: 999, fontSize: '0.58rem', fontWeight: 700, background: cfg.bg, color: cfg.color, fontFamily: 'inherit' }}>
               PREVIEW
@@ -60,7 +60,7 @@ export default function TripPreview() {
             {trip?.status !== 'past' && trip?.status !== 'archived' && (
               <button
                 onClick={() => { closePreview(); openWizard(trip.id) }}
-                style={{ height: 36, padding: '0 14px', borderRadius: 6, background: '#2346C8', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.62rem', fontWeight: 700 }}
+                style={{ height: 36, padding: '0 14px', borderRadius: 6, background: '#000', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.62rem', fontWeight: 700 }}
               >
                 Edit
               </button>
@@ -121,7 +121,7 @@ export default function TripPreview() {
                   <PreviewSection title="Tags">
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {trip.tags.map(tag => (
-                        <span key={tag} style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.62rem', fontWeight: 700, background: '#F0F2FA', color: TAG_COLORS[tag] || '#2346C8', border: `1.5px solid ${TAG_COLORS[tag] || '#C0CAEE'}40`, fontFamily: 'inherit', textTransform: 'capitalize' }}>
+                        <span key={tag} style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.62rem', fontWeight: 700, background: '#F0F2FA', color: TAG_COLORS[tag] || '#000', border: `1.5px solid ${TAG_COLORS[tag] || '#D0D0D0'}40`, fontFamily: 'inherit', textTransform: 'capitalize' }}>
                           {tag}
                         </span>
                       ))}
@@ -140,7 +140,7 @@ export default function TripPreview() {
                 <PreviewSection title="Availability">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
                     <div style={{ flex: 1, height: 8, background: '#E5E7EB', borderRadius: 999, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', background: '#2346C8', borderRadius: 999, width: `${Math.min(100, ((trip.participants?.current || 0) / (trip.participants?.max || 1)) * 100)}%` }} />
+                      <div style={{ height: '100%', background: '#000', borderRadius: 999, width: `${Math.min(100, ((trip.participants?.current || 0) / (trip.participants?.max || 1)) * 100)}%` }} />
                     </div>
                     <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#374151', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                       {trip.participants?.current || 0} / {trip.participants?.max || 0} participants
@@ -156,7 +156,7 @@ export default function TripPreview() {
                   <PreviewSection title="Itinerary">
                     {trip.itinerary.map(day => (
                       <div key={day.day} style={{ display: 'flex', gap: 12, marginBottom: 12, padding: '10px 12px', background: '#fff', borderRadius: 8, border: '1px solid #E5E7EB' }}>
-                        <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#2346C8', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, fontFamily: 'inherit', flexShrink: 0 }}>{day.day}</span>
+                        <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#000', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, fontFamily: 'inherit', flexShrink: 0 }}>{day.day}</span>
                         <div>
                           <p style={{ margin: '0 0 3px', fontSize: '0.72rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{day.title}</p>
                           {day.description && <p style={{ margin: 0, fontSize: '0.68rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.5 }}>{day.description}</p>}
@@ -205,7 +205,7 @@ export default function TripPreview() {
                             {pkg.description && <p style={{ margin: '3px 0 0', fontSize: '0.65rem', color: '#6B7280', fontFamily: 'inherit' }}>{pkg.description}</p>}
                           </div>
                           <div style={{ textAlign: 'right' }}>
-                            <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#2346C8', fontFamily: 'inherit' }}>${pkg.price?.toLocaleString()}</p>
+                            <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#000', fontFamily: 'inherit' }}>${pkg.price?.toLocaleString()}</p>
                             <p style={{ margin: '2px 0 0', fontSize: '0.6rem', color: '#9CA3AF', fontFamily: 'inherit', textTransform: 'uppercase' }}>{pkg.availability}</p>
                           </div>
                         </div>
@@ -223,7 +223,7 @@ export default function TripPreview() {
                           <p style={{ margin: 0, fontSize: '0.75rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>{ao.name}</p>
                           {ao.description && <p style={{ margin: '2px 0 0', fontSize: '0.62rem', color: '#9CA3AF', fontFamily: 'inherit' }}>{ao.description}</p>}
                         </div>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#2346C8', fontFamily: 'inherit' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#000', fontFamily: 'inherit' }}>
                           +${ao.price} {ao.pricingType === 'per_participant' ? '/person' : '/booking'}
                         </span>
                       </div>

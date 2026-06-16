@@ -6,11 +6,11 @@ import PageLayout from "../components/PageLayout"
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #C0CAEE",
+  border: "1.5px solid #D0D0D0",
   background: "#fff",
-  fontFamily: "'Space Mono','Courier New',monospace",
+  fontFamily: "inherit",
   fontSize: "0.65rem",
-  color: "#2346C8",
+  color: "#000",
   outline: "none",
   borderRadius: "2px",
   letterSpacing: "0.04em",
@@ -23,7 +23,7 @@ const labelStyle = {
   fontSize: "0.58rem",
   fontWeight: 700,
   letterSpacing: "0.12em",
-  color: "#2346C8",
+  color: "#000",
   fontFamily: "inherit",
   marginBottom: "5px",
   textTransform: "uppercase",
@@ -179,10 +179,10 @@ export default function FinlandAlvarAaltoPage() {
           display: "grid",
           gridTemplateColumns: "1fr 360px",
           gap: "0",
-          borderBottom: "1.5px solid #C0CAEE",
+          borderBottom: "1.5px solid #D0D0D0",
         }}>
           {/* Left: description */}
-          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #C0CAEE" }}>
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #D0D0D0" }}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -295,7 +295,7 @@ export default function FinlandAlvarAaltoPage() {
                       ...bodyTextStyle,
                       marginBottom: "8px",
                       paddingBottom: "8px",
-                      borderBottom: "1px solid #E8EDF5",
+                      borderBottom: "1px solid #EBEBEB",
                     }}>
                       {day}
                     </div>
@@ -306,7 +306,7 @@ export default function FinlandAlvarAaltoPage() {
           </div>
 
           {/* Right: extended enquiry form */}
-          <div style={{ padding: "40px 32px", background: "#f8f9fd" }}>
+          <div style={{ padding: "40px 32px", background: "#F8F8F8" }}>
             <div style={{
               fontSize: "0.6rem",
               fontWeight: 700,
@@ -325,7 +325,7 @@ export default function FinlandAlvarAaltoPage() {
                 style={{
                   textAlign: "center",
                   padding: "32px 0",
-                  color: "#2346C8",
+                  color: "#000",
                   fontFamily: "inherit",
                   fontSize: "0.72rem",
                   fontWeight: 700,
@@ -334,7 +334,7 @@ export default function FinlandAlvarAaltoPage() {
               >
                 <div style={{ fontSize: "1.8rem", marginBottom: "12px" }}>✓</div>
                 MESSAGE SENT!
-                <div style={{ fontSize: "0.62rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>
+                <div style={{ fontSize: "0.62rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>
                   We'll be in touch shortly.
                 </div>
               </motion.div>
@@ -375,7 +375,7 @@ export default function FinlandAlvarAaltoPage() {
                   style={{
                     width: "100%",
                     padding: "11px",
-                    background: "#2346C8",
+                    background: "#000",
                     color: "#fff",
                     border: "none",
                     fontFamily: "inherit",
@@ -401,12 +401,12 @@ export default function FinlandAlvarAaltoPage() {
             <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "8px" }}>
               FULL ITINERARY
             </div>
-            <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#2346C8", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
+            <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#000", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
               8 DAYS THROUGH THE ALVAR AALTO ARCHITECTURE
             </div>
             <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
             {ITINERARY_DETAIL.map((item, i) => (
-              <div key={i} style={{ borderBottom: "1px solid #E8EDF5", paddingBottom: "16px" }}>
+              <div key={i} style={{ borderBottom: "1px solid #EBEBEB", paddingBottom: "16px" }}>
                 <div style={dayHeadStyle}>{item.day}</div>
                 {item.text.split("\n\n").map((para, j) => (
                   <p key={j} style={bodyTextStyle}>{para}</p>
