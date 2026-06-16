@@ -87,7 +87,7 @@ export default function PageLayout({
         display: "flex",
         flexDirection: "column",
         height: "100vh",
-        background: "#f0f2fa",
+        background: "#f5f5f5",
         userSelect: isResizing ? "none" : undefined,
         cursor: isResizing ? "col-resize" : undefined,
       }}

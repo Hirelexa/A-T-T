@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
+import Logo from "../components/Logo"
 
 export default function ComingSoonPage() {
   const navigate = useNavigate()
@@ -14,7 +15,7 @@ export default function ComingSoonPage() {
         justifyContent: "center",
         height: "100%",
         background: "#fff",
-        fontFamily: "'Space Mono','Courier New',monospace",
+        fontFamily: "inherit",
         padding: "40px",
       }}>
         <motion.div
@@ -23,16 +24,14 @@ export default function ComingSoonPage() {
           transition={{ duration: 0.6 }}
           style={{ textAlign: "center" }}
         >
-          <img
-            src="/image.png"
-            alt="Artchitectours"
-            style={{ width: "200px", height: "65px", objectFit: "contain", margin: "0 auto 24px", display: "block" }}
-          />
+          <div style={{ margin: "0 auto 24px", display: "flex", justifyContent: "center" }}>
+            <Logo height={50} />
+          </div>
 
           <div style={{
             fontSize: "clamp(1.4rem, 3vw, 2.2rem)",
             fontWeight: 700,
-            color: "#2346C8",
+            color: "#000",
             letterSpacing: "0.08em",
             marginBottom: "16px",
           }}>
@@ -48,7 +47,7 @@ export default function ComingSoonPage() {
 
           <div style={{
             fontSize: "0.72rem",
-            color: "#8899CC",
+            color: "#888",
             letterSpacing: "0.1em",
             fontWeight: 400,
             marginBottom: "36px",
@@ -60,7 +59,7 @@ export default function ComingSoonPage() {
             onClick={() => navigate(-1)}
             style={{
               background: "transparent",
-              border: "1.5px solid #C0CAEE",
+              border: "1.5px solid #D0D0D0",
               borderRadius: "999px",
               padding: "10px 28px",
               fontFamily: "inherit",
@@ -68,7 +67,7 @@ export default function ComingSoonPage() {
               fontWeight: 700,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
-              color: "#2346C8",
+              color: "#000",
               cursor: "pointer",
             }}
           >

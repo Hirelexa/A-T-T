@@ -2,6 +2,8 @@ import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect } from "react"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
 import { authApi } from "../lib/api"
+import Logo from "./Logo"
+import Footer from "./Footer"
 
 const SECONDARY_NAV = [
   { label: "My Trips",    path: "/dashboard" },
@@ -35,10 +37,10 @@ export function DashboardShell({ children }) {
   const handleLogout = () => { authApi.logout(); navigate("/") }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#F0F2FA", fontFamily: "'Poppins', sans-serif" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#f5f5f5", fontFamily: "inherit" }}>
       {/* Ticker */}
-      <div style={{ background: "#fff", borderBottom: "1.5px solid #C0CAEE", borderTop: "1.5px solid #C0CAEE", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
-        <div className="ticker-inner" style={{ color: "#2346C8", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+      <div style={{ background: "#fff", borderBottom: "1.5px solid #D0D0D0", borderTop: "1.5px solid #D0D0D0", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
+        <div className="ticker-inner" style={{ color: "#000", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
           {["a","b","c"].map(k => (
             <span key={k} style={{ paddingRight: "4rem" }}>
               TRAVEL AGENCY EXPERT IN ARCHITECTURAL TRIPS · CURATED BY ARCHITECTS · ARCHITECTURAL, URBANISM AND DESIGN FOCUS · TRAVEL : LIVE THE ARCHITECTURE ·{" "}
@@ -50,7 +52,7 @@ export function DashboardShell({ children }) {
       {/* Main header */}
       <header style={{ height: 64, background: "#fff", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, position: "sticky", top: 0, zIndex: 40 }}>
         <button onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-          <img src="/image.png" alt="Artchitectours" style={{ height: 44, width: "auto", display: "block" }} />
+          <Logo height={44} />
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", cursor: "pointer", fontFamily: "inherit" }}>HELP CENTER</span>
@@ -91,13 +93,7 @@ export function DashboardShell({ children }) {
         {children}
       </div>
 
-      {/* Footer */}
-      <footer style={{ background: "#2346C8", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center" }}>
-          <img src="/image.png" alt="Artchitectours" style={{ height: 52, width: "auto", display: "block", background: "#fff", padding: "4px 8px", boxSizing: "border-box" }} />
-        </div>
-        <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.65rem", fontFamily: "inherit" }}>© Artchitectours. All rights reserved</span>
-      </footer>
+      <Footer />
     </div>
   )
 }

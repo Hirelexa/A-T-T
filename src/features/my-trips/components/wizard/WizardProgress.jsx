@@ -27,8 +27,8 @@ export default function WizardProgress({ currentStep, onStepClick }) {
               <div style={{
                 width: 32, height: 32, borderRadius: '50%', display: 'flex',
                 alignItems: 'center', justifyContent: 'center',
-                background: done ? '#2346C8' : active ? '#E8554A' : '#F0F2FA',
-                border: `2px solid ${done ? '#2346C8' : active ? '#E8554A' : '#D1D5DB'}`,
+                background: done ? '#000' : active ? '#E8554A' : '#F0F2FA',
+                border: `2px solid ${done ? '#000' : active ? '#E8554A' : '#D1D5DB'}`,
                 color: done || active ? '#fff' : '#9CA3AF',
                 fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit',
                 transition: 'all 0.2s',
@@ -37,7 +37,7 @@ export default function WizardProgress({ currentStep, onStepClick }) {
               </div>
               <span style={{
                 fontSize: '0.58rem', fontWeight: active ? 700 : 500,
-                color: active ? '#E8554A' : done ? '#2346C8' : '#9CA3AF',
+                color: active ? '#E8554A' : done ? '#000' : '#9CA3AF',
                 fontFamily: 'inherit', letterSpacing: '0.04em', textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
               }}>
@@ -46,7 +46,7 @@ export default function WizardProgress({ currentStep, onStepClick }) {
             </button>
             {idx < STEPS.length - 1 && (
               <div style={{
-                height: 2, width: 24, background: done ? '#2346C8' : '#E5E7EB',
+                height: 2, width: 24, background: done ? '#000' : '#E5E7EB',
                 flexShrink: 0, marginTop: -14, transition: 'background 0.3s',
               }} />
             )}

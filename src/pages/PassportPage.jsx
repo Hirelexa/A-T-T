@@ -6,11 +6,11 @@ import PageLayout from "../components/PageLayout"
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #C0CAEE",
+  border: "1.5px solid #D0D0D0",
   background: "#fff",
-  fontFamily: "'Space Mono','Courier New',monospace",
+  fontFamily: "inherit",
   fontSize: "0.85rem",
-  color: "#2346C8",
+  color: "#000",
   outline: "none",
   borderRadius: "2px",
   letterSpacing: "0.04em",
@@ -22,7 +22,7 @@ const labelStyle = {
   fontSize: "0.75rem",
   fontWeight: 700,
   letterSpacing: "0.12em",
-  color: "#2346C8",
+  color: "#000",
   fontFamily: "inherit",
   marginBottom: "5px",
   textTransform: "uppercase",
@@ -123,7 +123,7 @@ export default function PassportPage() {
               borderRadius: "16px",
               overflow: "hidden",
               boxShadow: "0 4px 24px rgba(0,0,0,0.12)",
-              background: "#f8f9fd",
+              background: "#F8F8F8",
               padding: "32px 24px 24px",
               textAlign: "center",
             }}
@@ -268,7 +268,7 @@ export default function PassportPage() {
           </motion.div>
         </div>
 
-        <div style={{ borderTop: "1.5px solid #C0CAEE" }} />
+        <div style={{ borderTop: "1.5px solid #D0D0D0" }} />
 
         {/* Registration form */}
         <motion.div
@@ -286,12 +286,12 @@ export default function PassportPage() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
               style={{
                 textAlign: "center", padding: "40px 0",
-                color: "#2346C8", fontFamily: "inherit",
+                color: "#000", fontFamily: "inherit",
                 fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em",
               }}>
               <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
               MESSAGE SENT!
-              <div style={{ fontSize: "0.62rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>
+              <div style={{ fontSize: "0.62rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>
                 We'll be in touch shortly.
               </div>
             </motion.div>

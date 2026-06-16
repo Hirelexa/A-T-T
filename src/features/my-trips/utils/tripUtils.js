@@ -1,5 +1,5 @@
 export const STATUS_CONFIG = {
-  upcoming:    { label: 'Upcoming',    color: '#2346C8', bg: '#EEF2FF', dot: '#2346C8' },
+  upcoming:    { label: 'Upcoming',    color: '#000', bg: '#EEF2FF', dot: '#000' },
   past:        { label: 'Completed',   color: '#16A34A', bg: '#DCFCE7', dot: '#16A34A' },
   draft:       { label: 'Draft',       color: '#D97706', bg: '#FEF3C7', dot: '#D97706' },
   deactivated: { label: 'Deactivated', color: '#E8554A', bg: '#FEE2E2', dot: '#E8554A' },
@@ -18,7 +18,7 @@ export const SORT_OPTIONS = [
 ]
 
 export const TAG_COLORS = {
-  architecture:  '#2346C8',
+  architecture:  '#000',
   luxury:        '#7C3AED',
   cultural:      '#D97706',
   adventure:     '#16A34A',

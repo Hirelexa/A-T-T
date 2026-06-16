@@ -92,7 +92,7 @@ export default function NextDeparturesPage() {
               width: "100%",
               maxWidth: "580px",
               aspectRatio: "16 / 9",
-              border: "1.5px solid #C0CAEE",
+              border: "1.5px solid #D0D0D0",
               overflow: "hidden",
             }}>
               <iframe
@@ -113,7 +113,7 @@ export default function NextDeparturesPage() {
             display: "grid",
             gridTemplateColumns: "repeat(3, 1fr)",
             gap: "0",
-            border: "1.5px solid #C0CAEE",
+            border: "1.5px solid #D0D0D0",
           }}>
             {trips.map((trip, i) => (
               <motion.div
@@ -125,8 +125,8 @@ export default function NextDeparturesPage() {
                 onClick={() => navigate(`/trips/${trip.id}`)}
                 style={{
                   cursor: "pointer",
-                  borderRight: (i + 1) % 3 !== 0 ? "1.5px solid #C0CAEE" : "none",
-                  borderTop: i >= 3 ? "1.5px solid #C0CAEE" : "none",
+                  borderRight: (i + 1) % 3 !== 0 ? "1.5px solid #D0D0D0" : "none",
+                  borderTop: i >= 3 ? "1.5px solid #D0D0D0" : "none",
                   display: "flex",
                   flexDirection: "column",
                   background: "#fff",
@@ -134,7 +134,7 @@ export default function NextDeparturesPage() {
               >
                 {/* Blue title bar */}
                 <div style={{
-                  background: "#2346C8",
+                  background: "#000",
                   color: "#fff",
                   padding: "8px 12px",
                   fontSize: "0.65rem",
@@ -177,7 +177,7 @@ export default function NextDeparturesPage() {
 
                 {/* Blue dates bar */}
                 <div style={{
-                  background: "#2346C8",
+                  background: "#000",
                   color: "#fff",
                   padding: "8px 12px",
                   fontSize: "0.62rem",

@@ -2,10 +2,10 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import PageLayout from "../components/PageLayout"
 import { motion, AnimatePresence } from "framer-motion"
-
+import Logo from "../components/Logo"
 import { authApi } from "../lib/api"
 
-/* ── Inline auth panel — same design as SignUpPage.jsx ── */
+/* ── Inline auth panel ── */
 function InlineAuthPanel({ onBack }) {
   const navigate = useNavigate()
   const [mode, setMode] = useState("signup")
@@ -45,7 +45,7 @@ function InlineAuthPanel({ onBack }) {
         width: "380px",
         flexShrink: 0,
         background: "#fff",
-        borderLeft: "1.5px solid #C0CAEE",
+        borderLeft: "1.5px solid #D0D0D0",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -54,16 +54,12 @@ function InlineAuthPanel({ onBack }) {
       }}
     >
       {/* Logo */}
-      <div style={{ marginBottom: "28px", textAlign: "center" }}>
-        <img
-          src="/image.png"
-          alt="Artchitectours"
-          style={{ width: "200px", height: "65px", margin: "0 auto", display: "block" }}
-        />
+      <div style={{ marginBottom: "28px", display: "flex", justifyContent: "center" }}>
+        <Logo height={50} />
       </div>
 
       {/* Mode toggle */}
-      <div style={{ display: "flex", marginBottom: "28px", border: "1.5px solid #C0CAEE", borderRadius: "999px", overflow: "hidden" }}>
+      <div style={{ display: "flex", marginBottom: "28px", border: "1.5px solid #D0D0D0", borderRadius: "999px", overflow: "hidden" }}>
         {["signup", "login"].map((m) => (
           <button
             key={m}
@@ -77,8 +73,8 @@ function InlineAuthPanel({ onBack }) {
               textTransform: "uppercase",
               border: "none",
               cursor: "pointer",
-              background: mode === m ? "#2346C8" : "#fff",
-              color: mode === m ? "#fff" : "#2346C8",
+              background: mode === m ? "#000" : "#fff",
+              color: mode === m ? "#fff" : "#000",
               transition: "background 0.2s",
             }}
           >
@@ -94,11 +90,11 @@ function InlineAuthPanel({ onBack }) {
             key="success"
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            style={{ textAlign: "center", color: "#2346C8", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.08em" }}
+            style={{ textAlign: "center", color: "#000", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.08em" }}
           >
             <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
             WELCOME TO ARTCHITECTOURS
-            <div style={{ fontSize: "0.65rem", color: "#8899CC", marginTop: "8px", fontWeight: 400 }}>Redirecting...</div>
+            <div style={{ fontSize: "0.65rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>Redirecting...</div>
           </motion.div>
         ) : (
           <motion.form
@@ -135,7 +131,7 @@ function InlineAuthPanel({ onBack }) {
               <button
                 type="button"
                 onClick={onBack}
-                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #C0CAEE", borderRadius: "999px", color: "#2346C8", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
               >
                 BACK
               </button>
@@ -149,11 +145,11 @@ function InlineAuthPanel({ onBack }) {
 
 const labelStyle = {
   display: "block", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.12em",
-  color: "#2346C8", marginBottom: "6px", fontFamily: "inherit", textTransform: "uppercase",
+  color: "#000", marginBottom: "6px", fontFamily: "inherit", textTransform: "uppercase",
 }
 const inputStyle = {
-  width: "100%", padding: "10px 14px", border: "1.5px solid #C0CAEE", background: "#f8f9fd",
-  fontFamily: "inherit", fontSize: "0.75rem", color: "#2346C8", outline: "none",
+  width: "100%", padding: "10px 14px", border: "1.5px solid #D0D0D0", background: "#f8f8f8",
+  fontFamily: "inherit", fontSize: "0.75rem", color: "#000", outline: "none",
   borderRadius: "2px", letterSpacing: "0.04em",
 }
 
@@ -194,10 +190,10 @@ export default function HomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.6 }}
           >
-            <div style={{ color: "#3f0eedfff", fontWeight: 700, fontSize: "clamp(1.6rem, 3vw, 2.8rem)", letterSpacing: "0.05em", lineHeight: 1.1, textShadow: "0 1px 10px rgba(0,0,0,0.35)" }}>
+            <div style={{ color: "#fff", fontWeight: 700, fontSize: "clamp(1.6rem, 3vw, 2.8rem)", letterSpacing: "0.05em", lineHeight: 1.1, textShadow: "0 1px 10px rgba(0,0,0,0.35)" }}>
               LIVE THE<br />ARCHITECTURE
             </div>
-            <div style={{ color: "#2346C8", fontSize: "0.7rem", letterSpacing: "0.1em", marginTop: "10px", textShadow: "none" }}>
+            <div style={{ color: "#fff", fontSize: "0.7rem", letterSpacing: "0.1em", marginTop: "10px", textShadow: "0 1px 6px rgba(0,0,0,0.5)" }}>
               CURATED TRIPS · EXPERT ARCHITECTS · UNIQUE EXPERIENCES
             </div>
           </motion.div>

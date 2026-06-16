@@ -30,7 +30,7 @@ export default function ToastProvider() {
                 display: 'flex', alignItems: 'center', gap: 10,
                 padding: '12px 16px', borderRadius: 10, minWidth: 260, maxWidth: 360,
                 background: style.bg, border: `1.5px solid ${style.border}`,
-                boxShadow: '0 4px 16px rgba(0,0,0,0.1)', fontFamily: "'Space Mono','Courier New',monospace",
+                boxShadow: '0 4px 16px rgba(0,0,0,0.1)', fontFamily: "inherit",
               }}
             >
               <span style={{ fontSize: '0.9rem', color: style.color, flexShrink: 0 }}>{style.icon}</span>
