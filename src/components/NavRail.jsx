@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef, useCallback } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 
 const MAIN_TABS = [
@@ -14,9 +14,6 @@ const MAIN_TABS = [
       {
         label: "NEXT DEPARTURES",
         path: "/passport",
-        // sub: [
-        //   { label: "Passport Artchitectours", path: "/passport", sub: [] },
-        // ],
       },
       {
         label: "DESTINATIONS",
@@ -123,9 +120,19 @@ function getChildrenAtPath(items, path) {
   return getChildrenAtPath(item.sub || [], path.slice(1))
 }
 
-function SubPanel({ items = [], selectedLabel, onSelect, onHover }) {
+function SubPanel({ items = [], selectedLabel, onSelect, onHover, maxHeight = 350, hideChevron = false }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
+    <div style={{
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "flex-end",
+      gap: "8px",
+      maxHeight: `${maxHeight}px`,
+      overflowY: "auto",
+      overflowX: "visible",
+      paddingBottom: "4px",
+      scrollbarWidth: "thin",
+    }}>
       {items.map((item) => (
         <button
           key={item.label}
@@ -138,36 +145,68 @@ function SubPanel({ items = [], selectedLabel, onSelect, onHover }) {
             display: "flex",
             alignItems: "center",
             gap: "6px",
-            whiteSpace: "nowrap",
             lineHeight: "1.3",
             boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
             borderRadius: "10px",
             background: selectedLabel === item.label ? "#c0392b" : "#E8554A",
+            maxWidth: "210px",
+            minWidth: 0,
+            flexShrink: 0,
           }}
         >
-          {item.label}
-          {item.sub?.length > 0 && <span style={{ fontSize: "0.85em", opacity: 0.85 }}>›</span>}
+          <span style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            flex: 1,
+            minWidth: 0,
+          }}>
+            {item.label}
+          </span>
+          {item.sub?.length > 0 && !hideChevron && (
+            <span style={{ fontSize: "0.85em", opacity: 0.85, flexShrink: 0 }}>›</span>
+          )}
         </button>
       ))}
     </div>
   )
 }
 
-export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignUpClick = null }) {
+export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignUpClick = null, maxSubDepth = 1 }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [openTab, setOpenTab] = useState(null)
   const [openPath, setOpenPath] = useState([])
+  const [panelMaxHeight, setPanelMaxHeight] = useState(350)
+  const navRef = useRef(null)
 
   useEffect(() => {
     setOpenTab(null)
     setOpenPath([])
   }, [location.pathname])
 
+  // Recalculate available height for the dropdown so it never overflows below the viewport
+  const recalcPanelHeight = useCallback(() => {
+    if (!navRef.current) return
+    const rect = navRef.current.getBoundingClientRect()
+    // Dropdown starts 260px below the top of the nav container.
+    // Reserve 80px at the bottom (footer ~70px + 10px buffer).
+    const available = window.innerHeight - rect.top - 260 - 80
+    setPanelMaxHeight(Math.max(available, 120))
+  }, [])
+
+  // Recalculate on window resize so the dropdown stays constrained
+  useEffect(() => {
+    window.addEventListener("resize", recalcPanelHeight)
+    return () => window.removeEventListener("resize", recalcPanelHeight)
+  }, [recalcPanelHeight])
+
   const handleTabHover = (tabObj) => {
+    if (maxSubDepth === 0) return
     if (tabObj.sub?.length) {
       setOpenTab(tabObj.label)
       setOpenPath([])
+      recalcPanelHeight()
     } else {
       setOpenTab(null)
       setOpenPath([])
@@ -182,6 +221,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
   }
 
   const handleSubHover = (item, level) => {
+    if (level >= maxSubDepth - 1) return
     if (item.sub?.length > 0) {
       setOpenPath(prev => [...prev.slice(0, level), item.label])
     } else {
@@ -198,7 +238,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
   const panels = []
   if (activeTabData && activeTabData.sub.length > 0) {
     panels.push({ items: activeTabData.sub, level: 0 })
-    for (let i = 0; i < openPath.length; i++) {
+    for (let i = 0; i < openPath.length && i < maxSubDepth - 1; i++) {
       const children = getChildrenAtPath(activeTabData.sub, openPath.slice(0, i + 1))
       if (children.length > 0) panels.push({ items: children, level: i + 1 })
     }
@@ -206,6 +246,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
 
   return (
     <div
+      ref={navRef}
       style={{ display: "flex", flexDirection: "row", width: "100%", alignItems: "stretch" }}
       onMouseLeave={() => { setOpenTab(null); setOpenPath([]) }}
     >
@@ -248,6 +289,8 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
                       selectedLabel={openPath[level]}
                       onSelect={(item) => handleSubSelect(item)}
                       onHover={(item) => handleSubHover(item, level)}
+                      maxHeight={panelMaxHeight}
+                      hideChevron={level >= maxSubDepth - 1}
                     />
                   ))}
                 </div>

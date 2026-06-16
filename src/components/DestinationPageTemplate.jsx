@@ -273,6 +273,9 @@ export default function DestinationPageTemplate({
                     textAlign: "center",
                     textTransform: "uppercase",
                     lineHeight: 1.3,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
                   }}>
                     {dest.name}
                   </div>
