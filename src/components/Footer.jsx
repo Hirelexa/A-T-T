@@ -44,7 +44,7 @@ export default function Footer() {
   const [hovered, setHovered] = useState(null)
 
   return (
-    <footer style={{ background: "#000", flexShrink: 0, position: "relative", zIndex: 100 }}>
+    <footer style={{ background: "#000", flexShrink: 0, position: "relative", zIndex: 100, overflow: "visible" }}>
       <div style={{
         display: "flex",
         alignItems: "center",
