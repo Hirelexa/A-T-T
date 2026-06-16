@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import PageLayout from "../components/PageLayout"
 import { motion, AnimatePresence } from "framer-motion"
-
+import Logo from "../components/Logo"
 import { authApi } from "../lib/api"
 
 /* ── Inline auth panel ── */
@@ -54,12 +54,8 @@ function InlineAuthPanel({ onBack }) {
       }}
     >
       {/* Logo */}
-      <div style={{ marginBottom: "28px", textAlign: "center" }}>
-        <img
-          src="/image.png"
-          alt="Artchitectours"
-          style={{ width: "200px", height: "65px", margin: "0 auto", display: "block" }}
-        />
+      <div style={{ marginBottom: "28px", display: "flex", justifyContent: "center" }}>
+        <Logo height={50} />
       </div>
 
       {/* Mode toggle */}

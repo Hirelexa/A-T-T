@@ -130,9 +130,31 @@ export const analyticsApi = {
 
 // ── Portal / Profile ────────────────────────────────────
 export const portalApi = {
-  getProfile:    ()     => json("/portal/profile"),
-  updateProfile: (data) => json("/portal/profile", { method: "PUT", body: JSON.stringify(data) }),
-  myBookings:    ()     => json("/portal/bookings"),
+  getProfile:          ()            => json("/portal/profile"),
+  updateProfile:       (data)        => json("/portal/profile",                  { method: "PUT",    body: JSON.stringify(data) }),
+  changePassword:      (data)        => json("/portal/change-password",          { method: "POST",   body: JSON.stringify(data) }),
+  myBookings:          ()            => json("/portal/bookings"),
+  generateApiKey:      (type)        => json(`/portal/api-keys/${type}`,         { method: "POST" }),
+  getTeamMembers:      ()            => json("/portal/team-members"),
+  addTeamMember:       (data)        => json("/portal/team-members",             { method: "POST",   body: JSON.stringify(data) }),
+  updateTeamMember:    (id, data)    => json(`/portal/team-members/${id}`,       { method: "PUT",    body: JSON.stringify(data) }),
+  removeTeamMember:    (id)          => json(`/portal/team-members/${id}`,       { method: "DELETE" }),
+  getDiscounts:        ()            => json("/portal/discounts"),
+  createDiscount:      (data)        => json("/portal/discounts",                { method: "POST",   body: JSON.stringify(data) }),
+  deleteDiscount:      (id)          => json(`/portal/discounts/${id}`,          { method: "DELETE" }),
+  getNotifications:    ()            => json("/portal/notifications"),
+  updateNotifications: (data)        => json("/portal/notifications",            { method: "PUT",    body: JSON.stringify(data) }),
+  getReviews:          ()            => json("/portal/reviews"),
+  replyToReview:       (id, reply)   => json(`/portal/reviews/${id}/reply`,      { method: "POST",   body: JSON.stringify({ reply }) }),
+  featureReview:       (id, featured)=> json(`/portal/reviews/${id}/feature`,    { method: "PUT",    body: JSON.stringify({ featured }) }),
+  getPaymentMethods:   ()            => json("/portal/payment-methods"),
+  addPaymentMethod:    (data)        => json("/portal/payment-methods",          { method: "POST",   body: JSON.stringify(data) }),
+  deletePaymentMethod: (id)          => json(`/portal/payment-methods/${id}`,    { method: "DELETE" }),
+  setDefaultPayment:   (id)          => json(`/portal/payment-methods/${id}/default`, { method: "PUT" }),
+  getPartnerHub:       ()            => json("/portal/partner-hub"),
+  updatePartnerHub:    (data)        => json("/portal/partner-hub",              { method: "PUT",    body: JSON.stringify(data) }),
+  getWidgetConfig:     ()            => json("/portal/widget-config"),
+  updateWidgetConfig:  (data)        => json("/portal/widget-config",            { method: "PUT",    body: JSON.stringify(data) }),
 }
 
 // ── Users (admin) ───────────────────────────────────────

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
+import Logo from "../components/Logo"
 
 export default function ComingSoonPage() {
   const navigate = useNavigate()
@@ -23,11 +24,9 @@ export default function ComingSoonPage() {
           transition={{ duration: 0.6 }}
           style={{ textAlign: "center" }}
         >
-          <img
-            src="/image.png"
-            alt="Artchitectours"
-            style={{ width: "200px", height: "65px", objectFit: "contain", margin: "0 auto 24px", display: "block" }}
-          />
+          <div style={{ margin: "0 auto 24px", display: "flex", justifyContent: "center" }}>
+            <Logo height={50} />
+          </div>
 
           <div style={{
             fontSize: "clamp(1.4rem, 3vw, 2.2rem)",
