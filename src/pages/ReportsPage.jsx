@@ -1,15 +1,15 @@
-import { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { DashboardShell } from "../components/DashboardShell"
-import { analyticsApi } from "../lib/api"
+import { analyticsApi, tripsApi, bookingsApi, paymentsApi, toursApi } from "../lib/api"
 
-const PERFORMANCE_CATEGORIES = [
-  { id: "trips",             label: "Trips",          badge: "BETA" },
-  { id: "bookings",          label: "Bookings",       badge: "BETA" },
-  { id: "travelers",         label: "Travelers",      badge: "BETA" },
-  { id: "packages-addons",   label: "Packages & Add-Ons", badge: "BETA" },
+// ─── Constants ───────────────────────────────────────────
+const PERF_CATEGORIES = [
+  { id: "trips",           label: "Trips",              badge: "BETA" },
+  { id: "bookings",        label: "Bookings",           badge: "BETA" },
+  { id: "travelers",       label: "Travelers",          badge: "BETA" },
+  { id: "packages-addons", label: "Packages & Add-Ons", badge: "BETA" },
 ]
-
-const PAYMENT_CATEGORIES = [
+const PAY_CATEGORIES = [
   { id: "payments",          label: "Payments" },
   { id: "transactions",      label: "Transactions" },
   { id: "transfers",         label: "Transfers" },
@@ -18,1419 +18,755 @@ const PAYMENT_CATEGORIES = [
   { id: "upcoming-payments", label: "Upcoming Payments" },
 ]
 
-const s = {
-  sidebarBtn: (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 700 : 500, color: active ? "#111827" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
-  }),
+// ─── Helpers ─────────────────────────────────────────────
+function fmt(n, currency = "USD") {
+  if (n == null) return "—"
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n)
+}
+function fmtDate(d) {
+  if (!d) return "—"
+  return String(d).slice(0, 10)
+}
+function downloadCSV(rows, headers, filename) {
+  const csv = [headers.join(","), ...rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))].join("\n")
+  const blob = new Blob([csv], { type: "text/csv" })
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click()
 }
 
+// ─── Shared UI ───────────────────────────────────────────
+function SummaryCard({ label, value, color }) {
+  return (
+    <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "18px 20px" }}>
+      <div style={{ fontSize: "0.8rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>{label}</div>
+      <div style={{ fontSize: "1.8rem", fontWeight: 700, color: color || "#111827", fontFamily: "inherit" }}>{value ?? "—"}</div>
+    </div>
+  )
+}
+function InfoBanner() {
+  return (
+    <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 28 }}>
+      <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, flexShrink: 0 }}>!</div>
+      <span style={{ fontSize: "0.82rem", color: "#6B7280" }}>This report updates periodically. Recent activity may not be visible yet.</span>
+    </div>
+  )
+}
+function ExportBtn({ onClick }) {
+  return (
+    <button onClick={onClick} style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+      Export ↗
+    </button>
+  )
+}
+function EmptyRow({ cols, msg = "No data available" }) {
+  return (
+    <tr><td colSpan={cols} style={{ padding: "40px 24px", textAlign: "center", color: "#9CA3AF", fontSize: "0.82rem" }}>{msg}</td></tr>
+  )
+}
+function Loading() {
+  return <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF", fontSize: "0.85rem" }}>Loading...</div>
+}
+function Th({ children, style }) {
+  return <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", ...style }}>{children} <span style={{ fontSize: "0.55rem" }}>▼</span></th>
+}
+function Td({ children, link, style }) {
+  return <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: link ? "#0EA5B7" : "#4B5563", cursor: link ? "pointer" : "default", whiteSpace: "nowrap", ...style }}>{children ?? "—"}</td>
+}
+function StatusBadge({ status }) {
+  const map = {
+    confirmed:  { bg: "#DCFCE7", c: "#166534" },
+    active:     { bg: "#DCFCE7", c: "#166534" },
+    upcoming:   { bg: "#DBEAFE", c: "#1E40AF" },
+    pending:    { bg: "#FEF9C3", c: "#854D0E" },
+    cancelled:  { bg: "#FEE2E2", c: "#991B1B" },
+    completed:  { bg: "#F3F4F6", c: "#374151" },
+    draft:      { bg: "#F3F4F6", c: "#6B7280" },
+    past:       { bg: "#E0E7FF", c: "#3730A3" },
+    archived:   { bg: "#F3F4F6", c: "#9CA3AF" },
+  }
+  const s = map[status?.toLowerCase()] || { bg: "#F3F4F6", c: "#6B7280" }
+  return <span style={{ background: s.bg, color: s.c, padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase" }}>{status || "—"}</span>
+}
+function SimpleBarChart({ data, color = "#0EA5B7", height = 200 }) {
+  if (!data?.length) return <div style={{ height, display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF", fontSize: "0.8rem" }}>No data</div>
+  const max = Math.max(...data.map(d => d.value), 1)
+  return (
+    <div style={{ height, display: "flex", alignItems: "flex-end", gap: 8, padding: "0 8px 24px", position: "relative" }}>
+      {data.map((d, i) => {
+        const pct = (d.value / max) * (height - 40)
+        return (
+          <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, position: "relative" }}>
+            <span style={{ fontSize: "0.6rem", color: "#6B7280", fontWeight: 600 }}>{d.value || ""}</span>
+            <div style={{ width: "100%", background: color, borderRadius: "3px 3px 0 0", height: Math.max(pct, 2), opacity: 0.85 }} />
+            <span style={{ position: "absolute", bottom: -20, fontSize: "0.6rem", color: "#9CA3AF", whiteSpace: "nowrap", maxWidth: 60, overflow: "hidden", textOverflow: "ellipsis" }}>{d.label}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+function PaginatedTable({ headers, rows, pageSize = 25, onExport }) {
+  const [page, setPage] = useState(1)
+  const total = rows.length
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const slice = rows.slice((page - 1) * pageSize, page * pageSize)
+  return (
+    <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+      {onExport && (
+        <div style={{ padding: "10px 16px", borderBottom: "1px solid #E5E7EB", display: "flex", justifyContent: "flex-end" }}>
+          <ExportBtn onClick={onExport} />
+        </div>
+      )}
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>{headers}</tr></thead>
+          <tbody>
+            {slice.length === 0 ? <EmptyRow cols={React.Children.count(headers)} /> : slice}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ padding: "10px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid #F3F4F6", fontSize: "0.75rem", color: "#9CA3AF" }}>
+        <span>Rows {Math.min((page - 1) * pageSize + 1, total)}–{Math.min(page * pageSize, total)} of {total}</span>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ background: "none", border: "none", cursor: page === 1 ? "default" : "pointer", color: page === 1 ? "#D1D5DB" : "#0EA5B7", fontSize: "1rem" }}>‹</button>
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={{ background: "none", border: "none", cursor: page === totalPages ? "default" : "pointer", color: page === totalPages ? "#D1D5DB" : "#0EA5B7", fontSize: "1rem" }}>›</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── TRIPS REPORT ─────────────────────────────────────────
+function TripsReport({ trips, tours, loading }) {
+  const [search, setSearch] = useState("")
+
+  const toursByTrip = useMemo(() => {
+    const map = {}
+    if (Array.isArray(tours)) {
+      tours.forEach(t => {
+        if (!map[t.trip_id]) map[t.trip_id] = { booked: 0, available: 0 }
+        map[t.trip_id].booked += t.booked_slots || 0
+        map[t.trip_id].available += t.available_slots || 0
+      })
+    }
+    return map
+  }, [tours])
+
+  const filtered = useMemo(() => {
+    if (!Array.isArray(trips)) return []
+    let list = trips
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      list = list.filter(t => t.title?.toLowerCase().includes(q) || t.destination?.toLowerCase().includes(q) || t.id?.toLowerCase().includes(q))
+    }
+    return list
+  }, [trips, search])
+
+  const summary = useMemo(() => {
+    if (!Array.isArray(trips)) return { all: 0, noBookings: 0, partial: 0, soldOut: 0 }
+    const all = trips.length
+    let noBookings = 0, partial = 0, soldOut = 0
+    trips.forEach(t => {
+      const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
+      if (tb.booked === 0) noBookings++
+      else if (tb.available > 0 && tb.booked >= tb.available) soldOut++
+      else if (tb.booked > 0) partial++
+      else noBookings++
+    })
+    return { all, noBookings, partial, soldOut }
+  }, [trips, toursByTrip])
+
+  const chartData = useMemo(() => {
+    if (!Array.isArray(trips)) return []
+    return trips.slice(0, 12).map(t => ({
+      label: (t.title || "").slice(0, 14),
+      value: (toursByTrip[t.id]?.booked || 0),
+    }))
+  }, [trips, toursByTrip])
+
+  const csvRows = filtered.map(t => {
+    const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
+    return [t.title, t.id, t.status, t.destination, fmtDate(t.start_date), fmtDate(t.end_date), t.duration_days ?? "—", t.max_pax ?? "—", tb.booked]
+  })
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Trips Report</h1>
+        <ExportBtn onClick={() => downloadCSV(csvRows, ["Title","ID","Status","Destination","Start","End","Duration","Max Pax","Bookings"], "trips-report.csv")} />
+      </div>
+      <InfoBanner />
+      <div style={{ marginBottom: 28 }}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by title, destination or ID…" style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
+      </div>
+      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
+        <SummaryCard label="All Trips"        value={summary.all} />
+        <SummaryCard label="No Bookings"      value={summary.noBookings} />
+        <SummaryCard label="Partially Booked" value={summary.partial} color="#0EA5B7" />
+        <SummaryCard label="Sold Out"         value={summary.soldOut}  color="#22C55E" />
+      </div>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Data</h3>
+      <PaginatedTable
+        headers={<>
+          <Th>Trip Title</Th>
+          <Th>Trip ID</Th>
+          <Th>Status</Th>
+          <Th>Destination</Th>
+          <Th>Departure Date</Th>
+          <Th>End Date</Th>
+          <Th>Duration (days)</Th>
+          <Th>Max Capacity</Th>
+          <Th>Bookings</Th>
+        </>}
+        rows={filtered.map((t, i) => {
+          const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
+          return (
+            <tr key={t.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+              <Td link>{t.title || "—"}</Td>
+              <Td>{(t.id || "").slice(0, 16)}</Td>
+              <td style={{ padding: "12px 16px" }}><StatusBadge status={t.status} /></td>
+              <Td>{t.destination}</Td>
+              <Td>{fmtDate(t.start_date)}</Td>
+              <Td>{fmtDate(t.end_date)}</Td>
+              <Td>{t.duration_days}</Td>
+              <Td>{t.max_pax}</Td>
+              <Td>{tb.booked}</Td>
+            </tr>
+          )
+        })}
+      />
+      {chartData.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Bookings by Trip</h3>
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "20px 20px 32px" }}>
+            <SimpleBarChart data={chartData} color="#0EA5B7" height={220} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── BOOKINGS REPORT ──────────────────────────────────────
+function BookingsReport({ bookings, analytics, loading }) {
+  const [search, setSearch] = useState("")
+
+  const filtered = useMemo(() => {
+    if (!Array.isArray(bookings)) return []
+    if (!search.trim()) return bookings
+    const q = search.toLowerCase()
+    return bookings.filter(b => b.id?.toLowerCase().includes(q) || b.status?.toLowerCase().includes(q) || b.notes?.toLowerCase().includes(q))
+  }, [bookings, search])
+
+  const summary = useMemo(() => {
+    const total = filtered.length
+    const revenue = filtered.reduce((s, b) => s + (b.total_price || 0), 0)
+    const paid = filtered.reduce((s, b) => s + (b.deposit_paid || 0), 0)
+    const due = filtered.reduce((s, b) => s + (b.balance_due || 0), 0)
+    const confirmed = filtered.filter(b => b.status === "confirmed").length
+    return { total, revenue, paid, due, confirmed }
+  }, [filtered])
+
+  const csvRows = filtered.map(b => [b.id, b.status, fmt(b.total_price), fmt(b.deposit_paid), fmt(b.balance_due), fmtDate(b.created_at)])
+
+  const chartData = useMemo(() => {
+    const byMonth = {}
+    filtered.forEach(b => {
+      if (!b.created_at) return
+      const m = String(b.created_at).slice(0, 7)
+      byMonth[m] = (byMonth[m] || 0) + 1
+    })
+    return Object.entries(byMonth).sort().slice(-8).map(([m, v]) => ({ label: m.slice(5), value: v }))
+  }, [filtered])
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Bookings Report</h1>
+        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Status","Total","Paid","Balance Due","Created At"], "bookings-report.csv")} />
+      </div>
+      <InfoBanner />
+      <div style={{ marginBottom: 28 }}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by ID or status…" style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
+      </div>
+      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
+        <SummaryCard label="Total Bookings"   value={summary.total} />
+        <SummaryCard label="Confirmed"        value={summary.confirmed} color="#22C55E" />
+        <SummaryCard label="Total Revenue"    value={fmt(summary.revenue)} />
+        <SummaryCard label="Paid Amount"      value={fmt(summary.paid)} color="#0EA5B7" />
+        <SummaryCard label="Balance Due"      value={fmt(summary.due)} color="#F97316" />
+      </div>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Data</h3>
+      <PaginatedTable
+        headers={<>
+          <Th>Booking ID</Th>
+          <Th>Status</Th>
+          <Th>Total Price</Th>
+          <Th>Deposit Paid</Th>
+          <Th>Balance Due</Th>
+          <Th>Notes</Th>
+          <Th>Created At</Th>
+        </>}
+        rows={filtered.map((b, i) => (
+          <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td link>{(b.id || "").slice(0, 16)}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={b.status} /></td>
+            <Td>{fmt(b.total_price)}</Td>
+            <Td>{fmt(b.deposit_paid)}</Td>
+            <Td color={b.balance_due > 0 ? "#F97316" : undefined}>{fmt(b.balance_due)}</Td>
+            <Td>{b.notes || "—"}</Td>
+            <Td>{fmtDate(b.created_at)}</Td>
+          </tr>
+        ))}
+      />
+      {chartData.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Bookings by Month</h3>
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "20px 20px 32px" }}>
+            <SimpleBarChart data={chartData} color="#22C55E" height={220} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── TRAVELERS REPORT ─────────────────────────────────────
+function TravelersReport({ bookings, loading }) {
+  const travelers = useMemo(() => {
+    if (!Array.isArray(bookings)) return []
+    return bookings.flatMap(b =>
+      Array.isArray(b.participants) && b.participants.length
+        ? b.participants.map(p => ({ ...p, booking_id: b.id, status: b.status, total_price: b.total_price, created_at: b.created_at }))
+        : [{ id: b.id + "-buyer", first_name: "—", last_name: "—", booking_id: b.id, status: b.status, total_price: b.total_price, created_at: b.created_at }]
+    )
+  }, [bookings])
+
+  const csvRows = travelers.map(t => [t.first_name, t.last_name, t.passport_number || "—", t.booking_id, t.status, fmtDate(t.created_at)])
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Travelers Report</h1>
+        <ExportBtn onClick={() => downloadCSV(csvRows, ["First Name","Last Name","Passport","Booking ID","Status","Created At"], "travelers-report.csv")} />
+      </div>
+      <InfoBanner />
+      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
+        <SummaryCard label="Total Travelers" value={travelers.length} />
+        <SummaryCard label="Active Bookings" value={travelers.filter(t => t.status === "confirmed").length} color="#22C55E" />
+        <SummaryCard label="Cancelled"       value={travelers.filter(t => t.status === "cancelled").length} color="#EF4444" />
+      </div>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Data</h3>
+      <PaginatedTable
+        headers={<>
+          <Th>First Name</Th>
+          <Th>Last Name</Th>
+          <Th>Passport / ID</Th>
+          <Th>Booking ID</Th>
+          <Th>Status</Th>
+          <Th>Created At</Th>
+        </>}
+        rows={travelers.map((t, i) => (
+          <tr key={t.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td>{t.first_name}</Td>
+            <Td>{t.last_name}</Td>
+            <Td>{t.passport_number || "—"}</Td>
+            <Td link>{(t.booking_id || "").slice(0, 16)}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={t.status} /></td>
+            <Td>{fmtDate(t.created_at)}</Td>
+          </tr>
+        ))}
+      />
+    </div>
+  )
+}
+
+// ─── PACKAGES & ADD-ONS REPORT ────────────────────────────
+function PackagesAddonsReport({ trips, loading }) {
+  const { packages, addons } = useMemo(() => {
+    const pkgMap = {}, addonMap = {}
+    if (!Array.isArray(trips)) return { packages: [], addons: [] }
+    trips.forEach(t => {
+      let meta = {}
+      try { if (t.trip_metadata) meta = JSON.parse(t.trip_metadata) } catch {}
+      const startDate = fmtDate(t.start_date)
+      ;(meta.packages || []).forEach(pkg => {
+        const key = pkg.name || "Unnamed Package"
+        if (!pkgMap[key]) pkgMap[key] = { title: key, trips: 0, booked: pkg.sold || 0, currency: pkg.currency || "USD", amount: 0 }
+        pkgMap[key].trips++
+        pkgMap[key].amount += (pkg.fullPrice || 0) * (pkg.sold || 0)
+      })
+      ;(meta.addons || []).forEach(addon => {
+        const key = addon.name || "Unnamed Add-on"
+        if (!addonMap[key]) addonMap[key] = { title: key, trips: 0, booked: addon.sold || 0, currency: "USD", amount: 0 }
+        addonMap[key].trips++
+        addonMap[key].amount += (addon.price || 0) * (addon.sold || 0)
+      })
+    })
+    return { packages: Object.values(pkgMap), addons: Object.values(addonMap) }
+  }, [trips])
+
+  const tripsWithMeta = useMemo(() => {
+    if (!Array.isArray(trips)) return []
+    return trips.filter(t => {
+      try { const m = JSON.parse(t.trip_metadata || "{}"); return (m.packages?.length || m.addons?.length) } catch { return false }
+    }).flatMap(t => {
+      let meta = {}; try { meta = JSON.parse(t.trip_metadata) } catch {}
+      const rows = []
+      ;(meta.packages || []).forEach(p => rows.push({ tripTitle: t.title, tripId: t.id, start: fmtDate(t.start_date), type: "Package", item: p.name, currency: p.currency || "USD", booked: p.sold || 0, max: p.availabilityCount || "—", amount: (p.fullPrice || 0) * (p.sold || 0) }))
+      ;(meta.addons || []).forEach(a => rows.push({ tripTitle: t.title, tripId: t.id, start: fmtDate(t.start_date), type: "Add-on", item: a.name, currency: "USD", booked: a.sold || 0, max: a.availabilityCount || "—", amount: (a.price || 0) * (a.sold || 0) }))
+      return rows
+    })
+  }, [trips])
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Packages & Add-Ons Report</h1>
+      </div>
+      <InfoBanner />
+      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
+        <SummaryCard label="Trips with Packages/Add-ons" value={new Set(tripsWithMeta.map(r => r.tripId)).size} />
+        <SummaryCard label="Total Packages" value={packages.length} color="#0EA5B7" />
+        <SummaryCard label="Total Add-Ons"  value={addons.length}   color="#22C55E" />
+        <div style={{ flex: 2 }} />
+      </div>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Packages & Add-Ons by Trip</h3>
+      <PaginatedTable
+        headers={<>
+          <Th>Trip Title</Th><Th>Trip ID</Th><Th>Departure</Th><Th>Type</Th><Th>Item</Th>
+          <Th>Currency</Th><Th>Booked Amount</Th><Th>Max</Th><Th>Booked</Th>
+        </>}
+        rows={tripsWithMeta.map((r, i) => (
+          <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td link>{r.tripTitle}</Td><Td>{r.tripId?.slice(0, 16)}</Td><Td>{r.start}</Td>
+            <td style={{ padding: "12px 16px" }}><span style={{ background: r.type === "Package" ? "#DBEAFE" : "#DCFCE7", color: r.type === "Package" ? "#1E40AF" : "#166534", padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700 }}>{r.type}</span></td>
+            <Td>{r.item}</Td><Td>{r.currency}</Td><Td>{fmt(r.amount, r.currency)}</Td><Td>{r.max}</Td><Td>{r.booked}</Td>
+          </tr>
+        ))}
+      />
+      {packages.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Packages Summary</h3>
+          <PaginatedTable
+            headers={<><Th>Package Title</Th><Th>Trips</Th><Th>Booked</Th><Th>Currency</Th><Th>Booked Amount</Th></>}
+            rows={packages.map((p, i) => (
+              <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+                <Td>{p.title}</Td><Td>{p.trips}</Td><Td>{p.booked}</Td><Td>{p.currency}</Td><Td>{fmt(p.amount, p.currency)}</Td>
+              </tr>
+            ))}
+          />
+        </div>
+      )}
+      {addons.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Add-Ons Summary</h3>
+          <PaginatedTable
+            headers={<><Th>Add-On Title</Th><Th>Trips</Th><Th>Booked</Th><Th>Currency</Th><Th>Booked Amount</Th></>}
+            rows={addons.map((a, i) => (
+              <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+                <Td>{a.title}</Td><Td>{a.trips}</Td><Td>{a.booked}</Td><Td>{a.currency}</Td><Td>{fmt(a.amount, a.currency)}</Td>
+              </tr>
+            ))}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── PAYMENTS REPORT ──────────────────────────────────────
+function PaymentsReport({ payments, loading }) {
+  const [search, setSearch] = useState("")
+
+  const filtered = useMemo(() => {
+    if (!Array.isArray(payments)) return []
+    if (!search.trim()) return payments
+    const q = search.toLowerCase()
+    return payments.filter(p => p.id?.toLowerCase().includes(q) || p.method?.toLowerCase().includes(q) || p.status?.toLowerCase().includes(q))
+  }, [payments, search])
+
+  const summary = useMemo(() => {
+    const total = filtered.reduce((s, p) => s + (p.amount || 0), 0)
+    const stripe = filtered.filter(p => p.method === "stripe").reduce((s, p) => s + (p.amount || 0), 0)
+    const paypal = filtered.filter(p => p.method === "paypal").reduce((s, p) => s + (p.amount || 0), 0)
+    return { total, stripe, paypal, count: filtered.length }
+  }, [filtered])
+
+  const csvRows = filtered.map(p => [p.id, p.amount, p.currency, p.method, p.status, fmtDate(p.created_at)])
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Payments</h1>
+        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Currency","Method","Status","Date"], "payments.csv")} />
+      </div>
+      <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
+        <SummaryCard label="Total Payments" value={summary.count} />
+        <SummaryCard label="Total Amount"   value={fmt(summary.total)} color="#0EA5B7" />
+        <SummaryCard label="Stripe"         value={fmt(summary.stripe)} />
+        <SummaryCard label="PayPal"         value={fmt(summary.paypal)} />
+      </div>
+      <div style={{ marginBottom: 20 }}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by method, status…" style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 300, outline: "none", fontFamily: "inherit" }} />
+      </div>
+      <PaginatedTable
+        headers={<><Th>Payment ID</Th><Th>Amount</Th><Th>Currency</Th><Th>Method</Th><Th>Status</Th><Th>Date</Th></>}
+        rows={filtered.map((p, i) => (
+          <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td link>{(p.id || "").slice(0, 16)}</Td>
+            <Td>{fmt(p.amount, p.currency || "USD")}</Td>
+            <Td>{p.currency || "USD"}</Td>
+            <Td>{p.method || "—"}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={p.status} /></td>
+            <Td>{fmtDate(p.created_at)}</Td>
+          </tr>
+        ))}
+      />
+    </div>
+  )
+}
+
+// ─── TRANSACTIONS REPORT ──────────────────────────────────
+function TransactionsReport({ payments, loading }) {
+  const csvRows = (payments || []).map(p => [p.id, p.amount, p.amount, "—", p.method, fmtDate(p.created_at)])
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Transactions</h1>
+        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Net","Fee","Method","Date"], "transactions.csv")} />
+      </div>
+      <PaginatedTable
+        headers={<><Th>Type</Th><Th>Currency</Th><Th>Amount</Th><Th>Net</Th><Th>Fee</Th><Th>Method</Th><Th>Date</Th></>}
+        rows={(payments || []).map((p, i) => (
+          <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td>Payment</Td>
+            <Td>{p.currency || "USD"}</Td>
+            <Td color="#0EA5B7">{fmt(p.amount, p.currency || "USD")}</Td>
+            <Td>{fmt(p.amount, p.currency || "USD")}</Td>
+            <Td>—</Td>
+            <Td>{p.method || "—"}</Td>
+            <Td>{fmtDate(p.created_at)}</Td>
+          </tr>
+        ))}
+      />
+    </div>
+  )
+}
+
+// ─── SIMPLE "COMING SOON" PANEL ───────────────────────────
+function ComingSoon({ label }) {
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{label}</h1>
+      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 32px", textAlign: "center" }}>
+        <div style={{ fontSize: "2rem", marginBottom: 16 }}>📊</div>
+        <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#374151", marginBottom: 8 }}>No data yet</h3>
+        <p style={{ color: "#9CA3AF", fontSize: "0.82rem" }}>This section will populate once payment processor data is available from Stripe or PayPal.</p>
+      </div>
+    </div>
+  )
+}
+
+// ─── CASH FLOW ────────────────────────────────────────────
+function CashFlowReport({ payments, bookings, loading }) {
+  const stats = useMemo(() => {
+    const collected = (payments || []).reduce((s, p) => s + (p.amount || 0), 0)
+    const paid = (bookings || []).reduce((s, b) => s + (b.deposit_paid || 0), 0)
+    const due = (bookings || []).reduce((s, b) => s + (b.balance_due || 0), 0)
+    const cancelled = (bookings || []).filter(b => b.status === "cancelled").length
+    return { collected, paid, due, cancelled, bookingsCount: (bookings || []).length }
+  }, [payments, bookings])
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>Cash Flow</h1>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 28 }}>
+        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>PAYMENTS COLLECTED</div>
+          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#0EA5B7" }}>{fmt(stats.collected)}</div>
+        </div>
+        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>TOTAL PAID (DEPOSITS)</div>
+          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#22C55E" }}>{fmt(stats.paid)}</div>
+        </div>
+        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>BALANCE DUE</div>
+          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#F97316" }}>{fmt(stats.due)}</div>
+        </div>
+        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>CANCELLED BOOKINGS</div>
+          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#EF4444" }}>{stats.cancelled}</div>
+        </div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14 }}>
+        {[
+          { label: "Total Bookings",   val: stats.bookingsCount },
+          { label: "Payments Made",    val: (payments || []).length },
+          { label: "Avg Booking Value",val: stats.bookingsCount ? fmt(stats.collected / stats.bookingsCount) : "—" },
+          { label: "Collection Rate",  val: stats.due + stats.paid > 0 ? `${Math.round((stats.paid / (stats.due + stats.paid)) * 100)}%` : "—" },
+        ].map((s, i) => (
+          <div key={i} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16 }}>
+            <div style={{ fontSize: "0.72rem", color: "#6B7280", marginBottom: 6 }}>{s.label}</div>
+            <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>{s.val}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ─── UPCOMING PAYMENTS ────────────────────────────────────
+function UpcomingPaymentsReport({ bookings, loading }) {
+  const upcoming = useMemo(() => {
+    if (!Array.isArray(bookings)) return []
+    const today = new Date()
+    return bookings.filter(b => b.balance_due > 0 && b.status !== "cancelled").sort((a, b) => (a.balance_due || 0) - (b.balance_due || 0))
+  }, [bookings])
+
+  const totals = useMemo(() => ({
+    pastDue: upcoming.filter(b => b.status === "pending").reduce((s, b) => s + (b.balance_due || 0), 0),
+    total: upcoming.reduce((s, b) => s + (b.balance_due || 0), 0),
+  }), [upcoming])
+
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>Upcoming Payments</h1>
+      <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
+        <SummaryCard label="Total Balance Due" value={fmt(totals.total)} color="#F97316" />
+        <SummaryCard label="Pending Bookings"  value={upcoming.filter(b => b.status === "pending").length} color="#EF4444" />
+        <SummaryCard label="Confirmed w/ Balance" value={upcoming.filter(b => b.status === "confirmed").length} color="#0EA5B7" />
+      </div>
+      <PaginatedTable
+        headers={<><Th>Booking ID</Th><Th>Status</Th><Th>Balance Due</Th><Th>Total Price</Th><Th>Deposit Paid</Th><Th>Created</Th></>}
+        rows={upcoming.map((b, i) => (
+          <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td link>{(b.id || "").slice(0, 16)}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={b.status} /></td>
+            <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: "#F97316", fontWeight: 600 }}>{fmt(b.balance_due)}</td>
+            <Td>{fmt(b.total_price)}</Td>
+            <Td>{fmt(b.deposit_paid)}</Td>
+            <Td>{fmtDate(b.created_at)}</Td>
+          </tr>
+        ))}
+      />
+    </div>
+  )
+}
+
+// ─── MAIN PAGE ────────────────────────────────────────────
 export default function ReportsPage() {
   const [activeCategory, setActiveCategory] = useState("trips")
-  const [activeDropdown, setActiveDropdown] = useState(null)
-  const [analytics, setAnalytics] = useState({ dashboard: null, revenue: null, bookings: null })
+  const [data, setData] = useState({ trips: [], tours: [], bookings: [], payments: [], analytics: null, revenue: null })
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    analyticsApi.dashboard().then(d => setAnalytics(a => ({ ...a, dashboard: d }))).catch(() => {})
-    analyticsApi.revenue().then(d => setAnalytics(a => ({ ...a, revenue: d }))).catch(() => {})
-    analyticsApi.bookings().then(d => setAnalytics(a => ({ ...a, bookings: d }))).catch(() => {})
+    setLoading(true)
+    Promise.allSettled([
+      tripsApi.list(),
+      toursApi.list(),
+      bookingsApi.list(),
+      paymentsApi.list(),
+      analyticsApi.dashboard(),
+      analyticsApi.revenue(),
+    ]).then(([trips, tours, bookings, payments, analytics, revenue]) => {
+      setData({
+        trips:    trips.status    === "fulfilled" && Array.isArray(trips.value)    ? trips.value    : [],
+        tours:    tours.status    === "fulfilled" && Array.isArray(tours.value)    ? tours.value    : [],
+        bookings: bookings.status === "fulfilled" && Array.isArray(bookings.value) ? bookings.value : [],
+        payments: payments.status === "fulfilled" && Array.isArray(payments.value) ? payments.value : [],
+        analytics:analytics.status === "fulfilled" ? analytics.value : null,
+        revenue:  revenue.status   === "fulfilled" ? revenue.value   : null,
+      })
+      setLoading(false)
+    })
   }, [])
 
-  const closeDropdown = () => setActiveDropdown(null)
+  const sidebarBtn = (active) => ({
+    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
+    padding: "9px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem",
+    fontWeight: active ? 700 : 500, color: active ? "#111827" : "#4B5563",
+    background: active ? "#F0FDFA" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
+  })
+
+  function renderContent() {
+    const p = { ...data, loading }
+    if (activeCategory === "trips")           return <TripsReport           trips={p.trips}    tours={p.tours}    loading={loading} />
+    if (activeCategory === "bookings")        return <BookingsReport        bookings={p.bookings} analytics={p.analytics} loading={loading} />
+    if (activeCategory === "travelers")       return <TravelersReport       bookings={p.bookings} loading={loading} />
+    if (activeCategory === "packages-addons") return <PackagesAddonsReport  trips={p.trips}    loading={loading} />
+    if (activeCategory === "payments")        return <PaymentsReport        payments={p.payments} loading={loading} />
+    if (activeCategory === "transactions")    return <TransactionsReport    payments={p.payments} loading={loading} />
+    if (activeCategory === "cash-flow")       return <CashFlowReport        payments={p.payments} bookings={p.bookings} loading={loading} />
+    if (activeCategory === "upcoming-payments") return <UpcomingPaymentsReport bookings={p.bookings} loading={loading} />
+    return <ComingSoon label={[...PERF_CATEGORIES, ...PAY_CATEGORIES].find(c => c.id === activeCategory)?.label} />
+  }
 
   return (
     <DashboardShell>
       {/* Sidebar */}
-      <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: 24 }}>
-        
-        {/* Performance Reports */}
-        <div style={{ marginBottom: 24 }}>
-           <p style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#6B7280", margin: "0 0 12px 4px", fontFamily: "inherit" }}>Performance Reports</p>
-           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-             {PERFORMANCE_CATEGORIES.map(cat => {
-               const active = cat.id === activeCategory
-               return (
-                 <li key={cat.id}>
-                   <button onClick={() => setActiveCategory(cat.id)} style={s.sidebarBtn(active)}>
-                     <span>
-                        {cat.label}
-                     </span>
-                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        {cat.badge && <span style={{ color: "#0EA5B7", fontSize: "0.65rem", fontWeight: 700 }}>{cat.badge}</span>}
-                        {active && <span style={{ color: "#9CA3AF", fontSize: "0.72rem" }}>›</span>}
-                     </div>
-                   </button>
-                 </li>
-               )
-             })}
-           </ul>
-        </div>
-
-        {/* Payment Reports */}
-        <div>
-           <p style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#6B7280", margin: "0 0 12px 4px", fontFamily: "inherit" }}>Payment Reports</p>
-           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-             {PAYMENT_CATEGORIES.map(cat => {
-               const active = cat.id === activeCategory
-               return (
-                 <li key={cat.id}>
-                   <button onClick={() => setActiveCategory(cat.id)} style={s.sidebarBtn(active)}>
-                     {cat.label}
-                     {active && <span style={{ color: "#9CA3AF", fontSize: "0.72rem" }}>›</span>}
-                   </button>
-                 </li>
-               )
-             })}
-           </ul>
-        </div>
+      <aside style={{ width: 240, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 16px" }}>
+        {/* Top-level analytics strip */}
+        {data.analytics && (
+          <div style={{ background: "#F0FDFA", borderRadius: 8, padding: "12px 14px", marginBottom: 20, fontSize: "0.72rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              {[
+                { label: "Trips",    val: data.analytics.total_trips    ?? "—" },
+                { label: "Bookings", val: data.analytics.total_bookings ?? "—" },
+                { label: "Revenue",  val: data.analytics.total_revenue != null ? `$${Number(data.analytics.total_revenue).toLocaleString()}` : "—" },
+                { label: "Contacts", val: data.analytics.total_contacts ?? "—" },
+              ].map(s => (
+                <div key={s.label}>
+                  <div style={{ color: "#6B7280" }}>{s.label}</div>
+                  <div style={{ fontWeight: 700, color: "#111", fontSize: "0.85rem" }}>{s.val}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>Performance Reports</p>
+        <ul style={{ listStyle: "none", margin: "0 0 20px", padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+          {PERF_CATEGORIES.map(cat => {
+            const active = cat.id === activeCategory
+            return (
+              <li key={cat.id}>
+                <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
+                  <span>{cat.label}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {cat.badge && <span style={{ color: "#0EA5B7", fontSize: "0.6rem", fontWeight: 700 }}>{cat.badge}</span>}
+                    {active && <span style={{ color: "#0EA5B7" }}>›</span>}
+                  </div>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>Payment Reports</p>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+          {PAY_CATEGORIES.map(cat => {
+            const active = cat.id === activeCategory
+            return (
+              <li key={cat.id}>
+                <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
+                  <span>{cat.label}</span>
+                  {active && <span style={{ color: "#0EA5B7" }}>›</span>}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       </aside>
 
       {/* Main */}
-      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflowY: "auto" }}>
-        {analytics.dashboard && (
-          <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
-            {[
-              { label: "Total Trips",    value: analytics.dashboard.total_trips    ?? "—" },
-              { label: "Total Bookings", value: analytics.dashboard.total_bookings ?? "—" },
-              { label: "Total Revenue",  value: analytics.dashboard.total_revenue != null ? `€${Number(analytics.dashboard.total_revenue).toLocaleString()}` : "—" },
-              { label: "Active Users",   value: analytics.dashboard.active_users   ?? "—" },
-            ].map(stat => (
-              <div key={stat.label} style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "16px 20px" }}>
-                <div style={{ fontSize: "0.75rem", color: "#6B7280", fontFamily: "inherit", marginBottom: 6 }}>{stat.label}</div>
-                <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>{stat.value}</div>
-              </div>
-            ))}
-          </div>
-        )}
-        {activeCategory === "trips" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-             <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 24px 0" }}>Trips Report</h1>
-
-             <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 32 }}>
-                <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 600 }}>!</div>
-                <span style={{ fontSize: "0.85rem", color: "#6B7280" }}>This report updates periodically. Recent activity may not be visible yet.</span>
-             </div>
-
-             {/* Filters & Export */}
-             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 32 }}>
-                <div>
-                   <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Filters</h2>
-                   <div style={{ position: "relative" }}>
-                      <button onClick={() => setActiveDropdown(activeDropdown === 'filters' ? null : 'filters')} style={{ height: 42, padding: "0 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.9rem", color: "#6B7280", cursor: "pointer", fontWeight: 500 }}>
-                         Filters <span style={{ background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", padding: "2px 8px", borderRadius: 12, fontWeight: 700 }}>2</span>
-                      </button>
-
-                      {/* Filter Dropdown */}
-                      {activeDropdown === 'filters' && (
-                         <>
-                            <div onClick={closeDropdown} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 90 }} />
-                            <div style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, width: 320, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", zIndex: 100, padding: 24 }}>
-                               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-                                  <div style={{ fontWeight: 600, color: "#4B5563" }}>Filters</div>
-                                  <button style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, padding: "6px 12px", fontSize: "0.8rem", color: "#6B7280", fontWeight: 600, cursor: "pointer" }}>Clear All</button>
-                               </div>
-
-                               {/* Departure Date */}
-                               <div style={{ marginBottom: 16 }}>
-                                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", fontWeight: 600, marginBottom: 12, cursor: "pointer" }}>
-                                     <input type="checkbox" defaultChecked style={{ accentColor: "#0EA5B7" }} /> Departure Date
-                                  </label>
-                                  <div style={{ paddingLeft: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-                                     <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 38 }}>
-                                        <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#4B5563", appearance: "none" }}>
-                                           <option>Is After</option>
-                                        </select>
-                                        <span style={{ color: "#0EA5B7", fontSize: "0.7rem" }}>▼</span>
-                                     </div>
-                                     <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 38 }}>
-                                        <input defaultValue="Jun 11, 2026" style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#4B5563" }} />
-                                        <span style={{ color: "#0EA5B7", fontSize: "1rem" }}>📅</span>
-                                     </div>
-                                  </div>
-                               </div>
-
-                               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#6B7280", fontWeight: 500, marginBottom: 16, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#0EA5B7" }} /> Trips</label>
-                               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#6B7280", fontWeight: 500, marginBottom: 16, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#0EA5B7" }} /> Trip ID</label>
-                               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#6B7280", fontWeight: 500, marginBottom: 16, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#0EA5B7" }} /> Trip Owner</label>
-
-                               {/* Currency */}
-                               <div style={{ marginBottom: 16 }}>
-                                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", fontWeight: 600, marginBottom: 12, cursor: "pointer" }}>
-                                     <input type="checkbox" defaultChecked style={{ accentColor: "#0EA5B7" }} /> Currency
-                                  </label>
-                                  <div style={{ paddingLeft: 24 }}>
-                                     <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 38 }}>
-                                        <select style={{ flex: 1, border: "none", outline: "none", background: "none", fontSize: "0.85rem", color: "#4B5563", appearance: "none" }}>
-                                           <option>EUR</option>
-                                        </select>
-                                        <span style={{ color: "#0EA5B7", fontSize: "0.7rem" }}>▼</span>
-                                     </div>
-                                  </div>
-                               </div>
-
-                               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#6B7280", fontWeight: 500, marginBottom: 24, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#0EA5B7" }} /> Archived</label>
-
-                               <button onClick={closeDropdown} style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Apply</button>
-                            </div>
-                         </>
-                      )}
-                   </div>
-                </div>
-                <button style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Export <span style={{ fontSize: "1rem" }}>↗</span>
-                </button>
-             </div>
-
-             {/* Summary */}
-             <div style={{ marginBottom: 32 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Summary</h2>
-                <div style={{ display: "flex", gap: 16 }}>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>All Trips</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>7</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>No Bookings</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>2</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Partially Booked</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>5</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Sold Out</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>0</div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Data Table */}
-             <div style={{ marginBottom: 48 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Data</h2>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto" }}>
-                   <table style={{ width: "100%", minWidth: 1200, borderCollapse: "collapse", fontSize: "0.8rem", whiteSpace: "nowrap" }}>
-                     <thead>
-                       <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip ID <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Owner <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Owner Email <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Departure Date <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Currency <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Destination <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>End Date <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Duration <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Max Capacity <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Bookings <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         ["MARRUECOS : Earthen Architectu...", "T2612_MARRUE...", "Artchitectours", "cbaccino@artchitectours.com", "2026-12-05", "EUR", "Maroc", "2026-12-12", "8", "12", "0"],
-                         ["South of France : Modern & Cont...", "T26_10_SUR D...", "Artchitectours", "cbaccino@artchitectours.com", "2026-10-27", "EUR", "Marseille, Francia", "2026-10-31", "5", "18", "3"],
-                         ["Architecture trip to China : ...", "T2610_China", "Artchitectours", "cbaccino@artchitectours.com", "2026-10-10", "EUR", "Beijing, China", "2026-10-23", "14", "20", "1"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "Reykjavik", "2026-09-26", "5", "30", "21"],
-                         ["Le Corbusier Route: France and S...", "T2609_Ruta Le...", "Artchitectours", "cbaccino@artchitectours.com", "2026-09-12", "EUR", "Basilea, Suiza", "2026-09-16", "5", "10", "5"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "2026-08-22", "EUR", "Helsinki, Finland", "2026-08-30", "9", "24", "11"],
-                         ["Professional Architecture trip to ...", "T2606_UIA_Ba...", "Artchitectours", "cbaccino@artchitectours.com", "2026-06-28", "EUR", "Barcelona", "2026-07-02", "5", "24", "0"],
-                       ].map((row, i) => (
-                         <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
-                            <td style={{ padding: "16px", color: "#0EA5B7", cursor: "pointer" }}>{row[0]}</td>
-                            <td style={{ padding: "16px", color: "#4B5563" }}>{row[1]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[2]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[3]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[4]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[5]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[6]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[7]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[8]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[9]}</td>
-                            <td style={{ padding: "16px", color: "#6B7280" }}>{row[10]}</td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {/* Pagination */}
-                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#9CA3AF", fontSize: "0.8rem", background: "#fff" }}>
-                      <span style={{ fontSize: "1.2rem", cursor: "pointer" }}>◀</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                         <span>Rows 1-7 of 7</span>
-                         <div style={{ display: "flex", gap: 8 }}>
-                            <span style={{ cursor: "pointer" }}>&lt;</span>
-                            <span style={{ cursor: "pointer" }}>&gt;</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Insights */}
-             <div style={{ marginBottom: 48 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Insights</h2>
-                
-                <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-                   {/* Bookings by Trip Chart Placeholder */}
-                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, background: "#fff", height: 300, display: "flex", flexDirection: "column" }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Bookings by Trip</div>
-                      <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "space-around", paddingBottom: 24, borderBottom: "1px solid #E5E7EB", position: "relative" }}>
-                         {/* Dummy Bars */}
-                         {[28, 25, 12, 13, 7, 5, 1, 2, 3, 2, 0, 0].map((h, i) => (
-                           <div key={i} style={{ width: 12, height: `${h * 3}%`, background: i % 2 === 0 ? "#84CC16" : "#3B82F6", borderRadius: "2px 2px 0 0" }} />
-                         ))}
-                      </div>
-                   </div>
-
-                   {/* Booked Amount Chart Placeholder */}
-                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, background: "#fff", height: 300, display: "flex", flexDirection: "column" }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Booked Amount (by Trip Departure Date)</div>
-                      <div style={{ flex: 1, position: "relative" }}>
-                         <svg width="100%" height="100%" viewBox="0 0 800 200" preserveAspectRatio="none">
-                            <path d="M 0 180 L 100 180 L 200 180 L 300 180 L 400 180 L 500 150 L 600 50 L 700 120 L 800 140" fill="none" stroke="#84CC16" strokeWidth="2" />
-                            <circle cx="500" cy="150" r="3" fill="#84CC16" />
-                            <circle cx="600" cy="50" r="3" fill="#84CC16" />
-                            <circle cx="700" cy="120" r="3" fill="#84CC16" />
-                            <circle cx="800" cy="140" r="3" fill="#84CC16" />
-                         </svg>
-                      </div>
-                   </div>
-
-                   {/* Travelers Chart Placeholder */}
-                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, background: "#fff", height: 300, display: "flex", flexDirection: "column" }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Travelers (by Trip Departure Date)</div>
-                      <div style={{ flex: 1, position: "relative" }}>
-                         <svg width="100%" height="100%" viewBox="0 0 800 200" preserveAspectRatio="none">
-                            <path d="M 0 180 L 100 180 L 200 180 L 300 180 L 400 180 L 500 150 L 600 50 L 700 150 L 800 160" fill="none" stroke="#84CC16" strokeWidth="2" />
-                            <circle cx="500" cy="150" r="3" fill="#84CC16" />
-                            <circle cx="600" cy="50" r="3" fill="#84CC16" />
-                            <circle cx="700" cy="150" r="3" fill="#84CC16" />
-                            <circle cx="800" cy="160" r="3" fill="#84CC16" />
-                         </svg>
-                      </div>
-                   </div>
-                </div>
-             </div>
-          </div>
-        ) : activeCategory === "bookings" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-             <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 24px 0" }}>Bookings Report</h1>
-
-             <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 32 }}>
-                <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 600 }}>!</div>
-                <span style={{ fontSize: "0.85rem", color: "#6B7280" }}>This report updates periodically. Recent activity may not be visible yet.</span>
-             </div>
-
-             {/* Filters & Export */}
-             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 32 }}>
-                <div>
-                   <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Filters</h2>
-                   <div style={{ position: "relative" }}>
-                      <button onClick={() => setActiveDropdown(activeDropdown === 'filters' ? null : 'filters')} style={{ height: 42, padding: "0 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.9rem", color: "#6B7280", cursor: "pointer", fontWeight: 500 }}>
-                         Filters <span style={{ background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", padding: "2px 8px", borderRadius: 12, fontWeight: 700 }}>2</span>
-                      </button>
-                   </div>
-                </div>
-                <button style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Export <span style={{ fontSize: "1rem" }}>↗</span>
-                </button>
-             </div>
-
-             {/* Summary */}
-             <div style={{ marginBottom: 32 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Summary</h2>
-                <div style={{ display: "flex", gap: 16 }}>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Bookings</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>44</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Travelers</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>55</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Booked Amount</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€139,450.00</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Paid Amount</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€53,772.00</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Upcoming Installments</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€92,803.00</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Past Due Installments</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€2,321.00</div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Data Table */}
-             <div style={{ marginBottom: 48 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Data</h2>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto" }}>
-                   <table style={{ width: "100%", minWidth: 2000, borderCollapse: "collapse", fontSize: "0.75rem", whiteSpace: "nowrap" }}>
-                     <thead>
-                       <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip ID <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Owner <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Owner Email <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Departure Date <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Currency <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Buyer First Name <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Buyer Last Name <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Buyer Email <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Travelers <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Canceled Travelers <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Packages <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Add-ons <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Booked Amount <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Paid Amount <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Upcoming Installments <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "STEPHANE", "REYMOND", "stephane.reymond.pivinol-immobil...", "1", "0", "Prix personne en chamb...", "Supplément chambr...", "€3,295.00", "€177.00", "€1,540.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "stephane", "Pailler", "s.pailler@origanitechdectes.com", "1", "0", "Prix personne en chamb...", "Supplément chambr...", "€3,200.00", "€2,364.00", "€0.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "Eric", "BONNET", "ebonnet51@orange.fr", "2", "0", "Prix personne en chamb...", "-", "€5,380.00", "€2,364.00", "€3,016.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "Denis", "LEGER", "dleger@orange.fr", "1", "0", "Prix personne en chamb...", "Supplément chambr...", "€3,200.00", "€1,652.00", "€1,540.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "FRAPPAT CECILE", "FRAPPAT", "cefrap@gmail.com", "1", "0", "Prix personne en chamb...", "-", "€2,580.00", "€1,032.00", "€1,548.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "CHRISTIAN", "DERINTE", "cderinte@orange.fr", "2", "0", "Prix personne en chamb...", "-", "€5,180.00", "€2,064.00", "€3,096.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "Patrick", "Milan", "p.milan@sahel-archi.com", "1", "0", "Prix personne en chamb...", "-", "€2,580.00", "€2,580.00", "€4,081.00"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "artchitectours", "cbaccino@artchitectours.com", "2026-09-22", "EUR", "DIDIER", "SALLET", "dsallet@orange.fr", "1", "0", "Prix personne en chamb...", "-", "€2,580.00", "€1,032.00", "€1,548.00"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "2026-08-22", "EUR", "José Luis", "Sanz Guerrero-Strau...", "joseluisutopia21@gmail.com", "1", "0", "Total price per person (i...", "-", "€2,650.00", "€100.00", "€2,550.00"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "2026-08-22", "EUR", "Muriel", "Bensaid", "muriel.bensaid@orange.fr", "1", "0", "Total price per person (i...", "-", "€2,650.00", "€1,275.00", "€1,375.00"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "2026-08-22", "EUR", "Dallan", "Holmes", "holmes.dallan@gmail.com", "1", "0", "Total price per person (i...", "Airport transfer, Extra...", "€3,130.00", "€1,200.00", "€1,930.00"],
-                       ].map((row, i) => (
-                         <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#6B7280" }}>
-                            <td style={{ padding: "12px 16px", color: "#0EA5B7", cursor: "pointer" }}>{row[0]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[1]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[2]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[3]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[4]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[5]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[6]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[7]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[8]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[9]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[10]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[11]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[12]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[13]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[14]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[15]}</td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {/* Pagination */}
-                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#9CA3AF", fontSize: "0.8rem", background: "#fff" }}>
-                      <span style={{ fontSize: "1.2rem", cursor: "pointer" }}>◀</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                         <span>Rows 1-44 of 44</span>
-                         <div style={{ display: "flex", gap: 8 }}>
-                            <span style={{ cursor: "pointer" }}>&lt;</span>
-                            <span style={{ cursor: "pointer" }}>&gt;</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Insights */}
-             <div style={{ marginBottom: 48 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Insights</h2>
-                
-                <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-                   {/* Booking Amount Chart Placeholder */}
-                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, background: "#fff", height: 300, display: "flex", flexDirection: "column" }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Booking Amount (by Booking Date)</div>
-                      <div style={{ flex: 1, position: "relative" }}>
-                         <svg width="100%" height="100%" viewBox="0 0 800 200" preserveAspectRatio="none">
-                            {/* Green Line */}
-                            <path d="M 0 180 L 100 180 L 200 40 L 300 170 L 400 180 L 500 180" fill="none" stroke="#84CC16" strokeWidth="2" />
-                            <circle cx="100" cy="180" r="3" fill="#84CC16" />
-                            <circle cx="200" cy="40" r="3" fill="#84CC16" />
-                            <circle cx="300" cy="170" r="3" fill="#84CC16" />
-                            
-                            {/* Blue Line */}
-                            <path d="M 700 130 L 800 140" fill="none" stroke="#3B82F6" strokeWidth="2" />
-                            <circle cx="700" cy="130" r="3" fill="#3B82F6" />
-                            <circle cx="800" cy="140" r="3" fill="#3B82F6" />
-                         </svg>
-                      </div>
-                   </div>
-
-                   {/* Travelers Chart Placeholder */}
-                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, background: "#fff", height: 300, display: "flex", flexDirection: "column" }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Travelers (by Booking Date)</div>
-                      <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "space-around", paddingBottom: 24, borderBottom: "1px solid #E5E7EB" }}>
-                         {/* Dummy Bars */}
-                         {[2, 0, 30, 2, 2, 2, 0, 0, 0, 6, 6].map((h, i) => (
-                           <div key={i} style={{ width: 16, height: `${h * 3}%`, background: "#3B82F6", borderRadius: "2px 2px 0 0" }} />
-                         ))}
-                      </div>
-                   </div>
-                </div>
-             </div>
-          </div>
-        ) : activeCategory === "travelers" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-             <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 24px 0" }}>Travelers Report</h1>
-
-             <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 32 }}>
-                <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 600 }}>!</div>
-                <span style={{ fontSize: "0.85rem", color: "#6B7280" }}>This report updates periodically. Recent activity may not be visible yet.</span>
-             </div>
-
-             {/* Filters & Export */}
-             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 32 }}>
-                <div>
-                   <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Filters</h2>
-                   <div style={{ position: "relative" }}>
-                      <button onClick={() => setActiveDropdown(activeDropdown === 'filters' ? null : 'filters')} style={{ height: 42, padding: "0 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.9rem", color: "#6B7280", cursor: "pointer", fontWeight: 500 }}>
-                         Filters <span style={{ background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", padding: "2px 8px", borderRadius: 12, fontWeight: 700 }}>3</span>
-                      </button>
-                   </div>
-                </div>
-                <button style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Export <span style={{ fontSize: "1rem" }}>↗</span>
-                </button>
-             </div>
-
-             {/* Summary */}
-             <div style={{ marginBottom: 32 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Summary</h2>
-                <div style={{ display: "flex", gap: 16 }}>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Bookings</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>45</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Travelers</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>57</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Booked Amount</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€149,100.00</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Paid Amount</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€56,422.00</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Upcoming Installments</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€99,803.00</div>
-                   </div>
-                   <div style={{ flex: 1.5, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Past Due Installments</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>€5,121.00</div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Data Table */}
-             <div style={{ marginBottom: 48 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Data</h2>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto" }}>
-                   <table style={{ width: "100%", minWidth: 2000, borderCollapse: "collapse", fontSize: "0.75rem", whiteSpace: "nowrap" }}>
-                     <thead>
-                       <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip ID <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Owner <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Owner Email <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Currency <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Departure Date <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Departure End Date <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Buyer First Name <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Buyer Last Name <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Buyer Email <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Traveler First Name <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Traveler Last Name <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Traveler Email <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Status <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Package <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         ["Architecture trip to China...", "T2610_China", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-10-10", "2026-10-23", "JOSÉ LUIS", "SÁNCHEZ", "arkisanchez1@gmail.com", "JOSÉ LUIS", "SÁNCHEZ", "arkisanchez1@gmail.com", "Active", "Total price per person"],
-                         ["Architecture trip to China...", "T2610_China", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-10-10", "2026-10-23", "JOSÉ LUIS", "SÁNCHEZ", "arkisanchez1@gmail.com", "LUIS", "SEGUNDO", "lsegun1@gmail.com", "Active", "Total price per person"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-08-22", "2026-08-30", "Rafael", "Noguera Santamaria", "rafaelnoguera@icav.es", "Rafael", "Noguera Santamaria", "rafaelnoguera@icav.es", "Active", "Total price per per..."],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-08-22", "2026-08-30", "Rafael", "Noguera Santamaria", "rafaelnoguera@icav.es", "Desamparados", "Pérez Mestre", "062515502@telefonica.net", "Active", "Total price per per..."],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-08-22", "2026-08-30", "Michael", "Coy", "michaelcleyarchitect@gmail.com", "Michael", "Coy", "michaelcleyarchitect@gmail.com", "Active", "Total price per per..."],
-                         ["South of France : Modern & Cont...", "T26_10_SUR D...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-10-27", "2026-10-31", "Concepcion", "RODRIGUEZ FERRER", "crferrer@arquitepen.com", "Concepcion", "RODRIGUEZ FERRER", "crferrer@arquitepen.com", "Active", "Price per person in a..."],
-                         ["Professional Architecture trip to ...", "T2606_UIA_Ba...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-06-28", "2026-07-02", "Delors", "Dubbin", "delorsdubbin@gmail.com", "Delors", "Dubbin", "delorsdubbin@gmail.com", "Cancelled", "Total price per person"],
-                         ["South of France : Modern & Cont...", "T26_10_SUR D...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-10-27", "2026-10-31", "Mariluz", "Pistía", "mariluzpistia@hotmail.com", "Mariluz", "Pistía", "mariluzpistia@hotmail.com", "Active", "Price per person in a..."],
-                         ["Architecture trip to China...", "T2610_China", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-10-10", "2026-10-23", "Michael", "Mays", "mike_mays@yahoo.com", "Michael", "Mays", "mike_mays@yahoo.com", "Active", "Total price per person"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Valérie", "GILLET", "gillet.valerie@gmail.com", "Valérie", "GILLET", "gillet.valerie@gmail.com", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Karine", "GIDON", "karine.gidon@teginot.notaires.fr", "Karine", "GIDON", "karine.gidon@teginot.notaires.fr", "Active", "Prix personne en cha..."],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-08-22", "2026-08-30", "Botho", "von Cheinm", "botho1956@gmail.com", "Botho", "Dheimb", "botho1956@gmail.com", "Active", "Total price per per..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Virginie", "Mathieu", "v.mathieu@groupe-lyon.fr", "Serge", "Mathieu", "s.mathieu@groupe-lyon.fr", "Active", "Prix personne en cha..."],
-                         ["South of France : Modern & Cont...", "T26_10_SUR D...", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-10-27", "2026-10-31", "Bernard", "Corinne", "ca.rives@orange.fr", "Corinne", "Bernard", "ca.rives@orange.fr", "Active", "Price per person in a..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Isabelle", "Monot", "isabelle.monot@me.com", "Isabelle", "Monot", "isabelle.monot@me.com", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Serge", "MATHIEU", "s.mathieu@groupe-lyon.fr", "Serge", "MATHIEU", "s.mathieu@groupe-lyon.fr", "Cancelled", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "JEAN-michel", "VILLOT", "jmvillot@jmv.archi", "JEAN-michel", "VILLOT", "jmvillot@jmv.archi", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "JEAN-michel", "VILLOT", "jmvillot@jmv.archi", "Audrey", "Gastex-Guépin", "audrey@jmv.archi", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Philippe", "Lagrange", "philippe.lagrange@steria.archi", "Veronique", "Lagrange", "contact@festou.archi", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Philippe", "Lagrange", "philippe.lagrange@steria.archi", "Philippe", "Lagrange", "philippe.lagrange@steria.archi", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "Tom", "Pre", "tom.pre@reynaers.com", "Tom", "Pre", "tom.pre@reynaers.com", "Active", "Prix personne en cha..."],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "Artchitectours", "cbaccino@artchitectours.com", "EUR", "2026-09-22", "2026-09-26", "PETITOT", "Franck", "franck-petitot@wanadoo.fr", "PETITOT", "Franck", "franck-petitot@wanadoo.fr", "Active", "Prix personne en cha..."],
-                       ].map((row, i) => (
-                         <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#6B7280" }}>
-                            <td style={{ padding: "12px 16px", color: "#0EA5B7", cursor: "pointer" }}>{row[0]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[1]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[2]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[3]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[4]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[5]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[6]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[7]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[8]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[9]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[10]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[11]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[12]}</td>
-                            <td style={{ padding: "12px 16px" }}>
-                               <span style={{ 
-                                  background: row[13] === "Active" ? "#DCFCE7" : "#FEE2E2", 
-                                  color: row[13] === "Active" ? "#166534" : "#991B1B", 
-                                  padding: "2px 8px", 
-                                  borderRadius: 4, 
-                                  fontSize: "0.65rem", 
-                                  fontWeight: 600,
-                                  textTransform: "uppercase" 
-                               }}>
-                                  {row[13]}
-                               </span>
-                            </td>
-                            <td style={{ padding: "12px 16px" }}>{row[14]}</td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {/* Pagination */}
-                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#9CA3AF", fontSize: "0.8rem", background: "#fff" }}>
-                      <span style={{ fontSize: "1.2rem", cursor: "pointer" }}>◀</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                         <span>Rows 1-57 of 57</span>
-                         <div style={{ display: "flex", gap: 8 }}>
-                            <span style={{ cursor: "pointer" }}>&lt;</span>
-                            <span style={{ cursor: "pointer" }}>&gt;</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-          </div>
-        ) : activeCategory === "packages-addons" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-             <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 24px 0" }}>Booked Packages & Add-Ons Report</h1>
-
-             <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 32 }}>
-                <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 600 }}>!</div>
-                <span style={{ fontSize: "0.85rem", color: "#6B7280" }}>This report updates periodically. Recent activity may not be visible yet.</span>
-             </div>
-
-             {/* Filters */}
-             <div style={{ marginBottom: 32 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Filters</h2>
-                <div style={{ position: "relative" }}>
-                   <button onClick={() => setActiveDropdown(activeDropdown === 'filters' ? null : 'filters')} style={{ height: 42, padding: "0 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.9rem", color: "#6B7280", cursor: "pointer", fontWeight: 500 }}>
-                      Filters <span style={{ background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", padding: "2px 8px", borderRadius: 12, fontWeight: 700 }}>0</span>
-                   </button>
-                </div>
-             </div>
-
-             {/* Summary */}
-             <div style={{ marginBottom: 32 }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Summary</h2>
-                <div style={{ display: "flex", gap: 16 }}>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Trips</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>6</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Packages</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>4</div>
-                   </div>
-                   <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, marginBottom: 8 }}>Add-Ons</div>
-                      <div style={{ fontSize: "1.8rem", color: "#111827", fontWeight: 700 }}>16</div>
-                   </div>
-                   <div style={{ flex: 3 }} /> {/* Empty space to match layout */}
-                </div>
-             </div>
-
-             {/* Packages & Add-Ons by Trips Table */}
-             <div style={{ marginBottom: 48 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                   <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563" }}>Packages & Add-Ons by Trips</h2>
-                   <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                     Export <span style={{ fontSize: "0.9rem" }}>↗</span>
-                   </button>
-                </div>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto" }}>
-                   <table style={{ width: "100%", minWidth: 1200, borderCollapse: "collapse", fontSize: "0.75rem", whiteSpace: "nowrap" }}>
-                     <thead>
-                       <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trip ID <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Departure Date <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Item Type <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Item Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Currency <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Booked Amount <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Max Capacity <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Booked <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Booked % <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "2026-08-22", "Add-on", "Cancellation Insurance", "EUR", "€270.00", "24", "3", "13%"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "2026-08-22", "Add-on", "Extra Night before the trip", "EUR", "€1,200.00", "-", "5", "0%"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "2026-08-22", "Add-on", "Use of individual room", "EUR", "€3,120.00", "10", "4", "40%"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "2026-08-22", "Add-on", "eSIM", "EUR", "€35.00", "-", "1", "0%"],
-                         ["Architectural trip to Finland: Alva...", "T2608_Finland...", "2026-08-22", "Package", "Total price per person (in doubl...", "EUR", "€34,450.00", "20", "13", "65%"],
-                         ["Architecture trip to China :...", "T2610_China", "2026-10-10", "Add-on", "Travel insurance", "EUR", "€150.00", "-", "1", "0%"],
-                         ["Architecture trip to China :...", "T2610_China", "2026-10-10", "Add-on", "Use of individual room", "EUR", "€720.00", "-", "1", "0%"],
-                         ["Architecture trip to China :...", "T2610_China", "2026-10-10", "Add-on", "e-SIM", "EUR", "€150.00", "-", "2", "0%"],
-                         ["Architecture trip to China :...", "T2610_China", "2026-10-10", "Package", "Total price per person", "EUR", "€14,250.00", "20", "3", "15%"],
-                         ["Le Corbusier Route: France and S...", "T2609_Ruta Le...", "2026-09-12", "Add-on", "Individual Airport Transfer - ON...", "EUR", "€600.00", "-", "8", "0%"],
-                         ["Le Corbusier Route: France and S...", "T2609_Ruta Le...", "2026-09-12", "Add-on", "insurance", "EUR", "€80.00", "-", "1", "0%"],
-                         ["Le Corbusier Route: France and S...", "T2609_Ruta Le...", "2026-09-12", "Add-on", "Single room supplement", "EUR", "€650.00", "-", "2", "0%"],
-                         ["Le Corbusier Route: France and S...", "T2609_Ruta Le...", "2026-09-12", "Package", "Price per person in a double ro...", "EUR", "€11,900.00", "10", "5", "50%"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "2026-09-22", "Add-on", "Assurance annulation", "EUR", "€500.00", "-", "6", "0%"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "2026-09-22", "Add-on", "Supplement chambre individu...", "EUR", "€3,100.00", "-", "5", "0%"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "2026-09-22", "Add-on", "eSIM", "EUR", "€280.00", "-", "8", "0%"],
-                         ["Planète Architecture_Islande", "T2609_ISLANDE", "2026-09-22", "Package", "Prix personne en chambre dou...", "EUR", "€72,240.00", "30", "28", "93%"],
-                       ].map((row, i) => (
-                         <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#6B7280" }}>
-                            <td style={{ padding: "12px 16px", color: "#0EA5B7", cursor: "pointer" }}>{row[0]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[1]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[2]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[3]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[4]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[5]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[6]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[7]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[8]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[9]}</td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {/* Pagination */}
-                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#9CA3AF", fontSize: "0.8rem", background: "#fff" }}>
-                      <span style={{ fontSize: "1.2rem", cursor: "pointer" }}>◀</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                         <span>Rows 1-24 of 24</span>
-                         <div style={{ display: "flex", gap: 8 }}>
-                            <span style={{ cursor: "pointer" }}>&lt;</span>
-                            <span style={{ cursor: "pointer" }}>&gt;</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Packages Table */}
-             <div style={{ marginBottom: 48 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                   <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563" }}>Packages</h2>
-                   <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                     Export <span style={{ fontSize: "0.9rem" }}>↗</span>
-                   </button>
-                </div>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto" }}>
-                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.75rem", whiteSpace: "nowrap" }}>
-                     <thead>
-                       <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Package Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Trips <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Booked <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Currency <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Booked Amount <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         ["Prix personne en chambre double", "1", "29", "EUR", "€72,240.00"],
-                         ["Total price per person (in double room)", "2", "13", "EUR", "€34,450.00"],
-                         ["Price per person in a double room", "2", "6", "EUR", "€16,000.00"],
-                         ["Total price per person", "1", "3", "EUR", "€14,250.00"],
-                       ].map((row, i) => (
-                         <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#6B7280" }}>
-                            <td style={{ padding: "12px 16px" }}>{row[0]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[1]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[2]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[3]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[4]}</td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {/* Pagination */}
-                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#9CA3AF", fontSize: "0.8rem", background: "#fff" }}>
-                      <span style={{ fontSize: "1.2rem", cursor: "pointer", visibility: "hidden" }}>◀</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                         <span>Rows 1-4 of 4</span>
-                         <div style={{ display: "flex", gap: 8 }}>
-                            <span style={{ cursor: "pointer" }}>&lt;</span>
-                            <span style={{ cursor: "pointer" }}>&gt;</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Add-Ons Table */}
-             <div style={{ marginBottom: 48 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                   <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563" }}>Add-Ons</h2>
-                   <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                     Export <span style={{ fontSize: "0.9rem" }}>↗</span>
-                   </button>
-                </div>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto" }}>
-                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.75rem", whiteSpace: "nowrap" }}>
-                     <thead>
-                       <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Add-On Title <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Trips <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "center", fontWeight: 600, color: "#6B7280" }}>Booked <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Currency <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                         <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Booked Amount <span style={{ fontSize: "0.6rem" }}>▼</span></th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         ["Use of individual room", "2", "5", "EUR", "€3,840.00"],
-                         ["Supplement chambre individuelle", "1", "5", "EUR", "€3,100.00"],
-                         ["Extra Night before the trip", "1", "5", "EUR", "€1,200.00"],
-                         ["Single room supplement", "1", "2", "EUR", "€650.00"],
-                         ["Individual Airport Transfer - ONE WAY", "1", "8", "EUR", "€600.00"],
-                         ["Assurance annulation", "1", "6", "EUR", "€500.00"],
-                         ["Room supplement", "1", "1", "EUR", "€500.00"],
-                         ["eSIM", "1", "8", "EUR", "€280.00"],
-                         ["Cancellation Insurance", "1", "3", "EUR", "€270.00"],
-                         ["Airport transfer", "1", "2", "EUR", "€200.00"],
-                         ["Travel insurance", "1", "1", "EUR", "€150.00"],
-                         ["e-SIM", "1", "2", "EUR", "€150.00"],
-                         ["insurance", "1", "1", "EUR", "€80.00"],
-                       ].map((row, i) => (
-                         <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#6B7280" }}>
-                            <td style={{ padding: "12px 16px" }}>{row[0]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[1]}</td>
-                            <td style={{ padding: "12px 16px", textAlign: "center" }}>{row[2]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[3]}</td>
-                            <td style={{ padding: "12px 16px" }}>{row[4]}</td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {/* Pagination */}
-                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#9CA3AF", fontSize: "0.8rem", background: "#fff" }}>
-                      <span style={{ fontSize: "1.2rem", cursor: "pointer", visibility: "hidden" }}>◀</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                         <span>Rows 1-13 of 13</span>
-                         <div style={{ display: "flex", gap: 8 }}>
-                            <span style={{ cursor: "pointer" }}>&lt;</span>
-                            <span style={{ cursor: "pointer" }}>&gt;</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-          </div>
-        ) : activeCategory === "payments" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", marginBottom: 24 }}>Payments Reporting</h1>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-              {/* Toolbar */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottom: "1px solid #E5E7EB" }}>
-                 <div style={{ position: "relative" }}>
-                    <button onClick={() => setActiveDropdown(activeDropdown === 'payments-filters' ? null : 'payments-filters')} style={{ height: 36, padding: "0 16px", display: "flex", alignItems: "center", gap: 24, border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563", cursor: "pointer" }}>
-                       Filters <span style={{ color: "#0EA5B7" }}>▴</span>
-                    </button>
-                    {activeDropdown === 'payments-filters' && (
-                       <>
-                          <div onClick={closeDropdown} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 90 }} />
-                          <div style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, width: 280, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", zIndex: 100, padding: 16 }}>
-                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                                <div style={{ fontWeight: 600, color: "#4B5563", fontSize: "0.9rem" }}>Filters</div>
-                                <button style={{ background: "none", border: "none", fontSize: "0.75rem", color: "#6B7280", cursor: "pointer" }}>Clear All</button>
-                             </div>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Date</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Payment Source</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Status</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Currency</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 16, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Trips</label>
-                             <button onClick={closeDropdown} style={{ width: "100%", height: 36, background: "#22C55E", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Apply</button>
-                          </div>
-                       </>
-                    )}
-                 </div>
-                <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                  Export <span style={{ fontSize: "1rem" }}>↗</span>
-                </button>
-              </div>
-              {/* Table */}
-              <div style={{ overflowX: "auto" }}>
-                 <table style={{ width: "100%", minWidth: 1000, borderCollapse: "collapse", fontSize: "0.75rem" }}>
-                   <thead>
-                     <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Customer</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Trip</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
-                     </tr>
-                   </thead>
-                   <tbody>
-                      {[
-                        ["€400.00", "EUR", "", "artchite@arquicpro.com", "South of France : Modern & Contemporary Arc...", "2026/05/20"],
-                        ["€2,600.00", "EUR", "refunded", "debaudublon@gmail.com", "Professional Architecture trip to Barcelona", "2026/05/15"],
-                        ["€390.00", "EUR", "", "jhecuna@coag.es", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/04"],
-                        ["€390.00", "EUR", "", "arq.diego.mosquera@gma...", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "angeles.santos@udc.es", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "albertocamposbahamonde...", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "tfrago.arq@gmail.com", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "ceiros@gmail.com", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "pueyovarela.m@gmail.com", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€780.00", "EUR", "", "juanantoniovillanueva@g...", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "pablo.lopez.prat@gmail.com", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€390.00", "EUR", "", "arquitecto@emma.gal", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€780.00", "EUR", "", "lourdespe@consorciodesa...", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€1,170.00", "EUR", "", "beavazquezarooy@coag.es", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                        ["€780.00", "EUR", "", "miguel.rodriguez@coag.es", "COAG - Viaje Arquitectónico a Finlandia", "2026/05/03"],
-                      ].map((row, i) => (
-                        <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#4B5563" }}>
-                           <td style={{ padding: "14px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-                              <span style={{ fontSize: "1rem", color: "#9CA3AF" }}>🏦</span>
-                              <span style={{ fontWeight: 500 }}>{row[0]}</span>
-                              <span>{row[1]}</span>
-                              {row[2] && (
-                                 <span style={{ background: "#F97316", color: "#fff", padding: "2px 6px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 600 }}>{row[2]}</span>
-                              )}
-                           </td>
-                           <td style={{ padding: "14px 24px" }}>{row[3]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[4]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[5]}</td>
-                        </tr>
-                      ))}
-                   </tbody>
-                 </table>
-              </div>
-            </div>
-          </div>
-        ) : activeCategory === "transactions" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", marginBottom: 24 }}>Transaction Reporting</h1>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-              {/* Toolbar */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottom: "1px solid #E5E7EB" }}>
-                 <div style={{ position: "relative" }}>
-                    <button onClick={() => setActiveDropdown(activeDropdown === 'tx-filters' ? null : 'tx-filters')} style={{ height: 36, padding: "0 16px", display: "flex", alignItems: "center", gap: 24, border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563", cursor: "pointer" }}>
-                       Filters <span style={{ color: "#0EA5B7" }}>▴</span>
-                    </button>
-                    {activeDropdown === 'tx-filters' && (
-                       <>
-                          <div onClick={closeDropdown} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 90 }} />
-                          <div style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, width: 280, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", zIndex: 100, padding: 16 }}>
-                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                                <div style={{ fontWeight: 600, color: "#4B5563", fontSize: "0.9rem" }}>Filters</div>
-                                <button style={{ background: "none", border: "none", fontSize: "0.75rem", color: "#6B7280", cursor: "pointer" }}>Clear All</button>
-                             </div>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Date</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Type</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 12, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Currency</label>
-                             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#6B7280", marginBottom: 16, cursor: "pointer" }}><input type="checkbox" style={{ accentColor: "#22C55E" }} /> Trips</label>
-                             <button onClick={closeDropdown} style={{ width: "100%", height: 36, background: "#22C55E", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Apply</button>
-                          </div>
-                       </>
-                    )}
-                 </div>
-                 <div style={{ display: "flex", gap: 12 }}>
-                   <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", border: "1px solid #0EA5B7", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
-                     QuickBooks CSV
-                   </button>
-                   <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                     Export <span style={{ fontSize: "1rem" }}>↗</span>
-                   </button>
-                 </div>
-              </div>
-              {/* Table */}
-              <div style={{ overflowX: "auto" }}>
-                 <table style={{ width: "100%", minWidth: 1000, borderCollapse: "collapse", fontSize: "0.75rem" }}>
-                   <thead>
-                     <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Type</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Currency</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Net</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Fee</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Description</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
-                     </tr>
-                   </thead>
-                   <tbody>
-                      {[
-                        ["Payment", "EUR", "€12.80", "-", "-", "JOSE LUIS SANCHEZ for Architect...", "2026/06/10"],
-                        ["Payment", "EUR", "€14.30", "-", "-", "Michael Mays for Architecture tri...", "2026/06/10"],
-                        ["Payment", "EUR", "€51.35", "-", "-", "Delors Dubbin for Professional Ar...", "2026/06/10"],
-                        ["Payment", "EUR", "€6.50", "-", "-", "Rafael Noguera Santamaria for ...", "2026/06/05"],
-                        ["Payout", "EUR", "-€20,000.00", "-€20,000.00", "€0.00", "To account ending 7553", "2026/06/02"],
-                        ["Payment", "EUR", "€2,643.00", "€2,670.00", "€27.00", "Patricia VARELA WEBER for COAG...", "2026/05/29"],
-                        ["Payment", "EUR", "€1,197.60", "€1,210.00", "€12.40", "Michael Day for Architectural tri...", "2026/05/26"],
-                        ["Payment", "EUR", "€1,261.95", "€1,275.00", "€13.05", "Michael Day for Architectural tri...", "2026/05/26"],
-                        ["Payment", "EUR", "€0.00", "€400.00", "€0.00", "Concepcion RODRIGUEZ FERRER f...", "2026/05/20"],
-                        ["Payment", "EUR", "€2,573.70", "€2,600.00", "€26.30", "Delors Dubbin for Professional Ar...", "2026/05/15"],
-                        ["Payout", "EUR", "-€20,000.00", "-€20,000.00", "€0.00", "To account ending 7553", "2026/05/12"],
-                        ["Payment", "EUR", "€385.80", "€390.00", "€4.20", "Tamara Fraga for COAG - Viaje ...", "2026/05/12"],
-                        ["Payment", "EUR", "€385.80", "€390.00", "€4.20", "Pablo López Prat for COAG - Viaj...", "2026/05/12"],
-                        ["Payment", "EUR", "€385.80", "€390.00", "€4.20", "manuel abelleira argibay for CO...", "2026/05/12"],
-                        ["Payment", "EUR", "€385.80", "€390.00", "€4.20", "Ana Pena Roces for COAG - Viaj...", "2026/05/12"],
-                        ["Payment", "EUR", "€385.80", "€390.00", "€4.20", "José Manuel López Suárez for C...", "2026/05/12"],
-                        ["Payment", "EUR", "€385.80", "€390.00", "€4.20", "cmg arquitectura for COAG - Vi...", "2026/05/12"],
-                        ["Payment", "EUR", "€3,058.80", "€3,090.00", "€31.20", "ALBERTO ESCOBAR MOLINERO for...", "2026/05/12"],
-                      ].map((row, i) => (
-                        <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#4B5563" }}>
-                           <td style={{ padding: "14px 24px" }}>{row[0]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[1]}</td>
-                           <td style={{ padding: "14px 24px", color: row[0] === 'Payout' ? "#4B5563" : "#0EA5B7" }}>{row[2]}</td>
-                           <td style={{ padding: "14px 24px", color: row[0] === 'Payout' ? "#4B5563" : "#0EA5B7" }}>{row[3]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[4]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[5]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[6]}</td>
-                        </tr>
-                      ))}
-                   </tbody>
-                 </table>
-              </div>
-            </div>
-          </div>
-        ) : activeCategory === "transfers" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", marginBottom: 24 }}>Transfers Reporting</h1>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-              {/* Toolbar */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottom: "1px solid #E5E7EB" }}>
-                 <div style={{ position: "relative" }}>
-                    <button onClick={() => setActiveDropdown(activeDropdown === 'transfers-filters' ? null : 'transfers-filters')} style={{ height: 36, padding: "0 16px", display: "flex", alignItems: "center", gap: 24, border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563", cursor: "pointer" }}>
-                       Filters <span style={{ color: "#0EA5B7" }}>▾</span>
-                    </button>
-                 </div>
-                <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                  Export <span style={{ fontSize: "1rem" }}>↗</span>
-                </button>
-              </div>
-              {/* Table */}
-              <div style={{ overflowX: "auto" }}>
-                 <table style={{ width: "100%", minWidth: 1000, borderCollapse: "collapse", fontSize: "0.75rem" }}>
-                   <thead>
-                     <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Recipient</th>
-                       <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
-                     </tr>
-                   </thead>
-                   <tbody>
-                      {[
-                        ["-€15,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/06/02"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/05/12"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/04/15"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/04/08"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/03/30"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/03/18"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/03/12"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/03/04"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/02/26"],
-                        ["-€20,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/02/12"],
-                        ["-€15,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/01/20"],
-                        ["-€15,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2026/01/12"],
-                        ["-€10,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2025/12/24"],
-                        ["-€2,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2025/12/12"],
-                        ["-€4,000.00", "EUR", "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", "2025/12/11"],
-                        ["-$1,000.00", "USD", "Arquitectura Ludica SL, Revolut Bank UAB, ****75...", "2025/12/09"],
-                      ].map((row, i) => (
-                        <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#4B5563" }}>
-                           <td style={{ padding: "14px 24px", display: "flex", gap: 12 }}>
-                              <span style={{ fontWeight: 500 }}>{row[0]}</span>
-                              <span>{row[1]}</span>
-                           </td>
-                           <td style={{ padding: "14px 24px" }}>{row[2]}</td>
-                           <td style={{ padding: "14px 24px" }}>{row[3]}</td>
-                        </tr>
-                      ))}
-                   </tbody>
-                 </table>
-              </div>
-            </div>
-          </div>
-        ) : activeCategory === "top-ups" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", marginBottom: 24 }}>Top-up Reporting</h1>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-              {/* Toolbar */}
-              <div style={{ padding: 16, borderBottom: "1px solid #E5E7EB" }}>
-                 <div style={{ position: "relative", display: "inline-block" }}>
-                    <button onClick={() => setActiveDropdown(activeDropdown === 'topups-filters' ? null : 'topups-filters')} style={{ height: 36, padding: "0 16px", display: "flex", alignItems: "center", gap: 24, border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563", cursor: "pointer" }}>
-                       Filters <span style={{ color: "#0EA5B7" }}>▾</span>
-                    </button>
-                 </div>
-              </div>
-              {/* Table */}
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
-                <thead>
-                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    {["Amount","Payment Source","Date"].map(h => (
-                      <th key={h} style={{ padding: "14px 24px", textAlign: "center", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", width: "33%" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={3} style={{ padding: "48px 24px", color: "#6B7280", fontFamily: "inherit" }}>No results found</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : activeCategory === "cash-flow" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-                <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Cash Flow Dashboard</h1>
-                <div style={{ display: "flex", gap: 12 }}>
-                   <button style={{ height: 36, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", color: "#6B7280", fontFamily: "inherit", fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>Filter by Trip ▾</button>
-                   <button style={{ height: 36, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", color: "#6B7280", fontFamily: "inherit", fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>USD ▾</button>
-                </div>
-             </div>
-
-             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-                <div style={{ marginBottom: 24 }}>
-                   <button style={{ height: 36, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", color: "#9CA3AF", fontFamily: "inherit", fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, width: 250, justifyContent: "space-between" }}>
-                      📅 Select a range... <span>▾</span>
-                   </button>
-                </div>
-
-                <div style={{ display: "flex", gap: 24, marginBottom: 24 }}>
-                   {/* Payments Collected */}
-                   <div style={{ flex: 1, border: "1px solid #E5E7EB", borderRadius: 8, padding: 20 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-                         <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", letterSpacing: 0.5 }}>PAYMENTS COLLECTED</div>
-                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "#0EA5B7" }}>$1,844.94</span>
-                            <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>ⓘ</span>
-                         </div>
-                      </div>
-                      <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                         <div style={{ position: "absolute", top: 10, left: "50%", width: 8, height: 8, borderRadius: "50%", background: "#0EA5B7" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "25%" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "50%" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "75%" }} />
-                         <div style={{ width: "100%", borderTop: "1px solid #E5E7EB", position: "absolute", bottom: 0 }} />
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#9CA3AF" }}>Feb 26</div>
-                      </div>
-                   </div>
-
-                   {/* Available Balance / Payouts */}
-                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
-                      <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 20, display: "flex", justifyContent: "space-between" }}>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 8 }}>Available Balance as of today</div>
-                            <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "#0EA5B7" }}>$844.94</div>
-                         </div>
-                         <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>ⓘ</span>
-                      </div>
-                      <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 20, flex: 1 }}>
-                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
-                            <div>
-                               <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 8 }}>Total Payouts as of today</div>
-                               <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "#0EA5B7" }}>-$1,000.00</div>
-                            </div>
-                            <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>ⓘ</span>
-                         </div>
-                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", color: "#6B7280", marginBottom: 12 }}>
-                            <span>Local Payouts</span><span>-</span>
-                         </div>
-                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", color: "#6B7280", marginBottom: 12 }}>
-                            <span>Wire Transfers</span><span style={{ fontWeight: 600 }}>-$1,000</span>
-                         </div>
-                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", color: "#6B7280", marginBottom: 12 }}>
-                            <span>WeTravel Cards</span><span>-</span>
-                         </div>
-                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", color: "#6B7280" }}>
-                            <span>Supplier Transfers</span><span>-</span>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-
-                <div style={{ display: "flex", gap: 24, marginBottom: 24 }}>
-                   {/* Net Collected */}
-                   <div style={{ flex: 1, border: "1px solid #E5E7EB", borderRadius: 8, padding: 20 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-                         <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", letterSpacing: 0.5 }}>NET COLLECTED</div>
-                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "#22C55E" }}>$1,844.94</span>
-                            <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>ⓘ</span>
-                         </div>
-                      </div>
-                      <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                         <div style={{ position: "absolute", top: 10, left: "50%", width: 8, height: 8, borderRadius: "50%", background: "#22C55E" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "25%" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "50%" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "75%" }} />
-                         <div style={{ width: "100%", borderTop: "1px solid #E5E7EB", position: "absolute", bottom: 0 }} />
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#9CA3AF" }}>Feb 26</div>
-                      </div>
-                   </div>
-                   {/* Sales */}
-                   <div style={{ flex: 1, border: "1px solid #E5E7EB", borderRadius: 8, padding: 20 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-                         <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", letterSpacing: 0.5 }}>SALES</div>
-                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "#3B82F6" }}>$1,000.00</span>
-                            <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>ⓘ</span>
-                         </div>
-                      </div>
-                      <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                         <div style={{ position: "absolute", top: 10, left: "50%", width: 8, height: 8, borderRadius: "50%", background: "#3B82F6" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "25%" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "50%" }} />
-                         <div style={{ width: "100%", borderTop: "1px dashed #E5E7EB", position: "absolute", top: "75%" }} />
-                         <div style={{ width: "100%", borderTop: "1px solid #E5E7EB", position: "absolute", bottom: 0 }} />
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#9CA3AF" }}>Feb 26</div>
-                      </div>
-                   </div>
-                </div>
-
-                {/* Grid stats */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 16 }}>
-                   {[
-                      { label: "Customers", val: "1" },
-                      { label: "Cancelled Customers", val: "0" },
-                      { label: "Disputes", val: "-" },
-                      { label: "Refunds", val: "-" },
-                      { label: "Add-on options", val: "0" },
-                      { label: "Add-ons Canceled", val: "0" },
-                      { label: "External Payments", val: "-" },
-                      { label: "External Refunds", val: "-" },
-                      { label: "Leads", val: "99" },
-                      { label: "Leads Converted", val: "49" },
-                      { label: "Revenue from Leads", val: "-" },
-                      { label: "Contributions", val: "-" },
-                      { label: "Waitlisted", val: "7" }
-                   ].map((stat, i) => (
-                      <div key={i} style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, display: "flex", justifyContent: "space-between" }}>
-                         <div>
-                            <div style={{ fontSize: "0.75rem", color: "#6B7280", marginBottom: 8 }}>{stat.label}</div>
-                            <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>{stat.val}</div>
-                         </div>
-                         <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>ⓘ</span>
-                      </div>
-                   ))}
-                </div>
-             </div>
-          </div>
-        ) : activeCategory === "upcoming-payments" ? (
-          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-                <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Upcoming Payments Dashboard</h1>
-                <div style={{ display: "flex", gap: 12 }}>
-                   <button style={{ height: 36, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", color: "#6B7280", fontFamily: "inherit", fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>Filter by Trip ▾</button>
-                   <button style={{ height: 36, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", color: "#6B7280", fontFamily: "inherit", fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>EUR ▾</button>
-                </div>
-             </div>
-
-             {/* Chart Box */}
-             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 32, marginBottom: 48, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 32 }}>
-                   <div style={{ textAlign: "center", flex: 1, borderRight: "1px solid #E5E7EB" }}>
-                      <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "#EF4444", marginBottom: 4 }}>€5,121</div>
-                      <div style={{ fontSize: "0.8rem", color: "#6B7280", fontWeight: 500 }}>Past Due</div>
-                   </div>
-                   <div style={{ textAlign: "center", flex: 1, borderRight: "1px solid #E5E7EB" }}>
-                      <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>-</div>
-                      <div style={{ fontSize: "0.8rem", color: "#6B7280", fontWeight: 500 }}>Upcoming Today</div>
-                   </div>
-                   <div style={{ textAlign: "center", flex: 1, borderRight: "1px solid #E5E7EB" }}>
-                      <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€0</div>
-                      <div style={{ fontSize: "0.8rem", color: "#6B7280", fontWeight: 500 }}>Upcoming This Week</div>
-                   </div>
-                   <div style={{ textAlign: "center", flex: 1 }}>
-                      <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€14,025</div>
-                      <div style={{ fontSize: "0.8rem", color: "#6B7280", fontWeight: 500 }}>Upcoming This Month</div>
-                   </div>
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-                   <button style={{ height: 32, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", color: "#4B5563", fontSize: "0.8rem", display: "flex", alignItems: "center", gap: 8 }}>
-                      📅 Next 6 months (Includes L... <span>×</span>
-                   </button>
-                   <div style={{ display: "flex", gap: 16, fontSize: "0.75rem", color: "#6B7280", fontWeight: 500 }}>
-                      <span style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, background: "#EF4444", borderRadius: 2 }}/> Past Due</span>
-                      <span style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, background: "#A5D8E0", borderRadius: 2 }}/> Upcoming</span>
-                   </div>
-                </div>
-
-                <div style={{ height: 300, position: "relative", paddingBottom: 24 }}>
-                   {/* Y Axis */}
-                   <div style={{ position: "absolute", left: 0, bottom: 24, top: 0, width: 40, display: "flex", flexDirection: "column", justifyContent: "space-between", fontSize: "0.7rem", color: "#9CA3AF" }}>
-                      <span>€75.0k</span><span>€50.0k</span><span>€25.0k</span><span>€0.00</span>
-                   </div>
-                   {/* Grid lines */}
-                   <div style={{ position: "absolute", left: 40, right: 0, bottom: 24, top: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                      <div style={{ borderTop: "1px dashed #E5E7EB", width: "100%" }}/>
-                      <div style={{ borderTop: "1px dashed #E5E7EB", width: "100%" }}/>
-                      <div style={{ borderTop: "1px dashed #E5E7EB", width: "100%" }}/>
-                      <div style={{ borderTop: "1px solid #E5E7EB", width: "100%" }}/>
-                   </div>
-                   {/* Bars */}
-                   <div style={{ position: "absolute", left: 40, right: 0, bottom: 24, top: 0, display: "flex", justifyContent: "space-around", alignItems: "flex-end", padding: "0 20px" }}>
-                      {/* Jul 2026 */}
-                      <div style={{ width: "12%", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                         <div style={{ width: "100%", background: "#A5D8E0", height: 70, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "0.7rem", fontWeight: 600 }}>€14.0k</div>
-                         <div style={{ width: "100%", background: "#EF4444", height: 10 }} />
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#6B7280" }}>Jul 2026</div>
-                      </div>
-                      {/* Aug 2026 */}
-                      <div style={{ width: "12%", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                         <div style={{ width: "100%", background: "#A5D8E0", height: 180, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "0.7rem", fontWeight: 600 }}>€45.2k</div>
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#6B7280" }}>Aug 2026</div>
-                      </div>
-                      {/* Sep 2026 */}
-                      <div style={{ width: "12%", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                         <div style={{ width: "100%", background: "#A5D8E0", height: 120, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "0.7rem", fontWeight: 600 }}>€25.6k</div>
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#6B7280" }}>Sep 2026</div>
-                      </div>
-                      {/* Oct 2026 */}
-                      <div style={{ width: "12%", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                         <div style={{ width: "100%", background: "#A5D8E0", height: 25, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "0.7rem", fontWeight: 600 }}>€5.5k</div>
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#6B7280" }}>Oct 2026</div>
-                      </div>
-                      {/* Nov 2026 */}
-                      <div style={{ width: "12%", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                         <div style={{ position: "absolute", bottom: -20, fontSize: "0.7rem", color: "#6B7280" }}>Nov 2026</div>
-                      </div>
-                   </div>
-                </div>
-             </div>
-
-             {/* Upcoming Payments Table */}
-             <div style={{ marginBottom: 48 }}>
-                <h2 style={{ fontSize: "1.2rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Upcoming Payments</h2>
-                <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-                   <div style={{ padding: 16, borderBottom: "1px solid #E5E7EB" }}>
-                      <button style={{ height: 36, padding: "0 16px", display: "flex", alignItems: "center", gap: 24, border: "1px solid #E5E7EB", borderRadius: 6, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563", cursor: "pointer" }}>
-                         Filters <span style={{ color: "#0EA5B7" }}>▾</span>
-                      </button>
-                   </div>
-                   <div style={{ overflowX: "auto" }}>
-                      <table style={{ width: "100%", minWidth: 1000, borderCollapse: "collapse", fontSize: "0.8rem" }}>
-                         <thead>
-                           <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                             <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
-                             <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Customer</th>
-                             <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Trip</th>
-                             <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#0EA5B7", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>Date <span>▲</span></th>
-                           </tr>
-                         </thead>
-                         <tbody>
-                            {[
-                              ["€620.00", "EUR", "stéphane Poiller", "s.poiller@origamiarchitect...", "Planète Architecture_Islande", "2026/03/15"],
-                              ["€204.00", "EUR", "Isabelle Monet", "isabelle.monet@me.com", "Planète Architecture_Islande", "2026/03/20"],
-                              ["€300.00", "EUR", "Bernard Corinne", "ca.rives@orange.fr", "South of France : Modern & Contemporary Arch...", "2026/03/23"],
-                              ["€165.00", "EUR", "Valérie GALLET", "gillet.valerie@gmail.com", "Planète Architecture_Islande", "2026/03/30"],
-                              ["€1,032.00", "EUR", "Valérie GALLET", "", "Planète Architecture_Islande", "2026/03/30"],
-                            ].map((row, i) => (
-                              <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", color: "#4B5563" }}>
-                                 <td style={{ padding: "14px 24px", display: "flex", gap: 12 }}>
-                                    <span style={{ fontWeight: 500 }}>{row[0]}</span>
-                                    <span>{row[1]}</span>
-                                 </td>
-                                 <td style={{ padding: "14px 24px" }}>
-                                    <div style={{ color: "#4B5563" }}>{row[2]}</div>
-                                    {row[3] && <div style={{ color: "#9CA3AF", fontSize: "0.75rem" }}>{row[3]}</div>}
-                                 </td>
-                                 <td style={{ padding: "14px 24px" }}>
-                                    <span style={{ color: "#0EA5B7", textDecoration: "underline", cursor: "pointer" }}>{row[4]}</span>
-                                 </td>
-                                 <td style={{ padding: "14px 24px" }}>
-                                    <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
-                                       <span style={{ background: "#FEE2E2", color: "#EF4444", padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 600 }}>Past Due</span>
-                                       <span>{row[5]}</span>
-                                       <span style={{ color: "#9CA3AF", cursor: "pointer", fontSize: "1.2rem" }}>⋮</span>
-                                    </div>
-                                 </td>
-                              </tr>
-                            ))}
-                         </tbody>
-                      </table>
-                   </div>
-                </div>
-             </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
-            <div style={{ textAlign: "center" }}>
-              <h2 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 700, color: "#4B5563", marginBottom: 8 }}>
-                {[...PERFORMANCE_CATEGORIES, ...PAYMENT_CATEGORIES].find(c => c.id === activeCategory)?.label}
-              </h2>
-              <p style={{ fontFamily: "inherit", color: "#6B7280" }}>This section is coming soon.</p>
-            </div>
-          </div>
-        )}
-
-        {/* Footer */}
-        <div style={{ background: "#4B5563", color: "#D1D5DB", padding: "48px 32px", marginTop: 48, borderRadius: 8, display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 32, fontSize: "0.8rem", lineHeight: 2 }}>
-           <div>
-              <div style={{ color: "#0EA5B7", fontWeight: 700, marginBottom: 16 }}>About WeTravel</div>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>About Us</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Contact Us</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Jobs</a></li>
-              </ul>
-           </div>
-           <div>
-              <div style={{ color: "#0EA5B7", fontWeight: 700, marginBottom: 16 }}>Resources</div>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Plans</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>How it works</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Help Center</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>FAQ for Operators</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>FAQ for Travelers</a></li>
-              </ul>
-           </div>
-           <div>
-              <div style={{ color: "#0EA5B7", fontWeight: 700, marginBottom: 16 }}>Solutions</div>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Travel Agencies</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Wellness Retreats</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Group Travel</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Custom Travel</a></li>
-              </ul>
-           </div>
-           <div>
-              <div style={{ color: "#0EA5B7", fontWeight: 700, marginBottom: 16 }}>Products</div>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Itinerary Builder</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Booking Management</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Inventory Management</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Payment Plans</a></li>
-                 <li><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Payment Processing</a></li>
-              </ul>
-           </div>
-           <div style={{ gridColumn: "1 / -1", borderTop: "1px solid #6B7280", paddingTop: 24, marginTop: 24, fontSize: "0.75rem", display: "flex", gap: 24 }}>
-              <span>© 2026 WeTravel</span>
-              <a href="#" style={{ color: "#fff", textDecoration: "none" }}>Terms</a>
-              <a href="#" style={{ color: "#fff", textDecoration: "none" }}>Privacy Policy</a>
-              <a href="#" style={{ color: "#fff", textDecoration: "none" }}>Your Privacy Choices</a>
-           </div>
-        </div>
+      <main style={{ flex: 1, minWidth: 0, padding: "28px 32px", overflowY: "auto", background: "#F9FAFB" }}>
+        {renderContent()}
       </main>
     </DashboardShell>
   )

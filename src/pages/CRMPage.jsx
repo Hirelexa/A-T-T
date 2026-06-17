@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical } from "lucide-react"
-import * as crmService from "../services/crm.service"
+import { crmApi, tripsApi } from "../lib/api"
 
 const CATEGORIES = [
   { id: "opportunities", label: "Opportunities" },
@@ -12,43 +12,20 @@ const CATEGORIES = [
   { id: "email-settings",label: "Email Settings" },
 ]
 
-const API_BASE = "http://localhost:8000/api/v1"
-
-function authHeaders() {
-  const token = localStorage.getItem("artch.access_token")
-  return token ? { "Content-Type": "application/json", "Authorization": `Bearer ${token}` } : { "Content-Type": "application/json" }
-}
-
-// We will fetch these from the API instead of hardcoding
-// const COLUMNS = [...]
-// const BOARD_DATA = [...]
-// const CONTACTS_DATA = [...]
-
-const CONTACT_FIELDS = [
-  { name: "Preferred Activities", type: "Checkboxes", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Preferred Destinations", type: "Checkboxes", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Preferred Communication Method", type: "Checkboxes", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Address Line 2", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Address Line 1", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Address: Postal Code", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Address: State/Region", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Address: City", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Address: Country", type: "Country", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Company Name", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Phone Number", type: "Phone Number", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Email", type: "Email", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Last Name", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "First Name", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
+const CONTACT_SYSTEM_FIELDS = [
+  { name: "First Name",    type: "Text Answer",  system: true },
+  { name: "Last Name",     type: "Text Answer",  system: true },
+  { name: "Email",         type: "Email",        system: true },
+  { name: "Phone Number",  type: "Phone Number", system: true },
+  { name: "Status",        type: "Dropdown",     system: true },
+  { name: "Source",        type: "Text Answer",  system: true },
 ]
 
-const OPPORTUNITY_FIELDS = [
-  { name: "Potential Value", type: "Number", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Interested in Having a Call", type: "Dropdown", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Additional Information", type: "Paragraph Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Preferred Trip Length", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Preferred Trip Dates", type: "Text Answer", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Number of Travellers", type: "Number", createdBy: "WT", updated: "2026/03/24, 00:21" },
-  { name: "Budget", type: "Number", createdBy: "WT", updated: "2026/03/24, 00:21" },
+const OPP_SYSTEM_FIELDS = [
+  { name: "Title",   type: "Text Answer", system: true },
+  { name: "Stage",   type: "Dropdown",   system: true },
+  { name: "Value",   type: "Number",     system: true },
+  { name: "Source",  type: "Text Answer", system: true },
 ]
 
 const s = {
@@ -104,58 +81,138 @@ export default function CRMPage() {
   
   const [activeDropdown, setActiveDropdown] = useState(null)
 
+  // Search & filter state
+  const [contactSearch, setContactSearch] = useState("")
+  const [oppSearch, setOppSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+
+  // Create Contact modal
+  const [isCreateContactModalOpen, setIsCreateContactModalOpen] = useState(false)
+  const [newContactData, setNewContactData] = useState({ first_name: "", last_name: "", email: "", phone: "", status: "Lead", source: "" })
+  const [contactErrors, setContactErrors] = useState({ first_name: false, last_name: false, email: false })
+
+  // Opportunity: contact + stage selector in modal
+  const [newOppContactId, setNewOppContactId] = useState("")
+  const [newOppStageId, setNewOppStageId] = useState("")
+
+  // Custom fields (local state, no backend yet)
+  const [customContactFields, setCustomContactFields] = useState([])
+  const [customOppFields, setCustomOppFields] = useState([])
+
+  // Trips integration
+  const [allTrips, setAllTrips] = useState([])
+  const [tripSearchInput, setTripSearchInput] = useState("")
+  const [selectedTripIds, setSelectedTripIds] = useState([])          // opp filter
+  const [selectedContactTripIds, setSelectedContactTripIds] = useState([]) // contact filter
+  const [contactTripSearch, setContactTripSearch] = useState("")
+  const [contactTrips, setContactTrips] = useState([])                // trips for selected contact
+  const [isAddTripModalOpen, setIsAddTripModalOpen] = useState(false) // add trip to opp
+  const [addTripSearch, setAddTripSearch] = useState("")
+
   const selectedContact = contacts.find(c => c.id === selectedContactId)
+
+  // Derived filtered lists
+  const filteredContacts = contacts.filter(c => {
+    const q = contactSearch.toLowerCase()
+    const matchSearch = !q ||
+      (c.first_name || "").toLowerCase().includes(q) ||
+      (c.last_name  || "").toLowerCase().includes(q) ||
+      (c.email      || "").toLowerCase().includes(q) ||
+      (c.phone      || "").toLowerCase().includes(q)
+    const matchStatus = !statusFilter || c.status === statusFilter
+    return matchSearch && matchStatus
+  })
+
+  // trips visible in filter dropdowns (search filtered)
+  const visibleFilterTrips = allTrips.filter(t =>
+    !tripSearchInput || t.title.toLowerCase().includes(tripSearchInput.toLowerCase())
+  )
+  const visibleContactFilterTrips = allTrips.filter(t =>
+    !contactTripSearch || t.title.toLowerCase().includes(contactTripSearch.toLowerCase())
+  )
+
+  const filteredOpportunities = opportunities.filter(o => {
+    const q = oppSearch.toLowerCase()
+    const matchSearch = !q ||
+      (o.title || "").toLowerCase().includes(q) ||
+      (o.contact?.email || "").toLowerCase().includes(q) ||
+      (o.contact?.first_name || "").toLowerCase().includes(q) ||
+      (o.contact?.last_name  || "").toLowerCase().includes(q)
+    const matchTrips = selectedTripIds.length === 0 ||
+      (o.trips || []).some(t => selectedTripIds.includes(t.id))
+    return matchSearch && matchTrips
+  })
 
   // Fetch Data from Backend
   const fetchData = async () => {
     try {
-      const headers = authHeaders()
-      const [contactsRes, oppsRes, stagesRes] = await Promise.all([
-        fetch(`${API_BASE}/contacts`,        { headers }),
-        fetch(`${API_BASE}/opportunities`,   { headers }),
-        fetch(`${API_BASE}/pipeline-stages`, { headers })
+      const [contactsData, oppsData, stagesData, tripsData] = await Promise.all([
+        crmApi.listContacts(),
+        crmApi.listOpportunities(),
+        crmApi.listPipelineStages(),
+        tripsApi.list(),
       ])
-      setContacts(contacts)
-      setOpportunities(opportunities)
-      setPipelineStages(stages)
+      setContacts(Array.isArray(contactsData) ? contactsData : [])
+      setOpportunities(Array.isArray(oppsData) ? oppsData : [])
+      setPipelineStages(Array.isArray(stagesData) ? stagesData : [])
+      setAllTrips(Array.isArray(tripsData) ? tripsData : [])
     } catch (error) {
       console.error("Failed to fetch CRM data:", error)
     }
   }
 
+  useEffect(() => { fetchData() }, [])
+
   useEffect(() => {
-    fetchData()
-  }, [])
+    if (!selectedContactId) { setContactTrips([]); return }
+    crmApi.listContactTrips(selectedContactId)
+      .then(data => setContactTrips(Array.isArray(data) ? data : []))
+      .catch(() => setContactTrips([]))
+  }, [selectedContactId])
 
   // Create Opportunity Handler
   const handleCreateOpportunity = async () => {
-    if (!newOppTitle) return
+    if (!newOppTitle.trim()) return
+    const contactId = newOppContactId || (contacts.length > 0 ? contacts[0].id : null)
+    if (!contactId) {
+      alert("Please create at least one Contact first.")
+      return
+    }
     try {
-      const stageId = pipelineStages.length > 0 ? pipelineStages[0].id : null
-      const contactId = contacts.length > 0 ? contacts[0].id : null
-
-      if (!stageId || !contactId) {
-        alert("Please create at least one Pipeline Stage and one Contact first.")
-        return
+      let stageId = newOppStageId || (pipelineStages.length > 0 ? pipelineStages[0].id : null)
+      if (!stageId) {
+        const newStage = await crmApi.createPipelineStage({ name: "New", color_code: "#E0F2FE" })
+        stageId = newStage.id
+        await fetchData()
       }
-
-      const res = await fetch(`${API_BASE}/opportunities`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
-          title: newOppTitle,
-          contact_id: contactId,
-          stage_id: stageId
-        })
-      });
-      
-      if (res.ok) {
-        setIsCreateModalOpen(false);
-        setNewOppTitle("");
-        fetchData(); // Refresh board
-      }
+      await crmApi.createOpportunity({ title: newOppTitle, contact_id: contactId, stage_id: stageId })
+      setIsCreateModalOpen(false)
+      setNewOppTitle("")
+      setNewOppContactId("")
+      setNewOppStageId("")
+      fetchData()
     } catch (error) {
       console.error("Failed to create opportunity:", error)
+    }
+  }
+
+  // Create Contact Handler
+  const handleCreateContact = async () => {
+    const errors = {
+      first_name: !newContactData.first_name.trim(),
+      last_name:  !newContactData.last_name.trim(),
+      email:      !newContactData.email.trim(),
+    }
+    setContactErrors(errors)
+    if (errors.first_name || errors.last_name || errors.email) return
+    try {
+      await crmApi.createContact(newContactData)
+      setIsCreateContactModalOpen(false)
+      setNewContactData({ first_name: "", last_name: "", email: "", phone: "", status: "Lead", source: "" })
+      setContactErrors({ first_name: false, last_name: false, email: false })
+      fetchData()
+    } catch (error) {
+      console.error("Failed to create contact:", error)
     }
   }
 
@@ -168,6 +225,9 @@ export default function CRMPage() {
     const errors = { name: !newFieldData.name.trim(), type: !newFieldData.type }
     setFieldModalErrors(errors)
     if (!errors.name && !errors.type) {
+      const field = { name: newFieldData.name.trim(), type: newFieldData.type, system: false, updated: new Date().toLocaleString() }
+      if (fieldsTab === "contacts") setCustomContactFields(prev => [...prev, field])
+      else setCustomOppFields(prev => [...prev, field])
       setIsCreateFieldModalOpen(false)
       setNewFieldData({ name: "", type: "" })
       setFieldModalErrors({ name: false, type: false })
@@ -224,10 +284,10 @@ export default function CRMPage() {
                   <span style={{ color: "#4B5563" }}>Brochure Download (Trip Page)</span>
                   
                   <span style={{ color: "#6B7280" }}>Last Activity</span>
-                  <span style={{ color: "#4B5563" }}>{selectedOpportunity.lastActivity || "2 days ago"}</span>
-                  
+                  <span style={{ color: "#4B5563" }}>{selectedOpportunity.last_activity_at ? new Date(selectedOpportunity.last_activity_at).toLocaleDateString() : "-"}</span>
+
                   <span style={{ color: "#6B7280" }}>Created Date</span>
-                  <span style={{ color: "#4B5563" }}>{selectedOpportunity.created || "2026-06-10"}</span>
+                  <span style={{ color: "#4B5563" }}>{selectedOpportunity.created_at ? new Date(selectedOpportunity.created_at).toLocaleDateString() : "-"}</span>
                   
                   <span style={{ color: "#6B7280" }}>Assigned To</span>
                   <span style={{ color: "#4B5563" }}>Unassigned</span>
@@ -342,28 +402,47 @@ export default function CRMPage() {
               {opportunityDetailsTab === 'trips' && (
                  <div style={{ maxWidth: 1000 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                       <h3 style={{ margin: 0, fontSize: "0.9rem", color: "#4B5563" }}>Interested Trips (1)</h3>
+                       <h3 style={{ margin: 0, fontSize: "0.9rem", color: "#4B5563" }}>
+                         Interested Trips ({(selectedOpportunity.trips || []).length})
+                       </h3>
                        <div style={{ display: "flex", gap: 12 }}>
-                          <button style={{ height: 36, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Add Existing Trip</button>
-                          <button style={{ height: 36, padding: "0 16px", border: "none", borderRadius: 6, background: "#22C55E", color: "#fff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Create New Trip</button>
+                          <button onClick={() => setIsAddTripModalOpen(true)} style={{ height: 36, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Add Existing Trip</button>
                        </div>
                     </div>
-                    
-                    <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff", display: "flex", justifyContent: "space-between" }}>
-                       <div style={{ display: "flex", gap: 16 }}>
-                          <div style={{ width: 80, height: 80, borderRadius: 8, background: "#E5E7EB", overflow: "hidden" }}>
-                             <img src="https://images.unsplash.com/photo-1539020140153-e479b8c22e70?q=80&w=400&auto=format&fit=crop" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    {(selectedOpportunity.trips || []).length === 0 && (
+                      <div style={{ textAlign: "center", padding: "40px 0", color: "#9CA3AF", fontSize: "0.9rem" }}>
+                        No trips linked yet. Click "Add Existing Trip" to link one.
+                      </div>
+                    )}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    {(selectedOpportunity.trips || []).map(trip => (
+                       <div key={trip.id} style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div style={{ display: "flex", gap: 16 }}>
+                             <div style={{ width: 72, height: 72, borderRadius: 8, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+                                {trip.cover_image
+                                  ? <img src={trip.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                                  : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem" }}>✈</div>
+                                }
+                             </div>
+                             <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
+                                <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>{trip.title}</div>
+                                <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 4 }}>{trip.destination}</div>
+                                {(trip.start_date || trip.end_date) && (
+                                  <div style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>
+                                    {trip.start_date ? new Date(trip.start_date).toLocaleDateString() : ""} {trip.end_date ? `— ${new Date(trip.end_date).toLocaleDateString()}` : ""}
+                                  </div>
+                                )}
+                             </div>
                           </div>
-                          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                             <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginBottom: 4 }}>Brochure Download (Trip Page)</div>
-                             <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>{selectedOpportunity.title}</div>
-                             <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 8 }}>Dec 5 - 12, 2026</div>
-                             <button style={{ background: "none", border: "none", color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 4, padding: 0 }}>
-                                📋 Copy trip link
-                             </button>
-                          </div>
+                          <button onClick={async () => {
+                            await crmApi.removeOppTrip(selectedOpportunity.id, trip.id)
+                            setSelectedOpportunity(prev => ({ ...prev, trips: (prev.trips || []).filter(t => t.id !== trip.id) }))
+                            fetchData()
+                          }} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 4 }}>
+                            <Trash2 size={16} />
+                          </button>
                        </div>
-                       <div style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>2 days ago</div>
+                    ))}
                     </div>
                  </div>
               )}
@@ -392,11 +471,11 @@ export default function CRMPage() {
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                   <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#fff", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1rem", fontWeight: 700, color: "#6B7280" }}>
-                    {selectedContact.firstName !== "Not added" ? selectedContact.firstName[0] + selectedContact.lastName[0] : "NA"}
+                    {selectedContact.first_name ? (selectedContact.first_name[0] + (selectedContact.last_name?.[0] || "")).toUpperCase() : "NA"}
                   </div>
                   <div>
                     <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827", textTransform: "uppercase" }}>
-                      {selectedContact.firstName} {selectedContact.lastName}
+                      {selectedContact.first_name} {selectedContact.last_name}
                     </h2>
                     <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>{selectedContact.email}</p>
                   </div>
@@ -418,19 +497,19 @@ export default function CRMPage() {
                   <span style={{ color: "#111827" }}>{selectedContact.status}</span>
 
                   <span style={{ color: "#6B7280" }}>Number of Trips</span>
-                  <span style={{ color: "#111827" }}>{selectedContact.trips}</span>
+                  <span style={{ color: "#111827" }}>{selectedContact.trips_count ?? "-"}</span>
 
                   <span style={{ color: "#6B7280" }}>Type</span>
                   <span style={{ color: "#111827" }}>Participant</span>
 
                   <span style={{ color: "#6B7280" }}>Amount Booked</span>
-                  <span style={{ color: "#111827", fontWeight: 600 }}>{selectedContact.amount}</span>
+                  <span style={{ color: "#111827", fontWeight: 600 }}>{selectedContact.total_booked ? `€${selectedContact.total_booked.toLocaleString()}` : "-"}</span>
 
                   <span style={{ color: "#6B7280" }}>Last Booked at</span>
-                  <span style={{ color: "#111827" }}>{selectedContact.lastBooked}</span>
+                  <span style={{ color: "#111827" }}>{selectedContact.last_booked_at ? new Date(selectedContact.last_booked_at).toLocaleDateString() : "-"}</span>
 
                   <span style={{ color: "#6B7280" }}>Created at</span>
-                  <span style={{ color: "#111827" }}>{selectedContact.created}</span>
+                  <span style={{ color: "#111827" }}>{selectedContact.created_at ? new Date(selectedContact.created_at).toLocaleDateString() : "-"}</span>
 
                   <span style={{ color: "#6B7280" }}>Source</span>
                   <span style={{ color: "#111827" }}>{selectedContact.source}</span>
@@ -474,60 +553,72 @@ export default function CRMPage() {
           <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
             {/* Tabs */}
             <div style={{ display: "flex", borderBottom: "1px solid #E5E7EB", padding: "0 24px" }}>
-              <button style={{ padding: "20px 0", marginRight: 32, background: "none", border: "none", borderBottom: "2px solid #0EA5B7", color: "#0EA5B7", fontWeight: 600, fontSize: "0.9rem", cursor: "pointer" }}>Activity</button>
-              <button style={{ padding: "20px 0", marginRight: 32, background: "none", border: "none", color: "#6B7280", fontWeight: 500, fontSize: "0.9rem", cursor: "pointer" }}>Messages</button>
-              <button style={{ padding: "20px 0", background: "none", border: "none", color: "#6B7280", fontWeight: 500, fontSize: "0.9rem", cursor: "pointer" }}>Trips</button>
+              <button onClick={() => setOpportunityDetailsTab('activity')} style={{ padding: "20px 0", marginRight: 32, background: "none", border: "none", borderBottom: opportunityDetailsTab === 'activity' ? "2px solid #0EA5B7" : "2px solid transparent", color: opportunityDetailsTab === 'activity' ? "#0EA5B7" : "#6B7280", fontWeight: 600, fontSize: "0.9rem", cursor: "pointer" }}>Activity</button>
+              <button onClick={() => setOpportunityDetailsTab('messages')} style={{ padding: "20px 0", marginRight: 32, background: "none", border: "none", borderBottom: opportunityDetailsTab === 'messages' ? "2px solid #0EA5B7" : "2px solid transparent", color: opportunityDetailsTab === 'messages' ? "#0EA5B7" : "#6B7280", fontWeight: 500, fontSize: "0.9rem", cursor: "pointer" }}>Messages</button>
+              <button onClick={() => setOpportunityDetailsTab('trips')} style={{ padding: "20px 0", background: "none", border: "none", borderBottom: opportunityDetailsTab === 'trips' ? "2px solid #0EA5B7" : "2px solid transparent", color: opportunityDetailsTab === 'trips' ? "#0EA5B7" : "#6B7280", fontWeight: 500, fontSize: "0.9rem", cursor: "pointer" }}>Trips {contactTrips.length > 0 && `(${contactTrips.length})`}</button>
             </div>
 
             {/* Content Body */}
             <div style={{ padding: 32, flex: 1, overflowY: "auto" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
-                <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 600, color: "#4B5563" }}>Activity</h3>
-                <button style={{ height: 36, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Actions <span style={{ fontSize: "0.6rem" }}>▼</span>
-                </button>
-              </div>
-
-              {/* Timeline Items */}
-              <div style={{ position: "relative", paddingLeft: 32 }}>
-                {/* Vertical line connecting items */}
-                <div style={{ position: "absolute", left: 15, top: 20, bottom: 0, width: 2, background: "#E5E7EB" }} />
-
-                {/* Item 1 */}
-                <div style={{ position: "relative", marginBottom: 24 }}>
-                  <div style={{ position: "absolute", left: -32, top: 0, width: 32, display: "flex", justifyContent: "center" }}>
-                    <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", color: "#6B7280", zIndex: 2 }}>👤</div>
+              {opportunityDetailsTab !== 'trips' && (
+                <>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
+                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 600, color: "#4B5563" }}>Activity</h3>
+                    <button style={{ height: 36, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                      Actions <span style={{ fontSize: "0.6rem" }}>▼</span>
+                    </button>
                   </div>
-                  <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
-                    <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
-                      <strong>Contact created</strong> by WeTravel from Booking Confirmation
-                    </div>
-                    <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>Today at 01:35</div>
-                  </div>
-                </div>
-
-                {/* Item 2 */}
-                <div style={{ position: "relative", marginBottom: 32 }}>
-                  <div style={{ position: "absolute", left: -32, top: 0, width: 32, display: "flex", justifyContent: "center" }}>
-                    <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", color: "#6B7280", zIndex: 2 }}>📄</div>
-                  </div>
-                  <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "16px 20px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, marginBottom: 12 }}>
-                      <div style={{ fontSize: "0.85rem", color: "#4B5563", lineHeight: 1.5 }}>
-                        <strong>Booking confirmed</strong> by {selectedContact.firstName} {selectedContact.lastName} (Buyer) for <span style={{ color: "#0EA5B7", cursor: "pointer" }}>Architecture trip to China :</span>
+                  <div style={{ position: "relative", paddingLeft: 32 }}>
+                    <div style={{ position: "absolute", left: 15, top: 20, bottom: 0, width: 2, background: "#E5E7EB" }} />
+                    <div style={{ position: "relative", marginBottom: 24 }}>
+                      <div style={{ position: "absolute", left: -32, top: 0, width: 32, display: "flex", justifyContent: "center" }}>
+                        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", color: "#6B7280", zIndex: 2 }}>👤</div>
                       </div>
-                      <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>Today at 01:35</div>
+                      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+                        <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
+                          <strong>Contact created</strong> — {selectedContact.first_name} {selectedContact.last_name}
+                        </div>
+                        <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>{selectedContact.created_at ? new Date(selectedContact.created_at).toLocaleDateString() : ""}</div>
+                      </div>
                     </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "0.85rem", color: "#6B7280" }}>
-                      <div>Paid <strong style={{ color: "#4B5563" }}>€1,250.00</strong></div>
-                      <div>Total <strong style={{ color: "#4B5563" }}>€9,650.00</strong></div>
-                      <div>Outstanding <strong style={{ color: "#4B5563" }}>€8,400.00</strong></div>
-                    </div>
+                    <div style={{ fontSize: "0.85rem", color: "#D1D5DB", fontWeight: 500, paddingLeft: 4 }}>No more activities</div>
                   </div>
+                </>
+              )}
+              {opportunityDetailsTab === 'trips' && (
+                <div>
+                  <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: "#4B5563" }}>
+                    Booked Trips ({contactTrips.length})
+                  </h3>
+                  {contactTrips.length === 0 ? (
+                    <div style={{ textAlign: "center", padding: "40px 0", color: "#9CA3AF", fontSize: "0.9rem" }}>
+                      {selectedContact.email ? "No bookings found for this contact's email address." : "No trips data available."}
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                      {contactTrips.map(trip => (
+                        <div key={trip.id} style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff", display: "flex", gap: 16 }}>
+                          <div style={{ width: 72, height: 72, borderRadius: 8, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+                            {trip.cover_image
+                              ? <img src={trip.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                              : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem" }}>✈</div>
+                            }
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
+                            <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>{trip.title}</div>
+                            <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 4 }}>{trip.destination}</div>
+                            {(trip.start_date || trip.end_date) && (
+                              <div style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>
+                                {trip.start_date ? new Date(trip.start_date).toLocaleDateString() : ""}{trip.end_date ? ` — ${new Date(trip.end_date).toLocaleDateString()}` : ""}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-
-                <div style={{ fontSize: "0.85rem", color: "#D1D5DB", fontWeight: 500, paddingLeft: 4 }}>No more activities</div>
-              </div>
+              )}
             </div>
             
             {/* Help Chat floating button */}
@@ -582,7 +673,7 @@ export default function CRMPage() {
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
               <div style={{ position: "relative", flex: 1 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}><Search size={16} /></span>
-                <input placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
+                <input value={oppSearch} onChange={e => setOppSearch(e.target.value)} placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
               </div>
               
               <div style={{ position: 'relative' }}>
@@ -621,20 +712,21 @@ export default function CRMPage() {
                     Trips <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'trips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
-                    <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
+                      {selectedTripIds.length > 0 && <button onClick={() => setSelectedTripIds([])} style={{ background: 'none', border: 'none', color: '#0EA5B7', fontSize: '0.8rem', cursor: 'pointer' }}>Clear</button>}
+                    </div>
                     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
-                      <div style={{ padding: '12px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
-                        Please select trips <ChevronUp size={14} color="#0EA5B7" />
-                      </div>
                       <div style={{ position: 'relative', borderBottom: '1px solid #E5E7EB' }}>
                          <span style={{ position: 'absolute', left: 14, top: 10, color: '#0EA5B7' }}><Search size={14} /></span>
-                         <input placeholder="Search" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
+                         <input value={tripSearchInput} onChange={e => setTripSearchInput(e.target.value)} placeholder="Search trips" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
                       </div>
                       <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
-                         {["Viaje a Barcelona - Congreso UIA - COACTFE", "Planète Architecture_Islande", "South of France : Modern & Contemporary Architecture", "Architecture trip to China :"].map((trip, idx) => (
-                           <label key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
-                              <input type="checkbox" style={{ width: 16, height: 16, marginTop: 2 }} />
-                              <span>{trip}</span>
+                         {visibleFilterTrips.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#9CA3AF', textAlign: 'center' }}>No trips found</div>}
+                         {visibleFilterTrips.map(trip => (
+                           <label key={trip.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
+                              <input type="checkbox" checked={selectedTripIds.includes(trip.id)} onChange={e => setSelectedTripIds(prev => e.target.checked ? [...prev, trip.id] : prev.filter(id => id !== trip.id))} style={{ width: 16, height: 16, marginTop: 2, accentColor: '#0EA5B7' }} />
+                              <span>{trip.title}</span>
                            </label>
                          ))}
                       </div>
@@ -677,7 +769,7 @@ export default function CRMPage() {
                        
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Opportunity status <Info size={14} color="#D1D5DB" />
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Opportunity status <Info size={14} color="#D1D5DB" />
                          </label>
                          <div style={{ position: 'relative' }}>
                            <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
@@ -689,7 +781,7 @@ export default function CRMPage() {
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Created at
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Created at
                          </label>
                          <div style={{ position: 'relative', marginBottom: 8 }}>
                            <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
@@ -707,7 +799,7 @@ export default function CRMPage() {
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Last activity
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Last activity
                          </label>
                          <div style={{ position: 'relative', marginBottom: 8 }}>
                            <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
@@ -725,7 +817,7 @@ export default function CRMPage() {
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Tags
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Tags
                          </label>
                          <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>No results found</span>
@@ -738,7 +830,7 @@ export default function CRMPage() {
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" checked readOnly style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Sources
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Sources
                          </label>
                          <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, padding: '8px' }}>
                             <div style={{ position: 'relative', marginBottom: 8 }}>
@@ -760,7 +852,7 @@ export default function CRMPage() {
                   </Dropdown>
                 </div>
 
-                <button onClick={() => setActiveDropdown(null)} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Clear filters</button>
+                <button onClick={() => setOppSearch("")} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Clear filters</button>
               </div>
 
               {/* Board / List toggle */}
@@ -779,7 +871,7 @@ export default function CRMPage() {
               <div style={{ flex: 1, overflowX: "auto" }}>
                 <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content", alignItems: 'flex-start' }}>
                   {pipelineStages.map((col, idx) => {
-                    const colOpps = opportunities.filter(o => o.stage_id === col.id);
+                    const colOpps = filteredOpportunities.filter(o => o.stage_id === col.id);
                     return (
                       <div key={idx} style={{ width: 340, display: "flex", flexDirection: "column" }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
@@ -831,20 +923,22 @@ export default function CRMPage() {
                      </tr>
                    </thead>
                    <tbody>
-                      {opportunities.map((row, idx) => (
+                      {filteredOpportunities.map((row, idx) => (
                         <tr key={idx} style={{ borderBottom: "1px solid #E5E7EB", background: "#fff" }}
                            onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
                            onMouseLeave={e => e.currentTarget.style.background = "#fff"}
                         >
-                           <td style={{ padding: '16px', color: '#4B5563' }}>{row.title}</td>
-                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.first_name} {row.contact?.last_name}</td>
-                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.email}</td>
+                           <td style={{ padding: '16px', color: '#4B5563', fontWeight: 500 }}>{row.title}</td>
                            <td style={{ padding: '16px' }}>
                               <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 4, background: row.stage?.color_code || "#E0F2FE", color: "#0EA5B7", fontSize: '0.75rem', fontWeight: 600 }}>
-                                 {row.stage?.name}
+                                 {row.stage?.name || "-"}
                               </span>
                            </td>
-                           <td style={{ padding: '16px', color: '#9CA3AF' }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ''}</td>
+                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.first_name || "-"}</td>
+                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.last_name || "-"}</td>
+                           <td style={{ padding: '16px', color: '#6B7280' }}>{row.contact?.email || row.email || "-"}</td>
+                           <td style={{ padding: '16px', color: '#9CA3AF' }}>{row.last_activity_at ? new Date(row.last_activity_at).toLocaleDateString() : "-"}</td>
+                           <td style={{ padding: '16px', color: '#9CA3AF' }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}</td>
                            <td style={{ padding: '16px', textAlign: 'right', position: 'relative' }}>
                               <MoreVertical size={16} color="#4B5563" style={{ cursor: 'pointer' }} onClick={(e) => toggleDropdown(`row-${idx}`, e)} />
                               <Dropdown isOpen={activeDropdown === `row-${idx}`} onClose={() => setActiveDropdown(null)} style={{ width: 140, right: 32, top: '50%', transform: 'translateY(-50%)', padding: "8px 0" }}>
@@ -853,6 +947,9 @@ export default function CRMPage() {
                            </td>
                         </tr>
                       ))}
+                      {filteredOpportunities.length === 0 && (
+                        <tr><td colSpan={8} style={{ padding: '40px', textAlign: 'center', color: '#9CA3AF', fontSize: '0.9rem' }}>No opportunities found</td></tr>
+                      )}
                    </tbody>
                  </table>
               </div>
@@ -930,7 +1027,7 @@ export default function CRMPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Contacts</h1>
               </div>
-              <button style={{ height: 40, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
+              <button onClick={() => setIsCreateContactModalOpen(true)} style={{ height: 40, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
                 Create Contact
               </button>
             </div>
@@ -939,7 +1036,7 @@ export default function CRMPage() {
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16, padding: "0 24px" }}>
               <div style={{ position: "relative", flex: 1 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
-                <input placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
+                <input value={contactSearch} onChange={e => setContactSearch(e.target.value)} placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
               </div>
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsActions', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
@@ -961,20 +1058,21 @@ export default function CRMPage() {
                   Trips <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▲</span>
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsTrips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
-                  <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
+                    {selectedContactTripIds.length > 0 && <button onClick={() => setSelectedContactTripIds([])} style={{ background: 'none', border: 'none', color: '#0EA5B7', fontSize: '0.8rem', cursor: 'pointer' }}>Clear</button>}
+                  </div>
                   <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
-                    <div style={{ padding: '12px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
-                      Please select trips <span style={{ color: '#0EA5B7', fontSize: '0.7rem' }}>▲</span>
-                    </div>
                     <div style={{ position: 'relative', borderBottom: '1px solid #E5E7EB' }}>
                        <span style={{ position: 'absolute', left: 14, top: 10, color: '#0EA5B7' }}>🔍</span>
-                       <input placeholder="Search" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
+                       <input value={contactTripSearch} onChange={e => setContactTripSearch(e.target.value)} placeholder="Search trips" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
                     </div>
                     <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
-                       {["Viaje a Barcelona - Congreso UIA - COACTFE", "Planète Architecture_Islande", "South of France : Modern & Contemporary Architecture", "Architecture trip to China :"].map((trip, idx) => (
-                         <label key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
-                            <input type="checkbox" style={{ width: 16, height: 16, marginTop: 2 }} />
-                            <span>{trip}</span>
+                       {visibleContactFilterTrips.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#9CA3AF', textAlign: 'center' }}>No trips found</div>}
+                       {visibleContactFilterTrips.map(trip => (
+                         <label key={trip.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
+                            <input type="checkbox" checked={selectedContactTripIds.includes(trip.id)} onChange={e => setSelectedContactTripIds(prev => e.target.checked ? [...prev, trip.id] : prev.filter(id => id !== trip.id))} style={{ width: 16, height: 16, marginTop: 2, accentColor: '#0EA5B7' }} />
+                            <span>{trip.title}</span>
                          </label>
                        ))}
                     </div>
@@ -1012,10 +1110,10 @@ export default function CRMPage() {
                     <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
-                    <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
-                       <option>Please select status</option>
-                       <option>Lead</option>
-                       <option>Customer</option>
+                    <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
+                       <option value="">All statuses</option>
+                       <option value="Lead">Lead</option>
+                       <option value="Customer">Customer</option>
                     </select>
                   </div>
                 </Dropdown>
@@ -1037,7 +1135,7 @@ export default function CRMPage() {
                 </Dropdown>
               </div>
 
-              <button style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Clear filters</button>
+              <button onClick={() => { setContactSearch(""); setStatusFilter("") }} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Clear filters</button>
             </div>
 
             {/* Table Area */}
@@ -1052,7 +1150,10 @@ export default function CRMPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {contacts.map((row, i) => (
+                  {filteredContacts.length === 0 && (
+                    <tr><td colSpan={10} style={{ padding: "40px", textAlign: "center", color: "#9CA3AF", fontSize: "0.9rem" }}>No contacts found</td></tr>
+                  )}
+                  {filteredContacts.map((row, i) => (
                     <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", position: "relative" }}
                       onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
                       onMouseLeave={e => e.currentTarget.style.background = "#fff"}
@@ -1090,7 +1191,7 @@ export default function CRMPage() {
             
             {/* Pagination */}
             <div style={{ borderTop: "1px solid #E5E7EB", padding: "16px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff" }}>
-               <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>1 - 25 of 206 contacts</div>
+               <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>{filteredContacts.length} of {contacts.length} contacts</div>
                <div style={{ display: "flex", gap: 8 }}>
                  <button style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #0EA5B7", background: "#fff", color: "#0EA5B7", borderRadius: 6, fontSize: "0.85rem", cursor: "pointer" }}>1</button>
                  <button style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #E5E7EB", background: "#fff", color: "#4B5563", borderRadius: 6, fontSize: "0.85rem", cursor: "pointer" }}>2</button>
@@ -1155,24 +1256,35 @@ export default function CRMPage() {
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Internal Field Name</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Type</th>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Created by ⓘ</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Created by</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Updated at</th>
                     <th style={{ padding: "14px 24px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(fieldsTab === "contacts" ? CONTACT_FIELDS : OPPORTUNITY_FIELDS).map((f, i) => (
+                  {(fieldsTab === "contacts"
+                    ? [...CONTACT_SYSTEM_FIELDS, ...customContactFields]
+                    : [...OPP_SYSTEM_FIELDS, ...customOppFields]
+                  ).map((f, i) => (
                     <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}
                         onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
                         onMouseLeave={e => e.currentTarget.style.background = "#fff"}>
-                      <td style={{ padding: "14px 24px", color: "#4B5563" }}>{f.name}</td>
+                      <td style={{ padding: "14px 24px", color: "#4B5563", display: "flex", alignItems: "center", gap: 8 }}>
+                        {f.system && <Lock size={12} color="#9CA3AF" />}
+                        {f.name}
+                      </td>
                       <td style={{ padding: "14px 24px", color: "#6B7280" }}>{f.type}</td>
                       <td style={{ padding: "14px 24px" }}>
-                         <div style={{ width: 28, height: 28, borderRadius: "50%", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", color: "#9CA3AF", background: "#fff", fontWeight: 600 }}>{f.createdBy}</div>
+                        <span style={{ fontSize: "0.75rem", color: f.system ? "#9CA3AF" : "#4B5563", background: f.system ? "#F3F4F6" : "#E0F2FE", padding: "2px 8px", borderRadius: 4 }}>{f.system ? "System" : "You"}</span>
                       </td>
-                      <td style={{ padding: "14px 24px", color: "#6B7280" }}>{f.updated}</td>
+                      <td style={{ padding: "14px 24px", color: "#6B7280" }}>{f.updated || "—"}</td>
                       <td style={{ padding: "14px 24px", textAlign: "right" }}>
-                        <button style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', padding: 0 }}>⋮</button>
+                        {!f.system && (
+                          <button onClick={() => {
+                            if (fieldsTab === "contacts") setCustomContactFields(prev => prev.filter((_, idx) => idx !== i - CONTACT_SYSTEM_FIELDS.length))
+                            else setCustomOppFields(prev => prev.filter((_, idx) => idx !== i - OPP_SYSTEM_FIELDS.length))
+                          }} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: 0 }}><Trash2 size={14} /></button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1203,17 +1315,134 @@ export default function CRMPage() {
                 </div>
                 <div style={{ marginBottom: 16 }}>
                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Contact <span style={{ color: '#F97316' }}>*</span></label>
-                   <input placeholder="Search or create new contact" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                   <select value={newOppContactId} onChange={e => setNewOppContactId(e.target.value)} style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
+                     <option value="">Select a contact</option>
+                     {contacts.map(c => (
+                       <option key={c.id} value={c.id}>{c.first_name} {c.last_name} ({c.email})</option>
+                     ))}
+                   </select>
                 </div>
-                <div style={{ marginBottom: 24 }}>
+                <div style={{ marginBottom: 16 }}>
                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Opportunity Title <span style={{ color: '#F97316' }}>*</span></label>
                    <input value={newOppTitle} onChange={(e) => setNewOppTitle(e.target.value)} placeholder="Enter opportunity title" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div style={{ marginBottom: 24 }}>
+                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Stage</label>
+                   {pipelineStages.length > 0 ? (
+                     <select value={newOppStageId} onChange={e => setNewOppStageId(e.target.value)} style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
+                       <option value="">First stage ({pipelineStages[0]?.name})</option>
+                       {pipelineStages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                     </select>
+                   ) : (
+                     <div style={{ height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, display: 'flex', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
+                       No stages yet — a "New" stage will be created automatically
+                     </div>
+                   )}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
                    <button onClick={() => setIsCreateModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
                    <button onClick={handleCreateOpportunity} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Opportunity</button>
                 </div>
              </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Add Trip to Opportunity Modal */}
+      <AnimatePresence>
+        {isAddTripModalOpen && selectedOpportunity && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setIsAddTripModalOpen(false)}>
+            <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 520, maxHeight: "80vh", display: "flex", flexDirection: "column", boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Add Trip to Opportunity</h2>
+                <button onClick={() => setIsAddTripModalOpen(false)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+              </div>
+              <div style={{ position: "relative", marginBottom: 16 }}>
+                <span style={{ position: "absolute", left: 12, top: 11, color: "#0EA5B7" }}><Search size={16} /></span>
+                <input autoFocus value={addTripSearch} onChange={e => setAddTripSearch(e.target.value)} placeholder="Search trips..." style={{ width: "100%", height: 40, paddingLeft: 36, paddingRight: 12, border: "1px solid #E5E7EB", borderRadius: 8, boxSizing: "border-box", fontFamily: "inherit", fontSize: "0.85rem", outline: "none", color: "#4B5563" }} />
+              </div>
+              <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+                {allTrips
+                  .filter(t => !addTripSearch || t.title.toLowerCase().includes(addTripSearch.toLowerCase()) || t.destination.toLowerCase().includes(addTripSearch.toLowerCase()))
+                  .filter(t => !(selectedOpportunity.trips || []).some(ot => ot.id === t.id))
+                  .map(trip => (
+                    <button key={trip.id} onClick={async () => {
+                      await crmApi.addOppTrip(selectedOpportunity.id, trip.id)
+                      setSelectedOpportunity(prev => ({ ...prev, trips: [...(prev.trips || []), trip] }))
+                      setIsAddTripModalOpen(false)
+                      setAddTripSearch("")
+                      fetchData()
+                    }} style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}
+                      onMouseEnter={e => e.currentTarget.style.background = "#F0FDFE"}
+                      onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                    >
+                      <div style={{ width: 48, height: 48, borderRadius: 6, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+                        {trip.cover_image
+                          ? <img src={trip.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem" }}>✈</div>
+                        }
+                      </div>
+                      <div>
+                        <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#374151" }}>{trip.title}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>{trip.destination}</div>
+                      </div>
+                    </button>
+                  ))
+                }
+                {allTrips.filter(t => !addTripSearch || t.title.toLowerCase().includes(addTripSearch.toLowerCase())).length === 0 && (
+                  <div style={{ textAlign: "center", padding: "32px 0", color: "#9CA3AF", fontSize: "0.9rem" }}>No trips found</div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Create Contact Modal */}
+      <AnimatePresence>
+        {isCreateContactModalOpen && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setIsCreateContactModalOpen(false)}>
+            <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Create Contact</h2>
+                <button onClick={() => setIsCreateContactModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.first_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>First Name <span style={{ color: '#F97316' }}>*</span></label>
+                  <input autoFocus value={newContactData.first_name} onChange={e => setNewContactData({...newContactData, first_name: e.target.value})} placeholder="First name" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.first_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.last_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Last Name <span style={{ color: '#F97316' }}>*</span></label>
+                  <input value={newContactData.last_name} onChange={e => setNewContactData({...newContactData, last_name: e.target.value})} placeholder="Last name" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.last_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+              </div>
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.email ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Email <span style={{ color: '#F97316' }}>*</span></label>
+                <input value={newContactData.email} onChange={e => setNewContactData({...newContactData, email: e.target.value})} placeholder="email@example.com" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.email ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Phone</label>
+                  <input value={newContactData.phone} onChange={e => setNewContactData({...newContactData, phone: e.target.value})} placeholder="+1 234 567 890" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Status</label>
+                  <select value={newContactData.status} onChange={e => setNewContactData({...newContactData, status: e.target.value})} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
+                    <option value="Lead">Lead</option>
+                    <option value="Customer">Customer</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{ marginBottom: 24 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Source</label>
+                <input value={newContactData.source} onChange={e => setNewContactData({...newContactData, source: e.target.value})} placeholder="e.g. Brochure Download, Referral" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                <button onClick={() => setIsCreateContactModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                <button onClick={handleCreateContact} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Contact</button>
+              </div>
+            </div>
           </div>
         )}
       </AnimatePresence>
