@@ -130,31 +130,95 @@ export const analyticsApi = {
 
 // ── Portal / Profile ────────────────────────────────────
 export const portalApi = {
-  getProfile:          ()            => json("/portal/profile"),
-  updateProfile:       (data)        => json("/portal/profile",                  { method: "PUT",    body: JSON.stringify(data) }),
-  changePassword:      (data)        => json("/portal/change-password",          { method: "POST",   body: JSON.stringify(data) }),
-  myBookings:          ()            => json("/portal/bookings"),
-  generateApiKey:      (type)        => json(`/portal/api-keys/${type}`,         { method: "POST" }),
-  getTeamMembers:      ()            => json("/portal/team-members"),
-  addTeamMember:       (data)        => json("/portal/team-members",             { method: "POST",   body: JSON.stringify(data) }),
-  updateTeamMember:    (id, data)    => json(`/portal/team-members/${id}`,       { method: "PUT",    body: JSON.stringify(data) }),
-  removeTeamMember:    (id)          => json(`/portal/team-members/${id}`,       { method: "DELETE" }),
-  getDiscounts:        ()            => json("/portal/discounts"),
-  createDiscount:      (data)        => json("/portal/discounts",                { method: "POST",   body: JSON.stringify(data) }),
-  deleteDiscount:      (id)          => json(`/portal/discounts/${id}`,          { method: "DELETE" }),
-  getNotifications:    ()            => json("/portal/notifications"),
-  updateNotifications: (data)        => json("/portal/notifications",            { method: "PUT",    body: JSON.stringify(data) }),
-  getReviews:          ()            => json("/portal/reviews"),
-  replyToReview:       (id, reply)   => json(`/portal/reviews/${id}/reply`,      { method: "POST",   body: JSON.stringify({ reply }) }),
-  featureReview:       (id, featured)=> json(`/portal/reviews/${id}/feature`,    { method: "PUT",    body: JSON.stringify({ featured }) }),
-  getPaymentMethods:   ()            => json("/portal/payment-methods"),
-  addPaymentMethod:    (data)        => json("/portal/payment-methods",          { method: "POST",   body: JSON.stringify(data) }),
-  deletePaymentMethod: (id)          => json(`/portal/payment-methods/${id}`,    { method: "DELETE" }),
-  setDefaultPayment:   (id)          => json(`/portal/payment-methods/${id}/default`, { method: "PUT" }),
-  getPartnerHub:       ()            => json("/portal/partner-hub"),
-  updatePartnerHub:    (data)        => json("/portal/partner-hub",              { method: "PUT",    body: JSON.stringify(data) }),
-  getWidgetConfig:     ()            => json("/portal/widget-config"),
-  updateWidgetConfig:  (data)        => json("/portal/widget-config",            { method: "PUT",    body: JSON.stringify(data) }),
+  // Profile
+  getProfile:              ()            => json("/portal/profile"),
+  updateProfile:           (data)        => json("/portal/profile",                        { method: "PUT",    body: JSON.stringify(data) }),
+  changePassword:          (data)        => json("/portal/change-password",                { method: "POST",   body: JSON.stringify(data) }),
+
+  // Bookings
+  myBookings:              ()            => json("/portal/bookings"),
+
+  // Team Members
+  getTeamMembers:          ()            => json("/portal/team-members"),
+  addTeamMember:           (data)        => json("/portal/team-members",                   { method: "POST",   body: JSON.stringify(data) }),
+  updateTeamMember:        (id, data)    => json(`/portal/team-members/${id}`,             { method: "PUT",    body: JSON.stringify(data) }),
+  removeTeamMember:        (id)          => json(`/portal/team-members/${id}`,             { method: "DELETE" }),
+
+  // Reviews
+  getReviews:              ()            => json("/portal/reviews"),
+  createReview:            (data)        => json("/portal/reviews",                        { method: "POST",   body: JSON.stringify(data) }),
+  updateReview:            (id, data)    => json(`/portal/reviews/${id}`,                  { method: "PUT",    body: JSON.stringify(data) }),
+  deleteReview:            (id)          => json(`/portal/reviews/${id}`,                  { method: "DELETE" }),
+  replyToReview:           (id, reply)   => json(`/portal/reviews/${id}/reply`,            { method: "POST",   body: JSON.stringify({ reply }) }),
+  featureReview:           (id)          => json(`/portal/reviews/${id}/feature`,          { method: "PUT" }),
+
+  // References
+  getReferencesReceived:   ()            => json("/portal/references/received"),
+  getReferencesWritten:    ()            => json("/portal/references/written"),
+  createReference:         (data)        => json("/portal/references",                     { method: "POST",   body: JSON.stringify(data) }),
+  updateReference:         (id, data)    => json(`/portal/references/${id}`,               { method: "PUT",    body: JSON.stringify(data) }),
+  deleteReference:         (id)          => json(`/portal/references/${id}`,               { method: "DELETE" }),
+
+  // Payment Methods
+  getPaymentMethods:       ()            => json("/portal/payment-methods"),
+  addPaymentMethod:        (data)        => json("/portal/payment-methods",                { method: "POST",   body: JSON.stringify(data) }),
+  deletePaymentMethod:     (id)          => json(`/portal/payment-methods/${id}`,          { method: "DELETE" }),
+  setDefaultPayment:       (id)          => json(`/portal/payment-methods/${id}/default`,  { method: "PUT" }),
+
+  // Discounts
+  getDiscounts:            ()            => json("/portal/discounts"),
+  createDiscount:          (data)        => json("/portal/discounts",                      { method: "POST",   body: JSON.stringify(data) }),
+  deleteDiscount:          (id)          => json(`/portal/discounts/${id}`,                { method: "DELETE" }),
+
+  // Partner Hub
+  getPartnerHub:           ()            => json("/portal/partner-hub"),
+  updatePartnerHub:        (data)        => json("/portal/partner-hub",                    { method: "PUT",    body: JSON.stringify(data) }),
+
+  // Trust & Verification
+  getTrustVerification:    ()            => json("/portal/trust-verification"),
+  updateTrustVerification: (data)        => json("/portal/trust-verification",             { method: "PUT",    body: JSON.stringify(data) }),
+
+  // Notification Settings
+  getNotifications:        ()            => json("/portal/notifications"),
+  updateNotifications:     (data)        => json("/portal/notifications",                  { method: "PUT",    body: JSON.stringify(data) }),
+
+  // Widget Config
+  getWidgetConfig:         ()            => json("/portal/widget-config"),
+  updateWidgetConfig:      (data)        => json("/portal/widget-config",                  { method: "PUT",    body: JSON.stringify(data) }),
+  regenerateWidgetApiKey:  ()            => json("/portal/widget-config/api-key",          { method: "POST" }),
+
+  // CRM Email
+  getCRMEmail:             ()            => json("/portal/crm-email"),
+  updateCRMEmail:          (data)        => json("/portal/crm-email",                      { method: "PUT",    body: JSON.stringify(data) }),
+  disconnectCRMEmail:      ()            => json("/portal/crm-email/disconnect",           { method: "DELETE" }),
+  getCRMOAuthUrl:          (provider)    => json(`/portal/crm-email/oauth/${provider}`),
+
+  // User lookup (for references recipient)
+  lookupUserByEmail:       (email)       => json(`/portal/users/search?email=${encodeURIComponent(email)}`),
+}
+
+// ── Network ─────────────────────────────────────────────────
+export const networkApi = {
+  // Partner Directory
+  listPartners:     (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))).toString()
+    return json(`/network/partners${qs ? `?${qs}` : ""}`)
+  },
+  getPartner:       (id)      => json(`/network/partners/${id}`),
+
+  // Marketplace Posts
+  listPosts:        (type)    => json(`/network/marketplace/posts${type ? `?type=${type}` : ""}`),
+  createPost:       (data)    => json("/network/marketplace/posts",                   { method: "POST",   body: JSON.stringify(data) }),
+  getPost:          (id)      => json(`/network/marketplace/posts/${id}`),
+  deletePost:       (id)      => json(`/network/marketplace/posts/${id}`,             { method: "DELETE" }),
+  connectViaPost:   (postId)  => json(`/network/marketplace/posts/${postId}/connect`, { method: "POST",   body: JSON.stringify({}) }),
+
+  // Connection Requests
+  getReceived:      ()        => json("/network/connections/received"),
+  getSent:          ()        => json("/network/connections/sent"),
+  sendConnection:   (data)    => json("/network/connections",                         { method: "POST",   body: JSON.stringify(data) }),
+  acceptConnection: (id)      => json(`/network/connections/${id}/accept`,            { method: "PUT",    body: JSON.stringify({}) }),
+  rejectConnection: (id)      => json(`/network/connections/${id}/reject`,            { method: "PUT",    body: JSON.stringify({}) }),
 }
 
 // ── Users (admin) ───────────────────────────────────────

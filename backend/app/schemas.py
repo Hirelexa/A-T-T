@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
 from datetime import datetime
-from .models import ContactStatus, TripStatus, PackageType, UserRole, BookingStatus
+from .models import ContactStatus, TripStatus, PackageType, UserRole, BookingStatus, TeamMemberRole
 
 
 # ════════════════════════════════════════
@@ -38,6 +38,7 @@ class UserResponse(BaseModel):
 
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
+    full_name: Optional[str] = None
     is_active: Optional[bool] = None
 
 class ForgotPasswordRequest(BaseModel):
@@ -633,3 +634,357 @@ class FileUploadResponse(BaseModel):
     filename: str
     url: str
     size: int
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — TEAM MEMBERS
+# ════════════════════════════════════════
+class TeamMemberCreate(BaseModel):
+    email: EmailStr
+    full_name: str
+    role: Optional[TeamMemberRole] = TeamMemberRole.VIEWER
+    permissions: Optional[str] = None
+
+class TeamMemberUpdate(BaseModel):
+    full_name: Optional[str] = None
+    role: Optional[TeamMemberRole] = None
+    permissions: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class TeamMemberResponse(BaseModel):
+    id: str
+    owner_id: str
+    email: str
+    full_name: str
+    role: TeamMemberRole
+    permissions: Optional[str] = None
+    is_active: bool
+    invited_at: datetime
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — REVIEWS
+# ════════════════════════════════════════
+class TripReviewCreate(BaseModel):
+    trip_id: str
+    booking_id: Optional[str] = None
+    rating: float
+    title: Optional[str] = None
+    body: str
+
+class TripReviewReply(BaseModel):
+    reply: str
+
+class TripReviewUpdate(BaseModel):
+    rating: Optional[float] = None
+    title: Optional[str] = None
+    body: Optional[str] = None
+
+class TripReviewResponse(BaseModel):
+    id: str
+    trip_id: str
+    booking_id: Optional[str] = None
+    reviewer_id: str
+    rating: float
+    title: Optional[str] = None
+    body: str
+    is_featured: bool
+    reply: Optional[str] = None
+    replied_at: Optional[datetime] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — REFERENCES
+# ════════════════════════════════════════
+class ReferenceCreate(BaseModel):
+    to_user_id: str
+    body: str
+    rating: Optional[float] = None
+
+class ReferenceUpdate(BaseModel):
+    body: Optional[str] = None
+    rating: Optional[float] = None
+
+class ReferenceResponse(BaseModel):
+    id: str
+    from_user_id: str
+    to_user_id: str
+    body: str
+    rating: Optional[float] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — PAYMENT METHODS
+# ════════════════════════════════════════
+class PaymentMethodCreate(BaseModel):
+    type: str
+    provider: str
+    provider_id: str
+    last4: Optional[str] = None
+    brand: Optional[str] = None
+    exp_month: Optional[int] = None
+    exp_year: Optional[int] = None
+    bank_name: Optional[str] = None
+
+class PaymentMethodResponse(BaseModel):
+    id: str
+    user_id: str
+    type: str
+    provider: str
+    provider_id: str
+    last4: Optional[str] = None
+    brand: Optional[str] = None
+    exp_month: Optional[int] = None
+    exp_year: Optional[int] = None
+    bank_name: Optional[str] = None
+    is_default: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — PARTNER HUB
+# ════════════════════════════════════════
+class PartnerHubUpdate(BaseModel):
+    is_visible: Optional[bool] = None
+    business_name: Optional[str] = None
+    business_description: Optional[str] = None
+    travel_types: Optional[str] = None
+    countries: Optional[str] = None
+    regions: Optional[str] = None
+    website_url: Optional[str] = None
+    logo_url: Optional[str] = None
+
+class PartnerHubResponse(BaseModel):
+    id: str
+    user_id: str
+    is_visible: bool
+    business_name: Optional[str] = None
+    business_description: Optional[str] = None
+    travel_types: Optional[str] = None
+    countries: Optional[str] = None
+    regions: Optional[str] = None
+    website_url: Optional[str] = None
+    logo_url: Optional[str] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — TRUST & VERIFICATION
+# ════════════════════════════════════════
+class TrustVerificationUpdate(BaseModel):
+    identity_verified: Optional[bool] = None
+    email_verified: Optional[bool] = None
+    phone_verified: Optional[bool] = None
+    business_verified: Optional[bool] = None
+    id_document_url: Optional[str] = None
+    business_doc_url: Optional[str] = None
+
+class TrustVerificationResponse(BaseModel):
+    id: str
+    user_id: str
+    identity_verified: bool
+    email_verified: bool
+    phone_verified: bool
+    business_verified: bool
+    id_document_url: Optional[str] = None
+    business_doc_url: Optional[str] = None
+    trust_level: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — NOTIFICATION SETTINGS
+# ════════════════════════════════════════
+class NotificationSettingsUpdate(BaseModel):
+    booking_confirmed: Optional[bool] = None
+    booking_cancelled: Optional[bool] = None
+    payment_received: Optional[bool] = None
+    new_review: Optional[bool] = None
+    new_enquiry: Optional[bool] = None
+    team_updates: Optional[bool] = None
+    marketing_emails: Optional[bool] = None
+    weekly_summary: Optional[bool] = None
+
+class NotificationSettingsResponse(BaseModel):
+    id: str
+    user_id: str
+    booking_confirmed: bool
+    booking_cancelled: bool
+    payment_received: bool
+    new_review: bool
+    new_enquiry: bool
+    team_updates: bool
+    marketing_emails: bool
+    weekly_summary: bool
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — WIDGET CONFIG
+# ════════════════════════════════════════
+class WidgetConfigUpdate(BaseModel):
+    trips_widget_enabled: Optional[bool] = None
+    reviews_widget_enabled: Optional[bool] = None
+    contact_widget_enabled: Optional[bool] = None
+    widget_theme: Optional[str] = None
+    primary_color: Optional[str] = None
+
+class WidgetConfigResponse(BaseModel):
+    id: str
+    user_id: str
+    trips_widget_enabled: bool
+    reviews_widget_enabled: bool
+    contact_widget_enabled: bool
+    widget_theme: str
+    primary_color: Optional[str] = None
+    api_key: Optional[str] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — CRM EMAIL SETTINGS
+# ════════════════════════════════════════
+class CRMEmailSettingsUpdate(BaseModel):
+    provider: Optional[str] = None
+    email_address: Optional[str] = None
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+    is_connected: Optional[bool] = None
+    sync_enabled: Optional[bool] = None
+
+class CRMEmailSettingsResponse(BaseModel):
+    id: str
+    user_id: str
+    provider: Optional[str] = None
+    email_address: Optional[str] = None
+    is_connected: bool
+    sync_enabled: bool
+    last_synced_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — CHANGE PASSWORD
+# ════════════════════════════════════════
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+# ════════════════════════════════════════
+#  ACCOUNT — PORTAL DISCOUNTS
+# ════════════════════════════════════════
+class PortalDiscountCreate(BaseModel):
+    code: str
+    type: str
+    value: float
+    max_uses: Optional[int] = None
+    expires_at: Optional[datetime] = None
+
+
+# ════════════════════════════════════════
+#  NETWORK — PARTNER DIRECTORY
+# ════════════════════════════════════════
+class PartnerDirectoryResponse(BaseModel):
+    id: str
+    user_id: str
+    business_name: Optional[str] = None
+    business_description: Optional[str] = None
+    travel_types: Optional[str] = None
+    countries: Optional[str] = None
+    regions: Optional[str] = None
+    website_url: Optional[str] = None
+    logo_url: Optional[str] = None
+    trust_level: int = 0
+    review_count: int = 0
+    avg_rating: float = 0.0
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  NETWORK — MARKETPLACE POSTS
+# ════════════════════════════════════════
+class MarketplacePostCreate(BaseModel):
+    type: str
+    title: str
+    description: str
+    tags: Optional[str] = None
+
+class MarketplacePostUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    tags: Optional[str] = None
+
+class MarketplacePostResponse(BaseModel):
+    id: str
+    user_id: str
+    type: str
+    title: str
+    description: str
+    tags: Optional[str] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ════════════════════════════════════════
+#  NETWORK — CONNECTION REQUESTS
+# ════════════════════════════════════════
+class ConnectionRequestCreate(BaseModel):
+    to_user_id: str
+    post_id: Optional[str] = None
+    message: Optional[str] = None
+
+class ConnectionRequestResponse(BaseModel):
+    id: str
+    from_user_id: str
+    to_user_id: str
+    post_id: Optional[str] = None
+    message: Optional[str] = None
+    status: str
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    from_partner_name: Optional[str] = None
+    to_partner_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
