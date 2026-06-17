@@ -3,10 +3,10 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from ...db_config import get_db
-from ... import schemas
+from ... import schemas, models
 from ...crud import (
     ContactCRUD, PipelineStageCRUD, OpportunityCRUD,
-    NoteCRUD, CRMTaskCRUD, ActivityLogCRUD,
+    OpportunityTripCRUD, NoteCRUD, CRMTaskCRUD, ActivityLogCRUD,
 )
 from ...services import CRMService
 from ...middleware.auth import get_current_user
@@ -168,6 +168,11 @@ def list_stages(
 def _enrich_opp(opp) -> schemas.OpportunityResponse:
     row = schemas.OpportunityResponse.model_validate(opp)
     row.email = opp.contact.email if opp.contact else None
+    row.trips = [
+        schemas.TripBriefResponse.model_validate(ot.trip)
+        for ot in opp.opportunity_trips
+        if ot.trip
+    ]
     return row
 
 
@@ -216,3 +221,64 @@ def delete_opportunity(
     if not opp:
         raise HTTPException(status_code=404, detail="Opportunity not found")
     OpportunityCRUD.delete(db, opp)
+
+
+# ─── Opportunity ↔ Trip links ─────────────────────────────
+@router.get("/opportunities/{opp_id}/trips", response_model=List[schemas.TripBriefResponse])
+def list_opp_trips(
+    opp_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    opp = OpportunityCRUD.get_by_id(db, opp_id)
+    if not opp:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return [schemas.TripBriefResponse.model_validate(ot.trip) for ot in opp.opportunity_trips if ot.trip]
+
+
+@router.post("/opportunities/{opp_id}/trips/{trip_id}", status_code=201)
+def add_trip_to_opp(
+    opp_id: str,
+    trip_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    opp = OpportunityCRUD.get_by_id(db, opp_id)
+    if not opp:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    trip = db.query(models.Trip).filter(models.Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    return OpportunityTripCRUD.add(db, opp_id, trip_id)
+
+
+@router.delete("/opportunities/{opp_id}/trips/{trip_id}", status_code=204)
+def remove_trip_from_opp(
+    opp_id: str,
+    trip_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    OpportunityTripCRUD.remove(db, opp_id, trip_id)
+
+
+# ─── Contact's booked trips ───────────────────────────────
+@router.get("/contacts/{contact_id}/trips", response_model=List[schemas.TripBriefResponse])
+def list_contact_trips(
+    contact_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    contact = ContactCRUD.get_by_id(db, contact_id)
+    if not contact:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    user = db.query(models.User).filter(models.User.email == contact.email).first()
+    if not user:
+        return []
+    bookings = db.query(models.Booking).filter(models.Booking.customer_id == user.id).all()
+    seen, trips = set(), []
+    for b in bookings:
+        if b.tour and b.tour.trip and b.tour.trip.id not in seen:
+            seen.add(b.tour.trip.id)
+            trips.append(schemas.TripBriefResponse.model_validate(b.tour.trip))
+    return trips

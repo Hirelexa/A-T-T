@@ -42,6 +42,11 @@ class BookingStatus(str, enum.Enum):
     CANCELLED = "cancelled"
     COMPLETED = "completed"
 
+class ItineraryDocStatus(str, enum.Enum):
+    DRAFT = "Draft"
+    SHARED = "Shared"
+    CONFIRMED = "Confirmed"
+
 
 # ════════════════════════════════════════
 #  IDENTITY
@@ -109,8 +114,20 @@ class Opportunity(Base):
     created_at       = Column(DateTime(timezone=True), server_default=func.now())
     updated_at       = Column(DateTime(timezone=True), onupdate=func.now())
 
-    contact = relationship("Contact", back_populates="opportunities")
-    stage   = relationship("PipelineStage", back_populates="opportunities")
+    contact            = relationship("Contact", back_populates="opportunities")
+    stage              = relationship("PipelineStage", back_populates="opportunities")
+    opportunity_trips  = relationship("OpportunityTrip", back_populates="opportunity", cascade="all, delete-orphan")
+
+
+class OpportunityTrip(Base):
+    __tablename__ = "opportunity_trips"
+    id             = Column(String, primary_key=True, default=generate_uuid)
+    opportunity_id = Column(String, ForeignKey("opportunities.id", ondelete="CASCADE"))
+    trip_id        = Column(String, ForeignKey("trips.id", ondelete="CASCADE"))
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+
+    opportunity = relationship("Opportunity", back_populates="opportunity_trips")
+    trip        = relationship("Trip")
 
 
 class Note(Base):
@@ -426,6 +443,41 @@ class Redirect(Base):
     from_path   = Column(String, unique=True)
     to_path     = Column(String)
     status_code = Column(Integer, default=301)
+
+
+# ════════════════════════════════════════
+#  LIBRARY BLOCKS
+# ════════════════════════════════════════
+class LibraryBlock(Base):
+    __tablename__ = "library_blocks"
+    id         = Column(String, primary_key=True, default=generate_uuid)
+    name       = Column(String)
+    block_type = Column(String, default="custom")
+    content    = Column(Text, nullable=True)
+    owner_id   = Column(String, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    owner = relationship("User")
+
+
+# ════════════════════════════════════════
+#  ITINERARY DOCUMENTS
+# ════════════════════════════════════════
+class ItineraryDoc(Base):
+    __tablename__ = "itinerary_docs"
+    id            = Column(String, primary_key=True, default=generate_uuid)
+    name          = Column(String, default="Untitled Itinerary")
+    customer_name = Column(String, nullable=True)
+    status        = Column(Enum(ItineraryDocStatus), default=ItineraryDocStatus.DRAFT)
+    owner_id      = Column(String, ForeignKey("users.id"), nullable=True)
+    start_date    = Column(DateTime(timezone=True), nullable=True)
+    end_date      = Column(DateTime(timezone=True), nullable=True)
+    category      = Column(String, default="itinerary")
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    owner = relationship("User")
 
 
 # ════════════════════════════════════════

@@ -1,57 +1,53 @@
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import SmartImportModal from "../features/itineraries/components/SmartImportModal"
-import { Pencil, Eye, MoreVertical, ChevronDown } from "lucide-react"
+import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check } from "lucide-react"
+import { itineraryDocsApi, libraryBlocksApi, authApi } from "../lib/api"
 
-const CATEGORIES = [
-  { id: "itineraries", label: "Itineraries", count: 25 },
-  { id: "library",     label: "Library" },
-  { id: "archived",    label: "Archived Itineraries" },
-]
+const STATUSES = ["Draft", "Shared", "Confirmed"]
 
-const MOCK_DATA = [
-  { id: 1, name: "MILAN - CAMPARI - JUIN 2026", date: "Jun 22 - 23, 2026", customer: "", status: "Draft", owner: "A", lastUpdated: "Today, 13:41" },
-  { id: 2, name: "fnauiof", date: "2026/06/04, 19:56", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/06/04, 19:56" },
-  { id: 3, name: "Untitled Itinerary", date: "2026/06/04, 19:38", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/06/04, 19:38" },
-  { id: 4, name: "Finlandia Agosto 2026", date: "Aug 23 - 27, 2026", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/06/02, 20:51" },
-  { id: 5, name: "Copenhague Now Boarding", date: "2026/05/28, 20:57", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/05/28, 20:57" },
-  { id: 6, name: "ISLANDE - Planète Architecture - MAI..", date: "May 20 - 22, 2026", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/05/23, 09:25" },
-  { id: 7, name: "SUIZA - Descubrir las obras de Peter..", date: "2026/05/14, 14:47", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/05/14, 14:47" },
-  { id: 8, name: "Copenhague 2027", date: "2026/05/06, 16:20", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/05/06, 16:20" },
-  { id: 9, name: "El Corte Inglés UY", date: "Sep 16 - 24, 2026", customer: "", status: "Draft", owner: "A", lastUpdated: "2026/04/29, 20:42" },
-]
+function formatUpdated(isoStr) {
+  if (!isoStr) return ""
+  const d = new Date(isoStr)
+  const today = new Date()
+  const isToday =
+    d.getFullYear() === today.getFullYear() &&
+    d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate()
+  const hhmm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+  if (isToday) return `Today, ${hhmm}`
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const dd = String(d.getDate()).padStart(2, "0")
+  return `${yyyy}/${mm}/${dd}, ${hhmm}`
+}
 
-const LIBRARY_DATA = [
-  { name: "Sample - Pricing & Inclusions", date: "2025/06/30, 16:29" },
-  { name: "Sample - Location Overview", date: "2025/06/30, 16:29" },
-  { name: "Sample - Contact us", date: "2025/06/30, 16:29" },
-  { name: "Sample - Activity", date: "2025/06/30, 16:29" },
-  { name: "Sample - Accommodation", date: "2025/06/30, 16:29" },
-]
-
-const ARCHIVED_DATA = [
-  { name: "Untitled Itinerary", date: "2026/06/08, 13:04" },
-  { name: "Untitled Itinerary", date: "2026/06/08, 13:04" },
-  { name: "VIAJE A FINLANDIA - COAG (copy)", date: "2026/06/05, 12:51" },
-  { name: "Untitled Itinerary", date: "2026/05/19, 12:57" },
-  { name: "Copenhague 2027", date: "2026/04/30, 19:42" },
-  { name: "Ilsande - Reperage", date: "2026/04/14, 15:07" },
-  { name: "Rotterdam : ville à l'architecture circulaire", date: "2025/12/15, 18:26" },
-  { name: "Untitled Itinerary", date: "2025/12/15, 18:17" },
-  { name: "AUTRICHE + SUISSE - 4 Jours de voyage entre le Vorarlberg et les Grisons (co..", date: "2025/07/15, 14:45" },
-]
+function formatDateRange(startIso, endIso) {
+  if (!startIso) return null
+  const start = new Date(startIso)
+  const end = endIso ? new Date(endIso) : null
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+  if (!end) return `${months[start.getMonth()]} ${start.getDate()}, ${start.getFullYear()}`
+  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
+    return `${months[start.getMonth()]} ${start.getDate()} - ${end.getDate()}, ${start.getFullYear()}`
+  }
+  return `${months[start.getMonth()]} ${start.getDate()} - ${months[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}`
+}
 
 const s = {
   sidebarBtn: (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: active ? 600 : 500, color: active ? "#374151" : "#4B5563", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", transition: "all 0.15s"
+    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
+    padding: "12px 16px", fontFamily: "inherit", fontSize: "0.85rem",
+    fontWeight: active ? 600 : 500, color: active ? "#374151" : "#4B5563",
+    background: "transparent", border: "none", cursor: "pointer", textAlign: "left", transition: "all 0.15s",
   }),
   iconBtn: {
     width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent",
-    cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#6B7280",
-    transition: "background 0.2s"
-  }
+    cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+    color: "#6B7280", transition: "background 0.2s",
+  },
 }
 
 function StatusDropdown({ currentStatus, onStatusChange }) {
@@ -59,15 +55,13 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
   const ref = useRef(null)
 
   useEffect(() => {
-    const handleClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false) }
-    document.addEventListener("mousedown", handleClick)
-    return () => document.removeEventListener("mousedown", handleClick)
+    const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false) }
+    document.addEventListener("mousedown", fn)
+    return () => document.removeEventListener("mousedown", fn)
   }, [])
 
-  const statuses = ["Draft", "Shared", "Confirmed"]
-
   let bg = "#E0F2FE", color = "#0EA5B7"
-  if (currentStatus === "Shared") { bg = "#FFF7ED"; color = "#F97316" }
+  if (currentStatus === "Shared")    { bg = "#FFF7ED"; color = "#F97316" }
   if (currentStatus === "Confirmed") { bg = "#DCFCE7"; color = "#22C55E" }
 
   return (
@@ -76,13 +70,13 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
         onClick={() => setIsOpen(!isOpen)}
         style={{
           display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px",
-          borderRadius: 6, background: bg, color: color, border: "none", cursor: "pointer",
-          fontSize: "0.8rem", fontWeight: 500, fontFamily: "inherit", width: 110, justifyContent: "space-between"
+          borderRadius: 6, background: bg, color, border: "none", cursor: "pointer",
+          fontSize: "0.8rem", fontWeight: 500, fontFamily: "inherit", width: 110, justifyContent: "space-between",
         }}
       >
-        {currentStatus} <ChevronDown size={14} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+        {currentStatus}
+        <ChevronDown size={14} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
       </button>
-
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -93,17 +87,18 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
             style={{
               position: "absolute", top: "100%", left: 0, marginTop: 4, zIndex: 50,
               background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8,
-              boxShadow: "0 4px 20px rgba(0,0,0,0.1)", width: 140, overflow: "hidden", padding: "4px 0"
+              boxShadow: "0 4px 20px rgba(0,0,0,0.1)", width: 140, overflow: "hidden", padding: "4px 0",
             }}
           >
-            {statuses.map(st => (
+            {STATUSES.map(st => (
               <button
                 key={st}
                 onClick={() => { onStatusChange(st); setIsOpen(false) }}
                 style={{
-                  width: "100%", padding: "8px 16px", border: "none", background: st === currentStatus ? "#E0F2FE" : "#fff",
-                  color: st === currentStatus ? "#0EA5B7" : "#4B5563", cursor: "pointer", textAlign: "left",
-                  fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 500, display: "block"
+                  width: "100%", padding: "8px 16px", border: "none",
+                  background: st === currentStatus ? "#E0F2FE" : "#fff",
+                  color: st === currentStatus ? "#0EA5B7" : "#4B5563",
+                  cursor: "pointer", textAlign: "left", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 500,
                 }}
                 onMouseEnter={e => { if (st !== currentStatus) e.currentTarget.style.background = "#F9FAFB" }}
                 onMouseLeave={e => { if (st !== currentStatus) e.currentTarget.style.background = "#fff" }}
@@ -118,33 +113,32 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
   )
 }
 
-function ThreeDotsMenuItinerary() {
+function ThreeDotsMenu({ options }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
 
   useEffect(() => {
     const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', fn)
-    return () => document.removeEventListener('mousedown', fn)
+    document.addEventListener("mousedown", fn)
+    return () => document.removeEventListener("mousedown", fn)
   }, [])
 
   return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
+    <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
       <button
         onClick={() => setOpen(!open)}
-        title="More Options"
         style={{
-          width: 32, height: 32, borderRadius: "50%", border: open ? "1px solid #E5E7EB" : "none",
-          background: open ? "#fff" : "transparent", cursor: "pointer", display: "flex",
-          alignItems: "center", justifyContent: "center", color: "#6B7280",
-          transition: "background 0.2s"
+          width: 32, height: 32, borderRadius: "50%",
+          border: open ? "1px solid #E5E7EB" : "none",
+          background: open ? "#fff" : "transparent",
+          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+          color: "#6B7280", transition: "background 0.2s",
         }}
         onMouseEnter={e => { if (!open) e.currentTarget.style.background = "#F3F4F6" }}
         onMouseLeave={e => { if (!open) e.currentTarget.style.background = "transparent" }}
       >
         <MoreVertical size={18} strokeWidth={2} />
       </button>
-
       <AnimatePresence>
         {open && (
           <motion.div
@@ -153,29 +147,31 @@ function ThreeDotsMenuItinerary() {
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
             style={{
-              position: 'absolute', right: 0, top: '100%', marginTop: 8, zIndex: 200,
-              background: '#fff', border: '1px solid #E5E7EB',
-              borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-              minWidth: 160, padding: '4px 0'
+              position: "absolute", right: 0, top: "100%", marginTop: 8, zIndex: 200,
+              background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8,
+              boxShadow: "0 8px 24px rgba(0,0,0,0.12)", minWidth: 160, padding: "4px 0",
             }}
           >
-            {/* Top triangle pointer */}
-            <div style={{ position: "absolute", top: -5, right: 10, width: 10, height: 10, background: "#fff", borderTop: "1px solid #E5E7EB", borderLeft: "1px solid #E5E7EB", transform: "rotate(45deg)" }} />
-
-            {['Duplicate', 'Change owner', 'Archive'].map((label, i) => (
+            <div style={{
+              position: "absolute", top: -5, right: 10, width: 10, height: 10,
+              background: "#fff", borderTop: "1px solid #E5E7EB", borderLeft: "1px solid #E5E7EB",
+              transform: "rotate(45deg)",
+            }} />
+            {options.map((opt, i) => (
               <button
-                key={label}
-                onClick={() => setOpen(false)}
+                key={opt.label}
+                onClick={() => { opt.onClick(); setOpen(false) }}
                 style={{
-                  display: 'block', width: '100%', padding: '10px 16px', border: 'none', background: 'none',
-                  cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-                  fontSize: '0.8rem', fontWeight: 500, color: '#4B5563',
-                  borderBottom: i < 2 ? '1px solid #F3F4F6' : 'none', position: 'relative', zIndex: 2
+                  display: "block", width: "100%", padding: "10px 16px", border: "none", background: "none",
+                  cursor: "pointer", textAlign: "left", fontFamily: "inherit", fontSize: "0.8rem",
+                  fontWeight: 500, color: opt.danger ? "#EF4444" : "#4B5563",
+                  borderBottom: i < options.length - 1 ? "1px solid #F3F4F6" : "none",
+                  position: "relative", zIndex: 2,
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = '#F9FAFB'}
-                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+                onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+                onMouseLeave={e => e.currentTarget.style.background = "none"}
               >
-                {label}
+                {opt.label}
               </button>
             ))}
           </motion.div>
@@ -185,235 +181,69 @@ function ThreeDotsMenuItinerary() {
   )
 }
 
-function ThreeDotsMenuLibrary() {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-
-  useEffect(() => {
-    const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', fn)
-    return () => document.removeEventListener('mousedown', fn)
-  }, [])
-
+function OwnerAvatar({ initial }) {
   return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button
-        onClick={() => setOpen(!open)}
-        title="More Options"
-        style={{
-          width: 32, height: 32, borderRadius: "50%", border: open ? "1px solid #E5E7EB" : "none",
-          background: open ? "#fff" : "transparent", cursor: "pointer", display: "flex",
-          alignItems: "center", justifyContent: "center", color: "#6B7280",
-          transition: "background 0.2s"
-        }}
-        onMouseEnter={e => { if (!open) e.currentTarget.style.background = "#F3F4F6" }}
-        onMouseLeave={e => { if (!open) e.currentTarget.style.background = "transparent" }}
-      >
-        <MoreVertical size={18} strokeWidth={2} />
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.98 }}
-            transition={{ duration: 0.15 }}
-            style={{
-              position: 'absolute', right: 0, top: '100%', marginTop: 8, zIndex: 200,
-              background: '#fff', border: '1px solid #E5E7EB',
-              borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-              minWidth: 160, padding: '4px 0'
-            }}
-          >
-            <div style={{ position: "absolute", top: -5, right: 10, width: 10, height: 10, background: "#fff", borderTop: "1px solid #E5E7EB", borderLeft: "1px solid #E5E7EB", transform: "rotate(45deg)" }} />
-
-            {['Duplicate', 'Rename', 'Delete'].map((label, i) => (
-              <button
-                key={label}
-                onClick={() => setOpen(false)}
-                style={{
-                  display: 'block', width: '100%', padding: '10px 16px', border: 'none', background: 'none',
-                  cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-                  fontSize: '0.8rem', fontWeight: 500, color: '#4B5563',
-                  borderBottom: i < 2 ? '1px solid #F3F4F6' : 'none', position: 'relative', zIndex: 2
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = '#F9FAFB'}
-                onMouseLeave={e => e.currentTarget.style.background = 'none'}
-              >
-                {label}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div style={{
+      width: 28, height: 28, borderRadius: "50%", background: "#0EA5B7", color: "#fff",
+      display: "flex", alignItems: "center", justifyContent: "center",
+      fontSize: "0.75rem", fontWeight: 700, fontFamily: "inherit",
+    }}>
+      {initial || "?"}
     </div>
   )
 }
 
-function LibraryListRow({ row, isLast }) {
+function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive, onDelete }) {
   const [hovered, setHovered] = useState(false)
+  const dateRange = formatDateRange(row.start_date, row.end_date)
+  const dateLabel = dateRange || formatUpdated(row.created_at)
+  const hasRange = !!row.start_date
 
   return (
     <tr
-      style={{ borderBottom: isLast ? "none" : "1px solid #E5E7EB", transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1 }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className={hovered ? "row-hovered" : ""}
-    >
-      <td style={{ padding: "16px 24px", color: "#4B5563", fontFamily: "inherit", display: 'flex', alignItems: 'center', gap: 16 }}>
-        <div style={{ width: 48, height: 32, background: '#EEF1FA', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          <span style={{ fontSize: '1.2rem', opacity: 0.5 }}>📷</span>
-        </div>
-        {row.name}
-      </td>
-      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", textAlign: "left" }}>
-        <span style={{ transition: "opacity 0.2s", opacity: hovered ? 0 : 1 }}>{row.date}</span>
-      </td>
-      <td style={{ padding: "16px 24px", position: "relative", zIndex: hovered ? 20 : 1, width: 120 }}>
-        <div style={{ 
-          position: 'absolute', right: 24, top: 0, bottom: 0,
-          display: 'flex', alignItems: 'center', gap: 4, 
-          opacity: hovered ? 1 : 0, 
-          pointerEvents: hovered ? 'auto' : 'none', 
-          transition: 'opacity 0.2s' 
-        }}>
-          <button style={s.iconBtn} onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"} onMouseLeave={e => e.currentTarget.style.background = "transparent"} title="Edit"><Pencil size={18} strokeWidth={2} /></button>
-          <ThreeDotsMenuLibrary />
-        </div>
-      </td>
-    </tr>
-  )
-}
-
-function ThreeDotsMenuArchived() {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-
-  useEffect(() => {
-    const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', fn)
-    return () => document.removeEventListener('mousedown', fn)
-  }, [])
-
-  return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button
-        onClick={() => setOpen(!open)}
-        title="More Options"
-        style={{
-          width: 32, height: 32, borderRadius: "50%", border: open ? "1px solid #E5E7EB" : "none",
-          background: open ? "#fff" : "transparent", cursor: "pointer", display: "flex",
-          alignItems: "center", justifyContent: "center", color: "#6B7280",
-          transition: "background 0.2s"
-        }}
-        onMouseEnter={e => { if (!open) e.currentTarget.style.background = "#F3F4F6" }}
-        onMouseLeave={e => { if (!open) e.currentTarget.style.background = "transparent" }}
-      >
-        <MoreVertical size={18} strokeWidth={2} />
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.98 }}
-            transition={{ duration: 0.15 }}
-            style={{
-              position: 'absolute', right: 0, top: '100%', marginTop: 8, zIndex: 200,
-              background: '#fff', border: '1px solid #E5E7EB',
-              borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-              minWidth: 160, padding: '4px 0'
-            }}
-          >
-            <div style={{ position: "absolute", top: -5, right: 10, width: 10, height: 10, background: "#fff", borderTop: "1px solid #E5E7EB", borderLeft: "1px solid #E5E7EB", transform: "rotate(45deg)" }} />
-
-            <button
-              onClick={() => setOpen(false)}
-              style={{
-                display: 'block', width: '100%', padding: '10px 16px', border: 'none', background: 'none',
-                cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-                fontSize: '0.8rem', fontWeight: 500, color: '#4B5563',
-                position: 'relative', zIndex: 2
-              }}
-              onMouseEnter={e => e.currentTarget.style.background = '#F9FAFB'}
-              onMouseLeave={e => e.currentTarget.style.background = 'none'}
-            >
-              Unarchive
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
-function ArchivedListRow({ row, isLast }) {
-  const [hovered, setHovered] = useState(false)
-
-  return (
-    <tr
-      style={{ borderBottom: isLast ? "none" : "1px solid #E5E7EB", transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1 }}
+      style={{
+        borderBottom: isLast ? "none" : "1px solid #E5E7EB",
+        transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1,
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={hovered ? "row-hovered" : ""}
     >
       <td style={{ padding: "16px 24px", color: "#4B5563", fontFamily: "inherit" }}>
-        {row.name}
-      </td>
-      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", textAlign: "left" }}>
-        {row.date}
-      </td>
-      <td style={{ padding: "16px 24px", position: "relative", zIndex: hovered ? 20 : 1, width: 60 }}>
-        <div style={{ 
-          display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
-        }}>
-          <ThreeDotsMenuArchived />
+        <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 4, letterSpacing: "0.01em", fontWeight: 500 }}>
+          {row.name}
+        </div>
+        <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}>
+          <span>{hasRange ? "📅" : "🗨"}</span> {dateLabel}
         </div>
       </td>
-    </tr>
-  )
-}
-
-function ItineraryListRow({ row, isLast }) {
-  const [hovered, setHovered] = useState(false)
-  const [status, setStatus] = useState(row.status)
-
-  return (
-    <tr
-      style={{ borderBottom: isLast ? "none" : "1px solid #E5E7EB", transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1 }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className={hovered ? "row-hovered" : ""}
-    >
-      <td style={{ padding: "16px 24px", color: "#4B5563", fontFamily: "inherit" }}>
-        <div style={{ fontSize: '0.85rem', color: '#4B5563', marginBottom: 4, letterSpacing: '0.01em', fontWeight: 500 }}>{row.name}</div>
-        <div style={{ fontSize: '0.75rem', color: '#9CA3AF', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: '0.8rem' }}>{row.date.includes('2026/06') ? '🗨' : '📅'}</span> {row.date}
-        </div>
-      </td>
-      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer}</td>
+      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer_name || ""}</td>
       <td style={{ padding: "16px 24px", position: "relative", zIndex: hovered ? 10 : 1 }}>
-        <StatusDropdown currentStatus={status} onStatusChange={setStatus} />
+        <StatusDropdown currentStatus={row.status} onStatusChange={(st) => onStatusChange(row.id, st)} />
       </td>
       <td style={{ padding: "16px 24px" }}>
-        <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, fontFamily: "inherit" }}>{row.owner}</div>
+        <OwnerAvatar initial={row.owner_initial} />
       </td>
       <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", position: "relative", zIndex: hovered ? 20 : 1 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
-          <span style={{ transition: "opacity 0.2s", opacity: hovered ? 0 : 1 }}>{row.lastUpdated}</span>
-          
-          <div style={{ 
-            position: 'absolute', right: 24, top: 0, bottom: 0,
-            display: 'flex', alignItems: 'center', gap: 4, 
-            opacity: hovered ? 1 : 0, 
-            pointerEvents: hovered ? 'auto' : 'none', 
-            transition: 'opacity 0.2s' 
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 32 }}>
+          <span style={{ transition: "opacity 0.2s", opacity: hovered ? 0 : 1 }}>{formatUpdated(row.updated_at || row.created_at)}</span>
+          <div style={{
+            position: "absolute", right: 24, top: 0, bottom: 0, display: "flex", alignItems: "center", gap: 4,
+            opacity: hovered ? 1 : 0, pointerEvents: hovered ? "auto" : "none", transition: "opacity 0.2s",
           }}>
-            <button style={s.iconBtn} onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"} onMouseLeave={e => e.currentTarget.style.background = "transparent"} title="Edit"><Pencil size={18} strokeWidth={2} /></button>
-            <button style={s.iconBtn} onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"} onMouseLeave={e => e.currentTarget.style.background = "transparent"} title="View"><Eye size={18} strokeWidth={2} /></button>
-            <ThreeDotsMenuItinerary />
+            <button style={s.iconBtn} title="Edit"
+              onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+              onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+            ><Pencil size={18} strokeWidth={2} /></button>
+            <button style={s.iconBtn} title="View"
+              onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+              onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+            ><Eye size={18} strokeWidth={2} /></button>
+            <ThreeDotsMenu options={[
+              { label: "Duplicate", onClick: () => onDuplicate(row.id) },
+              { label: "Archive",   onClick: () => onArchive(row.id) },
+              { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
+            ]} />
           </div>
         </div>
       </td>
@@ -421,30 +251,68 @@ function ItineraryListRow({ row, isLast }) {
   )
 }
 
-function FiltersPopover() {
+function ArchivedListRow({ row, isLast, onUnarchive, onDelete }) {
+  const [hovered, setHovered] = useState(false)
+  return (
+    <tr
+      style={{ borderBottom: isLast ? "none" : "1px solid #E5E7EB", transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1 }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={hovered ? "row-hovered" : ""}
+    >
+      <td style={{ padding: "16px 24px", color: "#4B5563", fontFamily: "inherit" }}>{row.name}</td>
+      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit" }}>{formatUpdated(row.updated_at || row.created_at)}</td>
+      <td style={{ padding: "16px 24px", position: "relative", zIndex: hovered ? 20 : 1, width: 60 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+          <ThreeDotsMenu options={[
+            { label: "Unarchive", onClick: () => onUnarchive(row.id) },
+            { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
+          ]} />
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+function FiltersPopover({ filters, onApply }) {
   const [isOpen, setIsOpen] = useState(false)
-  const [filters, setFilters] = useState({ owner: false, status: false })
+  const [local, setLocal] = useState({ statuses: [], onlyMine: false })
   const ref = useRef(null)
 
   useEffect(() => {
-    const handleClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false) }
-    document.addEventListener("mousedown", handleClick)
-    return () => document.removeEventListener("mousedown", handleClick)
+    setLocal({ statuses: filters.statuses || [], onlyMine: filters.onlyMine || false })
+  }, [filters])
+
+  useEffect(() => {
+    const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false) }
+    document.addEventListener("mousedown", fn)
+    return () => document.removeEventListener("mousedown", fn)
   }, [])
+
+  const toggleStatus = (st) => {
+    setLocal(prev => ({
+      ...prev,
+      statuses: prev.statuses.includes(st) ? prev.statuses.filter(s => s !== st) : [...prev.statuses, st],
+    }))
+  }
+
+  const activeCount = (local.statuses.length > 0 ? 1 : 0) + (local.onlyMine ? 1 : 0)
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button 
+      <button
         onClick={() => setIsOpen(!isOpen)}
-        style={{ 
-          height: 42, padding: "0 16px", minWidth: 140, border: "1.5px solid #E5E7EB", borderRadius: 8, 
-          background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, color: "#6B7280", 
-          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: 'space-between' 
+        style={{
+          height: 42, padding: "0 16px", minWidth: 140, border: `1.5px solid ${activeCount > 0 ? "#0EA5B7" : "#E5E7EB"}`,
+          borderRadius: 8, background: activeCount > 0 ? "#E0F2FE" : "#fff",
+          fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500,
+          color: activeCount > 0 ? "#0EA5B7" : "#6B7280",
+          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
         }}
       >
-        Filters <ChevronDown size={16} color="#0EA5B7" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+        Filters {activeCount > 0 && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 18, height: 18, fontSize: "0.7rem", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{activeCount}</span>}
+        <ChevronDown size={16} color="#0EA5B7" style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
       </button>
-
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -455,36 +323,43 @@ function FiltersPopover() {
             style={{
               position: "absolute", top: "100%", left: 0, marginTop: 8, zIndex: 100,
               background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8,
-              boxShadow: "0 10px 30px rgba(0,0,0,0.1)", width: 320, padding: 20
+              boxShadow: "0 10px 30px rgba(0,0,0,0.1)", width: 300, padding: 20,
             }}
           >
-            {/* Top triangle pointer */}
             <div style={{ position: "absolute", top: -6, left: 32, width: 12, height: 12, background: "#fff", borderTop: "1px solid #E5E7EB", borderLeft: "1px solid #E5E7EB", transform: "rotate(45deg)" }} />
-            
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, position: 'relative' }}>
-              <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Filters</h3>
-              <button 
-                onClick={() => setFilters({ owner: false, status: false })}
-                style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 4, padding: '4px 12px', fontSize: '0.75rem', color: '#6B7280', cursor: 'pointer', fontWeight: 500, fontFamily: 'inherit' }}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Filters</h3>
+              <button
+                onClick={() => setLocal({ statuses: [], onlyMine: false })}
+                style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, padding: "4px 12px", fontSize: "0.75rem", color: "#6B7280", cursor: "pointer", fontWeight: 500, fontFamily: "inherit" }}
               >
                 Clear All
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                <input type="checkbox" checked={filters.owner} onChange={(e) => setFilters(f => ({ ...f, owner: e.target.checked }))} style={{ accentColor: '#22C55E', width: 16, height: 16, cursor: 'pointer' }} />
-                <span style={{ fontSize: '0.85rem', color: '#4B5563', fontFamily: 'inherit' }}>Owner</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                <input type="checkbox" checked={filters.status} onChange={(e) => setFilters(f => ({ ...f, status: e.target.checked }))} style={{ accentColor: '#22C55E', width: 16, height: 16, cursor: 'pointer' }} />
-                <span style={{ fontSize: '0.85rem', color: '#4B5563', fontFamily: 'inherit' }}>Status</span>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Status</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {STATUSES.map(st => (
+                  <label key={st} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                    <input type="checkbox" checked={local.statuses.includes(st)} onChange={() => toggleStatus(st)} style={{ accentColor: "#0EA5B7", width: 16, height: 16, cursor: "pointer" }} />
+                    <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }}>{st}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Owner</div>
+              <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                <input type="checkbox" checked={local.onlyMine} onChange={e => setLocal(prev => ({ ...prev, onlyMine: e.target.checked }))} style={{ accentColor: "#0EA5B7", width: 16, height: 16, cursor: "pointer" }} />
+                <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }}>Only mine</span>
               </label>
             </div>
 
-            <button 
-              onClick={() => setIsOpen(false)}
-              style={{ width: '100%', height: 44, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+            <button
+              onClick={() => { onApply(local); setIsOpen(false) }}
+              style={{ width: "100%", height: 44, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
             >
               Apply
             </button>
@@ -495,32 +370,646 @@ function FiltersPopover() {
   )
 }
 
+const BLOCK_TYPES = [
+  { value: "accommodation", label: "Accommodation", color: "#3B82F6", bg: "#EFF6FF" },
+  { value: "activity",      label: "Activity",      color: "#10B981", bg: "#ECFDF5" },
+  { value: "pricing",       label: "Pricing",       color: "#8B5CF6", bg: "#F5F3FF" },
+  { value: "contact",       label: "Contact",       color: "#6B7280", bg: "#F9FAFB" },
+  { value: "location",      label: "Location",      color: "#F97316", bg: "#FFF7ED" },
+  { value: "overview",      label: "Overview",      color: "#0EA5B7", bg: "#E0F2FE" },
+  { value: "custom",        label: "Custom",        color: "#9CA3AF", bg: "#F3F4F6" },
+]
+
+function blockTypeMeta(value) {
+  return BLOCK_TYPES.find(t => t.value === value) || BLOCK_TYPES[BLOCK_TYPES.length - 1]
+}
+
+function TypeBadge({ type, small }) {
+  const m = blockTypeMeta(type)
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", padding: small ? "2px 8px" : "3px 10px",
+      borderRadius: 4, background: m.bg, color: m.color,
+      fontSize: small ? "0.7rem" : "0.75rem", fontWeight: 600, fontFamily: "inherit",
+    }}>
+      {m.label}
+    </span>
+  )
+}
+
+function CopyButton({ content }) {
+  const [copied, setCopied] = useState(false)
+  const handleCopy = () => {
+    navigator.clipboard.writeText(content || "").then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+  return (
+    <button
+      onClick={handleCopy}
+      title="Copy content"
+      style={{
+        display: "inline-flex", alignItems: "center", gap: 5, height: 32, padding: "0 12px",
+        border: "1.5px solid #E5E7EB", borderRadius: 6, background: copied ? "#ECFDF5" : "#fff",
+        color: copied ? "#10B981" : "#6B7280", fontFamily: "inherit", fontSize: "0.78rem",
+        fontWeight: 600, cursor: "pointer", transition: "all 0.2s",
+      }}
+    >
+      {copied ? <Check size={13} strokeWidth={2.5} /> : <Copy size={13} strokeWidth={2} />}
+      {copied ? "Copied!" : "Copy"}
+    </button>
+  )
+}
+
+function BlockFormModal({ block, onClose, onSave }) {
+  const isEdit = !!block
+  const [form, setForm] = useState({
+    name: block?.name || "",
+    block_type: block?.block_type || "custom",
+    content: block?.content || "",
+  })
+  const [saving, setSaving] = useState(false)
+  const [nameError, setNameError] = useState("")
+  const nameRef = useRef(null)
+
+  useEffect(() => {
+    nameRef.current?.focus()
+    const fn = (e) => { if (e.key === "Escape") onClose() }
+    document.addEventListener("keydown", fn)
+    return () => document.removeEventListener("keydown", fn)
+  }, [onClose])
+
+  const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
+  const meta = blockTypeMeta(form.block_type)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.name.trim()) { setNameError("Name is required"); return }
+    setSaving(true)
+    try {
+      await onSave({ name: form.name.trim(), block_type: form.block_type, content: form.content })
+    } finally { setSaving(false) }
+  }
+
+  const inputStyle = {
+    width: "100%", padding: "10px 14px", border: "1.5px solid #E5E7EB", borderRadius: 8,
+    fontFamily: "inherit", fontSize: "0.88rem", color: "#374151", outline: "none",
+    background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}
+        style={{ background: "#fff", borderRadius: 12, width: "100%", maxWidth: 600, maxHeight: "90vh", display: "flex", flexDirection: "column", boxShadow: "0 24px 64px rgba(0,0,0,0.18)", overflow: "hidden" }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6", flexShrink: 0 }}>
+          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
+            {isEdit ? "Edit Block" : "New Library Block"}
+          </h2>
+          <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          ><X size={18} strokeWidth={2} /></button>
+        </div>
+
+        {/* Body */}
+        <form onSubmit={handleSubmit} style={{ padding: 24, overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 18 }}>
+          {/* Name */}
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+              Name <span style={{ color: "#EF4444" }}>*</span>
+            </label>
+            <input
+              ref={nameRef}
+              value={form.name}
+              onChange={e => { set("name", e.target.value); setNameError("") }}
+              placeholder="e.g. Standard Hotel Description"
+              style={{ ...inputStyle, height: 42, padding: "0 14px", borderColor: nameError ? "#EF4444" : "#E5E7EB" }}
+              onFocus={e => { if (!nameError) e.target.style.borderColor = "#0EA5B7" }}
+              onBlur={e => { e.target.style.borderColor = nameError ? "#EF4444" : "#E5E7EB" }}
+            />
+            {nameError && <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#EF4444", fontFamily: "inherit" }}>{nameError}</p>}
+          </div>
+
+          {/* Type */}
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 8 }}>
+              Block Type
+            </label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {BLOCK_TYPES.map(t => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => set("block_type", t.value)}
+                  style={{
+                    padding: "6px 14px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600,
+                    border: `1.5px solid ${form.block_type === t.value ? t.color : "#E5E7EB"}`,
+                    background: form.block_type === t.value ? t.bg : "#fff",
+                    color: form.block_type === t.value ? t.color : "#6B7280",
+                    cursor: "pointer", transition: "all 0.15s",
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Content */}
+          <div style={{ flex: 1 }}>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+              Content
+            </label>
+            <textarea
+              value={form.content}
+              onChange={e => set("content", e.target.value)}
+              placeholder={`Write the reusable content for this ${meta.label.toLowerCase()} block…\n\nThis text will be available to copy and paste into any itinerary document.`}
+              style={{ ...inputStyle, resize: "vertical", minHeight: 180, lineHeight: 1.6 }}
+              onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+              onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+            />
+            <p style={{ margin: "6px 0 0", fontSize: "0.75rem", color: "#9CA3AF", fontFamily: "inherit" }}>
+              This content will be available to copy into any itinerary document.
+            </p>
+          </div>
+
+          {/* Footer */}
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", paddingTop: 8 }}>
+            <button type="button" onClick={onClose}
+              style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={saving}
+              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
+            >
+              {saving ? "Saving..." : isEdit ? "Save Changes" : "Create Block"}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function BlockPreviewModal({ block, onClose, onEdit }) {
+  useEffect(() => {
+    const fn = (e) => { if (e.key === "Escape") onClose() }
+    document.addEventListener("keydown", fn)
+    return () => document.removeEventListener("keydown", fn)
+  }, [onClose])
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}
+        style={{ background: "#fff", borderRadius: 12, width: "100%", maxWidth: 580, maxHeight: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 24px 64px rgba(0,0,0,0.18)", overflow: "hidden" }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6", flexShrink: 0 }}>
+          <div>
+            <div style={{ marginBottom: 6 }}><TypeBadge type={block.block_type} /></div>
+            <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>{block.name}</h2>
+            <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#9CA3AF", fontFamily: "inherit" }}>
+              Last updated {formatUpdated(block.updated_at || block.created_at)}
+            </p>
+          </div>
+          <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF", flexShrink: 0 }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          ><X size={18} strokeWidth={2} /></button>
+        </div>
+
+        {/* Content */}
+        <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px" }}>
+          {block.content ? (
+            <pre style={{ margin: 0, fontFamily: "inherit", fontSize: "0.9rem", color: "#374151", lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+              {block.content}
+            </pre>
+          ) : (
+            <div style={{ textAlign: "center", color: "#D1D5DB", paddingTop: 40, fontFamily: "inherit", fontSize: "0.88rem" }}>
+              No content yet. Click Edit to add content.
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 24px", borderTop: "1px solid #F3F4F6", flexShrink: 0 }}>
+          <CopyButton content={block.content} />
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={onClose}
+              style={{ height: 38, padding: "0 18px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
+            >
+              Close
+            </button>
+            <button onClick={() => { onClose(); onEdit(block) }}
+              style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
+            >
+              Edit
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
+  const [form, setForm] = useState({ name: "", customer_name: "", status: "Draft" })
+  const [saving, setSaving] = useState(false)
+  const [nameError, setNameError] = useState("")
+  const nameRef = useRef(null)
+
+  useEffect(() => {
+    nameRef.current?.focus()
+    const fn = (e) => { if (e.key === "Escape") onClose() }
+    document.addEventListener("keydown", fn)
+    return () => document.removeEventListener("keydown", fn)
+  }, [onClose])
+
+  const ownerLabel = currentUser?.full_name || currentUser?.email || "You"
+  const ownerInitial = ownerLabel[0]?.toUpperCase() || "?"
+
+  const set = (key, val) => setForm(prev => ({ ...prev, [key]: val }))
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.name.trim()) { setNameError("Name is required"); return }
+    setSaving(true)
+    try {
+      await onConfirm({ name: form.name.trim(), customer_name: form.customer_name.trim() || null, status: form.status, category: "itinerary" })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inputStyle = {
+    width: "100%", height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB",
+    borderRadius: 8, fontFamily: "inherit", fontSize: "0.88rem", color: "#374151",
+    outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
+  }
+
+  let statusBg = "#E0F2FE", statusColor = "#0EA5B7"
+  if (form.status === "Shared")    { statusBg = "#FFF7ED"; statusColor = "#F97316" }
+  if (form.status === "Confirmed") { statusBg = "#DCFCE7"; statusColor = "#22C55E" }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      style={{
+        position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000,
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }}
+        transition={{ duration: 0.18 }}
+        style={{
+          background: "#fff", borderRadius: 12, width: "100%", maxWidth: 520,
+          boxShadow: "0 24px 64px rgba(0,0,0,0.18)", overflow: "hidden",
+        }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6" }}>
+          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
+            Create New Itinerary
+          </h2>
+          <button
+            onClick={onClose}
+            style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          >
+            <X size={18} strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <form onSubmit={handleSubmit} style={{ padding: "24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 20px" }}>
+
+            {/* Name */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Name <span style={{ color: "#EF4444" }}>*</span>
+              </label>
+              <input
+                ref={nameRef}
+                value={form.name}
+                onChange={e => { set("name", e.target.value); setNameError("") }}
+                placeholder="e.g. Paris - Summer 2026"
+                style={{ ...inputStyle, borderColor: nameError ? "#EF4444" : "#E5E7EB" }}
+                onFocus={e => { if (!nameError) e.target.style.borderColor = "#0EA5B7" }}
+                onBlur={e => { e.target.style.borderColor = nameError ? "#EF4444" : "#E5E7EB" }}
+              />
+              {nameError && <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#EF4444", fontFamily: "inherit" }}>{nameError}</p>}
+            </div>
+
+            {/* Customer */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Customer
+              </label>
+              <input
+                value={form.customer_name}
+                onChange={e => set("customer_name", e.target.value)}
+                placeholder="Customer name (optional)"
+                style={inputStyle}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+
+            {/* Status */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Status
+              </label>
+              <div style={{ position: "relative" }}>
+                <select
+                  value={form.status}
+                  onChange={e => set("status", e.target.value)}
+                  style={{ ...inputStyle, appearance: "none", paddingRight: 36, background: statusBg, color: statusColor, fontWeight: 600, borderColor: statusBg, cursor: "pointer" }}
+                >
+                  {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
+                </select>
+                <ChevronDown size={16} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: statusColor, pointerEvents: "none" }} />
+              </div>
+            </div>
+
+            {/* Owner */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Owner
+              </label>
+              <div style={{ height: 42, padding: "0 14px", border: "1.5px solid #F3F4F6", borderRadius: 8, background: "#F9FAFB", display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
+                  {ownerInitial}
+                </div>
+                <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {ownerLabel}
+                </span>
+                <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit", marginLeft: "auto", flexShrink: 0 }}>you</span>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Footer */}
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 28 }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
+            >
+              {saving ? "Creating..." : "+ Create Itinerary"}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
+  const dateRange = formatDateRange(row.start_date, row.end_date)
+  const dateLabel = dateRange || formatUpdated(row.created_at)
+  const hasRange = !!row.start_date
+
+  return (
+    <div style={{ background: "#fff", borderRadius: 8, border: "1px solid #E5E7EB", padding: 16, marginBottom: 12, boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+        <div style={{ fontSize: "0.8rem", fontWeight: 500, color: "#4B5563", fontFamily: "inherit", letterSpacing: "0.01em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, marginRight: 8 }}>
+          {row.name}
+        </div>
+        <ThreeDotsMenu options={[
+          { label: "Duplicate", onClick: () => onDuplicate(row.id) },
+          { label: "Archive",   onClick: () => onArchive(row.id) },
+          { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
+        ]} />
+      </div>
+      <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
+        <span>{hasRange ? "📅" : "🗨"}</span> {dateLabel}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}>
+          <span>🗨</span> {formatUpdated(row.updated_at || row.created_at)}
+        </span>
+        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700 }}>
+          {row.owner_initial || "?"}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function ItinerariesPage() {
   const navigate = useNavigate()
   const [activeCategory, setActiveCategory] = useState("itineraries")
   const [view, setView] = useState("list")
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [docs, setDocs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [filters, setFilters] = useState({ statuses: [], onlyMine: false })
+  const currentUser = authApi.getUser()
+
+  // Library state
+  const [blocks, setBlocks] = useState([])
+  const [blocksLoading, setBlocksLoading] = useState(false)
+  const [libSearch, setLibSearch] = useState("")
+  const [libTypeFilter, setLibTypeFilter] = useState("")
+  const [blockFormModal, setBlockFormModal] = useState(null) // null | "new" | block-object
+  const [previewBlock, setPreviewBlock] = useState(null)
+
+  const fetchDocs = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await itineraryDocsApi.list()
+      setDocs(data)
+    } catch (e) {
+      console.error("Failed to load itineraries", e)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { fetchDocs() }, [fetchDocs])
+
+  const handleStatusChange = async (id, status) => {
+    setDocs(prev => prev.map(d => d.id === id ? { ...d, status } : d))
+    try {
+      await itineraryDocsApi.update(id, { status })
+    } catch (e) {
+      console.error("Failed to update status", e)
+      fetchDocs()
+    }
+  }
+
+  const handleDuplicate = async (id) => {
+    try {
+      const newDoc = await itineraryDocsApi.duplicate(id)
+      setDocs(prev => [newDoc, ...prev])
+    } catch (e) { console.error("Failed to duplicate", e) }
+  }
+
+  const handleArchive = async (id) => {
+    setDocs(prev => prev.map(d => d.id === id ? { ...d, category: "archived" } : d))
+    try {
+      await itineraryDocsApi.update(id, { category: "archived" })
+    } catch (e) { console.error("Failed to archive", e); fetchDocs() }
+  }
+
+  const handleUnarchive = async (id) => {
+    setDocs(prev => prev.map(d => d.id === id ? { ...d, category: "itinerary" } : d))
+    try {
+      await itineraryDocsApi.update(id, { category: "itinerary" })
+    } catch (e) { console.error("Failed to unarchive", e); fetchDocs() }
+  }
+
+  const handleDelete = async (id) => {
+    setDocs(prev => prev.filter(d => d.id !== id))
+    try {
+      await itineraryDocsApi.delete(id)
+    } catch (e) { console.error("Failed to delete", e); fetchDocs() }
+  }
+
+  const handleCreate = async (formData) => {
+    try {
+      const doc = await itineraryDocsApi.create(formData)
+      setDocs(prev => [doc, ...prev])
+      setIsCreateModalOpen(false)
+    } catch (e) { console.error("Failed to create", e) }
+  }
+
+  const fetchBlocks = useCallback(async () => {
+    setBlocksLoading(true)
+    try {
+      const data = await libraryBlocksApi.list()
+      setBlocks(data)
+    } catch (e) { console.error("Failed to load library blocks", e) }
+    finally { setBlocksLoading(false) }
+  }, [])
+
+  useEffect(() => {
+    if (activeCategory === "library") fetchBlocks()
+  }, [activeCategory, fetchBlocks])
+
+  const handleBlockSave = async (formData) => {
+    try {
+      if (blockFormModal && blockFormModal !== "new") {
+        const updated = await libraryBlocksApi.update(blockFormModal.id, formData)
+        setBlocks(prev => prev.map(b => b.id === updated.id ? updated : b))
+      } else {
+        const created = await libraryBlocksApi.create(formData)
+        setBlocks(prev => [created, ...prev])
+      }
+      setBlockFormModal(null)
+    } catch (e) { console.error("Failed to save block", e) }
+  }
+
+  const handleBlockDuplicate = async (id) => {
+    try {
+      const dup = await libraryBlocksApi.duplicate(id)
+      setBlocks(prev => [dup, ...prev])
+    } catch (e) { console.error("Failed to duplicate block", e) }
+  }
+
+  const handleBlockDelete = async (id) => {
+    setBlocks(prev => prev.filter(b => b.id !== id))
+    try { await libraryBlocksApi.delete(id) }
+    catch (e) { console.error("Failed to delete block", e); fetchBlocks() }
+  }
+
+  const filteredBlocks = blocks.filter(b => {
+    const matchSearch = !libSearch.trim() || b.name.toLowerCase().includes(libSearch.toLowerCase())
+    const matchType = !libTypeFilter || b.block_type === libTypeFilter
+    return matchSearch && matchType
+  })
+
+  const itineraryDocs = docs.filter(d => d.category === "itinerary")
+  const libraryDocs   = blocks  // library blocks come from their own API
+  const archivedDocs  = docs.filter(d => d.category === "archived")
+
+  const applyFilters = (list) => {
+    let result = list
+    if (searchTerm.trim()) {
+      const lower = searchTerm.toLowerCase()
+      result = result.filter(d =>
+        d.name.toLowerCase().includes(lower) ||
+        (d.customer_name || "").toLowerCase().includes(lower)
+      )
+    }
+    if (filters.statuses.length > 0) {
+      result = result.filter(d => filters.statuses.includes(d.status))
+    }
+    if (filters.onlyMine && currentUser?.id) {
+      result = result.filter(d => d.owner_id === currentUser.id)
+    }
+    return result
+  }
+
+  const visibleItineraries = applyFilters(itineraryDocs)
+
+  const CATEGORIES = [
+    { id: "itineraries", label: "Itineraries", count: itineraryDocs.length },
+    { id: "library",     label: "Library",     count: libraryDocs.length || null },
+    { id: "archived",    label: "Archived Itineraries", count: archivedDocs.length || null },
+  ]
+
+  const cardGroups = [
+    { title: "Draft",     color: "#0EA5B7", bg: "#E0F2FE" },
+    { title: "Shared",    color: "#F97316", bg: "#FFF7ED" },
+    { title: "Confirmed", color: "#22C55E", bg: "#DCFCE7" },
+  ]
 
   return (
     <DashboardShell>
-      <style>{`
-        .row-hovered { background: #F9FAFB !important; }
-      `}</style>
+      <style>{`.row-hovered { background: #F9FAFB !important; }`}</style>
+
       {/* Sidebar */}
       <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 0" }}>
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column" }}>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {CATEGORIES.map(cat => {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
-                <button 
-                  onClick={() => setActiveCategory(cat.id)} 
+                <button
+                  onClick={() => setActiveCategory(cat.id)}
                   style={s.sidebarBtn(active)}
-                  onMouseEnter={e => { if(!active) e.currentTarget.style.color = '#111827' }}
-                  onMouseLeave={e => { if(!active) e.currentTarget.style.color = '#4B5563' }}
+                  onMouseEnter={e => { if (!active) e.currentTarget.style.color = "#111827" }}
+                  onMouseLeave={e => { if (!active) e.currentTarget.style.color = "#4B5563" }}
                 >
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {cat.label} {cat.count !== undefined && `(${cat.count})`}
+                    {cat.label} {cat.count != null && cat.count > 0 && `(${cat.count})`}
                   </span>
                   {active && <span style={{ color: "#9CA3AF" }}>&gt;</span>}
                 </button>
@@ -531,76 +1020,51 @@ export default function ItinerariesPage() {
       </aside>
 
       {/* Main */}
-      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflowY: 'auto' }}>
-        {/* Dynamic View based on Category */}
-        {activeCategory === "library" ? (
-          <>
-            <div style={{ marginBottom: 24 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0, letterSpacing: '-0.01em' }}>Library</h1>
-            </div>
+      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflowY: "auto" }}>
 
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, minHeight: '60vh' }}>
-              <div style={{ position: "relative", width: "100%", marginBottom: 24 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
-                <input placeholder="Search for library contents" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: '#4B5563' }} />
-              </div>
-
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
-                <thead>
-                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem', width: '35%' }}>Internal name</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem' }}>Last Updated</th>
-                    <th style={{ width: '20%' }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {LIBRARY_DATA.map((row, i) => (
-                    <LibraryListRow key={i} row={row} isLast={i === LIBRARY_DATA.length - 1} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : activeCategory === "itineraries" ? (
+        {/* ── ITINERARIES TAB ── */}
+        {activeCategory === "itineraries" && (
           <>
-            {/* Header row */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0, letterSpacing: '-0.01em' }}>Itineraries</h1>
-              
-              <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", background: '#fff' }}>
-                <button 
-                  onClick={() => setView("list")} 
-                  style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "list" ? "#0EA5B7" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF", display: 'flex', alignItems: 'center', gap: 6 }}
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Itineraries</h1>
+              <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
+                <button
+                  onClick={() => setView("list")}
+                  style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "list" ? "#0EA5B7" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <span style={{ fontSize: '0.9rem' }}>☷</span> List view
+                  <span>☷</span> List view
                 </button>
-                <button 
-                  onClick={() => setView("card")} 
-                  style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "card" ? "#0EA5B7" : "#fff", color: view === "card" ? "#fff" : "#9CA3AF", display: 'flex', alignItems: 'center', gap: 6 }}
+                <button
+                  onClick={() => setView("card")}
+                  style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "card" ? "#0EA5B7" : "#fff", color: view === "card" ? "#fff" : "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <span style={{ fontSize: '0.9rem' }}>◫</span> Card view
+                  <span>◫</span> Card view
                 </button>
               </div>
             </div>
 
-            {/* Action row */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
               <div style={{ position: "relative", flex: 1, maxWidth: 360 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
-                <input placeholder="Search for itineraries and customers" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: '#4B5563' }} />
+                <input
+                  placeholder="Search for itineraries and customers"
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
+                />
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", flex: 1, justifyContent: 'flex-start' }}>
-                <FiltersPopover />
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1 }}>
+                <FiltersPopover filters={filters} onApply={setFilters} />
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <button 
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <button
                   onClick={() => setIsImportModalOpen(true)}
                   style={{ height: 42, padding: "0 20px", border: "1.5px solid #D946EF", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#D946EF", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <span style={{ fontSize: '1.1rem' }}>✨</span> Smart Import
+                  <span>✨</span> Smart Import
                 </button>
-                <button 
-                  onClick={() => {}} 
+                <button
+                  onClick={() => setIsCreateModalOpen(true)}
                   style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
                 >
                   + Create New Itinerary
@@ -608,128 +1072,253 @@ export default function ItinerariesPage() {
               </div>
             </div>
 
-            {view === "list" ? (
+            {loading ? (
+              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "40vh", color: "#9CA3AF", fontFamily: "inherit" }}>
+                Loading itineraries...
+              </div>
+            ) : view === "list" ? (
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "visible" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
-                  <thead>
-                    <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
-                      {["Name","Customer","Status","Owner","Last Updated"].map(h => (
-                        <th key={h} style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem' }}>{h}</th>
+                {visibleItineraries.length === 0 ? (
+                  <div style={{ padding: "60px 24px", textAlign: "center", color: "#9CA3AF", fontFamily: "inherit" }}>
+                    {searchTerm || filters.statuses.length > 0 ? "No itineraries match your filters." : "No itineraries yet. Create your first one!"}
+                  </div>
+                ) : (
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
+                    <thead>
+                      <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
+                        {["Name","Customer","Status","Owner","Last Updated"].map(h => (
+                          <th key={h} style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem" }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleItineraries.map((row, i) => (
+                        <ItineraryListRow
+                          key={row.id}
+                          row={row}
+                          isLast={i === visibleItineraries.length - 1}
+                          onStatusChange={handleStatusChange}
+                          onDuplicate={handleDuplicate}
+                          onArchive={handleArchive}
+                          onDelete={handleDelete}
+                        />
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {MOCK_DATA.map((row, i) => (
-                      <ItineraryListRow key={row.id} row={row} isLast={i === MOCK_DATA.length - 1} />
-                    ))}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                )}
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-                {[
-                  { title: 'Draft', count: 23, color: '#0EA5B7', bg: '#E0F2FE' },
-                  { title: 'Shared', count: 0, color: '#F97316', bg: '#FFF7ED' },
-                  { title: 'Confirmed', count: 2, color: '#22C55E', bg: '#DCFCE7' }
-                ].map(col => (
-                  <div key={col.title} style={{ background: '#F9FAFB', borderRadius: 8, padding: '16px', border: '1px solid #E5E7EB', minHeight: '60vh' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                      <span style={{ padding: '4px 12px', background: col.bg, color: col.color, borderRadius: 4, fontSize: '0.75rem', fontWeight: 600, fontFamily: 'inherit' }}>{col.title}</span>
-                      <span style={{ fontSize: '0.8rem', color: '#9CA3AF', fontWeight: 600 }}>{col.count}</span>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+                {cardGroups.map(col => {
+                  const colDocs = visibleItineraries.filter(d => d.status === col.title)
+                  return (
+                    <div key={col.title} style={{ background: "#F9FAFB", borderRadius: 8, padding: 16, border: "1px solid #E5E7EB", minHeight: "60vh" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                        <span style={{ padding: "4px 12px", background: col.bg, color: col.color, borderRadius: 4, fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>{col.title}</span>
+                        <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontWeight: 600 }}>{colDocs.length}</span>
+                      </div>
+                      {colDocs.map(row => (
+                        <CardItem
+                          key={row.id}
+                          row={row}
+                          onStatusChange={handleStatusChange}
+                          onDuplicate={handleDuplicate}
+                          onArchive={handleArchive}
+                          onDelete={handleDelete}
+                        />
+                      ))}
+                      {colDocs.length === 0 && (
+                        <div style={{ textAlign: "center", color: "#D1D5DB", paddingTop: 40, fontSize: "0.8rem", fontFamily: "inherit" }}>No items</div>
+                      )}
                     </div>
-                    
-                    {col.title === 'Draft' && MOCK_DATA.slice(0, 4).map((row, idx) => (
-                      <div key={idx} style={{ background: '#fff', borderRadius: 8, border: '1px solid #E5E7EB', padding: 16, marginBottom: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                          <div style={{ fontSize: '0.8rem', fontWeight: 500, color: '#4B5563', fontFamily: 'inherit', letterSpacing: '0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.name}</div>
-                          <button style={s.iconBtn}><MoreVertical size={16} strokeWidth={2} /></button>
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: '#9CA3AF', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-                          <span>{row.date.includes('2026/06') ? '🗨' : '📅'}</span> {row.date}
-                        </div>
-                        {(idx === 0 || idx === 3) && (
-                          <div style={{ width: '100%', height: 100, borderRadius: 6, background: '#EEF1FA', marginBottom: 12, overflow: 'hidden' }}>
-                             <div style={{ width: '100%', height: '100%', background: '#D1D5DB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                               <span style={{ fontSize: '1.5rem' }}>📷</span>
-                             </div>
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.75rem', color: '#9CA3AF', display: 'flex', alignItems: 'center', gap: 6 }}>
-                             <span>🗨</span> {row.lastUpdated}
-                          </span>
-                          <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, fontFamily: "inherit" }}>{row.owner}</div>
-                        </div>
-                      </div>
-                    ))}
-                    
-                    {col.title === 'Confirmed' && [
-                      { name: 'VIAJE A FINLANDIA - COAG', date: 'May 23 - 31, 2026', updated: '2026/02/26, 16:16' },
-                      { name: 'VIAJE A FINLANDIA JAVIER Y SUS..', date: 'Aug 22 - 31, 2025', updated: '2025/08/22, 15:39' },
-                    ].map((row, idx) => (
-                      <div key={idx} style={{ background: '#fff', borderRadius: 8, border: '1px solid #E5E7EB', padding: 16, marginBottom: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                          <div style={{ fontSize: '0.8rem', fontWeight: 500, color: '#4B5563', fontFamily: 'inherit', letterSpacing: '0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.name}</div>
-                          <button style={s.iconBtn}><MoreVertical size={16} strokeWidth={2} /></button>
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: '#9CA3AF', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-                          <span>📅</span> {row.date}
-                        </div>
-                        <div style={{ width: '100%', height: 100, borderRadius: 6, background: '#EEF1FA', marginBottom: 12, overflow: 'hidden' }}>
-                           <div style={{ width: '100%', height: '100%', background: '#D1D5DB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                             <span style={{ fontSize: '1.5rem' }}>📷</span>
-                           </div>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.75rem', color: '#9CA3AF', display: 'flex', alignItems: 'center', gap: 6 }}>
-                             <span>🗨</span> {row.updated}
-                          </span>
-                          <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, fontFamily: "inherit" }}>A</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </>
-        ) : activeCategory === "archived" ? (
+        )}
+
+        {/* ── LIBRARY TAB ── */}
+        {activeCategory === "library" && (
           <>
-            <div style={{ marginBottom: 24 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0, letterSpacing: '-0.01em' }}>Archived Itineraries</h1>
+            {/* Header */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
+              <div>
+                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Library</h1>
+                <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "#9CA3AF", fontFamily: "inherit" }}>
+                  Reusable content blocks — write once, insert into any itinerary
+                </p>
+              </div>
+              <button
+                onClick={() => setBlockFormModal("new")}
+                style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
+              >
+                + New Block
+              </button>
             </div>
 
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, minHeight: '60vh' }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
-                <thead>
-                  <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem', width: '35%' }}>Name</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: '0.8rem' }}>Last Updated</th>
-                    <th style={{ width: '10%' }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ARCHIVED_DATA.map((row, i) => (
-                    <ArchivedListRow key={i} row={row} isLast={i === ARCHIVED_DATA.length - 1} />
-                  ))}
-                </tbody>
-              </table>
+            {/* Search + type filter */}
+            <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
+              <div style={{ position: "relative", flex: 1, maxWidth: 340 }}>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+                <input
+                  value={libSearch}
+                  onChange={e => setLibSearch(e.target.value)}
+                  placeholder="Search blocks…"
+                  style={{ width: "100%", height: 40, paddingLeft: 38, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
+                />
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  onClick={() => setLibTypeFilter("")}
+                  style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${!libTypeFilter ? "#0EA5B7" : "#E5E7EB"}`, background: !libTypeFilter ? "#E0F2FE" : "#fff", color: !libTypeFilter ? "#0EA5B7" : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
+                >
+                  All
+                </button>
+                {BLOCK_TYPES.map(t => (
+                  <button
+                    key={t.value}
+                    onClick={() => setLibTypeFilter(libTypeFilter === t.value ? "" : t.value)}
+                    style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${libTypeFilter === t.value ? t.color : "#E5E7EB"}`, background: libTypeFilter === t.value ? t.bg : "#fff", color: libTypeFilter === t.value ? t.color : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", transition: "all 0.15s" }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {blocksLoading ? (
+              <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, fontFamily: "inherit" }}>Loading…</div>
+            ) : filteredBlocks.length === 0 ? (
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 24px", textAlign: "center" }}>
+                <div style={{ fontSize: "2rem", marginBottom: 12 }}>📚</div>
+                <p style={{ fontFamily: "inherit", fontWeight: 600, color: "#4B5563", margin: "0 0 6px" }}>
+                  {libSearch || libTypeFilter ? "No blocks match your search." : "Your library is empty."}
+                </p>
+                <p style={{ fontFamily: "inherit", fontSize: "0.85rem", color: "#9CA3AF", margin: 0 }}>
+                  {!libSearch && !libTypeFilter && "Create your first reusable block to get started."}
+                </p>
+                {!libSearch && !libTypeFilter && (
+                  <button
+                    onClick={() => setBlockFormModal("new")}
+                    style={{ marginTop: 20, height: 40, padding: "0 20px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
+                  >
+                    + New Block
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+                {filteredBlocks.map(block => {
+                  const meta = blockTypeMeta(block.block_type)
+                  return (
+                    <div
+                      key={block.id}
+                      style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, overflow: "hidden", display: "flex", flexDirection: "column", transition: "box-shadow 0.2s", cursor: "pointer" }}
+                      onMouseEnter={e => e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,0,0,0.08)"}
+                      onMouseLeave={e => e.currentTarget.style.boxShadow = "none"}
+                      onClick={() => setPreviewBlock(block)}
+                    >
+                      {/* Card top stripe */}
+                      <div style={{ height: 4, background: meta.color, flexShrink: 0 }} />
+
+                      <div style={{ padding: "16px 16px 12px", flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 8 }}>
+                          <TypeBadge type={block.block_type} small />
+                          <div onClick={e => e.stopPropagation()}>
+                            <ThreeDotsMenu options={[
+                              { label: "Edit",      onClick: () => setBlockFormModal(block) },
+                              { label: "Duplicate", onClick: () => handleBlockDuplicate(block.id) },
+                              { label: "Delete",    onClick: () => handleBlockDelete(block.id), danger: true },
+                            ]} />
+                          </div>
+                        </div>
+
+                        <h3 style={{ margin: "8px 0 6px", fontSize: "0.9rem", fontWeight: 600, color: "#111827", fontFamily: "inherit", lineHeight: 1.4 }}>
+                          {block.name}
+                        </h3>
+
+                        <p style={{ margin: 0, fontSize: "0.8rem", color: "#6B7280", fontFamily: "inherit", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                          {block.content || <em style={{ color: "#D1D5DB" }}>No content yet</em>}
+                        </p>
+                      </div>
+
+                      {/* Card footer */}
+                      <div style={{ padding: "10px 16px", borderTop: "1px solid #F3F4F6", display: "flex", alignItems: "center", justifyContent: "space-between" }}
+                        onClick={e => e.stopPropagation()}
+                      >
+                        <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit" }}>
+                          Updated {formatUpdated(block.updated_at || block.created_at)}
+                        </span>
+                        <CopyButton content={block.content} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ── ARCHIVED TAB ── */}
+        {activeCategory === "archived" && (
+          <>
+            <div style={{ marginBottom: 24 }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Archived Itineraries</h1>
+            </div>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, minHeight: "60vh" }}>
+              {archivedDocs.length === 0 ? (
+                <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, fontFamily: "inherit" }}>No archived itineraries.</div>
+              ) : (
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
+                  <thead>
+                    <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                      <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", width: "50%" }}>Name</th>
+                      <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem" }}>Last Updated</th>
+                      <th style={{ width: "10%" }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archivedDocs.map((row, i) => (
+                      <ArchivedListRow
+                        key={row.id}
+                        row={row}
+                        isLast={i === archivedDocs.length - 1}
+                        onUnarchive={handleUnarchive}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </>
-        ) : (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
-            <div style={{ textAlign: "center" }}>
-              <h2 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 700, color: "#4B5563", marginBottom: 8 }}>
-                {CATEGORIES.find(c => c.id === activeCategory)?.label}
-              </h2>
-              <p style={{ fontFamily: "inherit", color: "#6B7280" }}>This section is coming soon.</p>
-            </div>
-          </div>
         )}
       </main>
 
       <AnimatePresence>
         {isImportModalOpen && <SmartImportModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />}
+        {isCreateModalOpen && (
+          <CreateItineraryModal
+            currentUser={currentUser}
+            onClose={() => setIsCreateModalOpen(false)}
+            onConfirm={handleCreate}
+          />
+        )}
+        {blockFormModal && (
+          <BlockFormModal
+            block={blockFormModal === "new" ? null : blockFormModal}
+            onClose={() => setBlockFormModal(null)}
+            onSave={handleBlockSave}
+          />
+        )}
+        {previewBlock && (
+          <BlockPreviewModal
+            block={previewBlock}
+            onClose={() => setPreviewBlock(null)}
+            onEdit={(b) => setBlockFormModal(b)}
+          />
+        )}
       </AnimatePresence>
     </DashboardShell>
   )

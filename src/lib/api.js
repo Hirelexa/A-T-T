@@ -103,6 +103,13 @@ export const crmApi = {
   updateOpportunity:   (id, data)=> json(`/opportunities/${id}`,   { method: "PUT",    body: JSON.stringify(data) }),
   deleteOpportunity:   (id)      => json(`/opportunities/${id}`,   { method: "DELETE" }),
   listPipelineStages:  ()        => json("/pipeline-stages"),
+  createPipelineStage: (data)    => json("/pipeline-stages",         { method: "POST",   body: JSON.stringify(data) }),
+  updatePipelineStage: (id, data)=> json(`/pipeline-stages/${id}`,   { method: "PUT",    body: JSON.stringify(data) }),
+  deletePipelineStage: (id)      => json(`/pipeline-stages/${id}`,   { method: "DELETE" }),
+  listOppTrips:        (opp_id)          => json(`/opportunities/${opp_id}/trips`),
+  addOppTrip:          (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "POST" }),
+  removeOppTrip:       (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "DELETE" }),
+  listContactTrips:    (contact_id)      => json(`/contacts/${contact_id}/trips`),
 }
 
 // ── Payments ────────────────────────────────────────────
@@ -119,6 +126,12 @@ export const bookingsApi = {
   get:          (id)          => json(`/bookings/${id}`),
   create:       (data)        => json("/bookings",            { method: "POST", body: JSON.stringify(data) }),
   updateStatus: (id, status)  => json(`/bookings/${id}/status`,{ method: "PUT",  body: JSON.stringify({ status }) }),
+}
+
+// ── Tours ────────────────────────────────────────────────
+export const toursApi = {
+  list: (skip = 0, limit = 200) => json(`/tours?skip=${skip}&limit=${limit}`),
+  get:  (id) => json(`/tours/${id}`),
 }
 
 // ── Analytics ───────────────────────────────────────────
@@ -219,6 +232,32 @@ export const networkApi = {
   sendConnection:   (data)    => json("/network/connections",                         { method: "POST",   body: JSON.stringify(data) }),
   acceptConnection: (id)      => json(`/network/connections/${id}/accept`,            { method: "PUT",    body: JSON.stringify({}) }),
   rejectConnection: (id)      => json(`/network/connections/${id}/reject`,            { method: "PUT",    body: JSON.stringify({}) }),
+}
+
+// ── Itinerary Documents ─────────────────────────────────
+export const itineraryDocsApi = {
+  list:      (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""))).toString()
+    return json(`/itinerary-docs${qs ? `?${qs}` : ""}`)
+  },
+  get:       (id)          => json(`/itinerary-docs/${id}`),
+  create:    (data)        => json("/itinerary-docs",            { method: "POST",   body: JSON.stringify(data) }),
+  update:    (id, data)    => json(`/itinerary-docs/${id}`,      { method: "PUT",    body: JSON.stringify(data) }),
+  delete:    (id)          => json(`/itinerary-docs/${id}`,      { method: "DELETE" }),
+  duplicate: (id)          => json(`/itinerary-docs/${id}/duplicate`, { method: "POST" }),
+}
+
+// ── Library Blocks ──────────────────────────────────────
+export const libraryBlocksApi = {
+  list:      (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""))).toString()
+    return json(`/library-blocks${qs ? `?${qs}` : ""}`)
+  },
+  get:       (id)          => json(`/library-blocks/${id}`),
+  create:    (data)        => json("/library-blocks",           { method: "POST",   body: JSON.stringify(data) }),
+  update:    (id, data)    => json(`/library-blocks/${id}`,     { method: "PUT",    body: JSON.stringify(data) }),
+  delete:    (id)          => json(`/library-blocks/${id}`,     { method: "DELETE" }),
+  duplicate: (id)          => json(`/library-blocks/${id}/duplicate`, { method: "POST" }),
 }
 
 // ── Users (admin) ───────────────────────────────────────
