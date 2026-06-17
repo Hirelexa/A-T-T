@@ -161,6 +161,39 @@ class OpportunityCRUD:
 
 
 # ════════════════════════════════════════
+#  OPPORTUNITY TRIP (junction)
+# ════════════════════════════════════════
+class OpportunityTripCRUD:
+    @staticmethod
+    def list(db: Session, opp_id: str) -> List[models.OpportunityTrip]:
+        return db.query(models.OpportunityTrip).filter(
+            models.OpportunityTrip.opportunity_id == opp_id
+        ).all()
+
+    @staticmethod
+    def add(db: Session, opp_id: str, trip_id: str) -> models.OpportunityTrip:
+        existing = db.query(models.OpportunityTrip).filter(
+            models.OpportunityTrip.opportunity_id == opp_id,
+            models.OpportunityTrip.trip_id == trip_id
+        ).first()
+        if existing:
+            return existing
+        ot = models.OpportunityTrip(opportunity_id=opp_id, trip_id=trip_id)
+        db.add(ot)
+        db.commit()
+        db.refresh(ot)
+        return ot
+
+    @staticmethod
+    def remove(db: Session, opp_id: str, trip_id: str):
+        db.query(models.OpportunityTrip).filter(
+            models.OpportunityTrip.opportunity_id == opp_id,
+            models.OpportunityTrip.trip_id == trip_id
+        ).delete()
+        db.commit()
+
+
+# ════════════════════════════════════════
 #  NOTE
 # ════════════════════════════════════════
 class NoteCRUD:
@@ -346,6 +379,128 @@ class ItineraryCRUD:
         db.commit()
         db.refresh(item)
         return item
+
+
+# ════════════════════════════════════════
+#  LIBRARY BLOCKS
+# ════════════════════════════════════════
+class LibraryBlockCRUD:
+    @staticmethod
+    def get_all(
+        db: Session,
+        block_type: Optional[str] = None,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 200,
+    ) -> List[models.LibraryBlock]:
+        q = db.query(models.LibraryBlock)
+        if block_type:
+            q = q.filter(models.LibraryBlock.block_type == block_type)
+        if search:
+            q = q.filter(models.LibraryBlock.name.ilike(f"%{search}%"))
+        return q.order_by(models.LibraryBlock.updated_at.desc()).offset(skip).limit(limit).all()
+
+    @staticmethod
+    def get_by_id(db: Session, block_id: str) -> Optional[models.LibraryBlock]:
+        return db.query(models.LibraryBlock).filter(models.LibraryBlock.id == block_id).first()
+
+    @staticmethod
+    def create(db: Session, data: dict, owner_id: str) -> models.LibraryBlock:
+        block = models.LibraryBlock(**data, owner_id=owner_id)
+        db.add(block)
+        db.commit()
+        db.refresh(block)
+        return block
+
+    @staticmethod
+    def update(db: Session, block: models.LibraryBlock, data: dict) -> models.LibraryBlock:
+        for k, v in data.items():
+            setattr(block, k, v)
+        db.commit()
+        db.refresh(block)
+        return block
+
+    @staticmethod
+    def delete(db: Session, block: models.LibraryBlock):
+        db.delete(block)
+        db.commit()
+
+    @staticmethod
+    def duplicate(db: Session, block: models.LibraryBlock) -> models.LibraryBlock:
+        new_block = models.LibraryBlock(
+            name=f"{block.name} (copy)",
+            block_type=block.block_type,
+            content=block.content,
+            owner_id=block.owner_id,
+        )
+        db.add(new_block)
+        db.commit()
+        db.refresh(new_block)
+        return new_block
+
+
+# ════════════════════════════════════════
+#  ITINERARY DOCUMENTS
+# ════════════════════════════════════════
+class ItineraryDocCRUD:
+    @staticmethod
+    def get_all(
+        db: Session,
+        category: Optional[str] = None,
+        status: Optional[str] = None,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 200,
+    ) -> List[models.ItineraryDoc]:
+        q = db.query(models.ItineraryDoc)
+        if category:
+            q = q.filter(models.ItineraryDoc.category == category)
+        if status:
+            q = q.filter(models.ItineraryDoc.status == status)
+        if search:
+            q = q.filter(models.ItineraryDoc.name.ilike(f"%{search}%"))
+        return q.order_by(models.ItineraryDoc.updated_at.desc()).offset(skip).limit(limit).all()
+
+    @staticmethod
+    def get_by_id(db: Session, doc_id: str) -> Optional[models.ItineraryDoc]:
+        return db.query(models.ItineraryDoc).filter(models.ItineraryDoc.id == doc_id).first()
+
+    @staticmethod
+    def create(db: Session, data: dict, owner_id: str) -> models.ItineraryDoc:
+        doc = models.ItineraryDoc(**data, owner_id=owner_id)
+        db.add(doc)
+        db.commit()
+        db.refresh(doc)
+        return doc
+
+    @staticmethod
+    def update(db: Session, doc: models.ItineraryDoc, data: dict) -> models.ItineraryDoc:
+        for k, v in data.items():
+            setattr(doc, k, v)
+        db.commit()
+        db.refresh(doc)
+        return doc
+
+    @staticmethod
+    def delete(db: Session, doc: models.ItineraryDoc):
+        db.delete(doc)
+        db.commit()
+
+    @staticmethod
+    def duplicate(db: Session, doc: models.ItineraryDoc) -> models.ItineraryDoc:
+        new_doc = models.ItineraryDoc(
+            name=f"{doc.name} (copy)",
+            customer_name=doc.customer_name,
+            status=models.ItineraryDocStatus.DRAFT,
+            owner_id=doc.owner_id,
+            start_date=doc.start_date,
+            end_date=doc.end_date,
+            category=doc.category,
+        )
+        db.add(new_doc)
+        db.commit()
+        db.refresh(new_doc)
+        return new_doc
 
 
 # ════════════════════════════════════════

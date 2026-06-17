@@ -1,12 +1,109 @@
 import { create } from 'zustand'
-
 import { tripsApi } from '../../../lib/api'
 
 let nextId = 36
-
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
-
 const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+
+function buildTripPayload(wizardData, status = 'draft') {
+  const metadata = {
+    about: wizardData.about,
+    tripType: wizardData.tripType,
+    tripOffered: wizardData.tripOffered,
+    visibility: wizardData.visibility,
+    gallery: wizardData.gallery,
+    includedItems: wizardData.includedItems,
+    notIncludedItems: wizardData.notIncludedItems,
+    customParagraphs: wizardData.customParagraphs,
+    packages: wizardData.packages,
+    addons: wizardData.addons,
+    offeringAddons: wizardData.offeringAddons,
+    carbonOffset: wizardData.carbonOffset,
+    carbonPayer: wizardData.carbonPayer,
+    carbonPercentage: wizardData.carbonPercentage,
+    checkoutQuestions: wizardData.checkoutQuestions,
+    tasks: wizardData.tasks,
+    eSignature: wizardData.eSignature,
+    settings: wizardData.settings,
+    groupSize: wizardData.groupSize,
+  }
+  return {
+    title: wizardData.title || 'Untitled',
+    destination: wizardData.destination || '',
+    description: wizardData.about || wizardData.description || '',
+    duration_days: wizardData.duration || null,
+    start_date: wizardData.startDate || null,
+    end_date: wizardData.endDate || null,
+    cover_image: wizardData.coverImage || (wizardData.gallery?.[0]) || null,
+    min_pax: wizardData.groupSize?.min || null,
+    max_pax: wizardData.groupSize?.max || null,
+    includes: wizardData.includedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
+    excludes: wizardData.notIncludedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
+    trip_metadata: JSON.stringify(metadata),
+    status,
+  }
+}
+
+function mapApiTrip(t) {
+  let meta = {}
+  if (t.trip_metadata) {
+    try { meta = JSON.parse(t.trip_metadata) } catch { /* ignore */ }
+  }
+
+  // Restore includedItems: prefer metadata array, fall back to parsing the includes string
+  const includedItems = meta.includedItems?.length
+    ? meta.includedItems
+    : (t.includes || '').split(',').map(s => s.trim()).filter(Boolean).map((label, i) => ({ id: `inc-${i}`, label }))
+
+  const notIncludedItems = meta.notIncludedItems?.length
+    ? meta.notIncludedItems
+    : (t.excludes || '').split(',').map(s => s.trim()).filter(Boolean).map((label, i) => ({ id: `exc-${i}`, label }))
+
+  const gallery = meta.gallery?.length
+    ? meta.gallery
+    : (t.cover_image ? [t.cover_image] : [])
+
+  return {
+    // List-view fields
+    id: t.id,
+    title: t.title || 'Untitled',
+    destination: t.destination || '',
+    status: t.status || 'draft',
+    startDate: t.start_date ? t.start_date.slice(0, 10) : '',
+    endDate: t.end_date ? t.end_date.slice(0, 10) : '',
+    duration: t.duration_days || 0,
+    price: 0,
+    currency: 'USD',
+    owner: '',
+    tags: [],
+    coverImage: t.cover_image || gallery[0] || '',
+    createdAt: t.created_at ? t.created_at.slice(0, 10) : '',
+    participants: { current: 0, max: t.max_pax || 20 },
+    description: t.description || '',
+    category: t.category || '',
+
+    // Wizard fields restored from trip_metadata
+    about: meta.about || t.description || '',
+    tripType: meta.tripType || '',
+    tripOffered: meta.tripOffered || 'oneTime',
+    visibility: meta.visibility || 'public',
+    gallery,
+    groupSize: meta.groupSize || { min: t.min_pax || 1, max: t.max_pax || 20 },
+    includedItems,
+    notIncludedItems,
+    customParagraphs: meta.customParagraphs || [],
+    packages: meta.packages || [],
+    addons: meta.addons || [],
+    offeringAddons: meta.offeringAddons !== undefined ? meta.offeringAddons : true,
+    carbonOffset: meta.carbonOffset || false,
+    carbonPayer: meta.carbonPayer || 'participant',
+    carbonPercentage: meta.carbonPercentage || 1,
+    checkoutQuestions: meta.checkoutQuestions || [],
+    tasks: meta.tasks || [],
+    eSignature: meta.eSignature || { enabled: false },
+    settings: meta.settings || {},
+  }
+}
 
 const useTripsStore = create((set, get) => ({
   /* ── Data ── */
@@ -48,29 +145,11 @@ const useTripsStore = create((set, get) => ({
     set({ isLoading: true })
     try {
       const data = await tripsApi.list()
-      if (Array.isArray(data) && data.length > 0) {
-        const mapped = data.map(t => ({
-          id: t.id,
-          title: t.title || 'Untitled',
-          destination: t.destination || '',
-          status: t.status || 'draft',
-          startDate: t.start_date ? t.start_date.slice(0, 10) : '',
-          endDate: t.end_date ? t.end_date.slice(0, 10) : '',
-          duration: t.duration_days || 0,
-          price: 0,
-          currency: 'USD',
-          owner: '',
-          tags: [],
-          coverImage: t.cover_image || '',
-          createdAt: t.created_at ? t.created_at.slice(0, 10) : '',
-          participants: { current: 0, max: t.max_pax || 20 },
-          description: t.description || '',
-          category: t.category || '',
-        }))
-        set({ trips: mapped })
+      if (Array.isArray(data)) {
+        set({ trips: data.map(mapApiTrip) })
       }
     } catch {
-      // keep mock data on error
+      // keep empty on error
     } finally {
       set({ isLoading: false })
     }
@@ -159,13 +238,13 @@ const useTripsStore = create((set, get) => ({
       editingTripId: tripId,
       wizardStep: 1,
       wizardData: trip ? { ...trip } : {
-        title: '', destination: '', tripType: '', startDate: '', endDate: '',
+        title: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
         duration: 0, coverImage: '', gallery: [], visibility: 'public',
-        groupSize: { min: 2, max: 20 }, price: 0, currency: 'EUR', owner: '',
-        about: '', itinerary: [], cancellationCharges: '', includedItems: [],
-        notIncludedItems: [], brochure: null, packages: [], addons: [],
-        checkoutQuestions: [], eSignature: { enabled: false },
-        settings: { welcomeMessage: '', discounts: [] }, tags: [],
+        groupSize: { min: 1, max: 20 }, owner: '',
+        about: '', includedItems: [], notIncludedItems: [],
+        customParagraphs: [], packages: [], addons: [], offeringAddons: true,
+        carbonOffset: false, checkoutQuestions: [], tasks: [],
+        eSignature: { enabled: false }, settings: {}, tags: [],
       },
     })
   },
@@ -175,39 +254,40 @@ const useTripsStore = create((set, get) => ({
   updateWizardData: (data) => set(s => ({ wizardData: { ...s.wizardData, ...data } })),
 
   /* ─────────────────────────────────────────
-     INTERNAL REFRESH
+     SAVE AS DRAFT (closes wizard)
   ───────────────────────────────────────── */
   saveDraft: async () => {
     const { editingTripId, wizardData } = get()
     const now = new Date().toISOString().split('T')[0]
-    const payload = {
-      title: wizardData.title || 'Untitled',
-      destination: wizardData.destination || '',
-      description: wizardData.about || wizardData.description || '',
-      duration_days: wizardData.duration || 0,
-      start_date: wizardData.startDate || null,
-      end_date: wizardData.endDate || null,
-      cover_image: wizardData.coverImage || null,
-      status: 'draft',
-    }
+    const payload = buildTripPayload(wizardData, 'draft')
 
     if (editingTripId) {
       tripsApi.update(editingTripId, payload).catch(() => {})
       set(s => ({
         trips: s.trips.map(t => t.id === editingTripId
-          ? { ...t, ...wizardData, status: 'draft', lastSavedStep: s.wizardStep }
+          ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: 'draft' }
           : t),
         isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
       }))
       get().addToast({ type: 'success', message: 'Draft saved successfully.' })
     } else {
       const newTrip = {
-        ...wizardData,
         id: generateId(),
+        title: payload.title,
+        destination: payload.destination,
         status: 'draft',
+        startDate: payload.start_date || '',
+        endDate: payload.end_date || '',
+        duration: payload.duration_days || 0,
+        price: 0,
+        currency: 'USD',
+        owner: '',
+        tags: [],
+        coverImage: payload.cover_image || '',
         createdAt: now,
-        participants: { current: 0, max: wizardData.groupSize?.max || 20 },
-        lastSavedStep: get().wizardStep,
+        participants: { current: 0, max: payload.max_pax || 20 },
+        description: payload.description || '',
+        category: '',
       }
       tripsApi.create(payload).then(created => {
         if (created?.id) {
@@ -222,53 +302,37 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
-  saveDraft: async () => {
-    const { editingTripId, wizardData } = get()
-    set({ isLoading: true })
-    try {
-      if (editingTripId) {
-        await tripsApi.update(editingTripId, { ...wizardData, status: 'draft' })
-      } else {
-        await tripsApi.create({ ...wizardData, status: 'draft' })
-      }
-      await get().fetchTripsFromAPI()
-      set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, isLoading: false })
-      get().addToast({ type: 'success', message: 'Draft saved successfully.' })
-    } catch (err) {
-      set({ isLoading: false })
-      get().addToast({ type: 'error', message: 'Failed to save draft. Please try again.' })
-      console.error('saveDraft:', err)
-    }
-  },
-
+  /* ─────────────────────────────────────────
+     AUTO SAVE (background, keeps wizard open)
+  ───────────────────────────────────────── */
   autoSaveDraft: async () => {
     const { editingTripId, wizardData } = get()
-    set({ isLoading: true })
+    const payload = buildTripPayload(wizardData, 'draft')
     try {
-      let trip;
+      let trip
       if (editingTripId) {
-        trip = await tripsApi.update(editingTripId, { ...wizardData, status: 'draft' })
+        trip = await tripsApi.update(editingTripId, payload)
       } else {
-        trip = await tripsApi.create({ ...wizardData, status: 'draft' })
-        set({ editingTripId: trip.id })
+        trip = await tripsApi.create(payload)
+        if (trip?.id) set({ editingTripId: trip.id })
       }
       await get().fetchTripsFromAPI()
-      set({ isLoading: false })
       return trip
     } catch (err) {
-      set({ isLoading: false })
       console.error('autoSaveDraft:', err)
-      throw err
     }
   },
 
+  /* ─────────────────────────────────────────
+     PUBLISH
+  ───────────────────────────────────────── */
   publishTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
     try {
       await tripsApi.update(tripId, { status: 'upcoming' })
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'success', message: 'Trip published and is now live!' })
-    } catch (err) {
+    } catch {
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to publish trip.' })
     }
@@ -276,41 +340,43 @@ const useTripsStore = create((set, get) => ({
 
   publishFromWizard: async () => {
     const { editingTripId, wizardData } = get()
+    const payload = buildTripPayload(wizardData, 'upcoming')
     set({ isLoading: true })
     try {
       if (editingTripId) {
-        await tripsApi.update(editingTripId, { ...wizardData, status: 'upcoming' })
+        await tripsApi.update(editingTripId, payload)
       } else {
-        await tripsApi.create({ ...wizardData, status: 'upcoming' })
+        await tripsApi.create(payload)
       }
       await get().fetchTripsFromAPI()
       set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
       get().addToast({ type: 'success', message: 'Trip published successfully!' })
     } catch (err) {
       set({ isLoading: false })
-      get().addToast({ type: 'error', message: 'Failed to publish trip. Please try again.' })
-      console.error('publishFromWizard:', err)
+      get().addToast({ type: 'error', message: 'Failed to publish trip.' })
     }
   },
 
+  /* ─────────────────────────────────────────
+     STATUS CHANGES
+  ───────────────────────────────────────── */
   archiveTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'archived' } : t) }))
     try {
       await tripsApi.update(tripId, { status: 'archived' })
       get().addToast({ type: 'info', message: 'Trip archived.' })
-    } catch (err) {
+    } catch {
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to archive trip.' })
     }
   },
 
   deactivateTrip: async (tripId) => {
-    // Backend has no deactivated status — store as Draft on server, show deactivated locally
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'deactivated' } : t) }))
     try {
       await tripsApi.update(tripId, { status: 'draft' })
       get().addToast({ type: 'warning', message: 'Trip deactivated.' })
-    } catch (err) {
+    } catch {
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to deactivate trip.' })
     }
@@ -320,8 +386,8 @@ const useTripsStore = create((set, get) => ({
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
     try {
       await tripsApi.update(tripId, { status: 'upcoming' })
-      get().addToast({ type: 'success', message: 'Trip reactivated and is now upcoming.' })
-    } catch (err) {
+      get().addToast({ type: 'success', message: 'Trip reactivated.' })
+    } catch {
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to reactivate trip.' })
     }
@@ -332,19 +398,18 @@ const useTripsStore = create((set, get) => ({
     try {
       await tripsApi.update(tripId, { status: 'upcoming' })
       get().addToast({ type: 'success', message: 'Trip restored to upcoming.' })
-    } catch (err) {
+    } catch {
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to restore trip.' })
     }
   },
 
   deleteTrip: async (tripId) => {
-    tripsApi.delete(tripId).catch(() => {})
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
     try {
-      await tripsService.deleteTrip(tripId)
+      await tripsApi.delete(tripId)
       get().addToast({ type: 'error', message: 'Trip deleted permanently.' })
-    } catch (err) {
+    } catch {
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'error', message: 'Failed to delete trip.' })
     }
@@ -355,11 +420,20 @@ const useTripsStore = create((set, get) => ({
     if (!trip) return
     set({ isLoading: true })
     try {
-      await tripsService.createTrip({ ...trip, title: `${trip.title} (Copy)`, status: 'draft' })
+      await tripsApi.create({
+        title: `${trip.title} (Copy)`,
+        destination: trip.destination || '',
+        description: trip.description || '',
+        start_date: trip.startDate || null,
+        end_date: trip.endDate || null,
+        cover_image: trip.coverImage || null,
+        max_pax: trip.participants?.max || null,
+        status: 'draft',
+      })
       await get().fetchTripsFromAPI()
       set({ isLoading: false })
       get().addToast({ type: 'success', message: 'Trip duplicated as a new draft.' })
-    } catch (err) {
+    } catch {
       set({ isLoading: false })
       get().addToast({ type: 'error', message: 'Failed to duplicate trip.' })
     }
@@ -368,10 +442,10 @@ const useTripsStore = create((set, get) => ({
   updateTrip: async (tripId, data) => {
     set({ isLoading: true })
     try {
-      await tripsService.updateTrip(tripId, data)
+      await tripsApi.update(tripId, data)
       await get().fetchTripsFromAPI()
       set({ isLoading: false })
-    } catch (err) {
+    } catch {
       set({ isLoading: false })
       get().addToast({ type: 'error', message: 'Failed to update trip.' })
     }
@@ -399,8 +473,12 @@ const useTripsStore = create((set, get) => ({
   fetchTripsFromAPI: async () => {
     set({ isLoading: true, apiError: null })
     try {
-      const trips = await tripsService.getTrips()
-      set({ trips, isLoading: false })
+      const data = await tripsApi.list()
+      if (Array.isArray(data)) {
+        set({ trips: data.map(mapApiTrip), isLoading: false })
+      } else {
+        set({ isLoading: false })
+      }
     } catch (err) {
       set({ isLoading: false, apiError: err.message })
       console.error('fetchTripsFromAPI failed:', err)

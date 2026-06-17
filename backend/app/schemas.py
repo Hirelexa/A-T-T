@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
 from datetime import datetime
-from .models import ContactStatus, TripStatus, PackageType, UserRole, BookingStatus
+from .models import ContactStatus, TripStatus, PackageType, UserRole, BookingStatus, ItineraryDocStatus
 
 
 # ════════════════════════════════════════
@@ -114,6 +114,19 @@ class OpportunityUpdate(BaseModel):
     source: Optional[str] = None
     value: Optional[float] = None
 
+class TripBriefResponse(BaseModel):
+    id: str
+    title: str
+    destination: str
+    cover_image: Optional[str] = None
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+    status: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
 class OpportunityResponse(OpportunityBase):
     id: str
     last_activity_at: datetime
@@ -122,6 +135,7 @@ class OpportunityResponse(OpportunityBase):
     contact: Optional[ContactResponse] = None
     stage: Optional[PipelineStageResponse] = None
     email: Optional[str] = None
+    trips: List[TripBriefResponse] = []
 
     class Config:
         from_attributes = True
@@ -295,6 +309,65 @@ class TourResponse(BaseModel):
     available_slots: int
     booked_slots: int
     guide_id: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class LibraryBlockCreate(BaseModel):
+    name: str
+    block_type: str = "custom"
+    content: Optional[str] = None
+
+class LibraryBlockUpdate(BaseModel):
+    name: Optional[str] = None
+    block_type: Optional[str] = None
+    content: Optional[str] = None
+
+class LibraryBlockResponse(BaseModel):
+    id: str
+    name: str
+    block_type: str
+    content: Optional[str] = None
+    owner_id: Optional[str] = None
+    owner_name: Optional[str] = None
+    owner_initial: Optional[str] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class ItineraryDocCreate(BaseModel):
+    name: str = "Untitled Itinerary"
+    customer_name: Optional[str] = None
+    status: ItineraryDocStatus = ItineraryDocStatus.DRAFT
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+    category: str = "itinerary"
+
+class ItineraryDocUpdate(BaseModel):
+    name: Optional[str] = None
+    customer_name: Optional[str] = None
+    status: Optional[ItineraryDocStatus] = None
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+    category: Optional[str] = None
+
+class ItineraryDocResponse(BaseModel):
+    id: str
+    name: str
+    customer_name: Optional[str] = None
+    status: str
+    owner_id: Optional[str] = None
+    owner_name: Optional[str] = None
+    owner_initial: Optional[str] = None
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+    category: str
+    created_at: datetime
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
