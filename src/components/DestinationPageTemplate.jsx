@@ -63,7 +63,7 @@ export default function DestinationPageTemplate({
       <div style={{ height: "100%", overflowY: "auto", background: "#fff" }}>
 
         {/* ── Hero ── */}
-        <div style={{ position: "relative", height: "42vh", minHeight: "260px", flexShrink: 0 }}>
+        <div style={{ position: "relative", height: "60vh", minHeight: "360px", flexShrink: 0 }}>
           <img
             src={heroImage}
             alt={heroTitle}
@@ -72,25 +72,25 @@ export default function DestinationPageTemplate({
           <div style={{
             position: "absolute",
             inset: 0,
-            background: "linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.58) 100%)",
+            background: "linear-gradient(to bottom, rgba(0,0,0,0.0) 40%, rgba(0,0,0,0.62) 100%)",
             display: "flex",
             alignItems: "flex-end",
             justifyContent: "center",
-            paddingBottom: "36px",
+            paddingBottom: "40px",
           }}>
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
               style={{
                 color: "#fff",
                 fontWeight: 700,
                 fontSize: "clamp(1.4rem, 3.2vw, 2.6rem)",
                 letterSpacing: "0.06em",
-                textShadow: "0 2px 14px rgba(0,0,0,0.5)",
                 fontFamily: "inherit",
                 textAlign: "center",
-                padding: "0 24px",
+                lineHeight: 1.25,
+                padding: "0 40px",
               }}
             >
               {heroTitle}

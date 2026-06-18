@@ -811,7 +811,7 @@ function PaymentSettingsContent() {
     <div style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, gap: 12 }}>
       <div style={{ color: C.muted, flexShrink: 0 }}>{m.type === "card" ? Ico.card() : Ico.bank()}</div>
       <div style={{ flex: 2, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{m.bank_name || (m.brand?.toUpperCase() || "Card")}</div>
-      <div style={{ flex: 1.5, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit", fontFamily: "monospace" }}>•••• {m.last4}</div>
+      <div style={{ flex: 1.5, fontSize: "0.85rem", color: C.muted, fontFamily: "monospace" }}>•••• {m.last4}</div>
       {m.exp_month && <div style={{ flex: 1, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit" }}>{m.exp_month}/{m.exp_year}</div>}
       <div style={{ flex: 1.5 }}>
         {m.is_default
