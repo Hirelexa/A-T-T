@@ -112,10 +112,14 @@ export default function TripPreview() {
                     ['Owner', trip.owner || '—'],
                     ['Visibility', trip.visibility === 'private' ? '🔒 Private' : '🌐 Public'],
                   ].map(([label, value]) => (
-                    <div key={label} style={{ padding: '10px 12px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8 }}>
+                    <motion.div 
+                      key={label} 
+                      whileHover={{ y: -2, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                      style={{ padding: '10px 12px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, transition: 'border-color 0.2s' }}
+                    >
                       <p style={{ margin: 0, fontSize: '0.55rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.1em', fontFamily: 'inherit' }}>{label}</p>
                       <p style={{ margin: '2px 0 0', fontSize: '0.72rem', fontWeight: 700, color: '#374151', fontFamily: 'inherit' }}>{value}</p>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
 
@@ -158,13 +162,17 @@ export default function TripPreview() {
                 {trip.itinerary?.length > 0 && (
                   <PreviewSection title="Itinerary">
                     {trip.itinerary.map(day => (
-                      <div key={day.day} style={{ display: 'flex', gap: 12, marginBottom: 12, padding: '10px 12px', background: '#fff', borderRadius: 8, border: '1px solid #E5E7EB' }}>
+                      <motion.div 
+                        key={day.day} 
+                        whileHover={{ y: -2, x: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                        style={{ display: 'flex', gap: 12, marginBottom: 12, padding: '10px 12px', background: '#fff', borderRadius: 8, border: '1px solid #E5E7EB' }}
+                      >
                         <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#000', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, fontFamily: 'inherit', flexShrink: 0 }}>{day.day}</span>
                         <div>
                           <p style={{ margin: '0 0 3px', fontSize: '0.72rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{day.title}</p>
                           {day.description && <p style={{ margin: 0, fontSize: '0.68rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.5 }}>{day.description}</p>}
                         </div>
-                      </div>
+                      </motion.div>
                     ))}
                   </PreviewSection>
                 )}
@@ -202,7 +210,11 @@ export default function TripPreview() {
                   <PreviewSection title="Packages">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       {trip.packages.map(pkg => (
-                        <div key={pkg.id} style={{ padding: '14px', background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <motion.div 
+                          key={pkg.id} 
+                          whileHover={{ scale: 1.01, boxShadow: '0 6px 16px rgba(0,0,0,0.06)' }}
+                          style={{ padding: '14px', background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                        >
                           <div>
                             <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{pkg.name}</p>
                             {pkg.description && <p style={{ margin: '3px 0 0', fontSize: '0.65rem', color: '#6B7280', fontFamily: 'inherit' }}>{pkg.description}</p>}
@@ -211,7 +223,7 @@ export default function TripPreview() {
                             <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#000', fontFamily: 'inherit' }}>${pkg.price?.toLocaleString()}</p>
                             <p style={{ margin: '2px 0 0', fontSize: '0.6rem', color: '#9CA3AF', fontFamily: 'inherit', textTransform: 'uppercase' }}>{pkg.availability}</p>
                           </div>
-                        </div>
+                        </motion.div>
                       ))}
                     </div>
                   </PreviewSection>
@@ -221,7 +233,11 @@ export default function TripPreview() {
                 {trip.addons?.length > 0 && (
                   <PreviewSection title="Optional Add-ons">
                     {trip.addons.map(ao => (
-                      <div key={ao.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 8 }}>
+                      <motion.div 
+                        key={ao.id} 
+                        whileHover={{ y: -2, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 8 }}
+                      >
                         <div>
                           <p style={{ margin: 0, fontSize: '0.75rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>{ao.name}</p>
                           {ao.description && <p style={{ margin: '2px 0 0', fontSize: '0.62rem', color: '#9CA3AF', fontFamily: 'inherit' }}>{ao.description}</p>}
@@ -229,7 +245,7 @@ export default function TripPreview() {
                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#000', fontFamily: 'inherit' }}>
                           +${ao.price} {ao.pricingType === 'per_participant' ? '/person' : '/booking'}
                         </span>
-                      </div>
+                      </motion.div>
                     ))}
                   </PreviewSection>
                 )}
