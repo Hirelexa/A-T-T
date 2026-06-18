@@ -109,6 +109,20 @@ export default function CRMPage() {
   const [isAddTripModalOpen, setIsAddTripModalOpen] = useState(false) // add trip to opp
   const [addTripSearch, setAddTripSearch] = useState("")
 
+  const [contactAmountFilter, setContactAmountFilter] = useState("")
+  const [contactMoreFilters, setContactMoreFilters] = useState({
+      createdAt: false, source: false, lastBookedAt: false, tags: false
+  })
+
+  const [oppSortBy, setOppSortBy] = useState("date-created-latest")
+  const [selectedAssignees, setSelectedAssignees] = useState([])
+  const [moreFilters, setMoreFilters] = useState({
+    opportunityStatus: false, opportunityStatusValue: 'Active only',
+    createdAt: false, createdAtStart: '', createdAtEnd: '',
+    lastActivity: false, lastActivityStart: '', lastActivityEnd: '',
+    tags: false, sources: false, selectedSources: []
+  })
+
   const selectedContact = contacts.find(c => c.id === selectedContactId)
 
   // Derived filtered lists
@@ -120,8 +134,19 @@ export default function CRMPage() {
       (c.email      || "").toLowerCase().includes(q) ||
       (c.phone      || "").toLowerCase().includes(q)
     const matchStatus = !statusFilter || c.status === statusFilter
-    return matchSearch && matchStatus
+    const matchTrips = selectedContactTripIds.length === 0 || 
+      (c.trips || []).some(t => selectedContactTripIds.includes(t.id))
+    const matchAmount = !contactAmountFilter || (c.total_booked || 0) >= Number(contactAmountFilter)
+    return matchSearch && matchStatus && matchTrips && matchAmount
   })
+
+  const clearContactFilters = () => {
+    setContactSearch("")
+    setSelectedContactTripIds([])
+    setContactAmountFilter("")
+    setStatusFilter("")
+    setContactMoreFilters({ createdAt: false, source: false, lastBookedAt: false, tags: false })
+  }
 
   // trips visible in filter dropdowns (search filtered)
   const visibleFilterTrips = allTrips.filter(t =>
@@ -131,7 +156,7 @@ export default function CRMPage() {
     !contactTripSearch || t.title.toLowerCase().includes(contactTripSearch.toLowerCase())
   )
 
-  const filteredOpportunities = opportunities.filter(o => {
+  const filteredOpportunities = [...opportunities].filter(o => {
     const q = oppSearch.toLowerCase()
     const matchSearch = !q ||
       (o.title || "").toLowerCase().includes(q) ||
@@ -140,8 +165,37 @@ export default function CRMPage() {
       (o.contact?.last_name  || "").toLowerCase().includes(q)
     const matchTrips = selectedTripIds.length === 0 ||
       (o.trips || []).some(t => selectedTripIds.includes(t.id))
-    return matchSearch && matchTrips
+    const matchAssignees = selectedAssignees.length === 0 || selectedAssignees.includes(o.assigned_to || "Unassigned")
+    return matchSearch && matchTrips && matchAssignees
+  }).sort((a, b) => {
+    if (oppSortBy === 'date-created-latest') return new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    if (oppSortBy === 'date-created-earliest') return new Date(a.created_at || 0) - new Date(b.created_at || 0)
+    if (oppSortBy === 'last-activity-latest') return new Date(b.last_activity_at || 0) - new Date(a.last_activity_at || 0)
+    if (oppSortBy === 'last-activity-earliest') return new Date(a.last_activity_at || 0) - new Date(b.last_activity_at || 0)
+    return 0
   })
+
+  const clearFilters = () => {
+    setOppSearch("")
+    setOppSortBy("date-created-latest")
+    setSelectedTripIds([])
+    setSelectedAssignees([])
+    setMoreFilters({
+      opportunityStatus: false, opportunityStatusValue: 'Active only',
+      createdAt: false, createdAtStart: '', createdAtEnd: '',
+      lastActivity: false, lastActivityStart: '', lastActivityEnd: '',
+      tags: false, sources: false, selectedSources: []
+    })
+  }
+
+  const activeFilterCount = (selectedTripIds.length > 0 ? 1 : 0) + (selectedAssignees.length > 0 ? 1 : 0) + (moreFilters.opportunityStatus ? 1 : 0) + (moreFilters.createdAt ? 1 : 0) + (moreFilters.lastActivity ? 1 : 0) + (moreFilters.tags ? 1 : 0) + (moreFilters.sources ? 1 : 0)
+
+  const sortLabels = {
+     'date-created-latest': 'Date created: Latest',
+     'date-created-earliest': 'Date created: Earliest',
+     'last-activity-latest': 'Last activity: Latest',
+     'last-activity-earliest': 'Last activity: Earliest'
+  }
 
   // Fetch Data from Backend
   const fetchData = async () => {
@@ -671,9 +725,16 @@ export default function CRMPage() {
 
             {/* Action Row 1 */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-              <div style={{ position: "relative", flex: 1 }}>
+              <div style={{ position: "relative", width: 320, minWidth: 220, marginRight: "auto" }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}><Search size={16} /></span>
-                <input value={oppSearch} onChange={e => setOppSearch(e.target.value)} placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
+                <input 
+                  value={oppSearch} 
+                  onChange={e => setOppSearch(e.target.value)} 
+                  onFocus={e => { e.target.style.borderColor = '#0EA5B7' }}
+                  onBlur={e => { e.target.style.borderColor = '#E5E7EB' }}
+                  placeholder="Search by name, email, or phone" 
+                  style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} 
+                />
               </div>
               
               <div style={{ position: 'relative' }}>
@@ -697,19 +758,18 @@ export default function CRMPage() {
                 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('sort', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #4B5563", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    <ArrowUpDown size={16} color="#0EA5B7" /> Date created: Latest <ChevronDown size={16} color="#0EA5B7" />
+                    <ArrowUpDown size={16} color="#0EA5B7" /> {sortLabels[oppSortBy]} <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'sort'} onClose={() => setActiveDropdown(null)} style={{ width: '100%', padding: 0, overflow: 'hidden' }}>
-                     <button style={{ width: '100%', padding: '10px 16px', background: '#1D4ED8', color: '#fff', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Date created: Latest</button>
-                     <button style={{ width: '100%', padding: '10px 16px', background: '#fff', color: '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Date created: Earliest</button>
-                     <button style={{ width: '100%', padding: '10px 16px', background: '#fff', color: '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Last activity: Latest</button>
-                     <button style={{ width: '100%', padding: '10px 16px', background: '#fff', color: '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>Last activity: Earliest</button>
+                     {Object.entries(sortLabels).map(([val, label]) => (
+                       <button key={val} onClick={() => { setOppSortBy(val); setActiveDropdown(null) }} style={{ width: '100%', padding: '10px 16px', background: oppSortBy === val ? '#1D4ED8' : '#fff', color: oppSortBy === val ? '#fff' : '#4B5563', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', cursor: 'pointer' }}>{label}</button>
+                     ))}
                   </Dropdown>
                 </div>
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('trips', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Trips <ChevronDown size={16} color="#0EA5B7" />
+                    Trips {selectedTripIds.length > 0 && `(${selectedTripIds.length})`} <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'trips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -737,7 +797,7 @@ export default function CRMPage() {
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('assignedTo', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Assigned To <ChevronDown size={16} color="#0EA5B7" />
+                    Assigned To {selectedAssignees.length > 0 && `(${selectedAssignees.length})`} <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'assignedTo'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
                     <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Assigned To</h3>
@@ -748,7 +808,7 @@ export default function CRMPage() {
                       <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
                          {["Unassigned", "Artchitectours", "Only View", "Artchitectours Travel", "Mattia - WeTravel"].map((assignee, idx) => (
                            <label key={idx} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
-                              <input type="checkbox" style={{ width: 16, height: 16 }} />
+                              <input type="checkbox" checked={selectedAssignees.includes(assignee)} onChange={e => setSelectedAssignees(prev => e.target.checked ? [...prev, assignee] : prev.filter(a => a !== assignee))} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} />
                               <span>{assignee}</span>
                            </label>
                          ))}
@@ -761,7 +821,7 @@ export default function CRMPage() {
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('moreFilters', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
                     <SlidersHorizontal size={16} color="#0EA5B7" /> More Filters
-                    <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>5</span>
+                    {activeFilterCount > 0 && <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{activeFilterCount}</span>}
                   </button>
                   <Dropdown isOpen={activeDropdown === 'moreFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 300, padding: 20 }}>
                     <h3 style={{ margin: '0 0 20px 0', fontSize: '0.9rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>More Filters</h3>
@@ -852,7 +912,7 @@ export default function CRMPage() {
                   </Dropdown>
                 </div>
 
-                <button onClick={() => setOppSearch("")} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Clear filters</button>
+                <button onClick={clearFilters} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Clear filters</button>
               </div>
 
               {/* Board / List toggle */}
@@ -1034,9 +1094,16 @@ export default function CRMPage() {
 
             {/* Action Row 1 */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16, padding: "0 24px" }}>
-              <div style={{ position: "relative", flex: 1 }}>
+              <div style={{ position: "relative", width: 320, minWidth: 220, marginRight: "auto" }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
-                <input value={contactSearch} onChange={e => setContactSearch(e.target.value)} placeholder="Search by name, email, or phone" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
+                <input 
+                  value={contactSearch} 
+                  onChange={e => setContactSearch(e.target.value)} 
+                  onFocus={e => { e.target.style.borderColor = '#0EA5B7' }}
+                  onBlur={e => { e.target.style.borderColor = '#E5E7EB' }}
+                  placeholder="Search by name, email, or phone" 
+                  style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} 
+                />
               </div>
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsActions', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
@@ -1055,7 +1122,7 @@ export default function CRMPage() {
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "0 24px", marginBottom: 20 }}>
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsTrips', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Trips <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▲</span>
+                  Trips
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsTrips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -1083,18 +1150,18 @@ export default function CRMPage() {
 
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsAmount', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Amount Booked <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
+                  Amount Booked
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsAmount'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                     <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Amount Booked</h3>
-                    <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
+                    <button onClick={() => { setContactAmountFilter(""); setActiveDropdown(null) }} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
                     <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
                        <option>Is Greater Than</option>
                     </select>
-                    <input placeholder="Enter Value" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                    <input type="number" value={contactAmountFilter} onChange={e => setContactAmountFilter(e.target.value)} placeholder="Enter Value" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                   </div>
                   <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
                 </Dropdown>
@@ -1102,12 +1169,12 @@ export default function CRMPage() {
 
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsStatus', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Status <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
+                  Status
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsStatus'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                     <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Status</h3>
-                    <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
+                    <button onClick={() => { setStatusFilter(""); setActiveDropdown(null) }} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
                     <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
@@ -1121,21 +1188,21 @@ export default function CRMPage() {
 
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsMore', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "#0EA5B7" }}>⧖</span> More Filters <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▼</span>
+                  <span style={{ color: "#0EA5B7" }}>⧖</span> More Filters
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsMore'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
                   <h3 style={{ margin: '0 0 20px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>More Filters</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Created at</label>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Source</label>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Last Booked at</label>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Tags</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.createdAt} onChange={e => setContactMoreFilters({...contactMoreFilters, createdAt: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Created at</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.source} onChange={e => setContactMoreFilters({...contactMoreFilters, source: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Source</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.lastBookedAt} onChange={e => setContactMoreFilters({...contactMoreFilters, lastBookedAt: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Last Booked at</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.tags} onChange={e => setContactMoreFilters({...contactMoreFilters, tags: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Tags</label>
                   </div>
                   <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
                 </Dropdown>
               </div>
 
-              <button onClick={() => { setContactSearch(""); setStatusFilter("") }} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Clear filters</button>
+              <button onClick={clearContactFilters} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Clear filters</button>
             </div>
 
             {/* Table Area */}

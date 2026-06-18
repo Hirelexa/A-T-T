@@ -431,7 +431,7 @@ const useTripsStore = create((set, get) => ({
         status: 'draft',
       })
       await get().fetchTripsFromAPI()
-      set({ isLoading: false })
+      set({ isLoading: false, currentView: 'draft' })
       get().addToast({ type: 'success', message: 'Trip duplicated as a new draft.' })
     } catch {
       set({ isLoading: false })

@@ -75,6 +75,19 @@ export default function UpcomingView() {
           >
             <span style={{ fontSize: '1rem', fontWeight: 400, lineHeight: 1 }}>📅</span> Calendar
           </button>
+          <button
+            onClick={() => setViewMode('grid')}
+            title="Grid view"
+            style={{
+              padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
+              cursor: 'pointer', background: viewMode === 'grid' ? '#0EA5B7' : '#fff',
+              color: viewMode === 'grid' ? '#fff' : '#6B7280',
+              fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
+              transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
+            }}
+          >
+            <span style={{ fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>⊞</span> Grid
+          </button>
         </div>
       </div>
 
@@ -85,9 +98,13 @@ export default function UpcomingView() {
           {trips.length === 0 ? (
             <EmptyUpcoming onCreateTrip={() => openWizard()} />
           ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <motion.div 
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }}
+              style={viewMode === 'grid' ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 } : {}}
+            >
               {trips.map(trip => (
-                <TripCard key={trip.id} trip={trip} variant="upcoming" layout="list" />
+                <TripCard key={trip.id} trip={trip} variant="upcoming" layout={viewMode === 'grid' ? 'grid' : 'list'} />
               ))}
             </motion.div>
           )}
