@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import useTripsStore from '../../store/useTripsStore'
 import { uploadsApi } from '../../../../lib/api'
+import Logo from '../../../../components/Logo'
 
 // ─── Shared helpers ──────────────────────────────────────
 function RichToolbar({ btns = ['B', 'I', 'U', 'S', '≡', '🔗'] }) {
@@ -91,12 +92,13 @@ function Step1Basics() {
   }
 
   async function handleFileChange(e) {
-    const file = e.target.files[0]
-    if (!file) return
+    const files = Array.from(e.target.files)
+    if (files.length === 0) return
     setUploading(true)
     try {
-      const result = await uploadsApi.upload(file)
-      const updated = [...photos, result.url]
+      const results = await Promise.all(files.map(file => uploadsApi.upload(file)))
+      const urls = results.map(r => r.url)
+      const updated = [...photos, ...urls]
       setPhotos(updated)
       updateWizardData({ gallery: updated, coverImage: updated[0] })
     } catch (err) {
@@ -163,7 +165,7 @@ function Step1Basics() {
         {/* Photos */}
         <div style={{ marginBottom: 32 }}>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit', marginBottom: 10 }}>Photos</label>
-          <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
+          <input ref={fileRef} type="file" multiple accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
           {coverImg ? (
             <div style={{ position: 'relative', width: '100%', height: 200, borderRadius: 8, overflow: 'hidden', marginBottom: 10 }}>
               <img src={coverImg} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1043,7 +1045,7 @@ function ConfirmModal({ title, onClose, children }) {
   )
 }
 
-export default function CreateTripWizard() {
+export default function CreateTripWizard({ onRouteBack }) {
   const {
     isWizardOpen, wizardStep, setWizardStep, closeWizard,
     saveDraft, autoSaveDraft, publishFromWizard,
@@ -1061,7 +1063,10 @@ export default function CreateTripWizard() {
 
   const handleClose = () => {
     if (Object.keys(wizardData).length > 0) setConfirmClose(true)
-    else closeWizard()
+    else {
+      closeWizard()
+      if (onRouteBack) onRouteBack()
+    }
   }
 
   const handleSaveDraft = async () => {
@@ -1080,9 +1085,10 @@ export default function CreateTripWizard() {
 
   const handlePreview = async () => {
     if (!editingTripId) {
-      const trip = await autoSaveDraft()
-      if (trip?.id) openPreview(trip.id)
+      const id = await saveDraft(true)
+      if (id) openPreview(id)
     } else {
+      await saveDraft(true)
       openPreview(editingTripId)
     }
   }
@@ -1090,25 +1096,18 @@ export default function CreateTripWizard() {
   const StepComponent = WIZARD_STEPS[wizardStep - 1]?.component
   const stepsLeft = 7 - wizardStep
 
-  if (!isWizardOpen) return null
+  if (!wizardData || Object.keys(wizardData).length === 0) return null
 
   return (
     <>
-      <motion.div key="wiz-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 500, backdropFilter: 'blur(2px)' }}
-        onClick={handleClose}
-      />
-
-      <motion.div key="wiz-panel" initial={{ opacity: 0, y: '2%' }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: '2%' }} transition={{ duration: 0.25 }}
-        onClick={e => e.stopPropagation()}
-        style={{ position: 'fixed', inset: 0, zIndex: 501, fontFamily: 'inherit', background: '#fff', overflowY: 'auto', paddingBottom: 80 }}
+      <div
+        style={{ fontFamily: 'inherit', background: '#fff', paddingBottom: 80, minHeight: '100vh' }}
       >
         {/* Header */}
         <div style={{ height: 70, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 40px', marginBottom: 40, borderBottom: '1px solid #F3F4F6' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: 36, height: 36, background: '#111', color: '#fff', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.2rem' }}>a</div>
-            <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#111' }}>artchitectours</div>
-          </div>
+          <button onClick={handleClose} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <Logo height={40} />
+          </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6B7280', letterSpacing: '0.05em' }}>ARTCHITECTOURS</span>
             <div style={{ width: 1, height: 32, background: '#E5E7EB' }} />
@@ -1197,7 +1196,7 @@ export default function CreateTripWizard() {
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       {/* Confirm close */}
       <AnimatePresence>
@@ -1208,8 +1207,8 @@ export default function CreateTripWizard() {
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setConfirmClose(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={() => { handleSaveDraft(); setConfirmClose(false) }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
-              <button onClick={() => { closeWizard(); setConfirmClose(false) }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#E8554A' }}>Discard</button>
+              <button onClick={async () => { await handleSaveDraft(); setConfirmClose(false); closeWizard(); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
+              <button onClick={() => { closeWizard(); setConfirmClose(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#E8554A' }}>Discard</button>
             </div>
           </ConfirmModal>
         )}
@@ -1237,7 +1236,7 @@ export default function CreateTripWizard() {
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setShowPublishConfirm(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={() => { publishFromWizard(); setShowPublishConfirm(false) }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Publish Now</button>
+              <button onClick={async () => { await publishFromWizard(); setShowPublishConfirm(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Publish Now</button>
             </div>
           </ConfirmModal>
         )}

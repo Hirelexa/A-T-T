@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
 
 export default function DraftView() {
-  const { getFilteredTrips, openWizard } = useTripsStore()
+  const navigate = useNavigate()
+  const { getFilteredTrips } = useTripsStore()
   const trips = getFilteredTrips()
 
   return (
@@ -36,7 +38,7 @@ export default function DraftView() {
               Start creating a trip and save it as a draft to continue later.
             </p>
             <button
-              onClick={() => openWizard()}
+              onClick={() => navigate('/create-trip')}
               style={{
                 height: 40, padding: '0 20px', borderRadius: 8, background: '#D97706',
                 color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit',

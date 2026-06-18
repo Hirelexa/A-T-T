@@ -27,18 +27,18 @@ const C = {
 }
 
 const s = {
-  card: { background: C.white, border: `1px solid ${C.border}`, borderRadius: 12, padding: "28px 32px", marginBottom: 20, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" },
-  cardFlat: { background: C.white, border: `1px solid ${C.border}`, borderRadius: 12, overflow: "hidden" },
-  pageTitle: { fontSize: "1.35rem", fontWeight: 700, color: C.dark, margin: "0 0 4px", fontFamily: "inherit" },
-  pageSubtitle: { fontSize: "0.85rem", color: C.muted, margin: "0 0 26px", fontFamily: "inherit" },
-  label: { fontSize: "0.8rem", fontWeight: 600, color: C.mid, display: "block", marginBottom: 6, fontFamily: "inherit" },
-  input: { width: "100%", height: 40, padding: "0 14px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: "0.875rem", fontFamily: "inherit", color: C.dark, outline: "none", boxSizing: "border-box", background: C.white },
-  textarea: { width: "100%", padding: "10px 14px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: "0.875rem", fontFamily: "inherit", color: C.dark, outline: "none", boxSizing: "border-box", background: C.white, resize: "vertical" },
-  btnPrimary: { height: 38, padding: "0 20px", border: "none", borderRadius: 8, background: C.green, color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
-  btnBlue: { height: 38, padding: "0 20px", border: "none", borderRadius: 8, background: C.primary, color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
-  btnOutline: { height: 38, padding: "0 20px", border: `1.5px solid ${C.primary}`, borderRadius: 8, background: "transparent", color: C.primary, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
-  btnGhost: { height: 38, padding: "0 20px", border: `1.5px solid ${C.border}`, borderRadius: 8, background: "transparent", color: C.mid, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap" },
-  btnDanger: { height: 36, padding: "0 16px", border: `1.5px solid ${C.red}`, borderRadius: 8, background: "transparent", color: C.red, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  card:     { background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: "32px", marginBottom: 24 },
+  cardFlat: { background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden" },
+  pageTitle:    { fontSize: "1.35rem", fontWeight: 700, color: C.dark,  margin: "0 0 4px",  fontFamily: "inherit" },
+  pageSubtitle: { fontSize: "0.85rem",  color: C.muted, margin: "0 0 32px", fontFamily: "inherit" },
+  label: { fontSize: "0.75rem", fontWeight: 600, color: C.mid, display: "block", marginBottom: 8, fontFamily: "inherit" },
+  input: { width: "100%", height: 42, padding: "0 14px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.8rem", fontFamily: "inherit", color: "#111", outline: "none", boxSizing: "border-box", background: C.white },
+  textarea: { width: "100%", padding: "14px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.8rem", fontFamily: "inherit", color: "#111", outline: "none", boxSizing: "border-box", background: C.white, resize: "vertical" },
+  btnPrimary: { height: 42, padding: "0 20px", border: "none", borderRadius: 6, background: C.primary, color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnBlue:    { height: 42, padding: "0 20px", border: "none", borderRadius: 6, background: C.primary, color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnOutline: { height: 42, padding: "0 20px", border: `1.5px solid ${C.primary}`, borderRadius: 6, background: "transparent", color: C.primary, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnGhost:   { height: 36, padding: "0 18px", border: `1px solid ${C.border}`, borderRadius: 6, background: "#fff", color: C.mid, fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnDanger:  { height: 36, padding: "0 16px", border: `1px solid ${C.border}`, borderRadius: 6, background: "#fff", color: C.red, fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
   btnIcon: { background: "none", border: "none", cursor: "pointer", padding: "6px", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", color: C.subtle },
   toast: (ok) => ({ position: "fixed", bottom: 24, right: 24, zIndex: 9999, background: ok ? C.green : C.red, color: "#fff", padding: "12px 20px", borderRadius: 10, fontWeight: 600, fontSize: "0.875rem", fontFamily: "inherit", boxShadow: "0 4px 20px rgba(0,0,0,0.18)", display: "flex", alignItems: "center", gap: 8 }),
 }
@@ -148,7 +148,16 @@ function EmptyState({ emoji, title, subtitle }) {
 }
 
 function Field({ label, children }) {
-  return <div style={{ marginBottom: 18 }}><label style={s.label}>{label}</label>{children}</div>
+  return (
+    <div style={{ display: "flex", alignItems: "center", marginBottom: 20 }}>
+      <label style={{ width: 160, flexShrink: 0, fontSize: "0.75rem", fontWeight: 600, color: C.mid, fontFamily: "inherit", margin: 0 }}>
+        {label}
+      </label>
+      <div style={{ flex: 1, position: "relative" }}>
+        {children}
+      </div>
+    </div>
+  )
 }
 
 
@@ -156,25 +165,22 @@ function Field({ label, children }) {
 //  PROFILE
 // ════════════════════════════════════════
 function ProfileContent() {
-  const [profile, setProfile] = useState({ email: "", full_name: "" })
   const [draft, setDraft] = useState({ email: "", full_name: "" })
-  const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [pwForm, setPwForm] = useState({ current_password: "", new_password: "", confirm: "" })
   const [pwSaving, setPwSaving] = useState(false)
-  const [showPw, setShowPw] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   useEffect(() => {
     const cached = authApi.getUser()
-    if (cached) { setProfile(cached); setDraft(cached) }
-    portalApi.getProfile().then(u => { setProfile(u); setDraft(u); authApi.saveUser(u) }).catch(() => { })
+    if (cached) setDraft(cached)
+    portalApi.getProfile().then(u => { setDraft(u); authApi.saveUser(u) }).catch(() => {})
   }, [])
 
   const handleSave = () => {
     setSaving(true)
     portalApi.updateProfile({ email: draft.email, full_name: draft.full_name })
-      .then(u => { setProfile(u); setDraft(u); authApi.saveUser(u); setEditing(false); showToast("Profile saved") })
+      .then(u => { setDraft(u); authApi.saveUser(u); showToast("Profile saved") })
       .catch(e => showToast(e.message, false))
       .finally(() => setSaving(false))
   }
@@ -184,77 +190,72 @@ function ProfileContent() {
     if (pwForm.new_password.length < 8) { showToast("Password must be at least 8 characters", false); return }
     setPwSaving(true)
     portalApi.changePassword({ current_password: pwForm.current_password, new_password: pwForm.new_password })
-      .then(() => { showToast("Password updated"); setShowPw(false); setPwForm({ current_password: "", new_password: "", confirm: "" }) })
+      .then(() => { showToast("Password updated"); setPwForm({ current_password: "", new_password: "", confirm: "" }) })
       .catch(e => showToast(e.message, false))
       .finally(() => setPwSaving(false))
   }
 
   return (
-    <div style={{ maxWidth: 680 }}>
+    <div style={{ display: 'flex', gap: 32, width: '100%' }}>
       <Toast {...toast} onClose={closeToast} />
-      <PageHeader title="Profile" subtitle="Manage your personal information and account security." />
+      
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <PageHeader title="Profile" subtitle="Manage your personal information and account security." />
 
-      {/* Identity card */}
-      <div style={s.card}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18, paddingBottom: 20, marginBottom: 20, borderBottom: `1px solid ${C.border}` }}>
-          <Avatar name={profile.full_name} size={60} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 700, color: C.dark, fontSize: "1rem", fontFamily: "inherit" }}>{profile.full_name || "—"}</div>
-            <div style={{ fontSize: "0.83rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>{profile.email}</div>
-          </div>
-          {!editing && (
-            <button onClick={() => setEditing(true)} style={{ ...s.btnGhost, display: "flex", alignItems: "center", gap: 6 }}>
-              {Ico.edit()} Edit
-            </button>
-          )}
-        </div>
-
-        {!editing ? (
-          <>
-            <InfoRow label="Full Name" value={profile.full_name} />
-            <InfoRow label="Email" value={profile.email} />
-          </>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-            <Field label="Full Name">
-              <input style={s.input} type="text" value={draft.full_name || ""} onChange={e => setDraft(p => ({ ...p, full_name: e.target.value }))} placeholder="Your full name" />
-            </Field>
-            <Field label="Email">
-              <input style={s.input} type="email" value={draft.email || ""} onChange={e => setDraft(p => ({ ...p, email: e.target.value }))} />
-            </Field>
-            <div style={{ display: "flex", gap: 10, paddingTop: 4 }}>
-              <button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save Changes"}</button>
-              <button onClick={() => { setDraft({ ...profile }); setEditing(false) }} style={s.btnGhost}>Cancel</button>
+        {/* Identity card */}
+        <div style={s.card}>
+          <div style={{ display: "flex", alignItems: "center", gap: 18, paddingBottom: 20, marginBottom: 32, borderBottom: `1px solid ${C.border}` }}>
+            <Avatar name={draft.full_name} size={60} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, color: C.dark, fontSize: "1rem", fontFamily: "inherit" }}>{draft.full_name || "New User"}</div>
+              <div style={{ fontSize: "0.83rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>{draft.email}</div>
             </div>
           </div>
-        )}
+
+          <Field label={<span>Full Name <span style={{ color: C.red }}>*</span></span>}>
+            <input style={s.input} type="text" value={draft.full_name || ""} onChange={e => setDraft(p => ({ ...p, full_name: e.target.value }))} placeholder="Your full name" />
+          </Field>
+          <Field label={<span>Email <span style={{ color: C.red }}>*</span></span>}>
+            <input style={s.input} type="email" value={draft.email || ""} onChange={e => setDraft(p => ({ ...p, email: e.target.value }))} />
+          </Field>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 24 }}>
+            <button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save Changes"}</button>
+          </div>
+        </div>
+
+        {/* Password card */}
+        <div style={s.card}>
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontWeight: 700, color: C.dark, fontSize: "1rem", fontFamily: "inherit" }}>Change Password</div>
+            <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 4, fontFamily: "inherit" }}>Leave blank if you don't want to change it.</div>
+          </div>
+          
+          <Field label="Current Password">
+            <input type="password" style={s.input} placeholder="Enter current password" value={pwForm.current_password} onChange={e => setPwForm(p => ({ ...p, current_password: e.target.value }))} />
+          </Field>
+          <Field label="New Password">
+            <input type="password" style={s.input} placeholder="Minimum 8 characters" value={pwForm.new_password} onChange={e => setPwForm(p => ({ ...p, new_password: e.target.value }))} />
+          </Field>
+          <Field label="Confirm Password">
+            <input type="password" style={s.input} placeholder="Repeat new password" value={pwForm.confirm} onChange={e => setPwForm(p => ({ ...p, confirm: e.target.value }))} />
+          </Field>
+          
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 24 }}>
+            <button onClick={handleChangePw} disabled={pwSaving} style={s.btnPrimary}>{pwSaving ? "Updating…" : "Update Password"}</button>
+          </div>
+        </div>
       </div>
 
-      {/* Password card */}
-      <div style={s.card}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: showPw ? 22 : 0 }}>
-          <div>
-            <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.92rem", fontFamily: "inherit" }}>Password</div>
-            <div style={{ fontSize: "0.82rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>••••••••••</div>
+      {/* Side Tips Card */}
+      <div style={{ width: 280, flexShrink: 0, marginTop: 70 }}>
+        <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: 24, background: C.white }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+            <h4 style={{ margin: 0, fontSize: '0.85rem', color: C.mid, fontWeight: 600, fontFamily: 'inherit' }}>Your Profile</h4>
+            <span style={{ color: C.primary, fontSize: '1.2rem' }}>💡</span>
           </div>
-          <button onClick={() => { setShowPw(v => !v); setPwForm({ current_password: "", new_password: "", confirm: "" }) }} style={s.btnGhost}>{showPw ? "Cancel" : "Change Password"}</button>
+          <p style={{ fontSize: '0.75rem', color: C.muted, lineHeight: 1.6, margin: '0 0 12px', fontFamily: 'inherit' }}>Keep your personal information up to date so travelers know who they are booking with.</p>
+          <p style={{ fontSize: '0.75rem', color: C.muted, lineHeight: 1.6, margin: 0, fontFamily: 'inherit' }}>Fields marked <span style={{ color: C.red }}>*</span> are required.</p>
         </div>
-        {showPw && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-            {[
-              { k: "current_password", l: "Current Password", ph: "Enter current password" },
-              { k: "new_password", l: "New Password", ph: "Minimum 8 characters" },
-              { k: "confirm", l: "Confirm New Password", ph: "Repeat new password" },
-            ].map(f => (
-              <Field key={f.k} label={f.l}>
-                <input type="password" style={s.input} placeholder={f.ph} value={pwForm[f.k]} onChange={e => setPwForm(p => ({ ...p, [f.k]: e.target.value }))} />
-              </Field>
-            ))}
-            <div style={{ paddingTop: 4 }}>
-              <button onClick={handleChangePw} disabled={pwSaving} style={s.btnPrimary}>{pwSaving ? "Updating…" : "Update Password"}</button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )
@@ -1359,38 +1360,43 @@ export default function AccountPage() {
 
   return (
     <DashboardShell>
-      <div style={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0 }}>
-        {/* Sidebar */}
-        <aside style={{ width: 248, borderRight: `1px solid ${C.border}`, background: C.white, display: "flex", flexDirection: "column", flexShrink: 0 }}>
-          <div style={{ flex: 1, overflowY: "auto", padding: "24px 0" }}>
-            <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.subtle, letterSpacing: "0.08em", padding: "0 20px 12px", fontFamily: "inherit" }}>ACCOUNT</div>
-            {CATEGORIES.map(cat => {
-              const active = activeCategory === cat.id
-              return (
-                <button key={cat.id} onClick={() => setActiveCategory(cat.id)} style={{
-                  width: "100%", textAlign: "left", padding: "10px 20px",
-                  background: active ? "#F0FDFA" : "transparent",
-                  border: "none", borderLeft: `3px solid ${active ? C.primary : "transparent"}`,
-                  cursor: "pointer", color: active ? C.primary : C.mid,
-                  fontWeight: active ? 700 : 500, fontSize: "0.85rem", fontFamily: "inherit",
-                  transition: "all 0.12s",
-                }}>
-                  {cat.label}
-                </button>
-              )
-            })}
-          </div>
-          <div style={{ padding: "16px 16px 20px" }}>
-            <button onClick={() => window.open('/network', '_blank')} style={{ width: "100%", height: 38, border: `1.5px solid ${C.primary}`, borderRadius: 8, background: "transparent", color: C.primary, fontFamily: "inherit", fontSize: "0.84rem", fontWeight: 600, cursor: "pointer" }}>
-              View Public Profile
-            </button>
-          </div>
-        </aside>
+      <div style={{ width: '100%', height: '100%', overflowY: 'auto', background: C.white }}>
+        <div style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', gap: 40, alignItems: 'flex-start', padding: '40px 20px 80px' }}>
+          
+          {/* Left Navigation */}
+          <div style={{ width: 220, flexShrink: 0 }}>
+            <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.subtle, letterSpacing: "0.08em", padding: "0 14px 12px", fontFamily: "inherit" }}>ACCOUNT</div>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 32 }}>
+              {CATEGORIES.map(cat => {
+                const active = activeCategory === cat.id
+                return (
+                  <button key={cat.id} onClick={() => setActiveCategory(cat.id)} style={{
+                    width: "100%", textAlign: "left", padding: "10px 14px",
+                    background: active ? "#F0FDFA" : "transparent",
+                    border: "none", borderRadius: 8,
+                    cursor: "pointer", color: active ? C.primary : C.mid,
+                    fontWeight: active ? 600 : 500, fontSize: "0.85rem", fontFamily: "inherit",
+                    transition: "all 0.12s",
+                  }}>
+                    {cat.label}
+                  </button>
+                )
+              })}
+            </nav>
 
-        {/* Content */}
-        <main style={{ flex: 1, overflowY: "auto", background: C.bg, padding: "36px 40px" }}>
-          {renderContent()}
-        </main>
+            <div style={{ padding: "0 14px" }}>
+              <button onClick={() => window.open('/network', '_blank')} style={{ width: "100%", height: 38, border: `1.5px solid ${C.primary}`, borderRadius: 8, background: "transparent", color: C.primary, fontFamily: "inherit", fontSize: "0.84rem", fontWeight: 600, cursor: "pointer" }}>
+                View Public Profile
+              </button>
+            </div>
+          </div>
+
+          {/* Main Content Area */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            {renderContent()}
+          </div>
+
+        </div>
       </div>
     </DashboardShell>
   )

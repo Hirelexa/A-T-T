@@ -46,13 +46,13 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 16 }}>
       {/* Search */}
-      <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+      <div style={{ position: 'relative', width: 320, minWidth: 220 }}>
         <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '1rem' }}>⌕</span>
         <input
           type="text"
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          placeholder="Search for participants and trips"
+          placeholder="Search trips, participants, or tags..."
           style={{
             width: '100%', height: 40, paddingLeft: 36, paddingRight: searchQuery ? 36 : 12,
             borderRadius: 8, border: '1px solid #E5E7EB', background: '#fff',
@@ -254,7 +254,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
 
       {/* View toggle */}
       {showViewToggle && (
-        <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', height: 40, background: '#fff' }}>
+        <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', height: 40, background: '#fff', marginLeft: 'auto' }}>
           <button
             onClick={() => setViewMode('list')}
             title="List view"
@@ -280,6 +280,19 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
             }}
           >
             <span style={{ fontSize: '1rem', fontWeight: 400, lineHeight: 1 }}>📅</span> Calendar
+          </button>
+          <button
+            onClick={() => setViewMode('grid')}
+            title="Grid view"
+            style={{
+              padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
+              cursor: 'pointer', background: viewMode === 'grid' ? '#0EA5B7' : '#fff',
+              color: viewMode === 'grid' ? '#fff' : '#6B7280',
+              fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
+              transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
+            }}
+          >
+            <span style={{ fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>⊞</span> Grid
           </button>
         </div>
       )}

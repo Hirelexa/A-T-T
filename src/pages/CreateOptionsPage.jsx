@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../features/my-trips/store/useTripsStore'
+import Logo from '../components/Logo'
 
 export default function CreateOptionsPage() {
   const navigate = useNavigate()
-  const openWizard = useTripsStore(state => state.openWizard)
 
   const stored = (() => {
     try { const r = localStorage.getItem("artch.user"); return r ? JSON.parse(r) : null }
@@ -17,10 +17,7 @@ export default function CreateOptionsPage() {
     <div style={{ minHeight: '100vh', background: '#F9FAFB', fontFamily: "inherit", display: 'flex', flexDirection: 'column' }}>
       <header style={{ height: 64, background: "#fff", borderBottom: "2px solid #E5E7EB", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
         <button onClick={() => navigate("/dashboard")} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-          <div style={{ width: 40, height: 40, background: "#111", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 4 }}>
-            <span style={{ color: "#fff", fontWeight: 900, fontSize: "1.25rem", fontFamily: "inherit" }}>a</span>
-          </div>
-          <span style={{ fontSize: "0.9rem", fontWeight: 800, color: "#111", letterSpacing: "0.04em", fontFamily: "inherit" }}>artchitectours</span>
+          <Logo height={44} />
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <span style={{ fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#6B7280", fontFamily: "inherit" }}>
@@ -48,7 +45,7 @@ export default function CreateOptionsPage() {
               </div>
             </div>
             <button 
-              onClick={() => { navigate('/dashboard'); openWizard(); }} 
+              onClick={() => navigate('/create-trip')} 
               style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
             >
               Create Trip

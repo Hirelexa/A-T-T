@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Pencil, Eye, MoreVertical, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../store/useTripsStore'
+import SlideshowImage from '../../../components/SlideshowImage'
 import {
   STATUS_CONFIG, formatDate, formatPrice, formatRevenue,
   getAvailabilityLabel, getAvailabilityColor, getDaysUntilDeparture, TAG_COLORS,
@@ -34,9 +36,9 @@ function StatusBadge({ status }) {
 
 function Modal({ title, onClose, children }) {
   return (
-    <>
+    <div style={{ position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 800 }}>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 800 }}
+        style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.45)' }}
         onClick={onClose}
       />
       <motion.div
@@ -44,23 +46,22 @@ function Modal({ title, onClose, children }) {
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.92 }}
         transition={{ duration: 0.18 }}
-        onClick={e => e.stopPropagation()}
         style={{
-          position: 'fixed', left: '50%', top: '50%',
-          transform: 'translate(-50%,-50%)', zIndex: 801,
+          position: 'relative', zIndex: 801,
           background: '#fff', borderRadius: 12, padding: '24px 24px 20px',
           width: 440, maxWidth: '90vw',
           fontFamily: "inherit",
           boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
+          textAlign: 'center'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
-          <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.1rem', padding: 4 }}>✕</button>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16, position: 'relative' }}>
+          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
+          <button onClick={onClose} style={{ position: 'absolute', right: -8, top: -8, border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.1rem', padding: 4 }}>✕</button>
         </div>
         {children}
       </motion.div>
-    </>
+    </div>
   )
 }
 
@@ -199,10 +200,10 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
         {dialog === 'deactivate' && (
           <Modal title="Deactivate Trip" onClose={close}>
             <p style={{ margin: '0 0 6px', fontSize: '0.75rem', color: '#374151', fontFamily: 'inherit', lineHeight: 1.6 }}>
-              You are about to deactivate the trip <strong>'{tripTitle}'</strong>.
+              You are about to deactivate <strong>'{tripTitle}'</strong>.
             </p>
             <p style={{ margin: '0 0 20px', fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.7 }}>
-              The trip page will become hidden and all promotions and payments will be paused. You and your clients will have access to the trip book. Any active enrollments and open registrations will be maintained. The trip can be reactivated at any time.
+              This trip will be hidden and payments paused. You can reactivate it at any time.
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={close} style={btnSecondary}>Cancel</button>
@@ -234,12 +235,13 @@ const btnSecondary = { flex: 1, height: 40, borderRadius: 8, border: '1.5px soli
 const btnDanger = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#E8554A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 
 export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }) {
-  const { openWizard, openPreview, deleteTrip } = useTripsStore()
+  const navigate = useNavigate()
+  const { openPreview, deleteTrip } = useTripsStore()
   const daysUntil = variant === 'upcoming' ? getDaysUntilDeparture(trip.startDate) : null
   const availLabel = getAvailabilityLabel(trip)
   const availColor = getAvailabilityColor(trip)
 
-  const handleEdit = () => openWizard(trip.id)
+  const handleEdit = () => navigate('/edit-trip/' + trip.id)
   const handlePreview = () => openPreview(trip.id)
 
   const manageBtn = (
@@ -275,16 +277,14 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         style={{
           background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 8,
           display: 'flex', alignItems: 'stretch',
-          marginBottom: 16, transition: 'box-shadow 0.2s, border-color 0.2s',
-          height: 180
+          marginBottom: 16, height: 180
         }}
-        onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.05)'; e.currentTarget.style.borderColor = '#D1D5DB' }}
-        onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
+        whileHover={{ y: -4, boxShadow: '0 12px 24px -4px rgba(0,0,0,0.1), 0 4px 10px -2px rgba(0,0,0,0.04)', borderColor: '#0EA5B7' }}
       >
         {/* Image */}
         <div style={{ width: 260, flexShrink: 0, position: 'relative', overflow: 'hidden', background: variant === 'draft' ? '#D1D5DB' : '#EEF1FA', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }}>
-          {trip.coverImage ? (
-            <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
+          {(trip.gallery?.length > 0 || trip.coverImage) ? (
+            <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
           ) : (
             <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontSize: '2rem', opacity: variant === 'draft' ? 1 : 0.3, color: variant === 'draft' ? '#fff' : 'inherit' }}>📷</span>
@@ -328,15 +328,6 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <button
-                  onClick={handleEdit}
-                  title="Edit"
-                  style={iconBtnStyle}
-                  onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                >
-                  <EditIcon />
-                </button>
                 {variant === 'draft' ? (
                   <button
                     title="Delete"
@@ -437,14 +428,12 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
       style={{
         background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 12,
         display: 'flex', flexDirection: 'column',
-        transition: 'box-shadow 0.2s, border-color 0.2s',
       }}
-      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.08)'; e.currentTarget.style.borderColor = '#D0D0D0' }}
-      onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
+      whileHover={{ y: -6, boxShadow: '0 16px 32px -4px rgba(0,0,0,0.1), 0 8px 16px -4px rgba(0,0,0,0.06)', borderColor: '#0EA5B7' }}
     >
       <div style={{ height: 160, position: 'relative', overflow: 'hidden', background: '#F0F2FA', flexShrink: 0, borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
-        {trip.coverImage ? (
-          <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
+        {(trip.gallery?.length > 0 || trip.coverImage) ? (
+          <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#EEF1FA' }}>
             <span style={{ fontSize: '2.5rem', opacity: 0.3 }}>✈</span>
@@ -467,52 +456,14 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
 
       <div style={{ padding: '14px 16px', flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700, color: '#111', fontFamily: 'inherit', lineHeight: 1.3 }}>{trip.title}</h3>
-          <p style={{ margin: '2px 0 0', fontSize: '0.6rem', color: '#9CA3AF', fontFamily: 'inherit', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-            {trip.id} · {trip.destination}
+          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#111', fontFamily: 'inherit', lineHeight: 1.3 }}>{trip.title || 'Untitled'}</h3>
+          <p style={{ margin: '4px 0 0', fontSize: '0.65rem', color: '#9CA3AF', fontFamily: 'inherit', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            {trip.id} {trip.destination ? `· ${trip.destination}` : ''}
           </p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px' }}>
-          {[
-            { label: 'DATES', value: `${formatDate(trip.startDate)} – ${formatDate(trip.endDate)}` },
-            { label: 'OWNER', value: trip.owner || '—' },
-            { label: 'PRICE', value: formatPrice(trip.price, trip.currency) },
-            variant === 'past'
-              ? { label: 'REVENUE', value: formatRevenue(trip.revenue), green: true }
-              : { label: 'AVAILABILITY', value: availLabel, valueColor: availColor },
-          ].map(({ label, value, valueColor, green }) => (
-            <div key={label}>
-              <p style={{ margin: 0, fontSize: '0.55rem', fontWeight: 700, color: '#9CA3AF', fontFamily: 'inherit', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{label}</p>
-              <p style={{ margin: '1px 0 0', fontSize: '0.68rem', fontWeight: 600, color: green ? '#16A34A' : (valueColor || '#374151'), fontFamily: 'inherit' }}>{value}</p>
-            </div>
-          ))}
-        </div>
-        {trip.participants && variant !== 'draft' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-              <span style={{ fontSize: '0.58rem', fontWeight: 600, color: '#6B7280', fontFamily: 'inherit', textTransform: 'uppercase', letterSpacing: '0.08em' }}>PARTICIPANTS</span>
-              <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#374151', fontFamily: 'inherit' }}>{trip.participants.current}/{trip.participants.max}</span>
-            </div>
-            <div style={{ height: 4, background: '#E5E7EB', borderRadius: 999, overflow: 'hidden' }}>
-              <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, (trip.participants.current / trip.participants.max) * 100)}%` }} transition={{ duration: 0.6, delay: 0.1 }} style={{ height: '100%', background: availColor, borderRadius: 999 }} />
-            </div>
-          </div>
-        )}
-        {variant === 'draft' && trip.lastSavedStep && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-              <span style={{ fontSize: '0.58rem', fontWeight: 600, color: '#6B7280', fontFamily: 'inherit', textTransform: 'uppercase', letterSpacing: '0.08em' }}>SETUP PROGRESS</span>
-              <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#D97706', fontFamily: 'inherit' }}>Step {trip.lastSavedStep}/7</span>
-            </div>
-            <div style={{ height: 4, background: '#E5E7EB', borderRadius: 999, overflow: 'hidden' }}>
-              <motion.div initial={{ width: 0 }} animate={{ width: `${(trip.lastSavedStep / 7) * 100}%` }} transition={{ duration: 0.6 }} style={{ height: '100%', background: '#D97706', borderRadius: 999 }} />
-            </div>
-          </div>
-        )}
       </div>
 
       <div style={{ padding: '10px 16px', borderTop: '1px solid #F3F4F6', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <button onClick={handleEdit} title="Edit" style={iconBtnStyle} onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}><EditIcon /></button>
         {variant === 'draft' ? (
           <button title="Delete" onClick={() => deleteTrip(trip.id)} style={iconBtnStyle} onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}><DeleteIcon /></button>
         ) : (

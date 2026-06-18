@@ -37,7 +37,7 @@ export default function TripsSidebar() {
                 width: '100%', display: 'flex', alignItems: 'center',
                 justifyContent: 'space-between', padding: '12px 24px',
                 fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: active ? 600 : 500,
-                color: active ? '#374151' : '#6B7280',
+                color: active ? '#0EA5B7' : '#6B7280',
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s',
@@ -48,78 +48,12 @@ export default function TripsSidebar() {
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {label} {count !== undefined && count > 0 && `(${count})`}
               </span>
-              {active && (
-                <span style={{ color: '#D1D5DB', fontSize: '0.8rem' }}>&gt;</span>
-              )}
             </button>
           )
         })}
       </nav>
 
-      {/* Filter by Tags */}
-      <div style={{ padding: '0 24px 24px' }}>
-        <button
-          onClick={() => setTagsOpen(v => !v)}
-          style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '12px 0', background: 'none', border: 'none', cursor: 'pointer',
-            fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#6B7280',
-          }}
-        >
-          Filter by tags
-          <span style={{ fontSize: '0.9rem', color: '#9CA3AF' }}>⚙</span>
-        </button>
 
-        <AnimatePresence>
-          {tagsOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              style={{ overflow: 'hidden' }}
-            >
-              {selectedTags.length > 0 && (
-                <button
-                  onClick={clearTags}
-                  style={{
-                    display: 'block', margin: '4px 0 8px', padding: '2px 8px',
-                    fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.08em',
-                    textTransform: 'uppercase', color: '#E8554A', background: '#FFF0EE',
-                    border: 'none', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
-                  }}
-                >
-                  Clear all
-                </button>
-              )}
-              <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {ALL_TAGS.map(tag => {
-                  const active = selectedTags.includes(tag) || tag === 'PROGRAMADO'
-                  const tagColor = TAG_COLORS[tag] || '#6B7280'
-                  return (
-                    <button
-                      key={tag}
-                      onClick={() => toggleTag(tag)}
-                      style={{
-                        padding: '4px 12px', borderRadius: 4, fontSize: '0.7rem',
-                        fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                        letterSpacing: '0.04em', textTransform: 'uppercase',
-                        border: 'none', background: 'transparent',
-                        color: active ? '#6B7280' : '#9CA3AF',
-                        display: 'flex', alignItems: 'center', gap: 6,
-                        textAlign: 'left'
-                      }}
-                    >
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: active ? '#9CA3AF' : 'transparent', border: active ? 'none' : '1px solid #D1D5DB' }} />
-                      {tag}
-                    </button>
-                  )
-                })}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
     </aside>
   )
 }

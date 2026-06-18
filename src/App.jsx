@@ -26,6 +26,7 @@ import StudentTripsPage from "./pages/StudentTripsPage"
 import ProfessionalsTripsPage from "./pages/ProfessionalsTripsPage"
 import TailorMadePage from "./pages/TailorMadePage"
 import CreateOptionsPage from "./pages/CreateOptionsPage"
+import CreateTripPage from "./pages/CreateTripPage"
 import FinlandAlvarAaltoPage from "./pages/FinlandAlvarAaltoPage"
 import DutchArchitecturePage from "./pages/DutchArchitecturePage"
 import FrenchArchitecturePage from "./pages/FrenchArchitecturePage"
@@ -73,6 +74,8 @@ export default function App() {
         <Route path="/account" element={<AccountPage />} />
         <Route path="/coming-soon" element={<ComingSoonPage />} />
         <Route path="/next-departures" element={<NextDeparturesPage />} />
+        <Route path="/create-trip" element={<CreateTripPage />} />
+        <Route path="/edit-trip/:id" element={<CreateTripPage />} />
         <Route path="/passport" element={<PassportPage />} />
         <Route path="/destinations/european" element={<EuropeanArchitecturePage />} />
         <Route path="/destinations/mediterranean" element={<MediterraneanPage />} />
