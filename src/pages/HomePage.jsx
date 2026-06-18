@@ -27,7 +27,9 @@ function InlineAuthPanel({ onBack }) {
       const user = await authApi.me()
       authApi.saveUser({ ...user, name: form.name || user.email })
       setSubmitted(true)
-      setTimeout(() => navigate("/dashboard"), 1200)
+      const savedRedirect = localStorage.getItem("artch.redirect")
+      localStorage.removeItem("artch.redirect")
+      setTimeout(() => navigate(savedRedirect || "/dashboard"), 1200)
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.")
     } finally {
@@ -162,7 +164,9 @@ export default function HomePage() {
   return (
     <PageLayout
       activeTab={activeTab}
+      showNavRail={true}
       maxSubDepth={1}
+      showFooterNav={false}
       onTabChange={(tab) => {
         setActiveTab(tab)
         if (tab === "TRIPS") navigate("/trips")

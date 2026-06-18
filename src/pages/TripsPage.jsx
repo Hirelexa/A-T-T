@@ -84,9 +84,11 @@ function DestinationsDropdown({ onClose }) {
         left: 0,
         zIndex: 300,
         display: "flex",
-        background: "transparent",
+        background: "#ffffff",
         minWidth: "520px",
         maxHeight: "420px",
+        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+        border: "1.5px solid #000000",
       }}
     >
       {/* Left panel — regions */}
@@ -95,9 +97,7 @@ function DestinationsDropdown({ onClose }) {
         flexShrink: 0,
         borderRight: "1px solid rgba(0,0,0,0.1)",
         overflowY: "auto",
-        background: "rgba(255,255,255,0.18)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        background: "#ffffff",
       }}>
         {DESTINATION_REGIONS.map((region) => {
           const isActive = hoveredRegion?.label === region.label
@@ -140,9 +140,7 @@ function DestinationsDropdown({ onClose }) {
         flex: 1,
         overflowY: "auto",
         minWidth: 0,
-        background: "rgba(255,255,255,0.18)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        background: "#ffffff",
       }}>
         {(hoveredRegion?.sub || []).map((sub) => (
           <div
@@ -187,6 +185,7 @@ export default function TripsPage() {
     <PageLayout
       activeTab={activeTab}
       showNavRail={false}
+      footerStyle={{ background: "#000000" }}
       onTabChange={(tab) => {
         setActiveTab(tab)
         if (tab === "ABOUT US") navigate("/about")
@@ -194,7 +193,7 @@ export default function TripsPage() {
       }}
     >
       <div style={{ padding: "20px", background: "#fff", flex: 1 }}>
-        <div className="arch-box" style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", flexDirection: "column", border: "1.5px solid #000000", background: "#fff" }}>
 
           {/* Submodule selection row */}
           <div style={{
@@ -203,8 +202,8 @@ export default function TripsPage() {
             justifyContent: "flex-end",
             gap: "10px",
             padding: "16px 20px",
-            borderBottom: "1.5px solid #D0D0D0",
-            background: "#fff",
+            borderBottom: "1.5px solid #000000",
+            background: "#EEF2F6",
             flexWrap: "wrap",
           }}>
             {/* NEXT DEPARTURES */}
@@ -254,7 +253,9 @@ export default function TripsPage() {
           <div style={{
             display: "grid",
             gridTemplateColumns: "repeat(4, 1fr)",
-            gap: "0",
+            gap: "24px",
+            padding: "24px",
+            background: "#EEF2F6",
           }}>
             {trips.map((trip, i) => (
               <motion.div
@@ -266,17 +267,17 @@ export default function TripsPage() {
                 onClick={() => navigate(`/trips/${trip.id}`)}
                 style={{
                   cursor: "pointer",
-                  borderRight: i < trips.length - 1 ? "1.5px solid #D0D0D0" : "none",
+                  border: "1.5px solid #000000",
                   display: "flex",
                   flexDirection: "column",
                   background: "#fff",
                 }}
               >
                 <div style={{
-                  background: "#000",
+                  background: "#000000",
                   color: "#fff",
                   padding: "8px 10px",
-                  fontSize: "calc(0.62rem + 10px)",
+                  fontSize: "0.75rem",
                   fontWeight: 700,
                   letterSpacing: "0.08em",
                   textAlign: "center",
@@ -285,20 +286,20 @@ export default function TripsPage() {
                   {trip.title}
                 </div>
 
-                <div style={{ position: "relative", flex: 1, padding: "0 14px", background: "#fff" }}>
+                <div style={{ position: "relative", flex: 1, padding: "16px", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img
                     src={trip.image}
                     alt={trip.title}
-                    style={{ width: "100%", height: "320px", objectFit: "cover", display: "block" }}
+                    style={{ width: "100%", height: "300px", objectFit: "cover", display: "block" }}
                   />
                   {(() => {
                     const positions = [
-                      { top: "35%", right: "0px" },
-                      { bottom: "18%", right: "0px" },
-                      { top: "12%", left: "0px" },
-                      { top: "45%", right: "0px" },
+                      { top: "35%", right: "16px" },
+                      { bottom: "18%", right: "16px" },
+                      { top: "12%", left: "16px" },
+                      { top: "45%", right: "16px" },
                     ]
-                    const pos = positions[i] ?? { bottom: "12px", right: "0px" }
+                    const pos = positions[i] ?? { bottom: "12px", right: "16px" }
                     return (
                       <div style={{
                         position: "absolute",
@@ -306,12 +307,13 @@ export default function TripsPage() {
                         background: "#E8554A",
                         color: "#fff",
                         borderRadius: "999px",
-                        padding: "2px 7px",
+                        padding: "3px 9px",
                         fontSize: "0.6rem",
                         fontWeight: 700,
                         fontFamily: "inherit",
                         letterSpacing: "0.05em",
                         whiteSpace: "nowrap",
+                        boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
                       }}>
                         price € {trip.price}
                       </div>
@@ -320,10 +322,10 @@ export default function TripsPage() {
                 </div>
 
                 <div style={{
-                  background: "#000",
+                  background: "#000000",
                   color: "#fff",
                   padding: "8px 10px",
-                  fontSize: "calc(0.62rem + 10px)",
+                  fontSize: "0.75rem",
                   fontWeight: 700,
                   letterSpacing: "0.08em",
                   textAlign: "center",

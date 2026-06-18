@@ -70,10 +70,12 @@ export default function PageLayout({
   onTabChange,
   tripDetailNav = false,
   titleTicker = null,
-  showNavRail = true,
+  showNavRail = false,
+  showFooterNav = true,
   onSignUpClick = null,
   authPanel = null,
   maxSubDepth = 1,
+  footerStyle = {},
 }) {
   const { width, isResizing, sidebarRef, handleMouseDown } = useResizableSidebar()
 
@@ -141,7 +143,7 @@ export default function PageLayout({
         }
       </div>
 
-      <Footer />
+      <Footer hideNav={!showFooterNav} style={footerStyle} />
     </motion.div>
   )
 }

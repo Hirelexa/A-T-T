@@ -110,21 +110,26 @@ export default function TripPageTemplate({
       <div style={{ height: "100%", overflowY: "auto", background: "#fff" }}>
 
         {/* Hero */}
-        <div style={{ position: "relative", height: "42vh", minHeight: "260px", flexShrink: 0 }}>
+        <div style={{ position: "relative", height: "60vh", minHeight: "360px", flexShrink: 0 }}>
           <img src={heroImage} alt={heroTitle}
             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
           <div style={{
             position: "absolute", inset: 0,
-            background: "linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.58) 100%)",
-            display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "36px",
+            background: "linear-gradient(to bottom, rgba(0,0,0,0.0) 40%, rgba(0,0,0,0.62) 100%)",
+            display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "40px",
           }}>
-            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
               style={{
                 color: "#fff", fontWeight: 700,
                 fontSize: "clamp(1.2rem, 2.8vw, 2.2rem)",
-                letterSpacing: "0.06em", textShadow: "0 2px 14px rgba(0,0,0,0.5)",
-                fontFamily: "inherit", textAlign: "center", padding: "0 40px",
-              }}>
+                letterSpacing: "0.06em",
+                fontFamily: "inherit", textAlign: "center",
+                lineHeight: 1.25, padding: "0 40px",
+              }}
+            >
               {heroTitle}
             </motion.div>
           </div>

@@ -6,7 +6,7 @@ from .db_config import engine, Base
 from .routers.v1 import (
     auth, crm, trips, tours, bookings, payments, guides,
     suppliers, portal, content, ai, analytics, uploads, users, network,
-    suppliers, portal, content, ai, analytics, uploads, users, itinerary_docs, library_blocks,
+    itinerary_docs, library_blocks,
 )
 from .config import settings
 
@@ -47,9 +47,8 @@ app.include_router(content.router,   prefix="/api/v1/cms",        tags=["CMS"])
 app.include_router(ai.router,        prefix="/api/v1/ai",         tags=["AI"])
 app.include_router(analytics.router, prefix="/api/v1/analytics",  tags=["Analytics"])
 app.include_router(uploads.router,   prefix="/api/v1/upload",     tags=["Uploads"])
-app.include_router(users.router,     prefix="/api/v1/users",      tags=["Users"])
-app.include_router(network.router,   prefix="/api/v1/network",    tags=["Network"])
 app.include_router(users.router,          prefix="/api/v1/users",           tags=["Users"])
+app.include_router(network.router,         prefix="/api/v1/network",         tags=["Network"])
 app.include_router(itinerary_docs.router,  prefix="/api/v1/itinerary-docs",  tags=["Itinerary Docs"])
 app.include_router(library_blocks.router,  prefix="/api/v1/library-blocks",  tags=["Library Blocks"])
 

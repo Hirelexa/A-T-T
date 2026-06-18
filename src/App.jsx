@@ -1,5 +1,4 @@
-import { Routes, Route, Navigate, useLocation } from "react-router-dom"
-import { AnimatePresence } from "framer-motion"
+import { Routes, Route, Navigate } from "react-router-dom"
 import HomePage from "./pages/HomePage"
 import TripsPage from "./pages/TripsPage"
 import TripDetailPage from "./pages/TripDetailPage"
@@ -54,11 +53,8 @@ import ChinaBeijingShanghaiPage from "./pages/ChinaBeijingShanghaiPage"
 import DubaiAbuDhabiPage from "./pages/DubaiAbuDhabiPage"
 
 export default function App() {
-  const location = useLocation()
-
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
+    <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/signup" element={<Navigate to="/" replace />} />
         <Route path="/trips" element={<TripsPage />} />
@@ -113,6 +109,5 @@ export default function App() {
         <Route path="/destinations/china-beijing-shanghai" element={<ChinaBeijingShanghaiPage />} />
         <Route path="/destinations/dubai-abu-dhabi" element={<DubaiAbuDhabiPage />} />
       </Routes>
-    </AnimatePresence>
   )
 }

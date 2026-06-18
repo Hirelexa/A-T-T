@@ -28,7 +28,8 @@ async function request(path, options = {}) {
 
   let res = await fetch(`${BASE}${path}`, { ...options, headers })
 
-  if (res.status === 401 && storage.getRefresh()) {
+  const isAuthEndpoint = path.startsWith("/auth/")
+  if (res.status === 401 && !isAuthEndpoint && storage.getRefresh()) {
     if (!refreshPromise) {
       refreshPromise = fetch(`${BASE}/auth/refresh`, {
         method: "POST",
@@ -37,7 +38,14 @@ async function request(path, options = {}) {
       })
         .then(r => r.ok ? r.json() : Promise.reject())
         .then(data => { storage.setTokens(data) })
-        .catch(() => { storage.clear(); window.location.href = "/signup" })
+        .catch(() => {
+          storage.clear()
+          const dest = window.location.pathname + window.location.search
+          if (dest !== "/" && dest !== "/signup") {
+            localStorage.setItem("artch.redirect", dest)
+          }
+          window.location.href = "/signup"
+        })
         .finally(() => { refreshPromise = null })
     }
     await refreshPromise
