@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { portalApi, authApi } from "../lib/api"
 
 const CATEGORIES = [
   { id: "profile",          label: "Profile" },
-  { id: "partner-hub",      label: "WeTravel Partner Hub" },
+  { id: "partner-hub",      label: "Partner Hub" },
   { id: "trust",            label: "Trust & Verification" },
   { id: "reviews",          label: "Reviews" },
   { id: "references",       label: "References" },
@@ -16,1409 +16,1371 @@ const CATEGORIES = [
   { id: "widgets",          label: "Website Widgets" },
 ]
 
-const s = {
-  card: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, padding: 32, marginBottom: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" },
-  cardTitle: { fontFamily: "inherit", fontSize: "1.2rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 },
-  label: { width: 220, fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", fontFamily: "inherit", flexShrink: 0, lineHeight: 1.4 },
-  input: { flex: 1, height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 4, fontSize: "0.85rem", fontFamily: "inherit", color: "#4B5563", outline: "none", boxSizing: "border-box", background: "#fff" },
-  outlineBtn: { height: 42, padding: "0 24px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
-  row: { display: "flex", alignItems: "flex-start", gap: 32, marginBottom: 32 },
-  toggleBtn: (active) => ({ flex: 1, height: 42, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", background: active ? "#0EA5B7" : "#F3F4F6", color: active ? "#fff" : "#6B7280" }),
-  pill: { display: "flex", alignItems: "center", gap: 8, background: "#F3F4F6", border: "1px solid #E5E7EB", borderRadius: 16, padding: "4px 12px", fontSize: "0.8rem", color: "#4B5563" }
+// ─── Design tokens ────────────────────────────────────────
+const C = {
+  primary: "#0EA5B7", primaryHover: "#0C8FA0",
+  dark: "#111827", mid: "#374151", muted: "#6B7280", subtle: "#9CA3AF",
+  border: "#E5E7EB", bg: "#F9FAFB", white: "#FFFFFF",
+  green: "#22C55E", greenBg: "#DCFCE7", greenText: "#166534",
+  red: "#EF4444",   redBg:  "#FEE2E2", redText:  "#991B1B",
+  yellow: "#F59E0B", yellowBg: "#FEF9C3", yellowText: "#78350F",
 }
 
-const StarIcon = ({ color = "#0EA5B7" }) => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill={color} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-  </svg>
-)
+const s = {
+  card:     { background: C.white, border: `1px solid ${C.border}`, borderRadius: 12, padding: "28px 32px", marginBottom: 20, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" },
+  cardFlat: { background: C.white, border: `1px solid ${C.border}`, borderRadius: 12, overflow: "hidden" },
+  pageTitle:    { fontSize: "1.35rem", fontWeight: 700, color: C.dark,  margin: "0 0 4px",  fontFamily: "inherit" },
+  pageSubtitle: { fontSize: "0.85rem",  color: C.muted, margin: "0 0 26px", fontFamily: "inherit" },
+  label: { fontSize: "0.8rem", fontWeight: 600, color: C.mid, display: "block", marginBottom: 6, fontFamily: "inherit" },
+  input: { width: "100%", height: 40, padding: "0 14px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: "0.875rem", fontFamily: "inherit", color: C.dark, outline: "none", boxSizing: "border-box", background: C.white },
+  textarea: { width: "100%", padding: "10px 14px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: "0.875rem", fontFamily: "inherit", color: C.dark, outline: "none", boxSizing: "border-box", background: C.white, resize: "vertical" },
+  btnPrimary: { height: 38, padding: "0 20px", border: "none", borderRadius: 8, background: C.green, color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnBlue:    { height: 38, padding: "0 20px", border: "none", borderRadius: 8, background: C.primary, color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnOutline: { height: 38, padding: "0 20px", border: `1.5px solid ${C.primary}`, borderRadius: 8, background: "transparent", color: C.primary, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnGhost:   { height: 38, padding: "0 20px", border: `1.5px solid ${C.border}`, borderRadius: 8, background: "transparent", color: C.mid, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap" },
+  btnDanger:  { height: 36, padding: "0 16px", border: `1.5px solid ${C.red}`, borderRadius: 8, background: "transparent", color: C.red, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" },
+  btnIcon: { background: "none", border: "none", cursor: "pointer", padding: "6px", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", color: C.subtle },
+  toast: (ok) => ({ position: "fixed", bottom: 24, right: 24, zIndex: 9999, background: ok ? C.green : C.red, color: "#fff", padding: "12px 20px", borderRadius: 10, fontWeight: 600, fontSize: "0.875rem", fontFamily: "inherit", boxShadow: "0 4px 20px rgba(0,0,0,0.18)", display: "flex", alignItems: "center", gap: 8 }),
+}
 
-const HalfStarIcon = ({ color = "#0EA5B7" }) => (
-  <div style={{ position: "relative", width: 14, height: 14 }}>
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: "absolute", left: 0, top: 0 }}>
-      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-    </svg>
-    <div style={{ overflow: "hidden", width: "50%", height: "100%", position: "absolute", left: 0, top: 0 }}>
-       <svg width="14" height="14" viewBox="0 0 24 24" fill={color} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-       </svg>
+// ─── Icons ────────────────────────────────────────────────
+const Ico = {
+  check: (col = C.green) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+  x:     (col = C.subtle) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  trash: (col = C.red) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>,
+  edit: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  copy: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>,
+  refresh: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+  reply: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>,
+  bookmark: (f) => <svg width="17" height="17" viewBox="0 0 24 24" fill={f ? C.primary : "none"} stroke={f ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>,
+  star: (f) => <svg width="13" height="13" viewBox="0 0 24 24" fill={f ? C.primary : "none"} stroke={f ? C.primary : C.border} strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+  chevDown: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>,
+  chevUp:   () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>,
+  plus: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  card: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>,
+  bank: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>,
+  tag: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>,
+  mail: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>,
+  globe: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
+  code: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
+}
+
+// ─── Shared components ────────────────────────────────────
+function Toast({ msg, ok, onClose }) {
+  useEffect(() => { if (msg) { const t = setTimeout(onClose, 3500); return () => clearTimeout(t) } }, [msg, onClose])
+  if (!msg) return null
+  return <div style={s.toast(ok)}>{ok ? Ico.check("#fff") : Ico.x("#fff")}{msg}</div>
+}
+
+function useToast() {
+  const [toast, setToast] = useState(null)
+  const show = useCallback((msg, ok = true) => setToast({ msg, ok }), [])
+  return [toast, show, () => setToast(null)]
+}
+
+function Toggle({ checked, onChange, disabled }) {
+  return (
+    <div onClick={disabled ? undefined : onChange} style={{ width: 44, height: 24, borderRadius: 12, background: checked ? C.primary : C.border, cursor: disabled ? "default" : "pointer", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
+      <div style={{ width: 18, height: 18, borderRadius: 9, background: "#fff", position: "absolute", top: 3, left: checked ? 23 : 3, transition: "left 0.18s", boxShadow: "0 1px 4px rgba(0,0,0,0.22)" }} />
     </div>
-  </div>
-)
+  )
+}
 
-const CheckIcon = ({ color = "#22C55E" }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-)
+function Avatar({ name, size = 40 }) {
+  const initials = (name || "?").split(" ").map(p => p[0]).join("").toUpperCase().slice(0, 2)
+  const palette = ["#6366F1","#EC4899","#F59E0B","#10B981","#3B82F6","#8B5CF6","#EF4444","#14B8A6"]
+  const bg = palette[(name?.charCodeAt(0) || 0) % palette.length]
+  return <div style={{ width: size, height: size, borderRadius: "50%", background: bg, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: size * 0.36, fontFamily: "inherit", flexShrink: 0 }}>{initials}</div>
+}
 
-const XIcon = ({ color = "#9CA3AF" }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </svg>
-)
+function Stars({ rating }) {
+  return <span style={{ display: "flex", gap: 2 }}>{[1,2,3,4,5].map(i => <span key={i}>{Ico.star(i <= rating)}</span>)}</span>
+}
 
-// --- PROFILES CONTENT ---
+function Badge({ label, color = "gray" }) {
+  const map = { gray: [C.bg, C.mid], green: [C.greenBg, C.greenText], red: [C.redBg, C.redText], yellow: [C.yellowBg, C.yellowText], blue: ["#E0F2FE","#075985"], purple: ["#EDE9FE","#6D28D9"] }
+  const [bg, col] = map[color] || map.gray
+  return <span style={{ background: bg, color: col, padding: "3px 10px", borderRadius: 20, fontSize: "0.76rem", fontWeight: 600, fontFamily: "inherit", textTransform: "capitalize", whiteSpace: "nowrap" }}>{label}</span>
+}
+
+function PageHeader({ title, subtitle, action }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
+      <div><h1 style={s.pageTitle}>{title}</h1>{subtitle && <p style={s.pageSubtitle}>{subtitle}</p>}</div>
+      {action && <div style={{ flexShrink: 0, marginTop: 2 }}>{action}</div>}
+    </div>
+  )
+}
+
+function InfoRow({ label, value }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", padding: "13px 0", borderBottom: `1px solid ${C.bg}` }}>
+      <div style={{ width: 160, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{label}</div>
+      <div style={{ flex: 1, fontSize: "0.88rem", fontWeight: 500, color: C.dark, fontFamily: "inherit" }}>{value || "—"}</div>
+    </div>
+  )
+}
+
+function Modal({ show, onClose, title, children, footer }) {
+  if (!show) return null
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={e => e.target === e.currentTarget && onClose()}>
+      <div style={{ background: "#fff", borderRadius: 14, width: 480, maxWidth: "94vw", boxShadow: "0 24px 64px rgba(0,0,0,0.2)", overflow: "hidden" }}>
+        <div style={{ padding: "18px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h2>
+          <button onClick={onClose} style={{ ...s.btnIcon, fontSize: "1.1rem", lineHeight: 1 }}>✕</button>
+        </div>
+        <div style={{ padding: 24 }}>{children}</div>
+        {footer && <div style={{ padding: "14px 24px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+function EmptyState({ emoji, title, subtitle }) {
+  return (
+    <div style={{ textAlign: "center", padding: "52px 24px" }}>
+      <div style={{ fontSize: "2.4rem", marginBottom: 12 }}>{emoji}</div>
+      <div style={{ fontWeight: 600, color: C.mid, marginBottom: 6, fontSize: "0.95rem", fontFamily: "inherit" }}>{title}</div>
+      {subtitle && <div style={{ fontSize: "0.83rem", color: C.subtle, fontFamily: "inherit" }}>{subtitle}</div>}
+    </div>
+  )
+}
+
+function Field({ label, children }) {
+  return <div style={{ marginBottom: 18 }}><label style={s.label}>{label}</label>{children}</div>
+}
+
+
+// ════════════════════════════════════════
+//  PROFILE
+// ════════════════════════════════════════
 function ProfileContent() {
-  const [accountType, setAccountType] = useState("business")
-  const [tripBrochure, setTripBrochure] = useState(true)
-  const [paymentLink, setPaymentLink] = useState(true)
-  const [partnerInsurance, setPartnerInsurance] = useState(false)
-  const [abandonedCart, setAbandonedCart] = useState(true)
-  const [userEmail, setUserEmail] = useState("")
-  const [emailSaving, setEmailSaving] = useState(false)
+  const [profile, setProfile] = useState({ email: "", full_name: "" })
+  const [draft,   setDraft]   = useState({ email: "", full_name: "" })
+  const [editing, setEditing] = useState(false)
+  const [saving,  setSaving]  = useState(false)
+  const [pwForm,  setPwForm]  = useState({ current_password: "", new_password: "", confirm: "" })
+  const [pwSaving,setPwSaving]= useState(false)
+  const [showPw,  setShowPw]  = useState(false)
+  const [toast, showToast, closeToast] = useToast()
 
   useEffect(() => {
     const cached = authApi.getUser()
-    if (cached?.email) setUserEmail(cached.email)
-    portalApi.getProfile().then(u => {
-      if (u?.email) {
-        setUserEmail(u.email)
-        authApi.saveUser({ ...cached, ...u })
-      }
-    }).catch(() => {})
+    if (cached) { setProfile(cached); setDraft(cached) }
+    portalApi.getProfile().then(u => { setProfile(u); setDraft(u); authApi.saveUser(u) }).catch(() => {})
   }, [])
 
-  const handleEmailSave = () => {
-    setEmailSaving(true)
-    portalApi.updateProfile({ email: userEmail })
-      .then(u => { if (u?.email) authApi.saveUser(u) })
-      .catch(() => {})
-      .finally(() => setEmailSaving(false))
+  const handleSave = () => {
+    setSaving(true)
+    portalApi.updateProfile({ email: draft.email, full_name: draft.full_name })
+      .then(u => { setProfile(u); setDraft(u); authApi.saveUser(u); setEditing(false); showToast("Profile saved") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleChangePw = () => {
+    if (pwForm.new_password !== pwForm.confirm) { showToast("Passwords don't match", false); return }
+    if (pwForm.new_password.length < 8) { showToast("Password must be at least 8 characters", false); return }
+    setPwSaving(true)
+    portalApi.changePassword({ current_password: pwForm.current_password, new_password: pwForm.new_password })
+      .then(() => { showToast("Password updated"); setShowPw(false); setPwForm({ current_password: "", new_password: "", confirm: "" }) })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setPwSaving(false))
   }
 
   return (
-    <div style={{ maxWidth: 1000 }}>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32, display: "flex", alignItems: "center", gap: 12 }}>
-         <span style={{ color: "#6B7280", fontSize: "1.2rem" }}>Profile</span> <span style={{ color: "#9CA3AF" }}>›</span> Profile
-      </h1>
+    <div style={{ maxWidth: 680 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="Profile" subtitle="Manage your personal information and account security." />
 
+      {/* Identity card */}
       <div style={s.card}>
-        <h2 style={s.cardTitle}>Login and security</h2>
-        
-        <div style={s.row}>
-          <div style={s.label}>Email</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 18, paddingBottom: 20, marginBottom: 20, borderBottom: `1px solid ${C.border}` }}>
+          <Avatar name={profile.full_name} size={60} />
           <div style={{ flex: 1 }}>
-            <input
-              type="email"
-              value={userEmail}
-              onChange={e => setUserEmail(e.target.value)}
-              style={{ ...s.input, marginBottom: 8 }}
-            />
-            <span
-              style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: emailSaving ? "not-allowed" : "pointer", opacity: emailSaving ? 0.7 : 1 }}
-              onClick={handleEmailSave}
-            >
-              {emailSaving ? "Saving..." : "Save Email"}
-            </span>
+            <div style={{ fontWeight: 700, color: C.dark, fontSize: "1rem", fontFamily: "inherit" }}>{profile.full_name || "—"}</div>
+            <div style={{ fontSize: "0.83rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>{profile.email}</div>
           </div>
+          {!editing && (
+            <button onClick={() => setEditing(true)} style={{ ...s.btnGhost, display: "flex", alignItems: "center", gap: 6 }}>
+              {Ico.edit()} Edit
+            </button>
+          )}
         </div>
 
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Password</div>
-          <button style={s.outlineBtn}>Change Password</button>
-        </div>
-
-        <div style={s.row}>
-          <div style={s.label}>Two-Factor<br/>Authentication</div>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 24 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-               <div>
-                  <div style={{ fontSize: "0.9rem", fontWeight: 500, color: "#4B5563", marginBottom: 4 }}>Authenticator app</div>
-                  <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Use a temporary code from your authenticator app.</div>
-               </div>
-               <button style={s.outlineBtn}>Enable</button>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-               <div>
-                  <div style={{ fontSize: "0.9rem", fontWeight: 500, color: "#4B5563", marginBottom: 4 }}>Text message</div>
-                  <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Receive a temporary code via SMS to +XX XX XXX 3053.</div>
-               </div>
-               <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", marginRight: 16 }}>Update</span>
+        {!editing ? (
+          <>
+            <InfoRow label="Full Name" value={profile.full_name} />
+            <InfoRow label="Email" value={profile.email} />
+          </>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <Field label="Full Name">
+              <input style={s.input} type="text" value={draft.full_name || ""} onChange={e => setDraft(p => ({ ...p, full_name: e.target.value }))} placeholder="Your full name" />
+            </Field>
+            <Field label="Email">
+              <input style={s.input} type="email" value={draft.email || ""} onChange={e => setDraft(p => ({ ...p, email: e.target.value }))} />
+            </Field>
+            <div style={{ display: "flex", gap: 10, paddingTop: 4 }}>
+              <button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save Changes"}</button>
+              <button onClick={() => { setDraft({ ...profile }); setEditing(false) }} style={s.btnGhost}>Cancel</button>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
+      {/* Password card */}
       <div style={s.card}>
-        <div style={{ display: "flex", gap: 48 }}>
-           <div style={{ flex: 1 }}>
-              <h2 style={s.cardTitle}>General Settings</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: showPw ? 22 : 0 }}>
+          <div>
+            <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.92rem", fontFamily: "inherit" }}>Password</div>
+            <div style={{ fontSize: "0.82rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>••••••••••</div>
+          </div>
+          <button onClick={() => { setShowPw(v => !v); setPwForm({ current_password: "", new_password: "", confirm: "" }) }} style={s.btnGhost}>{showPw ? "Cancel" : "Change Password"}</button>
+        </div>
+        {showPw && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            {[
+              { k: "current_password", l: "Current Password",    ph: "Enter current password" },
+              { k: "new_password",     l: "New Password",        ph: "Minimum 8 characters" },
+              { k: "confirm",          l: "Confirm New Password", ph: "Repeat new password" },
+            ].map(f => (
+              <Field key={f.k} label={f.l}>
+                <input type="password" style={s.input} placeholder={f.ph} value={pwForm[f.k]} onChange={e => setPwForm(p => ({ ...p, [f.k]: e.target.value }))} />
+              </Field>
+            ))}
+            <div style={{ paddingTop: 4 }}>
+              <button onClick={handleChangePw} disabled={pwSaving} style={s.btnPrimary}>{pwSaving ? "Updating…" : "Update Password"}</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
-              <div style={s.row}>
-                <div style={s.label}>Current Plan</div>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-                    <span style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563" }}>WeTravel Pro</span>
-                    <span style={{ fontSize: "0.85rem", color: "#0EA5B7", cursor: "pointer" }}>See other plans</span>
-                  </div>
-                  <button style={s.outlineBtn}>Manage Subscription</button>
-                </div>
-              </div>
 
-              <div style={s.row}>
-                <div style={s.label}>Account Type</div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", fontSize: "0.85rem", color: "#6B7280" }}>
-                    <div style={{ width: 16, height: 16, borderRadius: "50%", border: accountType === "personal" ? "5px solid #0EA5B7" : "1px solid #9CA3AF" }} onClick={() => setAccountType("personal")}></div>
-                    Personal Account
-                  </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", fontSize: "0.85rem", color: "#6B7280" }}>
-                    <div style={{ width: 16, height: 16, borderRadius: "50%", border: accountType === "business" ? "5px solid #0EA5B7" : "1px solid #9CA3AF" }} onClick={() => setAccountType("business")}></div>
-                    Business Account
-                  </label>
-                </div>
-              </div>
+// ════════════════════════════════════════
+//  PARTNER HUB
+// ════════════════════════════════════════
+function PartnerHubContent() {
+  const [hub,     setHub]     = useState({ is_visible: true, business_name: "", business_description: "", travel_types: "", countries: "", regions: "", website_url: "" })
+  const [draft,   setDraft]   = useState(null)
+  const [editing, setEditing] = useState(false)
+  const [saving,  setSaving]  = useState(false)
+  const [toast, showToast, closeToast] = useToast()
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Business Name</div>
-                <div style={{ flex: 1, position: "relative" }}>
-                   <input type="text" defaultValue="Artchitectours" style={s.input} />
-                   <span style={{ position: "absolute", right: 12, top: 12, fontSize: "0.75rem", color: "#9CA3AF" }}>334</span>
-                </div>
-              </div>
+  useEffect(() => {
+    portalApi.getPartnerHub().then(d => { setHub(d); setDraft(d) }).catch(() => {})
+  }, [])
 
-              <div style={s.row}>
-                <div style={s.label}>Cover Photo</div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ height: 160, background: "#E5E7EB", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden", marginBottom: 8, backgroundImage: "url('https://images.unsplash.com/photo-1542204165-65bf26472b9b?auto=format&fit=crop&q=80&w=1000')", backgroundSize: "cover", backgroundPosition: "center" }}>
-                    <button style={{ position: "relative", background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, padding: "10px 24px", borderRadius: 4, border: "1px solid #E5E7EB", cursor: "pointer", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
-                       Change Cover Photo
-                    </button>
-                  </div>
-                  <div style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>Minimum size 1700x500px</div>
-                </div>
-              </div>
+  const handleSave = () => {
+    setSaving(true)
+    portalApi.updatePartnerHub(draft)
+      .then(d => { setHub(d); setDraft(d); setEditing(false); showToast("Partner Hub saved") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Website</div>
-                <input type="text" defaultValue="https://artchitectourstravel.com/" style={s.input} />
-              </div>
+  const fields = [
+    { key: "business_name",        label: "Business Name",        type: "text",     ph: "Your business name" },
+    { key: "business_description", label: "Business Description", type: "textarea", ph: "Describe your travel business…" },
+    { key: "travel_types",         label: "Travel Types",         type: "text",     ph: "e.g. Cultural, Adventure, Luxury" },
+    { key: "countries",            label: "Operating Countries",  type: "text",     ph: "e.g. Spain, Japan, Brazil" },
+    { key: "regions",              label: "Regions",              type: "text",     ph: "e.g. Europe, Asia, South America" },
+    { key: "website_url",          label: "Website URL",          type: "url",      ph: "https://yoursite.com" },
+  ]
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Link to your Terms and<br/>Cancellation Policy</div>
-                <input type="text" defaultValue="https://artchitectourstravel.com/booking-conditions/" style={s.input} />
-              </div>
+  return (
+    <div style={{ maxWidth: 720 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Partner Hub"
+        subtitle="Your public profile visible to travellers searching for operators."
+        action={!editing && <button onClick={() => setEditing(true)} style={{ ...s.btnGhost, display: "flex", alignItems: "center", gap: 6 }}>{Ico.edit()} Edit</button>}
+      />
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Enable Trip Brochure</div>
-                <div style={{ display: "flex", width: 120, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                  <button onClick={() => setTripBrochure(true)} style={s.toggleBtn(tripBrochure)}>Yes</button>
-                  <button onClick={() => setTripBrochure(false)} style={s.toggleBtn(!tripBrochure)}>No</button>
-                </div>
-              </div>
+      <div style={s.card}>
+        {/* Visibility toggle */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: 18, marginBottom: 18, borderBottom: `1px solid ${C.border}` }}>
+          <div>
+            <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.9rem", fontFamily: "inherit" }}>Public Visibility</div>
+            <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>Show your profile in the Partner directory</div>
+          </div>
+          {editing
+            ? <Toggle checked={draft?.is_visible} onChange={() => setDraft(h => ({ ...h, is_visible: !h.is_visible }))} />
+            : <Badge label={hub.is_visible ? "Visible" : "Hidden"} color={hub.is_visible ? "green" : "gray"} />
+          }
+        </div>
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Enable Payment Link <span style={{ color: "#D1D5DB", fontSize: "0.7rem", verticalAlign: "middle" }}>ⓘ</span></div>
-                <div style={{ display: "flex", width: 120, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                  <button onClick={() => setPaymentLink(true)} style={s.toggleBtn(paymentLink)}>Yes</button>
-                  <button onClick={() => setPaymentLink(false)} style={s.toggleBtn(!paymentLink)}>No</button>
-                </div>
-              </div>
+        {!editing ? (
+          fields.map(f => <InfoRow key={f.key} label={f.label} value={hub[f.key]} />)
+        ) : (
+          <>
+            {fields.map(f => (
+              <Field key={f.key} label={f.label}>
+                {f.type === "textarea"
+                  ? <textarea style={{ ...s.textarea, height: 90 }} value={draft?.[f.key] || ""} onChange={e => setDraft(h => ({ ...h, [f.key]: e.target.value }))} placeholder={f.ph} />
+                  : <input type={f.type} style={s.input} value={draft?.[f.key] || ""} onChange={e => setDraft(h => ({ ...h, [f.key]: e.target.value }))} placeholder={f.ph} />
+                }
+              </Field>
+            ))}
+            <div style={{ display: "flex", gap: 10, paddingTop: 4 }}>
+              <button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save Changes"}</button>
+              <button onClick={() => { setDraft({ ...hub }); setEditing(false) }} style={s.btnGhost}>Cancel</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Founded in</div>
-                <input type="text" placeholder="e.g. 1982" style={s.input} />
-              </div>
 
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Member of</div>
-                <input type="text" defaultValue="ATTA, SYTA, Virtuoso, Yoga Alliance, USTOA, etc.." style={s.input} />
-              </div>
+// ════════════════════════════════════════
+//  TRUST & VERIFICATION
+// ════════════════════════════════════════
+function TrustContent() {
+  const [tv,     setTv]    = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
 
-              <div style={s.row}>
-                <div style={s.label}>Address</div>
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
-                  {["Address Line 1", "Address Line 2", "City/Town", "State/Region"].map((placeholder, i) => (
-                    <input key={i} type="text" placeholder={placeholder} style={s.input} />
+  useEffect(() => { portalApi.getTrustVerification().then(setTv).catch(() => {}) }, [])
+
+  const toggle = (field) => {
+    setSaving(true)
+    portalApi.updateTrustVerification({ [field]: !tv[field] })
+      .then(d => { setTv(d); showToast("Verification updated") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const verifications = [
+    { key: "email_verified",    label: "Email Verified",    desc: "Confirm your email address" },
+    { key: "phone_verified",    label: "Phone Verified",    desc: "Verify your phone number via SMS" },
+    { key: "identity_verified", label: "Identity Verified", desc: "Submit a government-issued ID" },
+    { key: "business_verified", label: "Business Verified", desc: "Submit business registration documents" },
+  ]
+
+  const levelColor = !tv ? C.border : tv.trust_level >= 3 ? C.green : tv.trust_level >= 2 ? C.yellow : C.red
+
+  return (
+    <div style={{ maxWidth: 700 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="Trust & Verification" subtitle="Build trust with travellers by completing your verifications." />
+
+      {tv && (
+        <>
+          {/* Trust level card */}
+          <div style={{ ...s.card, marginBottom: 20 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: "0.8rem", color: C.muted, fontFamily: "inherit", marginBottom: 8 }}>TRUST LEVEL</div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {[1,2,3,4].map(i => (
+                    <div key={i} style={{ flex: 1, height: 8, borderRadius: 4, background: i <= tv.trust_level ? levelColor : C.bg, transition: "background 0.3s" }} />
                   ))}
                 </div>
-              </div>
-
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Country</div>
-                <div style={{ flex: 1, position: "relative" }}>
-                   <select style={{ ...s.input, width: "100%", appearance: "none", background: "#fff", cursor: "pointer" }}>
-                     <option>Spain</option>
-                   </select>
-                   <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
+                <div style={{ fontSize: "0.8rem", color: C.muted, fontFamily: "inherit", marginTop: 8 }}>
+                  {tv.trust_level} of 4 verifications complete
                 </div>
               </div>
-
-              <div style={{ ...s.row, alignItems: "center" }}>
-                <div style={s.label}>Phone</div>
-                <div style={{ flex: 1, display: "flex", gap: 16 }}>
-                  <div style={{ position: "relative", width: 120 }}>
-                     <select style={{ width: "100%", height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 4, appearance: "none", background: "#fff", cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563" }}>
-                       <option>🇮🇳 +91</option>
-                     </select>
-                     <span style={{ position: "absolute", right: 12, top: 14, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.7rem" }}>▼</span>
-                  </div>
-                  <input type="text" defaultValue="00000 00000" style={s.input} />
-                </div>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "2rem", fontWeight: 800, color: levelColor, fontFamily: "inherit", lineHeight: 1 }}>{tv.trust_level}</div>
+                <div style={{ fontSize: "0.72rem", color: C.muted, fontFamily: "inherit", marginTop: 4 }}>/ 4</div>
               </div>
+            </div>
+          </div>
 
-              <div style={s.row}>
-                <div style={s.label}>About</div>
+          {/* Verification items */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {verifications.map(v => (
+              <div key={v.key} style={{ ...s.cardFlat, padding: "18px 24px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ border: "1px solid #E5E7EB", borderRadius: 4, overflow: "hidden" }}>
-                    <div style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB", padding: "10px 16px", display: "flex", gap: 16, color: "#9CA3AF" }}>
-                      <span style={{ fontWeight: 700, cursor: "pointer", fontFamily: "serif" }}>B</span>
-                      <span style={{ cursor: "pointer", fontStyle: "italic", fontFamily: "serif" }}>I</span>
-                      <span style={{ cursor: "pointer", fontSize: "1.1rem" }}>🔗</span>
-                    </div>
-                    <textarea defaultValue="Travel agency specialized in architecture and urban planning." style={{ width: "100%", height: 120, padding: 16, fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", border: "none", outline: "none", resize: "none", boxSizing: "border-box" }} />
-                  </div>
+                  <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.9rem", fontFamily: "inherit" }}>{v.label}</div>
+                  <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>{v.desc}</div>
                 </div>
-              </div>
-           </div>
-
-           <div style={{ width: 220, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#4B5563", marginBottom: 24 }}>Artchitectours</h3>
-              <div style={{ width: 140, height: 140, borderRadius: "50%", background: "#000", border: "4px solid #fff", boxShadow: "0 0 0 1px #E5E7EB", marginBottom: 32, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                 <div style={{ color: "#fff", fontSize: "4rem", fontWeight: "bold", fontFamily: "sans-serif", display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1 }}>
-                    a
-                    <span style={{ fontSize: "0.5rem", letterSpacing: 1, fontWeight: "normal", marginTop: 4 }}>artchitectours</span>
-                 </div>
-              </div>
-              <button style={s.outlineBtn}>
-                Change Profile Picture
-              </button>
-           </div>
-        </div>
-      </div>
-
-      <div style={s.card}>
-        <h2 style={s.cardTitle}>WeTravel Pro Settings</h2>
-        
-        <div style={s.row}>
-          <div style={s.label}>Business Logo</div>
-          <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 32 }}>
-             <div>
-                <div style={{ height: 40, width: 160, marginBottom: 16, display: "flex", alignItems: "center" }}>
-                   <div style={{ background: "#000", color: "#fff", padding: "4px 8px", fontWeight: "bold", fontSize: "1.2rem", display: "flex", alignItems: "center", gap: 8, borderRadius: 2 }}>
-                      a <span style={{ fontSize: "0.5rem", fontWeight: "normal" }}>artchitectours</span>
-                   </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  {tv[v.key]
+                    ? <div style={{ display: "flex", alignItems: "center", gap: 6, background: C.greenBg, padding: "5px 14px", borderRadius: 20 }}>
+                        {Ico.check(C.green)}<span style={{ fontSize: "0.82rem", fontWeight: 600, color: C.greenText, fontFamily: "inherit" }}>Verified</span>
+                      </div>
+                    : <div style={{ display: "flex", alignItems: "center", gap: 6, background: C.bg, padding: "5px 14px", borderRadius: 20 }}>
+                        {Ico.x(C.subtle)}<span style={{ fontSize: "0.82rem", fontWeight: 600, color: C.subtle, fontFamily: "inherit" }}>Not verified</span>
+                      </div>
+                  }
+                  {!tv[v.key] && (
+                    <button onClick={() => toggle(v.key)} disabled={saving} style={s.btnBlue}>Verify</button>
+                  )}
                 </div>
-                <button style={s.outlineBtn}>Change Logo</button>
-             </div>
-             <span style={{ fontSize: "0.75rem", color: "#9CA3AF", marginTop: 40 }}>PNG, GIF, JPG max 200kb</span>
-          </div>
-        </div>
-
-        <div style={s.row}>
-          <div style={s.label}>Choose your font for<br/>Trip Pages &<br/>Itineraries</div>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 24 }}>
-             <div>
-                <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 8, fontWeight: 500 }}>Headings</div>
-                <div style={{ position: "relative", width: 320 }}>
-                   <select style={{ ...s.input, width: "100%", appearance: "none", cursor: "pointer" }}>
-                     <option>Montserrat</option>
-                   </select>
-                   <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
-                </div>
-             </div>
-             <div>
-                <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 8, fontWeight: 500 }}>Body Text</div>
-                <div style={{ position: "relative", width: 320 }}>
-                   <select style={{ ...s.input, width: "100%", appearance: "none", cursor: "pointer" }}>
-                     <option>Montserrat</option>
-                   </select>
-                   <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
-                </div>
-             </div>
-          </div>
-        </div>
-
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Custom URL <span style={{ color: "#D1D5DB", fontSize: "0.7rem", verticalAlign: "middle" }}>ⓘ</span></div>
-          <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12 }}>
-             <span style={{ color: "#0EA5B7", fontSize: "0.85rem" }}>artchitectours.wetravel.com</span>
-             <span style={{ color: "#9CA3AF", cursor: "pointer", fontSize: "1.1rem" }}>⎘</span>
-          </div>
-        </div>
-
-        <div style={s.row}>
-          <div style={s.label}>Include partner<br/>insurance</div>
-          <div style={{ flex: 1 }}>
-             <div style={{ display: "flex", width: 120, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB", marginBottom: 12 }}>
-               <button onClick={() => setPartnerInsurance(true)} style={s.toggleBtn(partnerInsurance)}>Yes</button>
-               <button onClick={() => setPartnerInsurance(false)} style={s.toggleBtn(!partnerInsurance)}>No</button>
-             </div>
-             <div style={{ fontSize: "0.85rem", color: "#9CA3AF", fontStyle: "italic" }}>
-                Partner Insurance will <strong style={{ color: "#4B5563" }}>not</strong> be offered. <span style={{ color: "#0EA5B7", cursor: "pointer", fontStyle: "normal", fontWeight: 600 }}>Add custom link</span>
-             </div>
-          </div>
-        </div>
-
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Send Abandoned<br/>Cart Emails</div>
-          <div style={{ display: "flex", width: 120, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-            <button onClick={() => setAbandonedCart(true)} style={s.toggleBtn(abandonedCart)}>Yes</button>
-            <button onClick={() => setAbandonedCart(false)} style={s.toggleBtn(!abandonedCart)}>No</button>
-          </div>
-        </div>
-
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Google Analytics</div>
-          <button style={s.outlineBtn}>Add</button>
-        </div>
-      </div>
-
-      <div style={s.card}>
-        <h2 style={s.cardTitle}>Partner API integration</h2>
-        
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Learn about<br/>WeTravel's APIs</div>
-          <button style={s.outlineBtn}>Explore API Documentation</button>
-        </div>
-
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Partner API key</div>
-          <div style={{ display: "flex", gap: 16 }}>
-             <input type="text" disabled style={{ ...s.input, width: 280, background: "#fff", cursor: "not-allowed" }} />
-             <button style={s.outlineBtn}>Generate API Key</button>
-          </div>
-        </div>
-      </div>
-
-      <div style={s.card}>
-        <h2 style={s.cardTitle}>Zapier integration</h2>
-        
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Connect WeTravel<br/>with 2000+ apps with<br/>Zapier</div>
-          <button style={s.outlineBtn}>Explore WeTravel Integrations</button>
-        </div>
-
-        <div style={{ ...s.row, alignItems: "center" }}>
-          <div style={s.label}>Zapier API key</div>
-          <div style={{ display: "flex", gap: 16 }}>
-             <div style={{ position: "relative", width: 280 }}>
-                <input type="text" disabled value="za*****************865f" style={{ ...s.input, width: "100%", background: "#fff", paddingRight: 60 }} />
-                <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Show</span>
-             </div>
-             <button style={s.outlineBtn}>Generate API Key</button>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ paddingBottom: 60 }}>
-         <button style={{ height: 42, padding: "0 24px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
-           Update Profile
-         </button>
-      </div>
-    </div>
-  )
-}
-
-// --- PARTNER HUB CONTENT ---
-function PartnerHubContent() {
-  const [appear, setAppear] = useState(true)
-  const [listen, setListen] = useState(true)
-
-  return (
-    <div style={{ maxWidth: 1100 }}>
-      {/* Fake Header Alert */}
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, background: "#0EA5B7", color: "#fff", padding: "12px", textAlign: "center", fontSize: "0.9rem", fontWeight: 500, zIndex: 10 }}>
-         Changes saved successfully
-         <span style={{ position: "absolute", right: 24, top: 12, cursor: "pointer", fontSize: "1.1rem" }}>✕</span>
-      </div>
-
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32, marginTop: 40 }}>
-         WeTravel Partner Hub
-      </h1>
-
-      <div style={{ ...s.card, display: "flex", gap: 32, padding: 32 }}>
-        <div style={{ flex: 1 }}>
-          {/* Appear on Hub */}
-          <div style={{ ...s.row, alignItems: "center", marginBottom: 24 }}>
-             <div style={{ ...s.label, width: 260 }}>Appear on the WeTravel Partner Hub</div>
-             <div style={{ display: "flex", width: 120, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                <button onClick={() => setAppear(true)} style={s.toggleBtn(appear)}>Yes</button>
-                <button onClick={() => setAppear(false)} style={s.toggleBtn(!appear)}>No</button>
-             </div>
-          </div>
-
-          <div style={{ background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 8, padding: "16px", display: "flex", gap: 12, marginBottom: 32, color: "#0F766E", fontSize: "0.85rem", lineHeight: 1.5 }}>
-             <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", marginTop: 2, flexShrink: 0 }}>i</div>
-             <div>These settings allow you to define how you appear on the WeTravel Partner Network and enable others to find you.</div>
-          </div>
-
-          <div style={{ ...s.row, alignItems: "center" }}>
-             <div style={{ ...s.label, width: 260 }}>Business Type</div>
-             <div style={{ flex: 1, position: "relative" }}>
-                <select style={{ ...s.input, width: "100%", appearance: "none", cursor: "pointer" }}>
-                  <option>Tour Operator</option>
-                </select>
-                <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
-             </div>
-          </div>
-
-          <div style={s.row}>
-             <div style={{ ...s.label, width: 260, marginTop: 12 }}>Travel Types</div>
-             <div style={{ flex: 1 }}>
-                <div style={{ position: "relative", marginBottom: 12 }}>
-                   <select style={{ ...s.input, width: "100%", appearance: "none", cursor: "pointer", color: "#9CA3AF" }}>
-                     <option>Select Travel Types (up to 5)</option>
-                   </select>
-                   <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                   <div style={s.pill}>Alumni Travel <span style={{ color: "#9CA3AF", cursor: "pointer", marginLeft: 4 }}>✕</span></div>
-                   <div style={s.pill}>Certification/Class/Wo... <span style={{ color: "#9CA3AF", cursor: "pointer", marginLeft: 4 }}>✕</span></div>
-                   <div style={{ ...s.pill, background: "#F9FAFB" }}>+3</div>
-                </div>
-             </div>
-          </div>
-
-          <div style={s.row}>
-             <div style={{ ...s.label, width: 260, marginTop: 12 }}>Operating Countries</div>
-             <div style={{ flex: 1 }}>
-                <div style={{ position: "relative", marginBottom: 12 }}>
-                   <select style={{ ...s.input, width: "100%", appearance: "none", cursor: "pointer", color: "#9CA3AF" }}>
-                     <option>Select Operating Countries</option>
-                   </select>
-                   <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                   <div style={s.pill}>🇧🇷 Brazil <span style={{ color: "#9CA3AF", cursor: "pointer", marginLeft: 4 }}>✕</span></div>
-                   <div style={s.pill}>🇫🇮 Finland <span style={{ color: "#9CA3AF", cursor: "pointer", marginLeft: 4 }}>✕</span></div>
-                   <div style={{ ...s.pill, background: "#F9FAFB" }}>+4</div>
-                </div>
-             </div>
-          </div>
-
-          <div style={{ ...s.row, alignItems: "center" }}>
-             <div style={{ ...s.label, width: 260 }}>Cities</div>
-             <input type="text" defaultValue="Enter cities (comma separated)" style={{ ...s.input, color: "#9CA3AF" }} />
-          </div>
-
-          <div style={{ ...s.row, alignItems: "center" }}>
-             <div style={{ ...s.label, width: 260 }}>Regions</div>
-             <input type="text" defaultValue="America,Europe,Asia,Africa" style={s.input} />
-          </div>
-
-          <div style={{ ...s.row, alignItems: "center" }}>
-             <div style={{ ...s.label, width: 260 }}>Member of</div>
-             <div style={{ flex: 1, position: "relative" }}>
-                <select style={{ ...s.input, width: "100%", appearance: "none", cursor: "pointer", color: "#9CA3AF" }}>
-                  <option>Select membership/association</option>
-                </select>
-                <span style={{ position: "absolute", right: 16, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.8rem" }}>▼</span>
-             </div>
-          </div>
-
-          <div style={{ ...s.row, alignItems: "center", marginBottom: 24 }}>
-             <div style={{ ...s.label, width: 260 }}>Listen to Partner<br/>Marketplace posts</div>
-             <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Be informed when new requests from the community<br/>match your services.</div>
-                <div style={{ display: "flex", width: 120, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                   <button onClick={() => setListen(true)} style={s.toggleBtn(listen)}>Yes</button>
-                   <button onClick={() => setListen(false)} style={s.toggleBtn(!listen)}>No</button>
-                </div>
-             </div>
-          </div>
-
-          <div style={{ display: "flex", gap: 12, color: "#6B7280", fontSize: "0.85rem", lineHeight: 1.5 }}>
-             <div style={{ color: "#0EA5B7", fontSize: "1.2rem", marginTop: -2 }}>⍰</div>
-             <div>
-               Can't find a category that fits your Business Type, Travel Type, or Member Of classification?<br/>
-               Use <span style={{ color: "#0EA5B7", cursor: "pointer", fontWeight: 500 }}>this form</span> to give us feedback.
-             </div>
-          </div>
-        </div>
-
-        {/* Right side status box */}
-        <div style={{ width: 300, flexShrink: 0 }}>
-           <div style={{ border: "1px solid #5EEAD4", borderRadius: 8, padding: 24 }}>
-             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
-                <div style={{ fontSize: "0.9rem", color: "#4B5563", fontWeight: 500, lineHeight: 1.4 }}>You are not visible in the<br/>WeTravel Partner Hub yet!</div>
-                <div style={{ color: "#0EA5B7", cursor: "pointer", fontSize: "1.2rem" }}>📄</div>
-             </div>
-             
-             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                {[
-                  { label: "Verify your account", done: true },
-                  { label: "Add your business type", done: true },
-                  { label: "Add your travel types", done: true },
-                  { label: "Add your operating countries", done: true },
-                  { label: "Save your settings", done: false },
-                ].map((item, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    {item.done ? (
-                       <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#22C55E", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <CheckIcon color="#fff" />
-                       </div>
-                    ) : (
-                       <div style={{ width: 20, height: 20, borderRadius: "50%", border: "2px solid #D1D5DB" }} />
-                    )}
-                    <span style={{ fontSize: "0.85rem", color: item.done ? "#4B5563" : "#9CA3AF" }}>{item.label}</span>
-                  </div>
-                ))}
-             </div>
-           </div>
-        </div>
-      </div>
-
-      <div style={{ paddingBottom: 60 }}>
-         <button style={{ height: 42, padding: "0 24px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
-           Save Settings
-         </button>
-      </div>
-    </div>
-  )
-}
-
-// --- TRUST & VERIFICATION CONTENT ---
-function TrustContent() {
-  const levels = [
-    { title: "Level 1 - Supplier", checks: [true, false, false] },
-    { title: "Level 2 - Trusted Partner", checks: [true, true, false] },
-    { title: "Level 3 - Trip Organizer", checks: [true, true, true] }
-  ]
-
-  const permissions = [
-    "Receive money from other travel businesses",
-    "Be discovered by 8000+ potential new partners through the WeTravel Partner Hub",
-    "Organize trips and receive payments from travelers"
-  ]
-
-  return (
-    <div style={{ maxWidth: 1000 }}>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>
-         Trust & Verification
-      </h1>
-
-      <div style={{ background: "#fff", padding: 40, borderRadius: 8, border: "1px solid #E5E7EB" }}>
-         <h2 style={{ fontSize: "1.2rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>You are all set!</h2>
-         
-         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-           {levels.map((lvl, idx) => (
-             <div key={idx} style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-                   <div style={{ fontSize: "1.1rem", fontWeight: 500, color: "#4B5563" }}>{lvl.title}</div>
-                   <div style={{ background: "#DCFCE7", color: "#166534", padding: "4px 12px", borderRadius: 4, fontSize: "0.8rem", fontWeight: 600 }}>Approved</div>
-                </div>
-                
-                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                   {permissions.map((perm, pIdx) => {
-                     const isCheck = lvl.checks[pIdx]
-                     return (
-                       <div key={pIdx} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                         <div style={{ flexShrink: 0, width: 20, display: "flex", justifyContent: "center" }}>
-                            {isCheck ? <CheckIcon /> : <XIcon />}
-                         </div>
-                         <div style={{ fontSize: "0.9rem", color: isCheck ? "#4B5563" : "#9CA3AF" }}>{perm}</div>
-                       </div>
-                     )
-                   })}
-                </div>
-             </div>
-           ))}
-         </div>
-      </div>
-    </div>
-  )
-}
-
-// --- REVIEWS CONTENT ---
-function ReviewsContent() {
-  const reviews = [
-    { initials: "LJ", name: "Lillian J", date: "Jun 02, 2026", text: "This was a wonderful tour. It was extremely well organized and the two tour guides were outstanding. The architectural visits were memorable. If there was one thing we would change it would be to upgrade the hotels." },
-    { initials: "ED", name: "Eunice D", date: "May 26, 2026", text: "Exceptional trip on every level - buildings, culture, art, guides and unbelievable travel group. The itinerary was extraordinary. Architect tour guide Roberto was outstanding! Highly recommend!" },
-    { initials: "MC", name: "MONICA C", date: "May 20, 2026", text: "An absolute dream. The pacing was perfect and the historical context provided at each site was phenomenal. Will definitely travel with them again." }
-  ]
-
-  return (
-    <div style={{ maxWidth: 1000 }}>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>Reviews of your trips</h1>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1px solid #E5E7EB", padding: "24px 32px", borderRadius: 8, marginBottom: 24 }}>
-         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
-            <div style={{ color: "#9CA3AF", fontSize: "1.5rem", letterSpacing: -2 }}>{"</>"}</div>
-            <div>
-               <div style={{ fontWeight: 600, color: "#4B5563", fontSize: "0.95rem", marginBottom: 4 }}>Would you like to showcase your reviews on your website?</div>
-               <div style={{ color: "#6B7280", fontSize: "0.85rem" }}>Embed our widget with a few clicks!</div>
-            </div>
-         </div>
-         <button style={s.outlineBtn}>Get Code</button>
-      </div>
-
-      <div style={{ display: "flex", gap: 24, marginBottom: 32 }}>
-         <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-            <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 12 }}>Average rating</div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
-               <span style={{ fontSize: "1.8rem", fontWeight: 500, color: "#4B5563" }}>4.6</span>
-               <span style={{ fontSize: "1rem", color: "#9CA3AF" }}>/ 5</span>
-            </div>
-            <div style={{ display: "flex", gap: 2 }}><StarIcon /><StarIcon /><StarIcon /><StarIcon /><HalfStarIcon /></div>
-         </div>
-         <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-            <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 12 }}>Total reviews</div>
-            <div style={{ fontSize: "1.8rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>27</div>
-            <div style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>0 replied to</div>
-         </div>
-         <div style={{ flex: 1, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-            <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 12 }}>Featured reviews</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-               <span style={{ fontSize: "1.8rem", fontWeight: 500, color: "#4B5563" }}>0</span>
-               <svg width="24" height="24" viewBox="0 0 24 24" fill="#0EA5B7"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
-            </div>
-            <div style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>Click the bookmark icon to feature reviews</div>
-         </div>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingBottom: 60 }}>
-         {reviews.map((r, i) => (
-           <div key={i} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px 32px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
-                 <div style={{ color: "#0EA5B7", fontSize: "1rem", fontWeight: 500 }}>Architecture trip to Japan: Tradition + Contemporary</div>
-                 <div style={{ display: "flex", alignItems: "center", gap: 12, color: "#9CA3AF", fontSize: "0.85rem" }}>
-                    4 reviews <div style={{ display: "flex", gap: 2 }}><StarIcon/><StarIcon/><StarIcon/><StarIcon/><StarIcon/></div>
-                 </div>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
-                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                    <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: "0.9rem" }}>{r.initials}</div>
-                    <div>
-                       <div style={{ display: "flex", gap: 2, marginBottom: 4 }}><StarIcon/><StarIcon/><StarIcon/><StarIcon/><StarIcon/></div>
-                       <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>{r.name} <span style={{ color: "#9CA3AF", marginLeft: 4 }}>{r.date}</span></div>
-                    </div>
-                 </div>
-                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" strokeWidth="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
-              </div>
-
-              <div style={{ fontSize: "0.9rem", color: "#4B5563", lineHeight: 1.6, marginBottom: 24 }}>{r.text}</div>
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                 <div style={{ color: "#0EA5B7", fontSize: "0.9rem", fontWeight: 600, display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg> Reply
-                 </div>
-              </div>
-           </div>
-         ))}
-      </div>
-    </div>
-  )
-}
-
-// --- REFERENCES CONTENT ---
-function ReferencesContent() {
-  return (
-    <div style={{ maxWidth: 1000 }}>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>Your References</h1>
-      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "40px 32px", color: "#6B7280", fontSize: "0.9rem", marginBottom: 48 }}>
-         You haven't received any references yet
-      </div>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>References you wrote</h1>
-      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "40px 32px", color: "#6B7280", fontSize: "0.9rem" }}>
-         You haven't written any references yet
-      </div>
-    </div>
-  )
-}
-
-// --- TEAM MEMBERS CONTENT ---
-function TeamMembersContent() {
-  const [isAddOpen, setIsAddOpen] = useState(false)
-  const [isEditOpen, setIsEditOpen] = useState(false)
-  const [menuOpenId, setMenuOpenId] = useState(null)
-  const members = [
-    { id: 1, name: "Only View", email: "nitisha.jukareddy@gmail.com", initials: "OV" },
-    { id: 2, name: "Artchitectours Travel", email: "artchitectours@gmail.com", initials: "AT" },
-    { id: 3, name: "Mattia - WeTravel", email: "mattia.gubbini@wetravel.com", initials: "MW" }
-  ]
-
-  return (
-    <div style={{ maxWidth: 1000 }}>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>Team Members</h1>
-      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8 }}>
-         <div style={{ padding: "24px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E5E7EB" }}>
-            <div style={{ position: "relative", width: 320 }}>
-               <span style={{ position: "absolute", left: 16, top: 10, color: "#0EA5B7", fontSize: "1.1rem" }}>⚲</span>
-               <input type="text" placeholder="Search" style={{ width: "100%", height: 42, padding: "0 16px 0 40px", border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", fontSize: "0.85rem", color: "#4B5563" }} />
-            </div>
-            <button onClick={() => setIsAddOpen(true)} style={{ background: "#22C55E", color: "#fff", border: "none", borderRadius: 4, height: 42, padding: "0 24px", fontSize: "0.9rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-               Add Team Member <span>+</span>
-            </button>
-         </div>
-         <div style={{ display: "flex", padding: "16px 24px", background: "#F9FAFB", borderBottom: "1px solid #E5E7EB", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>
-            <div style={{ flex: 1 }}>Name</div>
-            <div style={{ flex: 1 }}>Email</div>
-            <div style={{ width: 40 }}></div>
-         </div>
-         <div>
-            {members.map(m => (
-              <div key={m.id} style={{ display: "flex", alignItems: "center", padding: "16px 24px", borderBottom: "1px solid #E5E7EB", position: "relative" }}>
-                 <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12 }}>
-                    <div style={{ width: 18, height: 18, borderRadius: "50%", background: "#22C55E", display: "flex", alignItems: "center", justifyContent: "center" }}><CheckIcon color="#fff" /></div>
-                    <span style={{ fontSize: "0.85rem", color: "#4B5563" }}>{m.name}</span>
-                 </div>
-                 <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>{m.email}</div>
-                 <div style={{ width: 40, display: "flex", justifyContent: "flex-end" }}>
-                    <button onClick={() => setMenuOpenId(menuOpenId === m.id ? null : m.id)} style={{ background: "none", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6B7280" }}>
-                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-                    </button>
-                    {menuOpenId === m.id && (
-                       <div style={{ position: "absolute", right: 24, top: 48, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, boxShadow: "0 4px 12px rgba(0,0,0,0.1)", zIndex: 10, overflow: "hidden", minWidth: 140 }}>
-                          <div onClick={() => { setIsEditOpen(true); setMenuOpenId(null) }} style={{ padding: "10px 16px", fontSize: "0.85rem", color: "#fff", background: "#0EA5B7", cursor: "pointer", fontWeight: 500 }}>Edit permissions</div>
-                          <div onClick={() => setMenuOpenId(null)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}>Remove</div>
-                       </div>
-                    )}
-                 </div>
               </div>
             ))}
-         </div>
-      </div>
-      {/* Modals omitted here for brevity since it's already working */}
+          </div>
+
+          {tv.trust_level < 4 && (
+            <div style={{ marginTop: 20, padding: "14px 20px", background: "#F0FDFA", border: `1px solid #5EEAD4`, borderRadius: 10, fontSize: "0.83rem", color: "#0F766E", fontFamily: "inherit" }}>
+              Complete all 4 verifications to unlock full Trip Organizer permissions and maximum partner hub visibility.
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }
 
-// --- PAYMENT SETTINGS CONTENT ---
-function PaymentSettingsContent() {
-  const cards = [
-    { id: 1, currency: "EUR", brand: "VISA", number: "***1734" },
-    { id: 2, currency: "USD", brand: "MASTERCARD", number: "***7113" }
-  ];
+
+// ════════════════════════════════════════
+//  REVIEWS
+// ════════════════════════════════════════
+function ReviewsContent() {
+  const [reviews, setReviews] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [replyId, setReplyId] = useState(null)
+  const [replyText, setReplyText] = useState("")
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    portalApi.getReviews().then(setReviews).catch(() => setReviews([])).finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const handleReply = (id) => {
+    portalApi.replyToReview(id, replyText)
+      .then(u => { setReviews(rs => rs.map(r => r.id === id ? u : r)); setReplyId(null); setReplyText(""); showToast("Reply posted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const handleFeature = (id) => {
+    portalApi.featureReview(id)
+      .then(u => { setReviews(rs => rs.map(r => r.id === id ? u : r)); showToast("Review updated") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const handleDelete = (id) => {
+    if (!window.confirm("Delete this review?")) return
+    portalApi.deleteReview(id)
+      .then(() => { setReviews(rs => rs.filter(r => r.id !== id)); showToast("Review deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : "—"
 
   return (
-    <div style={{ maxWidth: 1000 }}>
-       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
-          <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", margin: 0 }}>
-             Payment Settings
-          </h1>
-          <button style={{ height: 42, padding: "0 24px", border: "1px solid #0EA5B7", borderRadius: 4, background: "#fff", color: "#0EA5B7", fontWeight: 500, fontSize: "0.85rem", cursor: "pointer" }}>
-             Add Payment Method
-          </button>
-       </div>
+    <div style={{ maxWidth: 800, paddingBottom: 40 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="Reviews" subtitle="Read and respond to reviews left by your travellers." />
 
-       <h2 style={{ fontSize: "1.2rem", fontWeight: 500, color: "#4B5563", marginBottom: 16 }}>Cards</h2>
-       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, marginBottom: 40 }}>
-          <div style={{ display: "flex", padding: "16px 24px", borderBottom: "1px solid #E5E7EB", fontSize: "0.85rem", color: "#6B7280" }}>
-             <div style={{ flex: 1 }}>Currency</div>
-             <div style={{ flex: 1 }}>Card Brand</div>
-             <div style={{ flex: 1 }}>Card Number</div>
-             <div style={{ width: 200 }}></div>
-             <div style={{ width: 40 }}></div>
+      {/* Stats */}
+      <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+        {[
+          { label: "Avg Rating", val: avg, sub: "/ 5.0" },
+          { label: "Total Reviews", val: reviews.length, sub: "received" },
+          { label: "Featured", val: reviews.filter(r => r.is_featured).length, sub: "highlighted" },
+          { label: "Replied", val: reviews.filter(r => r.reply).length, sub: "responded" },
+        ].map((st, i) => (
+          <div key={i} style={{ flex: 1, background: C.white, border: `1px solid ${C.border}`, borderRadius: 10, padding: "16px 20px" }}>
+            <div style={{ fontSize: "0.78rem", color: C.muted, fontFamily: "inherit", marginBottom: 6 }}>{st.label}</div>
+            <div style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>
+              {st.val} <span style={{ fontSize: "0.82rem", color: C.subtle, fontWeight: 400 }}>{st.sub}</span>
+            </div>
           </div>
-          {cards.map(c => (
-            <div key={c.id} style={{ display: "flex", alignItems: "center", padding: "20px 24px", borderBottom: "1px solid #F3F4F6" }}>
-               <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>
-                  <div style={{ width: 24, height: 16, background: "#E5E7EB", borderRadius: 2 }}></div>
-                  {c.currency}
-               </div>
-               <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>{c.brand}</div>
-               <div style={{ flex: 1, fontSize: "0.85rem", color: "#6B7280" }}>{c.number}</div>
-               <div style={{ width: 200, fontSize: "0.85rem", color: "#0EA5B7", textAlign: "right", cursor: "pointer" }}>Default {c.currency} payment method</div>
-               <div style={{ width: 40, display: "flex", justifyContent: "flex-end" }}>
-                  <button style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: "1.2rem" }}>⋮</button>
-               </div>
+        ))}
+      </div>
+
+      {loading ? (
+        <div style={{ textAlign: "center", color: C.subtle, padding: 40 }}>Loading reviews…</div>
+      ) : reviews.length === 0 ? (
+        <div style={s.cardFlat}><EmptyState emoji="⭐" title="No reviews yet" subtitle="Reviews from your travellers will appear here." /></div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {reviews.map(r => (
+            <div key={r.id} style={s.card}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+                <div>
+                  <Stars rating={r.rating} />
+                  {r.title && <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.92rem", fontFamily: "inherit", marginTop: 6 }}>{r.title}</div>}
+                </div>
+                <div style={{ display: "flex", gap: 4 }}>
+                  <button onClick={() => handleFeature(r.id)} style={{ ...s.btnIcon, color: r.is_featured ? C.primary : C.subtle }} title={r.is_featured ? "Unfeature" : "Feature"}>{Ico.bookmark(r.is_featured)}</button>
+                  <button onClick={() => handleDelete(r.id)} style={s.btnIcon} title="Delete">{Ico.trash()}</button>
+                </div>
+              </div>
+              <p style={{ fontSize: "0.875rem", color: C.mid, lineHeight: 1.65, margin: "0 0 10px", fontFamily: "inherit" }}>{r.body}</p>
+              <div style={{ fontSize: "0.78rem", color: C.subtle, fontFamily: "inherit" }}>{new Date(r.created_at).toLocaleDateString()}</div>
+
+              {r.reply && (
+                <div style={{ marginTop: 14, background: "#F0FDFA", border: `1px solid #5EEAD4`, borderRadius: 8, padding: "12px 16px" }}>
+                  <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#0F766E", fontFamily: "inherit", marginBottom: 4 }}>YOUR REPLY</div>
+                  <div style={{ fontSize: "0.85rem", color: C.mid, fontFamily: "inherit" }}>{r.reply}</div>
+                </div>
+              )}
+
+              {replyId === r.id ? (
+                <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <textarea value={replyText} onChange={e => setReplyText(e.target.value)} placeholder="Write your reply…" style={{ ...s.textarea, height: 80 }} />
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => handleReply(r.id)} style={{ ...s.btnPrimary, height: 34, fontSize: "0.82rem" }}>Post Reply</button>
+                    <button onClick={() => { setReplyId(null); setReplyText("") }} style={{ ...s.btnGhost, height: 34, fontSize: "0.82rem" }}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                !r.reply && (
+                  <button onClick={() => { setReplyId(r.id); setReplyText("") }} style={{ marginTop: 12, background: "none", border: "none", cursor: "pointer", color: C.primary, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+                    {Ico.reply()} Reply to review
+                  </button>
+                )
+              )}
             </div>
           ))}
-       </div>
-
-       <h2 style={{ fontSize: "1.2rem", fontWeight: 500, color: "#4B5563", marginBottom: 16 }}>Bank Accounts</h2>
-       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4 }}>
-          <div style={{ display: "flex", padding: "16px 24px", borderBottom: "1px solid #E5E7EB", fontSize: "0.85rem", color: "#6B7280" }}>
-             <div style={{ flex: 1 }}>Currency</div>
-             <div style={{ flex: 1 }}>Bank Name</div>
-             <div style={{ flex: 1 }}>Account Number</div>
-          </div>
-          <div style={{ padding: "24px", fontSize: "0.85rem", color: "#6B7280" }}>
-             You currently don't have any saved bank accounts.
-          </div>
-       </div>
+        </div>
+      )}
     </div>
   )
 }
 
-// --- DISCOUNTS CONTENT ---
-function DiscountsContent() {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const discounts = [
-    { code: "COAC", value: "50 EUR", usage: "0/Unlimited used", dates: "Always valid" },
-    { code: "COAVN", value: "50 EUR", usage: "0/Unlimited used", dates: "Always valid" },
-    { code: "BLACKTRAVELS", value: "5%", usage: "0/Unlimited used", dates: "Nov 27, 2025 - Nov 30, 2025" },
-    { code: "PASSPORT6", value: "15%", usage: "0/Unlimited used", dates: "Always valid" },
-    { code: "PASSPORT5", value: "15%", usage: "0/Unlimited used", dates: "Always valid" },
-    { code: "PASSPORT4", value: "10%", usage: "0/Unlimited used", dates: "Always valid" },
-    { code: "PASSPORT2", value: "5%", usage: "0/Unlimited used", dates: "Always valid" },
-    { code: "PASSPORT3", value: "10%", usage: "1/Unlimited used", dates: "Always valid" },
-  ];
+
+// ════════════════════════════════════════
+//  REFERENCES
+// ════════════════════════════════════════
+function ReferencesContent() {
+  const [received, setReceived] = useState([])
+  const [written,  setWritten]  = useState([])
+  const [loading,  setLoading]  = useState(true)
+  const [showForm, setShowForm] = useState(false)
+  const [form,     setForm]     = useState({ to_email: "", body: "", rating: "" })
+  const [saving,   setSaving]   = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    Promise.all([portalApi.getReferencesReceived(), portalApi.getReferencesWritten()])
+      .then(([r, w]) => { setReceived(r); setWritten(w) })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const handleCreate = async () => {
+    if (!form.to_email || !form.body) { showToast("Recipient email and message are required", false); return }
+    setSaving(true)
+    try {
+      const user = await portalApi.lookupUserByEmail(form.to_email)
+      const ref  = await portalApi.createReference({ to_user_id: user.id, body: form.body, rating: form.rating ? Number(form.rating) : null })
+      setWritten(w => [ref, ...w])
+      setShowForm(false)
+      setForm({ to_email: "", body: "", rating: "" })
+      showToast("Reference submitted")
+    } catch (e) {
+      showToast(e.message, false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = (id) => {
+    if (!window.confirm("Delete this reference?")) return
+    portalApi.deleteReference(id)
+      .then(() => { setWritten(w => w.filter(r => r.id !== id)); showToast("Reference deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const RefCard = ({ item, canDelete }) => (
+    <div style={{ ...s.cardFlat, padding: "18px 22px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <div style={{ flex: 1 }}>
+        {item.rating && <div style={{ marginBottom: 8 }}><Stars rating={item.rating} /></div>}
+        <p style={{ fontSize: "0.875rem", color: C.mid, lineHeight: 1.65, margin: "0 0 8px", fontFamily: "inherit" }}>{item.body}</p>
+        <div style={{ fontSize: "0.78rem", color: C.subtle, fontFamily: "inherit" }}>{new Date(item.created_at).toLocaleDateString()}</div>
+      </div>
+      {canDelete && (
+        <button onClick={() => handleDelete(item.id)} style={{ ...s.btnIcon, marginLeft: 12, color: C.red }}>{Ico.trash(C.red)}</button>
+      )}
+    </div>
+  )
 
   return (
-    <div style={{ maxWidth: 1000 }}>
-       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
-          <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", margin: 0 }}>
-             Global discounts
-          </h1>
-          <button onClick={() => setIsModalOpen(true)} style={{ height: 42, padding: "0 24px", border: "none", borderRadius: 4, background: "#22C55E", color: "#fff", fontWeight: 600, fontSize: "0.9rem", cursor: "pointer" }}>
-             Create discount
-          </button>
-       </div>
+    <div style={{ maxWidth: 760, paddingBottom: 40 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="References"
+        subtitle="References written by or for you from the Artchitectours community."
+        action={<button onClick={() => setShowForm(v => !v)} style={s.btnPrimary}>{showForm ? "Cancel" : "+ Write a Reference"}</button>}
+      />
 
-       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
-          <div style={{ display: "flex", padding: "16px 32px", background: "#F9FAFB", borderBottom: "1px solid #E5E7EB", fontSize: "0.85rem", fontWeight: 500, color: "#6B7280" }}>
-             <div style={{ flex: 1 }}>Code <span style={{fontSize: "0.7rem"}}>▼</span></div>
-             <div style={{ flex: 1 }}>Value <span style={{fontSize: "0.7rem"}}>▼</span></div>
-             <div style={{ flex: 1 }}>Usage <span style={{fontSize: "0.7rem"}}>▼</span></div>
-             <div style={{ flex: 2 }}>Dates</div>
-             <div style={{ width: 32 }}></div>
+      {showForm && (
+        <div style={{ ...s.card, marginBottom: 24 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 700, color: C.dark, fontFamily: "inherit", marginBottom: 18 }}>Write a Reference</h3>
+          <Field label="Recipient Email Address">
+            <input type="email" style={s.input} value={form.to_email} onChange={e => setForm(f => ({ ...f, to_email: e.target.value }))} placeholder="colleague@example.com" />
+          </Field>
+          <Field label="Rating (1–5) — optional">
+            <input type="number" min="1" max="5" style={{ ...s.input, width: 100 }} value={form.rating} onChange={e => setForm(f => ({ ...f, rating: e.target.value }))} placeholder="4" />
+          </Field>
+          <Field label="Reference Message">
+            <textarea style={{ ...s.textarea, height: 100 }} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} placeholder="Write your reference…" />
+          </Field>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={handleCreate} disabled={saving} style={s.btnPrimary}>{saving ? "Submitting…" : "Submit Reference"}</button>
+            <button onClick={() => setShowForm(false)} style={s.btnGhost}>Cancel</button>
           </div>
-          {discounts.map((d, i) => (
-             <div key={i} style={{ display: "flex", alignItems: "center", padding: "20px 32px", borderBottom: "1px solid #F3F4F6", fontSize: "0.85rem", color: "#4B5563" }}>
-                <div style={{ flex: 1 }}>{d.code}</div>
-                <div style={{ flex: 1 }}>{d.value}</div>
-                <div style={{ flex: 1 }}>{d.usage}</div>
-                <div style={{ flex: 2 }}>{d.dates}</div>
-                <div style={{ width: 32, display: "flex", justifyContent: "flex-end" }}>
-                   <button style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: "1.2rem" }}>⋮</button>
-                </div>
-             </div>
-          ))}
-       </div>
+        </div>
+      )}
 
-       {isModalOpen && (
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }}>
-             <div style={{ background: "#fff", borderRadius: 8, width: 440, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
-                <div style={{ padding: "20px 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                   <h2 style={{ fontSize: "1.2rem", fontWeight: 500, color: "#4B5563", margin: 0 }}>Create discount</h2>
-                   <span onClick={() => setIsModalOpen(false)} style={{ cursor: "pointer", fontSize: "1.2rem", color: "#9CA3AF" }}>✕</span>
-                </div>
+      {loading ? (
+        <div style={{ textAlign: "center", color: C.subtle, padding: 40 }}>Loading…</div>
+      ) : (
+        <>
+          <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", margin: "0 0 12px" }}>REFERENCES YOU RECEIVED</h2>
+          {received.length === 0
+            ? <div style={{ ...s.cardFlat, marginBottom: 28 }}><EmptyState emoji="📬" title="No references received yet" /></div>
+            : <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 28 }}>{received.map(r => <RefCard key={r.id} item={r} canDelete={false} />)}</div>
+          }
 
-                <div style={{ padding: "0 24px 24px" }}>
-                   <div style={{ marginBottom: 20 }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Code</div>
-                      <div style={{ position: "relative" }}>
-                         <input type="text" placeholder="Enter Discount Code" style={{ width: "100%", height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563" }} />
-                         <span style={{ position: "absolute", right: 16, top: 12, color: "#9CA3AF", fontSize: "0.85rem" }}>24</span>
-                      </div>
-                   </div>
-
-                   <div style={{ marginBottom: 20 }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>Percentage / Amount</div>
-                      <div style={{ display: "flex", gap: 24, marginBottom: 12 }}>
-                         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563" }}>
-                            <input type="radio" defaultChecked name="type" style={{ accentColor: "#0EA5B7", width: 16, height: 16 }} /> Percentage
-                         </label>
-                         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#9CA3AF" }}>
-                            <input type="radio" name="type" style={{ accentColor: "#0EA5B7", width: 16, height: 16 }} /> Amount
-                         </label>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                         <input type="text" placeholder="e.g. 10" style={{ width: 120, height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", boxSizing: "border-box", fontSize: "0.85rem" }} />
-                         <span style={{ fontSize: "0.9rem", color: "#4B5563" }}>%</span>
-                      </div>
-                      <div style={{ fontSize: "0.8rem", color: "#6B7280", marginTop: 12, lineHeight: 1.5 }}>
-                         Please note that discount codes don't apply to add-on<br/>options
-                      </div>
-                   </div>
-
-                   <div style={{ marginBottom: 20 }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>How often can this code be used? <span style={{ color: "#D1D5DB" }}>⍰</span></div>
-                      <div style={{ position: "relative", width: 140 }}>
-                         <select style={{ width: "100%", height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 4, appearance: "none", outline: "none", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>
-                            <option>Unlimited</option>
-                         </select>
-                         <span style={{ position: "absolute", right: 12, top: 14, color: "#0EA5B7", fontSize: "0.7rem", pointerEvents: "none" }}>▼</span>
-                      </div>
-                   </div>
-
-                   <div style={{ marginBottom: 24 }}>
-                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 12 }}>When is the code valid? <span style={{ color: "#D1D5DB" }}>⍰</span></div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                         <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.85rem", color: "#4B5563" }}>
-                            <input type="radio" defaultChecked name="validity" style={{ accentColor: "#0EA5B7", width: 16, height: 16 }} /> Always valid
-                         </label>
-                         <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.85rem", color: "#6B7280" }}>
-                            <input type="radio" name="validity" style={{ accentColor: "#0EA5B7", width: 16, height: 16 }} /> Specific dates
-                         </label>
-                         <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.85rem", color: "#6B7280" }}>
-                            <input type="radio" name="validity" style={{ accentColor: "#0EA5B7", width: 16, height: 16 }} /> Based on trip start date
-                         </label>
-                      </div>
-                   </div>
-
-                   <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>
-                      This discount applies to all current and future trips.
-                   </div>
-                </div>
-
-                <div style={{ padding: "20px 24px", display: "flex", justifyContent: "flex-end", gap: 12, borderTop: "1px solid #E5E7EB" }}>
-                   <button onClick={() => setIsModalOpen(false)} style={{ height: 40, padding: "0 24px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
-                   <button onClick={() => setIsModalOpen(false)} style={{ height: 40, padding: "0 24px", border: "none", borderRadius: 6, background: "#A7F3D0", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Save</button>
-                </div>
-             </div>
-          </div>
-       )}
+          <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", margin: "0 0 12px" }}>REFERENCES YOU WROTE</h2>
+          {written.length === 0
+            ? <div style={s.cardFlat}><EmptyState emoji="✍️" title="You haven't written any references yet" /></div>
+            : <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{written.map(r => <RefCard key={r.id} item={r} canDelete={true} />)}</div>
+          }
+        </>
+      )}
     </div>
   )
 }
 
-// --- NOTIFICATION SETTINGS CONTENT ---
+
+// ════════════════════════════════════════
+//  TEAM MEMBERS
+// ════════════════════════════════════════
+function TeamMembersContent() {
+  const [members,    setMembers]    = useState([])
+  const [loading,    setLoading]    = useState(true)
+  const [search,     setSearch]     = useState("")
+  const [showModal,  setShowModal]  = useState(false)
+  const [editMember, setEditMember] = useState(null)
+  const [form,       setForm]       = useState({ email: "", full_name: "", role: "viewer", permissions: "" })
+  const [saving,     setSaving]     = useState(false)
+  const [menuId,     setMenuId]     = useState(null)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    portalApi.getTeamMembers().then(setMembers).catch(() => setMembers([])).finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openAdd  = () => { setForm({ email: "", full_name: "", role: "viewer", permissions: "" }); setEditMember(null); setShowModal(true) }
+  const openEdit = (m) => { setForm({ email: m.email, full_name: m.full_name, role: m.role, permissions: m.permissions || "" }); setEditMember(m); setShowModal(true); setMenuId(null) }
+
+  const handleSave = () => {
+    setSaving(true)
+    const p = editMember
+      ? portalApi.updateTeamMember(editMember.id, { full_name: form.full_name, role: form.role, permissions: form.permissions })
+      : portalApi.addTeamMember(form)
+    p.then(() => { load(); setShowModal(false); showToast(editMember ? "Member updated" : "Member added") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleRemove = (id) => {
+    if (!window.confirm("Remove this team member?")) return
+    portalApi.removeTeamMember(id)
+      .then(() => { setMembers(ms => ms.filter(m => m.id !== id)); showToast("Member removed"); setMenuId(null) })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const roleColor = { admin: "red", manager: "yellow", staff: "blue", viewer: "gray" }
+  const filtered  = members.filter(m => (m.full_name + m.email).toLowerCase().includes(search.toLowerCase()))
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="Team Members" subtitle="Manage who has access to your Artchitectours account." />
+
+      <div style={s.cardFlat}>
+        {/* Toolbar */}
+        <div style={{ padding: "16px 20px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <input type="text" placeholder="Search members…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...s.input, width: 240 }} />
+          <button onClick={openAdd} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} Add Team Member</button>
+        </div>
+
+        {/* Header row */}
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 2.5 }}>MEMBER</div>
+          <div style={{ flex: 2 }}>EMAIL</div>
+          <div style={{ flex: 1 }}>ROLE</div>
+          <div style={{ flex: 1 }}>STATUS</div>
+          <div style={{ width: 44 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : filtered.length === 0 ? (
+          <EmptyState emoji="👥" title="No team members found" />
+        ) : filtered.map(m => (
+          <div key={m.id} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, position: "relative" }}>
+            <div style={{ flex: 2.5, display: "flex", alignItems: "center", gap: 12 }}>
+              <Avatar name={m.full_name} size={34} />
+              <span style={{ fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{m.full_name}</span>
+            </div>
+            <div style={{ flex: 2, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit" }}>{m.email}</div>
+            <div style={{ flex: 1 }}><Badge label={m.role} color={roleColor[m.role] || "gray"} /></div>
+            <div style={{ flex: 1 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.83rem", fontFamily: "inherit", color: m.is_active ? C.green : C.subtle }}>
+                <div style={{ width: 7, height: 7, borderRadius: "50%", background: m.is_active ? C.green : C.subtle }} />
+                {m.is_active ? "Active" : "Inactive"}
+              </span>
+            </div>
+            <div style={{ width: 44, position: "relative" }}>
+              <button onClick={() => setMenuId(menuId === m.id ? null : m.id)} style={{ ...s.btnIcon, width: 32, height: 32 }}>⋮</button>
+              {menuId === m.id && (
+                <div style={{ position: "absolute", right: 0, top: 34, background: "#fff", border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 10, minWidth: 160, overflow: "hidden" }}>
+                  <div onClick={() => openEdit(m)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>Edit permissions</div>
+                  <div onClick={() => handleRemove(m.id)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.red, cursor: "pointer", fontFamily: "inherit" }}>Remove member</div>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editMember ? "Edit Team Member" : "Add Team Member"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editMember ? "Update" : "Add Member"}</button></>}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+          <Field label="Full Name">
+            <input type="text" style={s.input} value={form.full_name} onChange={e => setForm(p => ({ ...p, full_name: e.target.value }))} placeholder="Team member's full name" />
+          </Field>
+          <Field label="Email Address">
+            <input type="email" style={{ ...s.input, background: editMember ? C.bg : C.white }} disabled={!!editMember} value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} placeholder="email@company.com" />
+          </Field>
+          <Field label="Role">
+            <select style={{ ...s.input, cursor: "pointer" }} value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}>
+              {["admin","manager","staff","viewer"].map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase()+r.slice(1)}</option>)}
+            </select>
+          </Field>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+
+// ════════════════════════════════════════
+//  PAYMENT SETTINGS
+// ════════════════════════════════════════
+function PaymentSettingsContent() {
+  const [methods,  setMethods]  = useState([])
+  const [loading,  setLoading]  = useState(true)
+  const [showAdd,  setShowAdd]  = useState(false)
+  const [form,     setForm]     = useState({ type: "card", provider: "stripe", provider_id: "", last4: "", brand: "visa", exp_month: "", exp_year: "", bank_name: "" })
+  const [saving,   setSaving]   = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    portalApi.getPaymentMethods().then(setMethods).catch(() => setMethods([])).finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const handleAdd = () => {
+    setSaving(true)
+    portalApi.addPaymentMethod({ ...form, exp_month: form.exp_month ? +form.exp_month : null, exp_year: form.exp_year ? +form.exp_year : null })
+      .then(m => { setMethods(ms => [...ms, m]); setShowAdd(false); showToast("Payment method added") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleSetDefault = (id) => {
+    portalApi.setDefaultPayment(id)
+      .then(() => { setMethods(ms => ms.map(m => ({ ...m, is_default: m.id === id }))); showToast("Default updated") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const handleDelete = (id) => {
+    if (!window.confirm("Remove this payment method?")) return
+    portalApi.deletePaymentMethod(id)
+      .then(() => { setMethods(ms => ms.filter(m => m.id !== id)); showToast("Method removed") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const cards = methods.filter(m => m.type === "card")
+  const banks = methods.filter(m => m.type === "bank_account")
+
+  const MethodRow = ({ m }) => (
+    <div style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, gap: 12 }}>
+      <div style={{ color: C.muted, flexShrink: 0 }}>{m.type === "card" ? Ico.card() : Ico.bank()}</div>
+      <div style={{ flex: 2, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{m.bank_name || (m.brand?.toUpperCase() || "Card")}</div>
+      <div style={{ flex: 1.5, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit", fontFamily: "monospace" }}>•••• {m.last4}</div>
+      {m.exp_month && <div style={{ flex: 1, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit" }}>{m.exp_month}/{m.exp_year}</div>}
+      <div style={{ flex: 1.5 }}>
+        {m.is_default
+          ? <Badge label="Default" color="green" />
+          : <button onClick={() => handleSetDefault(m.id)} style={{ background: "none", border: "none", cursor: "pointer", color: C.primary, fontFamily: "inherit", fontSize: "0.83rem", fontWeight: 600, padding: 0 }}>Set default</button>
+        }
+      </div>
+      <button onClick={() => handleDelete(m.id)} style={{ ...s.btnIcon, color: C.red }}>{Ico.trash(C.red)}</button>
+    </div>
+  )
+
+  return (
+    <div style={{ maxWidth: 800 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Payment Settings"
+        subtitle="Manage your saved cards and bank accounts."
+        action={<button onClick={() => setShowAdd(true)} style={s.btnPrimary}>+ Add Payment Method</button>}
+      />
+
+      {loading ? (
+        <div style={{ textAlign: "center", color: C.subtle, padding: 40 }}>Loading…</div>
+      ) : (
+        <>
+          <div style={{ fontSize: "0.82rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: 10 }}>CARDS</div>
+          <div style={{ ...s.cardFlat, marginBottom: 24 }}>
+            {cards.length === 0 ? <EmptyState emoji="💳" title="No cards saved" /> : cards.map(m => <MethodRow key={m.id} m={m} />)}
+          </div>
+
+          <div style={{ fontSize: "0.82rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: 10 }}>BANK ACCOUNTS</div>
+          <div style={s.cardFlat}>
+            {banks.length === 0 ? <EmptyState emoji="🏦" title="No bank accounts saved" /> : banks.map(m => <MethodRow key={m.id} m={m} />)}
+          </div>
+        </>
+      )}
+
+      <Modal show={showAdd} onClose={() => setShowAdd(false)} title="Add Payment Method"
+        footer={<><button onClick={() => setShowAdd(false)} style={s.btnGhost}>Cancel</button><button onClick={handleAdd} disabled={saving} style={s.btnPrimary}>{saving ? "Adding…" : "Add Method"}</button></>}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+          <Field label="Type">
+            <select style={{ ...s.input, cursor: "pointer" }} value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+              <option value="card">Credit / Debit Card</option>
+              <option value="bank_account">Bank Account</option>
+            </select>
+          </Field>
+          <Field label="Provider">
+            <select style={{ ...s.input, cursor: "pointer" }} value={form.provider} onChange={e => setForm(f => ({ ...f, provider: e.target.value }))}>
+              <option value="stripe">Stripe</option>
+              <option value="paypal">PayPal</option>
+            </select>
+          </Field>
+          <Field label="Provider Token / ID">
+            <input type="text" style={s.input} value={form.provider_id} onChange={e => setForm(f => ({ ...f, provider_id: e.target.value }))} placeholder="pm_xxx or tok_xxx" />
+          </Field>
+          {form.type === "card" ? (
+            <>
+              <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ flex: 1 }}><Field label="Brand"><input type="text" style={s.input} value={form.brand} onChange={e => setForm(f => ({ ...f, brand: e.target.value }))} placeholder="visa" /></Field></div>
+                <div style={{ flex: 1 }}><Field label="Last 4 digits"><input type="text" maxLength={4} style={s.input} value={form.last4} onChange={e => setForm(f => ({ ...f, last4: e.target.value }))} placeholder="4242" /></Field></div>
+              </div>
+              <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ flex: 1 }}><Field label="Exp Month"><input type="number" min="1" max="12" style={s.input} value={form.exp_month} onChange={e => setForm(f => ({ ...f, exp_month: e.target.value }))} placeholder="12" /></Field></div>
+                <div style={{ flex: 1 }}><Field label="Exp Year"><input type="number" style={s.input} value={form.exp_year} onChange={e => setForm(f => ({ ...f, exp_year: e.target.value }))} placeholder="2028" /></Field></div>
+              </div>
+            </>
+          ) : (
+            <Field label="Bank Name">
+              <input type="text" style={s.input} value={form.bank_name} onChange={e => setForm(f => ({ ...f, bank_name: e.target.value }))} placeholder="Chase, HSBC, Barclays…" />
+            </Field>
+          )}
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+
+// ════════════════════════════════════════
+//  DISCOUNTS
+// ════════════════════════════════════════
+function DiscountsContent() {
+  const [discounts,  setDiscounts]  = useState([])
+  const [loading,    setLoading]    = useState(true)
+  const [showModal,  setShowModal]  = useState(false)
+  const [form,       setForm]       = useState({ code: "", type: "percentage", value: "", max_uses: "", expires_at: "" })
+  const [saving,     setSaving]     = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    portalApi.getDiscounts().then(setDiscounts).catch(() => setDiscounts([])).finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const handleCreate = () => {
+    if (!form.code || !form.value) { showToast("Code and value are required", false); return }
+    setSaving(true)
+    portalApi.createDiscount({ code: form.code.toUpperCase(), type: form.type, value: Number(form.value), max_uses: form.max_uses ? +form.max_uses : null, expires_at: form.expires_at || null })
+      .then(d => { setDiscounts(ds => [d, ...ds]); setShowModal(false); setForm({ code: "", type: "percentage", value: "", max_uses: "", expires_at: "" }); showToast("Discount created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (id) => {
+    if (!window.confirm("Delete this discount?")) return
+    portalApi.deleteDiscount(id)
+      .then(() => { setDiscounts(ds => ds.filter(d => d.id !== id)); showToast("Discount deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const isExpired = (d) => d.expires_at && new Date(d.expires_at) < new Date()
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Global Discounts"
+        subtitle="Create and manage discount codes for your trips."
+        action={<button onClick={() => setShowModal(true)} style={s.btnPrimary}>+ Create Discount</button>}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 2 }}>CODE</div>
+          <div style={{ flex: 1 }}>TYPE</div>
+          <div style={{ flex: 1 }}>VALUE</div>
+          <div style={{ flex: 1 }}>USAGE</div>
+          <div style={{ flex: 1.5 }}>EXPIRES</div>
+          <div style={{ flex: 1 }}>STATUS</div>
+          <div style={{ width: 44 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : discounts.length === 0 ? (
+          <EmptyState emoji={Ico.tag()} title="No discounts yet" subtitle="Create your first discount code to offer promotions." />
+        ) : discounts.map(d => (
+          <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "13px 20px", borderBottom: `1px solid ${C.bg}`, fontSize: "0.85rem" }}>
+            <div style={{ flex: 2, fontWeight: 700, color: C.dark, fontFamily: "monospace", letterSpacing: "0.05em" }}>{d.code}</div>
+            <div style={{ flex: 1, color: C.muted, textTransform: "capitalize", fontFamily: "inherit" }}>{d.type}</div>
+            <div style={{ flex: 1, fontWeight: 600, color: C.dark, fontFamily: "inherit" }}>{d.type === "percentage" ? `${d.value}%` : `${d.value} EUR`}</div>
+            <div style={{ flex: 1, color: C.muted, fontFamily: "inherit" }}>{d.used_count}/{d.max_uses ?? "∞"}</div>
+            <div style={{ flex: 1.5, color: C.muted, fontFamily: "inherit" }}>{d.expires_at ? new Date(d.expires_at).toLocaleDateString() : "Never"}</div>
+            <div style={{ flex: 1 }}><Badge label={isExpired(d) ? "Expired" : "Active"} color={isExpired(d) ? "red" : "green"} /></div>
+            <button onClick={() => handleDelete(d.id)} style={{ ...s.btnIcon, color: C.red, width: 44 }}>{Ico.trash(C.red)}</button>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title="Create Discount Code"
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleCreate} disabled={saving} style={s.btnPrimary}>{saving ? "Creating…" : "Create Discount"}</button></>}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+          <Field label="Discount Code">
+            <input type="text" style={{ ...s.input, textTransform: "uppercase", fontFamily: "monospace", letterSpacing: "0.05em" }} value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="e.g. SUMMER20" />
+          </Field>
+          <Field label="Type">
+            <div style={{ display: "flex", gap: 20 }}>
+              {["percentage","amount"].map(t => (
+                <label key={t} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.875rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>
+                  <input type="radio" name="type" checked={form.type === t} onChange={() => setForm(f => ({ ...f, type: t }))} style={{ accentColor: C.primary }} />
+                  {t === "percentage" ? "Percentage (%)" : "Fixed Amount (EUR)"}
+                </label>
+              ))}
+            </div>
+          </Field>
+          <Field label={`Value ${form.type === "percentage" ? "(%)" : "(EUR)"}`}>
+            <input type="number" min="0" style={{ ...s.input, width: 140 }} value={form.value} onChange={e => setForm(f => ({ ...f, value: e.target.value }))} placeholder="e.g. 15" />
+          </Field>
+          <Field label="Max Uses (leave empty for unlimited)">
+            <input type="number" min="1" style={{ ...s.input, width: 140 }} value={form.max_uses} onChange={e => setForm(f => ({ ...f, max_uses: e.target.value }))} placeholder="Unlimited" />
+          </Field>
+          <Field label="Expiry Date (optional)">
+            <input type="datetime-local" style={s.input} value={form.expires_at} onChange={e => setForm(f => ({ ...f, expires_at: e.target.value }))} />
+          </Field>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+
+// ════════════════════════════════════════
+//  NOTIFICATIONS
+// ════════════════════════════════════════
 function NotificationsContent() {
-  const sections = [
-    {
-      title: "Booking Updates",
-      subtitle: "Sent when changes are made to the booking",
-      options: [
-        "New booking made", "Option added to booking", "Package switched", "Departure date changed",
-        "Cancellation confirmed", "Participant information updated", "Rebooked to another trip",
-        "Participant eSigned", "Participant information or eSignature past due"
-      ]
-    },
-    {
-      title: "Payments and Transactions",
-      subtitle: "Sent for new payments & updates to payments",
-      options: [
-        "New payment made", "Refund confirmed", "Payment failed", "Payment is past due",
-        "Payment plan added", "Custom price set", "Payment confirmed", "Custom option added"
-      ]
-    },
-    {
-      title: "Account Updates",
-      subtitle: "Sent when you update your account or send an email from WeTravel",
-      options: [
-        "Team member added", "Copy of emails you sent", "New trip published"
-      ]
-    },
-    {
-      title: "Lead and Customer Outreach",
-      subtitle: "Sent when a new lead or customer reaches out to you",
-      options: [
-        "New question asked", "Customer joined waitlist", "New review received", 
-        "New reference received", "New brochure downloaded"
-      ]
-    }
+  const [settings, setSettings] = useState(null)
+  const [saving,   setSaving]   = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  useEffect(() => { portalApi.getNotifications().then(setSettings).catch(() => {}) }, [])
+
+  const toggle = (field) => {
+    const next = !settings[field]
+    setSettings(p => ({ ...p, [field]: next }))
+    setSaving(true)
+    portalApi.updateNotifications({ [field]: next })
+      .then(d => { setSettings(d); showToast("Saved") })
+      .catch(e => { setSettings(p => ({ ...p, [field]: !next })); showToast(e.message, false) })
+      .finally(() => setSaving(false))
+  }
+
+  const groups = [
+    { label: "Bookings", fields: [
+      { key: "booking_confirmed", label: "New booking confirmed" },
+      { key: "booking_cancelled", label: "Booking cancelled" },
+    ]},
+    { label: "Payments", fields: [
+      { key: "payment_received", label: "Payment received" },
+    ]},
+    { label: "Customer Outreach", fields: [
+      { key: "new_review",  label: "New review received" },
+      { key: "new_enquiry", label: "New enquiry received" },
+    ]},
+    { label: "Account Updates", fields: [
+      { key: "team_updates",   label: "Team member activity" },
+      { key: "weekly_summary", label: "Weekly summary email" },
+    ]},
+    { label: "Marketing", fields: [
+      { key: "marketing_emails", label: "Marketing & promotional emails" },
+    ]},
   ]
 
   return (
-    <div style={{ maxWidth: 1000 }}>
-       <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>
-          Notification Settings <span style={{ color: "#D1D5DB", fontSize: "1rem", verticalAlign: "middle" }}>⍰</span>
-       </h1>
+    <div style={{ maxWidth: 700, paddingBottom: 40 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="Notification Settings" subtitle="Choose which emails and alerts you receive from Artchitectours." />
 
-       <div style={{ display: "flex", flexDirection: "column", gap: 32, paddingBottom: 60 }}>
-          {sections.map((sec, idx) => (
-             <div key={idx} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, padding: "32px 40px" }}>
-               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
-                   <div>
-                      <h2 style={{ fontSize: "1.2rem", fontWeight: 500, color: "#4B5563", margin: "0 0 8px 0" }}>{sec.title}</h2>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>{sec.subtitle}</div>
-                   </div>
-                   <div style={{ display: "flex", width: 100, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                      <button style={{ flex: 1, height: 36, background: "#0EA5B7", color: "#fff", border: "none", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Yes</button>
-                      <button style={{ flex: 1, height: 36, background: "#F9FAFB", color: "#6B7280", border: "none", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>No</button>
-                   </div>
+      {!settings ? (
+        <div style={{ textAlign: "center", color: C.subtle, padding: 40 }}>Loading…</div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {groups.map(g => (
+            <div key={g.label} style={s.card}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: C.muted, letterSpacing: "0.07em", fontFamily: "inherit", marginBottom: 16 }}>{g.label.toUpperCase()}</div>
+              {g.fields.map((f, i) => (
+                <div key={f.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: i === 0 ? "none" : `1px solid ${C.bg}` }}>
+                  <div style={{ fontSize: "0.875rem", color: C.mid, fontFamily: "inherit" }}>{f.label}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span style={{ fontSize: "0.8rem", color: settings[f.key] ? C.green : C.subtle, fontWeight: 600, fontFamily: "inherit", minWidth: 22 }}>{settings[f.key] ? "On" : "Off"}</span>
+                    <Toggle checked={settings[f.key]} onChange={() => toggle(f.key)} disabled={saving} />
+                  </div>
                 </div>
-
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                   {sec.options.map((opt, i) => (
-                      <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 0", borderBottom: i === sec.options.length - 1 ? "none" : "1px solid #F3F4F6" }}>
-                         <div style={{ width: 18, height: 18, borderRadius: 4, background: "#0EA5B7", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                         </div>
-                         <div style={{ fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>{opt}</div>
-                      </div>
-                   ))}
-                </div>
-             </div>
+              ))}
+            </div>
           ))}
-       </div>
+        </div>
+      )}
     </div>
   )
 }
 
-// --- CRM EMAIL SETTINGS CONTENT ---
+
+// ════════════════════════════════════════
+//  CRM EMAIL
+// ════════════════════════════════════════
 function CRMEmailContent() {
-  return (
-    <div style={{ maxWidth: 1000 }}>
-       <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", margin: "0 0 8px 0" }}>
-          CRM Email Settings
-       </h1>
-       <div style={{ fontSize: "0.9rem", color: "#6B7280", marginBottom: 32 }}>
-          Connect multiple email addresses to send, receive & track emails directly in WeTravel CRM.
-       </div>
+  const [ces,    setCes]   = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
 
-       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, padding: "100px 40px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 24 }}>
-             {/* Outlook Logo */}
-             <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M26 8L10 11.5V36.5L26 40V8Z" fill="#0072C6"/>
-                <path d="M26 11.5H42V36.5H26V11.5Z" fill="#28A8EA"/>
-                <path d="M19.5 29.5C18.2 29.5 17.2 29 16.5 28.2C15.8 27.4 15.5 26.2 15.5 24.5C15.5 22.8 15.8 21.6 16.5 20.8C17.2 20 18.2 19.5 19.5 19.5C20.8 19.5 21.8 20 22.5 20.8C23.2 21.6 23.5 22.8 23.5 24.5C23.5 26.2 23.2 27.4 22.5 28.2C21.8 29 20.8 29.5 19.5 29.5ZM19.5 27.8C20 27.8 20.5 27.6 20.8 27C21.1 26.4 21.2 25.6 21.2 24.5C21.2 23.4 21.1 22.6 20.8 22C20.5 21.4 20 21.2 19.5 21.2C19 21.2 18.5 21.4 18.2 22C17.9 22.6 17.8 23.4 17.8 24.5C17.8 25.6 17.9 26.4 18.2 27C18.5 27.6 19 27.8 19.5 27.8Z" fill="white"/>
-             </svg>
-             {/* Gmail Logo */}
-             <svg width="48" height="36" viewBox="0 0 48 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M4.5 36C3.25 36 2.1875 35.5625 1.3125 34.6875C0.4375 33.8125 0 32.75 0 31.5V9C0 7.85 0.35 6.825 1.05 5.925C1.75 5.025 2.65 4.4 3.75 4.05L24 19.5L44.25 4.05C45.35 4.4 46.25 5.025 46.95 5.925C47.65 6.825 48 7.85 48 9V31.5C48 32.75 47.5625 33.8125 46.6875 34.6875C45.8125 35.5625 44.75 36 43.5 36H36V21L24 30L12 21V36H4.5ZM12 16.2L24 25.2L36 16.2V4.5L24 13.5L12 4.5V16.2Z" fill="#EA4335"/>
-                <path d="M36 21V36H43.5C44.75 36 45.8125 35.5625 46.6875 34.6875C47.5625 33.8125 48 32.75 48 31.5V9C48 7.85 47.65 6.825 46.95 5.925L36 14.1V21Z" fill="#C5221F"/>
-                <path d="M12 21V36H4.5C3.25 36 2.1875 35.5625 1.3125 34.6875C0.4375 33.8125 0 32.75 0 31.5V9C0 7.85 0.35 6.825 1.05 5.925L12 14.1V21Z" fill="#F2A60C"/>
-                <path d="M12 4.5L24 13.5L36 4.5C36 3.1 35.5 1.95 34.5 1.05C33.5 0.150002 32.25 -0.2 30.75 0.150002L24 5.25L17.25 0.150002C15.75 -0.2 14.5 0.150002 13.5 1.05C12.5 1.95 12 3.1 12 4.5Z" fill="#EA4335"/>
-             </svg>
+  useEffect(() => {
+    // Handle OAuth callback params
+    const params = new URLSearchParams(window.location.search)
+    const crmStatus = params.get("crm")
+    const provider  = params.get("provider")
+    if (crmStatus === "connected") {
+      showToast(`${provider === "gmail" ? "Gmail" : "Outlook"} connected successfully!`)
+      window.history.replaceState({}, "", window.location.pathname)
+    } else if (crmStatus === "error") {
+      showToast("OAuth connection failed. Please try again.", false)
+      window.history.replaceState({}, "", window.location.pathname)
+    }
+    portalApi.getCRMEmail().then(setCes).catch(() => {})
+  }, [])
+
+  const handleConnectOAuth = async (provider) => {
+    setSaving(true)
+    try {
+      const { auth_url } = await portalApi.getCRMOAuthUrl(provider)
+      window.location.href = auth_url
+    } catch (e) {
+      showToast(e.message, false)
+      setSaving(false)
+    }
+  }
+
+  const handleDisconnect = () => {
+    if (!window.confirm("Disconnect your email account?")) return
+    portalApi.disconnectCRMEmail()
+      .then(d => { setCes(d); showToast("Email disconnected") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const handleToggleSync = () => {
+    setSaving(true)
+    portalApi.updateCRMEmail({ sync_enabled: !ces.sync_enabled })
+      .then(d => { setCes(d); showToast("Sync settings updated") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const providerIcon = (p) => p === "gmail"
+    ? <div style={{ width: 44, height: 44, borderRadius: 10, background: "#FEE2E2", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem" }}>G</div>
+    : <div style={{ width: 44, height: 44, borderRadius: 10, background: "#DBEAFE", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem" }}>O</div>
+
+  return (
+    <div style={{ maxWidth: 700 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="CRM Email Settings" subtitle="Connect your email to send, receive and track messages directly in the CRM." />
+
+      {ces?.is_connected ? (
+        <div style={s.card}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20, paddingBottom: 20, borderBottom: `1px solid ${C.border}` }}>
+            {ces.provider && providerIcon(ces.provider)}
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, color: C.dark, fontSize: "0.95rem", fontFamily: "inherit" }}>
+                {ces.provider === "gmail" ? "Gmail" : "Outlook"} Connected
+              </div>
+              <div style={{ fontSize: "0.83rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>{ces.email_address}</div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <Badge label="Connected" color="green" />
+              <button onClick={handleDisconnect} style={s.btnDanger}>Disconnect</button>
+            </div>
           </div>
-          <div style={{ fontSize: "1.1rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>
-             Connect Gmail or Outlook to send and track emails with your contacts.
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div>
+              <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.88rem", fontFamily: "inherit" }}>Email Sync</div>
+              <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>Automatically sync emails with CRM contacts</div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: "0.8rem", fontWeight: 600, color: ces.sync_enabled ? C.green : C.subtle, fontFamily: "inherit" }}>{ces.sync_enabled ? "On" : "Off"}</span>
+              <Toggle checked={ces.sync_enabled} onChange={handleToggleSync} disabled={saving} />
+            </div>
           </div>
-          <button style={{ height: 42, padding: "0 32px", background: "#22C55E", color: "#fff", border: "none", borderRadius: 4, fontSize: "1rem", fontWeight: 600, cursor: "pointer" }}>
-             Connect Email
-          </button>
-       </div>
+        </div>
+      ) : (
+        <>
+          <div style={{ ...s.card, textAlign: "center", padding: "40px 32px" }}>
+            <div style={{ fontSize: "0.85rem", color: C.muted, fontFamily: "inherit", marginBottom: 28 }}>
+              Select your email provider to connect your inbox
+            </div>
+            <div style={{ display: "flex", gap: 16, justifyContent: "center", marginBottom: 24 }}>
+              {[
+                { id: "gmail",   label: "Connect Gmail",   bg: "#FEE2E2", col: "#DC2626", icon: "G" },
+                { id: "outlook", label: "Connect Outlook", bg: "#DBEAFE", col: "#2563EB", icon: "O" },
+              ].map(p => (
+                <button key={p.id} onClick={() => handleConnectOAuth(p.id)} disabled={saving} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "28px 44px", border: `2px solid ${C.border}`, borderRadius: 14, background: C.white, cursor: "pointer", transition: "border-color 0.15s" }}>
+                  <div style={{ width: 52, height: 52, borderRadius: 12, background: p.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", fontWeight: 800, color: p.col, fontFamily: "inherit" }}>{p.icon}</div>
+                  <div style={{ fontWeight: 700, color: C.dark, fontSize: "0.9rem", fontFamily: "inherit" }}>{p.label}</div>
+                </button>
+              ))}
+            </div>
+            <p style={{ fontSize: "0.8rem", color: C.subtle, fontFamily: "inherit", margin: 0 }}>
+              Connecting requires OAuth 2.0. To enable real connections, add <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.78rem" }}>GOOGLE_CLIENT_ID</code> / <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.78rem" }}>MICROSOFT_CLIENT_ID</code> to your <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.78rem" }}>.env</code> file.
+            </p>
+          </div>
+        </>
+      )}
     </div>
   )
 }
 
-// --- WIDGETS CONTENT ---
+
+// ════════════════════════════════════════
+//  WEBSITE WIDGETS
+// ════════════════════════════════════════
+const WIDGET_CDN = "https://cdn.artchitectours.com/widgets"
+
 function WidgetsContent() {
-  const [expandedId, setExpandedId] = useState("all-trips");
-  
+  const [config,      setConfig]      = useState(null)
+  const [saving,      setSaving]      = useState(false)
+  const [expandedId,  setExpandedId]  = useState(null)
+  const [copied,      setCopied]      = useState(null)
+  const [toast, showToast, closeToast] = useToast()
+
+  useEffect(() => { portalApi.getWidgetConfig().then(setConfig).catch(() => {}) }, [])
+
+  const handleSave = () => {
+    setSaving(true)
+    portalApi.updateWidgetConfig(config)
+      .then(d => { setConfig(d); showToast("Widget settings saved") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleRegenKey = () => {
+    if (!window.confirm("Regenerate API key? The current key will stop working immediately.")) return
+    portalApi.regenerateWidgetApiKey()
+      .then(d => { setConfig(d); showToast("API key regenerated") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const copyText = (text, id) => {
+    navigator.clipboard.writeText(text).then(() => { setCopied(id); setTimeout(() => setCopied(null), 2000); showToast("Copied!") })
+  }
+
+  const widgetDefs = [
+    { id: "trips",   key: "trips_widget_enabled",   label: "Trips Widget",    desc: "Displays your published trips with live pricing and booking links on your website." },
+    { id: "reviews", key: "reviews_widget_enabled",  label: "Reviews Widget",  desc: "Shows verified traveller reviews for your trips with star ratings and testimonials." },
+    { id: "contact", key: "contact_widget_enabled",  label: "Contact Form",    desc: "Embeds a contact form so visitors can send enquiries directly from your website." },
+  ]
+
+  const embedSnippet = (wid) =>
+    `<script src="${WIDGET_CDN}/${wid}.js"\n  data-api-key="${config?.api_key || "YOUR_API_KEY"}"\n  data-theme="${config?.widget_theme || "light"}"\n  data-color="${config?.primary_color || "#0EA5B7"}"\n></script>`
+
   return (
-    <div style={{ maxWidth: 1000, paddingBottom: 60 }}>
-       <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 500, color: "#4B5563", marginBottom: 32 }}>
-          Website Widgets
-       </h1>
-       
-       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, padding: "32px 40px" }}>
-          <div style={{ fontSize: "0.9rem", color: "#6B7280", marginBottom: 32 }}>
-             Drive leads and increase sales with our embeddable widgets.
+    <div style={{ maxWidth: 860, paddingBottom: 60 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Website Widgets"
+        subtitle="Embed live content from your Artchitectours account on any website."
+        action={<button onClick={handleSave} disabled={saving || !config} style={s.btnPrimary}>{saving ? "Saving…" : "Save Settings"}</button>}
+      />
+
+      {/* Explainer */}
+      {config && (
+        <>
+          {/* Appearance */}
+          <div style={{ ...s.card, marginBottom: 20 }}>
+            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: C.muted, letterSpacing: "0.07em", fontFamily: "inherit", marginBottom: 18 }}>APPEARANCE</div>
+
+            <div style={{ display: "flex", alignItems: "center", marginBottom: 18 }}>
+              <div style={{ width: 160, fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Theme</div>
+              <div style={{ display: "flex", gap: 16 }}>
+                {["light","dark"].map(t => (
+                  <label key={t} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: "0.875rem", color: C.mid, fontFamily: "inherit" }}>
+                    <input type="radio" name="theme" checked={config.widget_theme === t} onChange={() => setConfig(c => ({ ...c, widget_theme: t }))} style={{ accentColor: C.primary }} />
+                    {t.charAt(0).toUpperCase() + t.slice(1)}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", marginBottom: 18 }}>
+              <div style={{ width: 160, fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Primary Colour</div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input type="color" value={config.primary_color || "#0EA5B7"} onChange={e => setConfig(c => ({ ...c, primary_color: e.target.value }))} style={{ width: 40, height: 40, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3, cursor: "pointer", background: "none" }} />
+                <input type="text" value={config.primary_color || "#0EA5B7"} onChange={e => setConfig(c => ({ ...c, primary_color: e.target.value }))} style={{ ...s.input, width: 110, fontFamily: "monospace" }} />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center" }}>
+              <div style={{ width: 160, fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>API Key</div>
+              <div style={{ flex: 1, display: "flex", gap: 10, alignItems: "center" }}>
+                <input type="text" readOnly value={config.api_key || "No key generated yet"} style={{ ...s.input, fontFamily: "monospace", fontSize: "0.78rem", background: C.bg, flex: 1 }} />
+                {config.api_key && (
+                  <button onClick={() => copyText(config.api_key, "apikey")} style={{ ...s.btnOutline, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    {Ico.copy()} {copied === "apikey" ? "Copied!" : "Copy"}
+                  </button>
+                )}
+                <button onClick={handleRegenKey} style={{ ...s.btnGhost, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                  {Ico.refresh()} Regenerate
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-             {/* All Trips Panel */}
-             <div style={{ border: expandedId === "all-trips" ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 4, overflow: "hidden" }}>
-                <div onClick={() => setExpandedId(expandedId === "all-trips" ? null : "all-trips")} style={{ padding: "24px 32px", display: "flex", alignItems: "center", gap: 24, cursor: "pointer", background: "#fff" }}>
-                   <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#F9FAFB", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                   </div>
-                   <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "1rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>All Trips</div>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Display upcoming trips on your site with this widget.</div>
-                   </div>
-                   <div style={{ color: "#9CA3AF" }}>{expandedId === "all-trips" ? "▲" : "▼"}</div>
+          {/* Widget modules */}
+          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: C.muted, letterSpacing: "0.07em", fontFamily: "inherit", marginBottom: 12 }}>WIDGET MODULES</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {widgetDefs.map(w => (
+              <div key={w.id} style={{ ...s.cardFlat, border: expandedId === w.id ? `1.5px solid ${C.primary}` : `1px solid ${C.border}` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "18px 22px", cursor: "pointer" }} onClick={() => setExpandedId(expandedId === w.id ? null : w.id)}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700, color: C.dark, fontSize: "0.92rem", fontFamily: "inherit", marginBottom: 3 }}>{w.label}</div>
+                    <div style={{ fontSize: "0.8rem", color: C.muted, fontFamily: "inherit" }}>{w.desc}</div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <Badge label={config[w.key] ? "Enabled" : "Disabled"} color={config[w.key] ? "green" : "gray"} />
+                    <button
+                      onClick={e => { e.stopPropagation(); setConfig(c => ({ ...c, [w.key]: !c[w.key] })) }}
+                      style={config[w.key] ? { ...s.btnDanger, height: 32, fontSize: "0.78rem" } : { ...s.btnOutline, height: 32, fontSize: "0.78rem" }}
+                    >
+                      {config[w.key] ? "Disable" : "Enable"}
+                    </button>
+                    <span style={{ color: C.subtle }}>{expandedId === w.id ? Ico.chevUp() : Ico.chevDown()}</span>
+                  </div>
                 </div>
-                {expandedId === "all-trips" && (
-                   <div style={{ padding: "0 32px 32px 32px", borderTop: "1px solid #E5E7EB" }}>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginTop: 24, marginBottom: 32 }}>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Title text:</div>
-                            <input type="text" defaultValue="My Trips" style={{ width: "100%", height: 40, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", fontSize: "0.85rem", color: "#4B5563" }} />
-                         </div>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Button text:</div>
-                            <input type="text" defaultValue="Details" style={{ width: "100%", height: 40, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", fontSize: "0.85rem", color: "#4B5563" }} />
-                         </div>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Button color:</div>
-                            <div style={{ position: "relative" }}>
-                               <input type="text" defaultValue="#33AE3F" style={{ width: "100%", height: 40, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", fontSize: "0.85rem", color: "#4B5563" }} />
-                               <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#33AE3F", position: "absolute", right: 12, top: 12 }}></div>
-                            </div>
-                         </div>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Button links to:</div>
-                            <div style={{ position: "relative" }}>
-                               <select style={{ width: "100%", height: 40, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", appearance: "none", outline: "none", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>
-                                 <option>Trip page</option>
-                               </select>
-                               <span style={{ position: "absolute", right: 12, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.7rem" }}>▼</span>
-                            </div>
-                         </div>
-                         <div style={{ gridColumn: "span 2" }}>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Filter trips by tag:</div>
-                            <div style={{ position: "relative", width: "50%" }}>
-                               <select style={{ width: "100%", height: 40, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", appearance: "none", outline: "none", fontSize: "0.85rem", color: "#9CA3AF", cursor: "pointer" }}>
-                                 <option>All trips (no filter applied)</option>
-                               </select>
-                               <span style={{ position: "absolute", right: 12, top: 12, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.7rem" }}>▼</span>
-                            </div>
-                         </div>
-                      </div>
 
-                      <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Widget Preview</div>
-                      <div style={{ border: "1px solid #E5E7EB", borderRadius: 4, padding: 24, display: "flex", gap: 16 }}>
-                         <div style={{ flex: 1 }}>
-                            <div style={{ fontSize: "1.2rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>My Trips</div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                               {[
-                                 { title: "COAG - Viaje Arquitectónico a Finlandia", date: "Jun 6 - 13, 2026", loc: "Helsinki, Finland", spots: "Only 1 spot left" },
-                                 { title: "Architectural trip to Finland: Alvar Aalto", date: "Aug 22 - 30, 2026", loc: "Helsinki, Finland" },
-                                 { title: "Le Corbusier Route: France and Switzerland", date: "Sep 12 - 16, 2026", loc: "Basilea, Suiza" }
-                               ].map((trip, i) => (
-                                 <div key={i} style={{ border: "1px solid #E5E7EB", borderRadius: 4, display: "flex", padding: 12, gap: 16, background: "#fff" }}>
-                                    <div style={{ width: 120, height: 80, background: "#E5E7EB", borderRadius: 4, backgroundImage: "url('https://images.unsplash.com/photo-1518005020951-eccb494ad742?auto=format&fit=crop&q=80&w=400')", backgroundSize: "cover", backgroundPosition: "center" }}></div>
-                                    <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                                       <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>{trip.title}</div>
-                                       <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 4, marginBottom: 4 }}><span style={{ fontSize: "0.9rem" }}>📅</span> {trip.date}</div>
-                                       <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 4 }}><span style={{ fontSize: "0.9rem" }}>📍</span> {trip.loc}</div>
-                                    </div>
-                                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: 8, minWidth: 100 }}>
-                                       {trip.spots && <div style={{ fontSize: "0.7rem", color: "#F97316", fontWeight: 600 }}>{trip.spots}</div>}
-                                       <button style={{ background: "#33AE3F", color: "#fff", border: "none", borderRadius: 4, padding: "6px 20px", fontSize: "0.8rem", fontWeight: 600 }}>Details</button>
-                                    </div>
-                                 </div>
-                               ))}
-                            </div>
-                         </div>
-                         <div style={{ width: 12, background: "#F3F4F6", borderRadius: 6, position: "relative" }}>
-                            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 60, background: "#9CA3AF", borderRadius: 6 }}></div>
-                         </div>
-                      </div>
-
-                      <div style={{ marginTop: 32 }}>
-                         <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 8 }}>Copy and Paste this code into your website:</div>
-                         <div style={{ display: "flex", gap: 16 }}>
-                            <input type="text" readOnly value={`<div><script src="https://cdn.wetravel.com/widgets/embed_all_trip.js" id="wetravel_listing" data-...`} style={{ flex: 1, height: 42, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 16px", outline: "none", fontSize: "0.8rem", color: "#9CA3AF", background: "#F9FAFB" }} />
-                            <button style={{ height: 42, padding: "0 24px", background: "#22C55E", color: "#fff", border: "none", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Copy HTML</button>
-                         </div>
-                      </div>
-                   </div>
+                {expandedId === w.id && (
+                  <div style={{ padding: "16px 22px 20px", borderTop: `1px solid ${C.border}`, background: C.bg }}>
+                    <div style={{ fontSize: "0.8rem", color: C.muted, fontFamily: "inherit", marginBottom: 10 }}>
+                      Paste this snippet into your website HTML where you want the {w.label} to appear:
+                    </div>
+                    <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                      <pre style={{ flex: 1, background: C.dark, color: "#86EFAC", padding: "14px 16px", borderRadius: 8, fontSize: "0.78rem", fontFamily: "monospace", margin: 0, overflowX: "auto", lineHeight: 1.6 }}>
+                        {embedSnippet(w.id)}
+                      </pre>
+                      <button onClick={() => copyText(embedSnippet(w.id), w.id)} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                        {Ico.copy()} {copied === w.id ? "Copied!" : "Copy Code"}
+                      </button>
+                    </div>
+                  </div>
                 )}
-             </div>
-
-             {/* Reviews Panel */}
-             <div style={{ border: expandedId === "reviews" ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 4, overflow: "hidden" }}>
-                <div onClick={() => setExpandedId(expandedId === "reviews" ? null : "reviews")} style={{ padding: "24px 32px", display: "flex", alignItems: "center", gap: 24, cursor: "pointer", background: "#fff" }}>
-                   <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#F9FAFB", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                   </div>
-                   <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "1rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Reviews</div>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Showcase reviews on your site with our review widget.</div>
-                   </div>
-                   <div style={{ color: "#9CA3AF" }}>{expandedId === "reviews" ? "▲" : "▼"}</div>
-                </div>
-                {expandedId === "reviews" && (
-                   <div style={{ padding: "0 32px 32px 32px", borderTop: "1px solid #E5E7EB" }}>
-                      <div style={{ display: "flex", gap: 32, marginTop: 24, marginBottom: 32 }}>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Show reviews count?</div>
-                            <div style={{ display: "flex", width: 90, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                               <button style={{ flex: 1, height: 32, background: "#0EA5B7", color: "#fff", border: "none", fontSize: "0.8rem", fontWeight: 500 }}>Yes</button>
-                               <button style={{ flex: 1, height: 32, background: "#F9FAFB", color: "#6B7280", border: "none", fontSize: "0.8rem", fontWeight: 500 }}>No</button>
-                            </div>
-                         </div>
-                         <div>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Show stars?</div>
-                            <div style={{ display: "flex", width: 90, borderRadius: 4, overflow: "hidden", border: "1px solid #E5E7EB" }}>
-                               <button style={{ flex: 1, height: 32, background: "#0EA5B7", color: "#fff", border: "none", fontSize: "0.8rem", fontWeight: 500 }}>Yes</button>
-                               <button style={{ flex: 1, height: 32, background: "#F9FAFB", color: "#6B7280", border: "none", fontSize: "0.8rem", fontWeight: 500 }}>No</button>
-                            </div>
-                         </div>
-                      </div>
-
-                      <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#4B5563", marginBottom: 16 }}>Widget Preview</div>
-                      <div style={{ border: "1px solid #E5E7EB", borderRadius: 4, background: "#F9FAFB", padding: 60, display: "flex", justifyContent: "center" }}>
-                         <div style={{ width: 160, background: "#fff", borderRadius: 8, overflow: "hidden", boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)" }}>
-                            <div style={{ background: "#0EA5B7", color: "#fff", padding: "12px 0", textAlign: "center", fontSize: "0.75rem" }}>
-                               <div style={{ fontWeight: 600, marginBottom: 4 }}>Recommended on</div>
-                               <div style={{ fontFamily: "serif", fontStyle: "italic", fontSize: "1.1rem" }}>wetravel</div>
-                            </div>
-                            <div style={{ padding: "12px 0", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                               <div style={{ display: "flex", gap: 2, marginBottom: 8 }}><StarIcon/><StarIcon/><StarIcon/><StarIcon/><StarIcon/></div>
-                               <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#4B5563" }}>4.6 <span style={{ fontWeight: "normal", color: "#6B7280" }}>Average</span> 27 <span style={{ fontWeight: "normal", color: "#6B7280" }}>Reviews</span></div>
-                            </div>
-                         </div>
-                      </div>
-
-                      <div style={{ marginTop: 32 }}>
-                         <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 8 }}>Copy and Paste this code into your website:</div>
-                         <div style={{ display: "flex", gap: 16 }}>
-                            <input type="text" readOnly value={`<div><script src="https://cdn.wetravel.com/widgets/embed_reviews.js" id="wetravel_review_widg...`} style={{ flex: 1, height: 42, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 16px", outline: "none", fontSize: "0.8rem", color: "#9CA3AF", background: "#F9FAFB" }} />
-                            <button style={{ height: 42, padding: "0 24px", background: "#22C55E", color: "#fff", border: "none", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Copy HTML</button>
-                         </div>
-                      </div>
-                   </div>
-                )}
-             </div>
-
-             {/* Contact Form Panel */}
-             <div style={{ border: expandedId === "contact" ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 4, overflow: "hidden" }}>
-                <div onClick={() => setExpandedId(expandedId === "contact" ? null : "contact")} style={{ padding: "24px 32px", display: "flex", alignItems: "center", gap: 24, cursor: "pointer", background: "#fff" }}>
-                   <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#F9FAFB", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                   </div>
-                   <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "1rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Contact Form</div>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Embed a contact form on your website to capture leads directly into your <span style={{ color: "#0EA5B7" }}>Opportunities</span>.</div>
-                   </div>
-                   <div style={{ color: "#9CA3AF" }}>{expandedId === "contact" ? "▲" : "▼"}</div>
-                </div>
-                {expandedId === "contact" && (
-                   <div style={{ padding: "0 32px 32px 32px", borderTop: "1px solid #E5E7EB" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 24, marginBottom: 16 }}>
-                         <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#4B5563" }}>Widget Preview</div>
-                         <button style={{ height: 32, padding: "0 16px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                            Edit form
-                         </button>
-                      </div>
-
-                      <div style={{ border: "1px solid #E5E7EB", borderRadius: 4, background: "#F9FAFB", padding: "32px 40px", display: "flex", justifyContent: "center" }}>
-                         <div style={{ width: "100%", maxWidth: 500, background: "#fff", borderRadius: 8, padding: 32, border: "1px solid #E5E7EB", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                            <div style={{ fontSize: "1.2rem", fontWeight: 600, color: "#4B5563", marginBottom: 24 }}>Contact</div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                               <div>
-                                  <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 6 }}>First Name <span style={{ color: "#EF4444" }}>*</span></div>
-                                  <input type="text" style={{ width: "100%", height: 38, border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", boxSizing: "border-box" }} />
-                               </div>
-                               <div>
-                                  <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 6 }}>Last Name <span style={{ color: "#EF4444" }}>*</span></div>
-                                  <input type="text" style={{ width: "100%", height: 38, border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", boxSizing: "border-box" }} />
-                               </div>
-                               <div>
-                                  <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 6 }}>Email <span style={{ color: "#EF4444" }}>*</span></div>
-                                  <input type="email" style={{ width: "100%", height: 38, border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", boxSizing: "border-box" }} />
-                               </div>
-                               <div>
-                                  <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 6 }}>Phone Number <span style={{ color: "#EF4444" }}>*</span></div>
-                                  <div style={{ display: "flex" }}>
-                                     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 60, border: "1px solid #E5E7EB", borderRight: "none", borderRadius: "4px 0 0 4px", background: "#F9FAFB", fontSize: "0.8rem", color: "#4B5563" }}>🇮🇳 +91</div>
-                                     <input type="text" placeholder="00000 00000" style={{ flex: 1, height: 38, border: "1px solid #E5E7EB", borderRadius: "0 4px 4px 0", outline: "none", padding: "0 12px", boxSizing: "border-box", fontSize: "0.85rem" }} />
-                                  </div>
-                               </div>
-                               <div>
-                                  <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 6 }}>How can we help you?</div>
-                                  <textarea placeholder="Your Answer" style={{ width: "100%", height: 80, border: "1px solid #E5E7EB", borderRadius: 4, outline: "none", padding: 12, boxSizing: "border-box", fontSize: "0.85rem", resize: "none" }} />
-                               </div>
-                               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-                                  <button style={{ height: 36, padding: "0 24px", background: "#22C55E", color: "#fff", border: "none", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600 }}>Submit</button>
-                               </div>
-                            </div>
-                         </div>
-                      </div>
-
-                      <div style={{ marginTop: 32 }}>
-                         <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Widget Configuration</div>
-                         <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 16 }}>Customize how the form appears. Changes go live once you save.</div>
-                         
-                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr 1fr 1fr 1fr", gap: 16, marginBottom: 24 }}>
-                            <div>
-                               <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Widget type <span style={{ color: "#D1D5DB" }}>ⓘ</span></div>
-                               <div style={{ position: "relative" }}>
-                                  <select style={{ width: "100%", height: 36, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", appearance: "none", outline: "none", fontSize: "0.85rem", color: "#4B5563" }}>
-                                    <option>Inline</option>
-                                  </select>
-                                  <span style={{ position: "absolute", right: 8, top: 10, color: "#0EA5B7", pointerEvents: "none", fontSize: "0.7rem" }}>▼</span>
-                               </div>
-                            </div>
-                            <div>
-                               <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Popup button text <span style={{ color: "#D1D5DB" }}>ⓘ</span></div>
-                               <input type="text" placeholder="e.g. Ask a Question" style={{ width: "100%", height: 36, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", boxSizing: "border-box", fontSize: "0.85rem" }} />
-                            </div>
-                            <div>
-                               <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Submit button text <span style={{ color: "#D1D5DB" }}>ⓘ</span></div>
-                               <input type="text" defaultValue="Submit" style={{ width: "100%", height: 36, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", boxSizing: "border-box", fontSize: "0.85rem" }} />
-                            </div>
-                            <div>
-                               <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Button color</div>
-                               <div style={{ position: "relative" }}>
-                                  <input type="text" defaultValue="#33AE3F" style={{ width: "100%", height: 36, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", boxSizing: "border-box", fontSize: "0.85rem" }} />
-                                  <div style={{ width: 14, height: 14, borderRadius: "50%", background: "#33AE3F", position: "absolute", right: 8, top: 11 }}></div>
-                               </div>
-                            </div>
-                            <div>
-                               <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "#4B5563", marginBottom: 8 }}>Button text color</div>
-                               <div style={{ position: "relative" }}>
-                                  <input type="text" defaultValue="#FFFFFF" style={{ width: "100%", height: 36, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 12px", outline: "none", boxSizing: "border-box", fontSize: "0.85rem" }} />
-                                  <div style={{ width: 14, height: 14, borderRadius: "50%", background: "#FFFFFF", border: "1px solid #E5E7EB", position: "absolute", right: 8, top: 11 }}></div>
-                               </div>
-                            </div>
-                         </div>
-                         <button style={{ height: 36, padding: "0 16px", background: "#A7F3D0", color: "#fff", border: "none", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600 }}>Save and update</button>
-                      </div>
-
-                      <div style={{ marginTop: 32 }}>
-                         <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>First time setup</div>
-                         <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 16 }}>Paste this code into your website to display the widget. Already embedded? No need to re-paste — changes go live automatically when you save.</div>
-                         <div style={{ display: "flex", gap: 16 }}>
-                            <input type="text" readOnly value={`<div data-wt-embed="custom-form" data-widget-id="1/0d425f-17f2-43d9-bac3-13cda003f1c...`} style={{ flex: 1, height: 42, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 16px", outline: "none", fontSize: "0.8rem", color: "#9CA3AF", background: "#F9FAFB" }} />
-                            <button style={{ height: 42, padding: "0 24px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Copy HTML</button>
-                         </div>
-                      </div>
-
-                      <div style={{ marginTop: 32 }}>
-                         <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Direct link</div>
-                         <div style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 16 }}>Share this link directly or use it to embed on platforms that don't support script tags.</div>
-                         <div style={{ display: "flex", gap: 16 }}>
-                            <input type="text" readOnly value={`https://artchitectours.wetravel.com/widgets/forms/1/0d425f-17f2-43d9-bac3-13cda003f1c`} style={{ flex: 1, height: 42, border: "1px solid #E5E7EB", borderRadius: 4, padding: "0 16px", outline: "none", fontSize: "0.8rem", color: "#4B5563", background: "#F9FAFB" }} />
-                            <button style={{ height: 42, padding: "0 24px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 4, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Copy link</button>
-                         </div>
-                      </div>
-                   </div>
-                )}
-             </div>
+              </div>
+            ))}
           </div>
-
-          <div style={{ display: "flex", gap: 12, color: "#6B7280", fontSize: "0.85rem", marginTop: 32 }}>
-             <div style={{ color: "#D1D5DB", fontSize: "1.2rem", marginTop: -4 }}>💡</div>
-             <div>
-               Find trip-specific widgets <span style={{ color: "#0EA5B7" }}>(Book Now Button, Brochure Download, Trip Inquiry, etc.)</span> in "Manage Trip {">"} Promote".
-             </div>
-          </div>
-       </div>
+        </>
+      )}
     </div>
   )
 }
 
+
+// ════════════════════════════════════════
+//  MAIN PAGE
+// ════════════════════════════════════════
 export default function AccountPage() {
-  const [activeCategory, setActiveCategory] = useState("widgets")
+  const [activeCategory, setActiveCategory] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("crm")) return "crm-email"
+    return "profile"
+  })
+
+  const renderContent = () => {
+    switch (activeCategory) {
+      case "profile":          return <ProfileContent />
+      case "partner-hub":      return <PartnerHubContent />
+      case "trust":            return <TrustContent />
+      case "reviews":          return <ReviewsContent />
+      case "references":       return <ReferencesContent />
+      case "team":             return <TeamMembersContent />
+      case "payment-settings": return <PaymentSettingsContent />
+      case "discounts":        return <DiscountsContent />
+      case "notifications":    return <NotificationsContent />
+      case "crm-email":        return <CRMEmailContent />
+      case "widgets":          return <WidgetsContent />
+      default:                 return null
+    }
+  }
 
   return (
     <DashboardShell>
-      <div style={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0, position: "relative" }}>
-         {/* Sidebar */}
-         <aside style={{ width: 260, borderRight: "1px solid #E5E7EB", background: "#fff", display: "flex", flexDirection: "column" }}>
-            <div style={{ flex: 1, overflowY: "auto", padding: "32px 0" }}>
-              {CATEGORIES.map(cat => {
-                 const isActive = activeCategory === cat.id
-                 return (
-                   <button
-                     key={cat.id}
-                     onClick={() => setActiveCategory(cat.id)}
-                     style={{
-                       width: "100%", textAlign: "left", padding: "12px 24px",
-                       background: "transparent", border: "none", cursor: "pointer",
-                       display: "flex", alignItems: "center", justifyContent: "space-between",
-                       color: isActive ? "#4B5563" : "#6B7280",
-                       fontWeight: isActive ? 600 : 500,
-                       borderLeft: isActive ? "4px solid #0EA5B7" : "4px solid transparent",
-                       fontSize: "0.85rem", fontFamily: "inherit"
-                     }}
-                   >
-                     <span>{cat.label}</span>
-                     {isActive && <span style={{ color: "#9CA3AF" }}>❯</span>}
-                   </button>
-                 )
-              })}
-            </div>
-            <div style={{ padding: "24px" }}>
-               <button style={{ width: "100%", height: 42, border: "1px solid #0EA5B7", borderRadius: 6, background: "transparent", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>
-                 View Profile
-               </button>
-            </div>
-         </aside>
+      <div style={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0 }}>
+        {/* Sidebar */}
+        <aside style={{ width: 248, borderRight: `1px solid ${C.border}`, background: C.white, display: "flex", flexDirection: "column", flexShrink: 0 }}>
+          <div style={{ flex: 1, overflowY: "auto", padding: "24px 0" }}>
+            <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.subtle, letterSpacing: "0.08em", padding: "0 20px 12px", fontFamily: "inherit" }}>ACCOUNT</div>
+            {CATEGORIES.map(cat => {
+              const active = activeCategory === cat.id
+              return (
+                <button key={cat.id} onClick={() => setActiveCategory(cat.id)} style={{
+                  width: "100%", textAlign: "left", padding: "10px 20px",
+                  background: active ? "#F0FDFA" : "transparent",
+                  border: "none", borderLeft: `3px solid ${active ? C.primary : "transparent"}`,
+                  cursor: "pointer", color: active ? C.primary : C.mid,
+                  fontWeight: active ? 700 : 500, fontSize: "0.85rem", fontFamily: "inherit",
+                  transition: "all 0.12s",
+                }}>
+                  {cat.label}
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ padding: "16px 16px 20px" }}>
+            <button onClick={() => window.open('/network', '_blank')} style={{ width: "100%", height: 38, border: `1.5px solid ${C.primary}`, borderRadius: 8, background: "transparent", color: C.primary, fontFamily: "inherit", fontSize: "0.84rem", fontWeight: 600, cursor: "pointer" }}>
+              View Public Profile
+            </button>
+          </div>
+        </aside>
 
-         {/* Main Content */}
-         <main style={{ flex: 1, overflowY: "auto", background: "#F7F8FA", padding: "40px" }}>
-            {activeCategory === "profile" && <ProfileContent />}
-            {activeCategory === "partner-hub" && <PartnerHubContent />}
-            {activeCategory === "trust" && <TrustContent />}
-            {activeCategory === "reviews" && <ReviewsContent />}
-            {activeCategory === "references" && <ReferencesContent />}
-            {activeCategory === "team" && <TeamMembersContent />}
-            {activeCategory === "payment-settings" && <PaymentSettingsContent />}
-            {activeCategory === "discounts" && <DiscountsContent />}
-            {activeCategory === "notifications" && <NotificationsContent />}
-            {activeCategory === "crm-email" && <CRMEmailContent />}
-            {activeCategory === "widgets" && <WidgetsContent />}
-            
-            {/* Fallback */}
-            {!["profile", "partner-hub", "trust", "reviews", "references", "team", "payment-settings", "discounts", "notifications", "crm-email", "widgets"].includes(activeCategory) && (
-               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh", color: "#9CA3AF" }}>
-                 Content for {CATEGORIES.find(c => c.id === activeCategory)?.label}
-               </div>
-            )}
-         </main>
+        {/* Content */}
+        <main style={{ flex: 1, overflowY: "auto", background: C.bg, padding: "36px 40px" }}>
+          {renderContent()}
+        </main>
       </div>
     </DashboardShell>
   )
