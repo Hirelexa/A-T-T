@@ -3,17 +3,17 @@ import { DashboardShell } from "../components/DashboardShell"
 import { portalApi, authApi } from "../lib/api"
 
 const CATEGORIES = [
-  { id: "profile",          label: "Profile" },
-  { id: "partner-hub",      label: "Partner Hub" },
-  { id: "trust",            label: "Trust & Verification" },
-  { id: "reviews",          label: "Reviews" },
-  { id: "references",       label: "References" },
-  { id: "team",             label: "Team Members" },
+  { id: "profile", label: "Profile" },
+  { id: "partner-hub", label: "Partner Hub" },
+  { id: "trust", label: "Trust & Verification" },
+  { id: "reviews", label: "Reviews" },
+  { id: "references", label: "References" },
+  { id: "team", label: "Team Members" },
   { id: "payment-settings", label: "Payment Settings" },
-  { id: "discounts",        label: "Discounts" },
-  { id: "notifications",    label: "Notification Settings" },
-  { id: "crm-email",        label: "CRM Email Settings" },
-  { id: "widgets",          label: "Website Widgets" },
+  { id: "discounts", label: "Discounts" },
+  { id: "notifications", label: "Notification Settings" },
+  { id: "crm-email", label: "CRM Email Settings" },
+  { id: "widgets", label: "Website Widgets" },
 ]
 
 // ─── Design tokens ────────────────────────────────────────
@@ -22,7 +22,7 @@ const C = {
   dark: "#111827", mid: "#374151", muted: "#6B7280", subtle: "#9CA3AF",
   border: "#E5E7EB", bg: "#F9FAFB", white: "#FFFFFF",
   green: "#22C55E", greenBg: "#DCFCE7", greenText: "#166534",
-  red: "#EF4444",   redBg:  "#FEE2E2", redText:  "#991B1B",
+  red: "#EF4444", redBg: "#FEE2E2", redText: "#991B1B",
   yellow: "#F59E0B", yellowBg: "#FEF9C3", yellowText: "#78350F",
 }
 
@@ -45,24 +45,24 @@ const s = {
 
 // ─── Icons ────────────────────────────────────────────────
 const Ico = {
-  check: (col = C.green) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
-  x:     (col = C.subtle) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
-  trash: (col = C.red) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>,
-  edit: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
-  copy: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>,
-  refresh: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
-  reply: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>,
-  bookmark: (f) => <svg width="17" height="17" viewBox="0 0 24 24" fill={f ? C.primary : "none"} stroke={f ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>,
-  star: (f) => <svg width="13" height="13" viewBox="0 0 24 24" fill={f ? C.primary : "none"} stroke={f ? C.primary : C.border} strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-  chevDown: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>,
-  chevUp:   () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>,
-  plus: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
-  card: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>,
-  bank: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>,
-  tag: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>,
-  mail: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>,
-  globe: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
-  code: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
+  check: (col = C.green) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>,
+  x: (col = C.subtle) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>,
+  trash: (col = C.red) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>,
+  edit: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>,
+  copy: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>,
+  refresh: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>,
+  reply: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7" /><path d="M20 18v-2a4 4 0 0 0-4-4H4" /></svg>,
+  bookmark: (f) => <svg width="17" height="17" viewBox="0 0 24 24" fill={f ? C.primary : "none"} stroke={f ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>,
+  star: (f) => <svg width="13" height="13" viewBox="0 0 24 24" fill={f ? C.primary : "none"} stroke={f ? C.primary : C.border} strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>,
+  chevDown: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>,
+  chevUp: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15" /></svg>,
+  plus: () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>,
+  card: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>,
+  bank: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="22" x2="21" y2="22" /><line x1="6" y1="18" x2="6" y2="11" /><line x1="10" y1="18" x2="10" y2="11" /><line x1="14" y1="18" x2="14" y2="11" /><line x1="18" y1="18" x2="18" y2="11" /><polygon points="12 2 20 7 4 7" /></svg>,
+  tag: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>,
+  mail: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>,
+  globe: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>,
+  code: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>,
 }
 
 // ─── Shared components ────────────────────────────────────
@@ -88,17 +88,17 @@ function Toggle({ checked, onChange, disabled }) {
 
 function Avatar({ name, size = 40 }) {
   const initials = (name || "?").split(" ").map(p => p[0]).join("").toUpperCase().slice(0, 2)
-  const palette = ["#6366F1","#EC4899","#F59E0B","#10B981","#3B82F6","#8B5CF6","#EF4444","#14B8A6"]
+  const palette = ["#6366F1", "#EC4899", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EF4444", "#14B8A6"]
   const bg = palette[(name?.charCodeAt(0) || 0) % palette.length]
   return <div style={{ width: size, height: size, borderRadius: "50%", background: bg, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: size * 0.36, fontFamily: "inherit", flexShrink: 0 }}>{initials}</div>
 }
 
 function Stars({ rating }) {
-  return <span style={{ display: "flex", gap: 2 }}>{[1,2,3,4,5].map(i => <span key={i}>{Ico.star(i <= rating)}</span>)}</span>
+  return <span style={{ display: "flex", gap: 2 }}>{[1, 2, 3, 4, 5].map(i => <span key={i}>{Ico.star(i <= rating)}</span>)}</span>
 }
 
 function Badge({ label, color = "gray" }) {
-  const map = { gray: [C.bg, C.mid], green: [C.greenBg, C.greenText], red: [C.redBg, C.redText], yellow: [C.yellowBg, C.yellowText], blue: ["#E0F2FE","#075985"], purple: ["#EDE9FE","#6D28D9"] }
+  const map = { gray: [C.bg, C.mid], green: [C.greenBg, C.greenText], red: [C.redBg, C.redText], yellow: [C.yellowBg, C.yellowText], blue: ["#E0F2FE", "#075985"], purple: ["#EDE9FE", "#6D28D9"] }
   const [bg, col] = map[color] || map.gray
   return <span style={{ background: bg, color: col, padding: "3px 10px", borderRadius: 20, fontSize: "0.76rem", fontWeight: 600, fontFamily: "inherit", textTransform: "capitalize", whiteSpace: "nowrap" }}>{label}</span>
 }
@@ -266,14 +266,14 @@ function ProfileContent() {
 //  PARTNER HUB
 // ════════════════════════════════════════
 function PartnerHubContent() {
-  const [hub,     setHub]     = useState({ is_visible: true, business_name: "", business_description: "", travel_types: "", countries: "", regions: "", website_url: "" })
-  const [draft,   setDraft]   = useState(null)
+  const [hub, setHub] = useState({ is_visible: true, business_name: "", business_description: "", travel_types: "", countries: "", regions: "", website_url: "" })
+  const [draft, setDraft] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [saving,  setSaving]  = useState(false)
+  const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   useEffect(() => {
-    portalApi.getPartnerHub().then(d => { setHub(d); setDraft(d) }).catch(() => {})
+    portalApi.getPartnerHub().then(d => { setHub(d); setDraft(d) }).catch(() => { })
   }, [])
 
   const handleSave = () => {
@@ -285,12 +285,12 @@ function PartnerHubContent() {
   }
 
   const fields = [
-    { key: "business_name",        label: "Business Name",        type: "text",     ph: "Your business name" },
+    { key: "business_name", label: "Business Name", type: "text", ph: "Your business name" },
     { key: "business_description", label: "Business Description", type: "textarea", ph: "Describe your travel business…" },
-    { key: "travel_types",         label: "Travel Types",         type: "text",     ph: "e.g. Cultural, Adventure, Luxury" },
-    { key: "countries",            label: "Operating Countries",  type: "text",     ph: "e.g. Spain, Japan, Brazil" },
-    { key: "regions",              label: "Regions",              type: "text",     ph: "e.g. Europe, Asia, South America" },
-    { key: "website_url",          label: "Website URL",          type: "url",      ph: "https://yoursite.com" },
+    { key: "travel_types", label: "Travel Types", type: "text", ph: "e.g. Cultural, Adventure, Luxury" },
+    { key: "countries", label: "Operating Countries", type: "text", ph: "e.g. Spain, Japan, Brazil" },
+    { key: "regions", label: "Regions", type: "text", ph: "e.g. Europe, Asia, South America" },
+    { key: "website_url", label: "Website URL", type: "url", ph: "https://yoursite.com" },
   ]
 
   return (
@@ -343,11 +343,11 @@ function PartnerHubContent() {
 //  TRUST & VERIFICATION
 // ════════════════════════════════════════
 function TrustContent() {
-  const [tv,     setTv]    = useState(null)
+  const [tv, setTv] = useState(null)
   const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
-  useEffect(() => { portalApi.getTrustVerification().then(setTv).catch(() => {}) }, [])
+  useEffect(() => { portalApi.getTrustVerification().then(setTv).catch(() => { }) }, [])
 
   const toggle = (field) => {
     setSaving(true)
@@ -358,8 +358,8 @@ function TrustContent() {
   }
 
   const verifications = [
-    { key: "email_verified",    label: "Email Verified",    desc: "Confirm your email address" },
-    { key: "phone_verified",    label: "Phone Verified",    desc: "Verify your phone number via SMS" },
+    { key: "email_verified", label: "Email Verified", desc: "Confirm your email address" },
+    { key: "phone_verified", label: "Phone Verified", desc: "Verify your phone number via SMS" },
     { key: "identity_verified", label: "Identity Verified", desc: "Submit a government-issued ID" },
     { key: "business_verified", label: "Business Verified", desc: "Submit business registration documents" },
   ]
@@ -379,7 +379,7 @@ function TrustContent() {
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: "0.8rem", color: C.muted, fontFamily: "inherit", marginBottom: 8 }}>TRUST LEVEL</div>
                 <div style={{ display: "flex", gap: 6 }}>
-                  {[1,2,3,4].map(i => (
+                  {[1, 2, 3, 4].map(i => (
                     <div key={i} style={{ flex: 1, height: 8, borderRadius: 4, background: i <= tv.trust_level ? levelColor : C.bg, transition: "background 0.3s" }} />
                   ))}
                 </div>
@@ -405,11 +405,11 @@ function TrustContent() {
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                   {tv[v.key]
                     ? <div style={{ display: "flex", alignItems: "center", gap: 6, background: C.greenBg, padding: "5px 14px", borderRadius: 20 }}>
-                        {Ico.check(C.green)}<span style={{ fontSize: "0.82rem", fontWeight: 600, color: C.greenText, fontFamily: "inherit" }}>Verified</span>
-                      </div>
+                      {Ico.check(C.green)}<span style={{ fontSize: "0.82rem", fontWeight: 600, color: C.greenText, fontFamily: "inherit" }}>Verified</span>
+                    </div>
                     : <div style={{ display: "flex", alignItems: "center", gap: 6, background: C.bg, padding: "5px 14px", borderRadius: 20 }}>
-                        {Ico.x(C.subtle)}<span style={{ fontSize: "0.82rem", fontWeight: 600, color: C.subtle, fontFamily: "inherit" }}>Not verified</span>
-                      </div>
+                      {Ico.x(C.subtle)}<span style={{ fontSize: "0.82rem", fontWeight: 600, color: C.subtle, fontFamily: "inherit" }}>Not verified</span>
+                    </div>
                   }
                   {!tv[v.key] && (
                     <button onClick={() => toggle(v.key)} disabled={saving} style={s.btnBlue}>Verify</button>
@@ -547,18 +547,18 @@ function ReviewsContent() {
 // ════════════════════════════════════════
 function ReferencesContent() {
   const [received, setReceived] = useState([])
-  const [written,  setWritten]  = useState([])
-  const [loading,  setLoading]  = useState(true)
+  const [written, setWritten] = useState([])
+  const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
-  const [form,     setForm]     = useState({ to_email: "", body: "", rating: "" })
-  const [saving,   setSaving]   = useState(false)
+  const [form, setForm] = useState({ to_email: "", body: "", rating: "" })
+  const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   const load = useCallback(() => {
     setLoading(true)
     Promise.all([portalApi.getReferencesReceived(), portalApi.getReferencesWritten()])
       .then(([r, w]) => { setReceived(r); setWritten(w) })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => { load() }, [load])
@@ -568,7 +568,7 @@ function ReferencesContent() {
     setSaving(true)
     try {
       const user = await portalApi.lookupUserByEmail(form.to_email)
-      const ref  = await portalApi.createReference({ to_user_id: user.id, body: form.body, rating: form.rating ? Number(form.rating) : null })
+      const ref = await portalApi.createReference({ to_user_id: user.id, body: form.body, rating: form.rating ? Number(form.rating) : null })
       setWritten(w => [ref, ...w])
       setShowForm(false)
       setForm({ to_email: "", body: "", rating: "" })
@@ -654,14 +654,14 @@ function ReferencesContent() {
 //  TEAM MEMBERS
 // ════════════════════════════════════════
 function TeamMembersContent() {
-  const [members,    setMembers]    = useState([])
-  const [loading,    setLoading]    = useState(true)
-  const [search,     setSearch]     = useState("")
-  const [showModal,  setShowModal]  = useState(false)
+  const [members, setMembers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState("")
+  const [showModal, setShowModal] = useState(false)
   const [editMember, setEditMember] = useState(null)
-  const [form,       setForm]       = useState({ email: "", full_name: "", role: "viewer", permissions: "" })
-  const [saving,     setSaving]     = useState(false)
-  const [menuId,     setMenuId]     = useState(null)
+  const [form, setForm] = useState({ email: "", full_name: "", role: "viewer", permissions: "" })
+  const [saving, setSaving] = useState(false)
+  const [menuId, setMenuId] = useState(null)
   const [toast, showToast, closeToast] = useToast()
 
   const load = useCallback(() => {
@@ -670,7 +670,7 @@ function TeamMembersContent() {
   }, [])
   useEffect(() => { load() }, [load])
 
-  const openAdd  = () => { setForm({ email: "", full_name: "", role: "viewer", permissions: "" }); setEditMember(null); setShowModal(true) }
+  const openAdd = () => { setForm({ email: "", full_name: "", role: "viewer", permissions: "" }); setEditMember(null); setShowModal(true) }
   const openEdit = (m) => { setForm({ email: m.email, full_name: m.full_name, role: m.role, permissions: m.permissions || "" }); setEditMember(m); setShowModal(true); setMenuId(null) }
 
   const handleSave = () => {
@@ -691,7 +691,7 @@ function TeamMembersContent() {
   }
 
   const roleColor = { admin: "red", manager: "yellow", staff: "blue", viewer: "gray" }
-  const filtered  = members.filter(m => (m.full_name + m.email).toLowerCase().includes(search.toLowerCase()))
+  const filtered = members.filter(m => (m.full_name + m.email).toLowerCase().includes(search.toLowerCase()))
 
   return (
     <div style={{ maxWidth: 900 }}>
@@ -757,7 +757,7 @@ function TeamMembersContent() {
           </Field>
           <Field label="Role">
             <select style={{ ...s.input, cursor: "pointer" }} value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}>
-              {["admin","manager","staff","viewer"].map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase()+r.slice(1)}</option>)}
+              {["admin", "manager", "staff", "viewer"].map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
             </select>
           </Field>
         </div>
@@ -771,11 +771,11 @@ function TeamMembersContent() {
 //  PAYMENT SETTINGS
 // ════════════════════════════════════════
 function PaymentSettingsContent() {
-  const [methods,  setMethods]  = useState([])
-  const [loading,  setLoading]  = useState(true)
-  const [showAdd,  setShowAdd]  = useState(false)
-  const [form,     setForm]     = useState({ type: "card", provider: "stripe", provider_id: "", last4: "", brand: "visa", exp_month: "", exp_year: "", bank_name: "" })
-  const [saving,   setSaving]   = useState(false)
+  const [methods, setMethods] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showAdd, setShowAdd] = useState(false)
+  const [form, setForm] = useState({ type: "card", provider: "stripe", provider_id: "", last4: "", brand: "visa", exp_month: "", exp_year: "", bank_name: "" })
+  const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   const load = useCallback(() => {
@@ -895,11 +895,11 @@ function PaymentSettingsContent() {
 //  DISCOUNTS
 // ════════════════════════════════════════
 function DiscountsContent() {
-  const [discounts,  setDiscounts]  = useState([])
-  const [loading,    setLoading]    = useState(true)
-  const [showModal,  setShowModal]  = useState(false)
-  const [form,       setForm]       = useState({ code: "", type: "percentage", value: "", max_uses: "", expires_at: "" })
-  const [saving,     setSaving]     = useState(false)
+  const [discounts, setDiscounts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [form, setForm] = useState({ code: "", type: "percentage", value: "", max_uses: "", expires_at: "" })
+  const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   const load = useCallback(() => {
@@ -972,7 +972,7 @@ function DiscountsContent() {
           </Field>
           <Field label="Type">
             <div style={{ display: "flex", gap: 20 }}>
-              {["percentage","amount"].map(t => (
+              {["percentage", "amount"].map(t => (
                 <label key={t} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.875rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>
                   <input type="radio" name="type" checked={form.type === t} onChange={() => setForm(f => ({ ...f, type: t }))} style={{ accentColor: C.primary }} />
                   {t === "percentage" ? "Percentage (%)" : "Fixed Amount (EUR)"}
@@ -1001,10 +1001,10 @@ function DiscountsContent() {
 // ════════════════════════════════════════
 function NotificationsContent() {
   const [settings, setSettings] = useState(null)
-  const [saving,   setSaving]   = useState(false)
+  const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
-  useEffect(() => { portalApi.getNotifications().then(setSettings).catch(() => {}) }, [])
+  useEffect(() => { portalApi.getNotifications().then(setSettings).catch(() => { }) }, [])
 
   const toggle = (field) => {
     const next = !settings[field]
@@ -1017,24 +1017,34 @@ function NotificationsContent() {
   }
 
   const groups = [
-    { label: "Bookings", fields: [
-      { key: "booking_confirmed", label: "New booking confirmed" },
-      { key: "booking_cancelled", label: "Booking cancelled" },
-    ]},
-    { label: "Payments", fields: [
-      { key: "payment_received", label: "Payment received" },
-    ]},
-    { label: "Customer Outreach", fields: [
-      { key: "new_review",  label: "New review received" },
-      { key: "new_enquiry", label: "New enquiry received" },
-    ]},
-    { label: "Account Updates", fields: [
-      { key: "team_updates",   label: "Team member activity" },
-      { key: "weekly_summary", label: "Weekly summary email" },
-    ]},
-    { label: "Marketing", fields: [
-      { key: "marketing_emails", label: "Marketing & promotional emails" },
-    ]},
+    {
+      label: "Bookings", fields: [
+        { key: "booking_confirmed", label: "New booking confirmed" },
+        { key: "booking_cancelled", label: "Booking cancelled" },
+      ]
+    },
+    {
+      label: "Payments", fields: [
+        { key: "payment_received", label: "Payment received" },
+      ]
+    },
+    {
+      label: "Customer Outreach", fields: [
+        { key: "new_review", label: "New review received" },
+        { key: "new_enquiry", label: "New enquiry received" },
+      ]
+    },
+    {
+      label: "Account Updates", fields: [
+        { key: "team_updates", label: "Team member activity" },
+        { key: "weekly_summary", label: "Weekly summary email" },
+      ]
+    },
+    {
+      label: "Marketing", fields: [
+        { key: "marketing_emails", label: "Marketing & promotional emails" },
+      ]
+    },
   ]
 
   return (
@@ -1071,7 +1081,7 @@ function NotificationsContent() {
 //  CRM EMAIL
 // ════════════════════════════════════════
 function CRMEmailContent() {
-  const [ces,    setCes]   = useState(null)
+  const [ces, setCes] = useState(null)
   const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
@@ -1079,7 +1089,7 @@ function CRMEmailContent() {
     // Handle OAuth callback params
     const params = new URLSearchParams(window.location.search)
     const crmStatus = params.get("crm")
-    const provider  = params.get("provider")
+    const provider = params.get("provider")
     if (crmStatus === "connected") {
       showToast(`${provider === "gmail" ? "Gmail" : "Outlook"} connected successfully!`)
       window.history.replaceState({}, "", window.location.pathname)
@@ -1087,7 +1097,7 @@ function CRMEmailContent() {
       showToast("OAuth connection failed. Please try again.", false)
       window.history.replaceState({}, "", window.location.pathname)
     }
-    portalApi.getCRMEmail().then(setCes).catch(() => {})
+    portalApi.getCRMEmail().then(setCes).catch(() => { })
   }, [])
 
   const handleConnectOAuth = async (provider) => {
@@ -1160,7 +1170,7 @@ function CRMEmailContent() {
             </div>
             <div style={{ display: "flex", gap: 16, justifyContent: "center", marginBottom: 24 }}>
               {[
-                { id: "gmail",   label: "Connect Gmail",   bg: "#FEE2E2", col: "#DC2626", icon: "G" },
+                { id: "gmail", label: "Connect Gmail", bg: "#FEE2E2", col: "#DC2626", icon: "G" },
                 { id: "outlook", label: "Connect Outlook", bg: "#DBEAFE", col: "#2563EB", icon: "O" },
               ].map(p => (
                 <button key={p.id} onClick={() => handleConnectOAuth(p.id)} disabled={saving} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "28px 44px", border: `2px solid ${C.border}`, borderRadius: 14, background: C.white, cursor: "pointer", transition: "border-color 0.15s" }}>
@@ -1186,13 +1196,13 @@ function CRMEmailContent() {
 const WIDGET_CDN = "https://cdn.artchitectours.com/widgets"
 
 function WidgetsContent() {
-  const [config,      setConfig]      = useState(null)
-  const [saving,      setSaving]      = useState(false)
-  const [expandedId,  setExpandedId]  = useState(null)
-  const [copied,      setCopied]      = useState(null)
+  const [config, setConfig] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [expandedId, setExpandedId] = useState(null)
+  const [copied, setCopied] = useState(null)
   const [toast, showToast, closeToast] = useToast()
 
-  useEffect(() => { portalApi.getWidgetConfig().then(setConfig).catch(() => {}) }, [])
+  useEffect(() => { portalApi.getWidgetConfig().then(setConfig).catch(() => { }) }, [])
 
   const handleSave = () => {
     setSaving(true)
@@ -1214,9 +1224,9 @@ function WidgetsContent() {
   }
 
   const widgetDefs = [
-    { id: "trips",   key: "trips_widget_enabled",   label: "Trips Widget",    desc: "Displays your published trips with live pricing and booking links on your website." },
-    { id: "reviews", key: "reviews_widget_enabled",  label: "Reviews Widget",  desc: "Shows verified traveller reviews for your trips with star ratings and testimonials." },
-    { id: "contact", key: "contact_widget_enabled",  label: "Contact Form",    desc: "Embeds a contact form so visitors can send enquiries directly from your website." },
+    { id: "trips", key: "trips_widget_enabled", label: "Trips Widget", desc: "Displays your published trips with live pricing and booking links on your website." },
+    { id: "reviews", key: "reviews_widget_enabled", label: "Reviews Widget", desc: "Shows verified traveller reviews for your trips with star ratings and testimonials." },
+    { id: "contact", key: "contact_widget_enabled", label: "Contact Form", desc: "Embeds a contact form so visitors can send enquiries directly from your website." },
   ]
 
   const embedSnippet = (wid) =>
@@ -1241,7 +1251,7 @@ function WidgetsContent() {
             <div style={{ display: "flex", alignItems: "center", marginBottom: 18 }}>
               <div style={{ width: 160, fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Theme</div>
               <div style={{ display: "flex", gap: 16 }}>
-                {["light","dark"].map(t => (
+                {["light", "dark"].map(t => (
                   <label key={t} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: "0.875rem", color: C.mid, fontFamily: "inherit" }}>
                     <input type="radio" name="theme" checked={config.widget_theme === t} onChange={() => setConfig(c => ({ ...c, widget_theme: t }))} style={{ accentColor: C.primary }} />
                     {t.charAt(0).toUpperCase() + t.slice(1)}
@@ -1333,18 +1343,18 @@ export default function AccountPage() {
 
   const renderContent = () => {
     switch (activeCategory) {
-      case "profile":          return <ProfileContent />
-      case "partner-hub":      return <PartnerHubContent />
-      case "trust":            return <TrustContent />
-      case "reviews":          return <ReviewsContent />
-      case "references":       return <ReferencesContent />
-      case "team":             return <TeamMembersContent />
+      case "profile": return <ProfileContent />
+      case "partner-hub": return <PartnerHubContent />
+      case "trust": return <TrustContent />
+      case "reviews": return <ReviewsContent />
+      case "references": return <ReferencesContent />
+      case "team": return <TeamMembersContent />
       case "payment-settings": return <PaymentSettingsContent />
-      case "discounts":        return <DiscountsContent />
-      case "notifications":    return <NotificationsContent />
-      case "crm-email":        return <CRMEmailContent />
-      case "widgets":          return <WidgetsContent />
-      default:                 return null
+      case "discounts": return <DiscountsContent />
+      case "notifications": return <NotificationsContent />
+      case "crm-email": return <CRMEmailContent />
+      case "widgets": return <WidgetsContent />
+      default: return null
     }
   }
 

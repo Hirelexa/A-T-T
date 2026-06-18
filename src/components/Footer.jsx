@@ -39,12 +39,12 @@ const FOOTER_NAV = [
   },
 ]
 
-export default function Footer() {
+export default function Footer({ hideNav = false, style = {} }) {
   const navigate = useNavigate()
   const [hovered, setHovered] = useState(null)
 
   return (
-    <footer style={{ background: "#000", flexShrink: 0, position: "relative", zIndex: 100, overflow: "visible" }}>
+    <footer style={{ background: "#000", flexShrink: 0, position: "relative", zIndex: 100, overflow: "visible", ...style }}>
       <div style={{
         display: "flex",
         alignItems: "center",
@@ -55,90 +55,90 @@ export default function Footer() {
           <Logo inverted height={38} />
         </div>
 
-        <nav style={{ display: "flex", alignItems: "center", gap: 36 }}>
-          {FOOTER_NAV.map((item) => (
-            <div
-              key={item.label}
-              style={{ position: "relative" }}
-              onMouseEnter={() => item.sub.length > 0 && setHovered(item.label)}
-              onMouseLeave={() => setHovered(null)}
-            >
-              {/* Hover popup — appears above the bar */}
-              {hovered === item.label && item.sub.length > 0 && (
-                <div style={{
-                  position: "absolute",
-                  bottom: "100%",
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  paddingBottom: 8,
-                  zIndex: 200,
-                }}>
-                  <div style={{
-                    background: "#111",
-                    border: "1px solid #2a2a2a",
-                    borderRadius: 6,
-                    padding: "8px 0",
-                    minWidth: 190,
-                    boxShadow: "0 -4px 20px rgba(0,0,0,0.5)",
-                    whiteSpace: "nowrap",
-                  }}>
-                    {item.sub.map(({ label, path }) => (
-                      <button
-                        key={label}
-                        onClick={() => { navigate(path); setHovered(null) }}
-                        style={{
-                          display: "block",
-                          width: "100%",
-                          background: "none",
-                          border: "none",
-                          cursor: "pointer",
-                          color: "#aaa",
-                          fontFamily: "inherit",
-                          fontSize: "0.65rem",
-                          fontWeight: 400,
-                          letterSpacing: "0.05em",
-                          padding: "8px 18px",
-                          textAlign: "left",
-                          transition: "color 0.15s, background 0.15s",
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.color = "#fff"; e.currentTarget.style.background = "#1e1e1e" }}
-                        onMouseLeave={e => { e.currentTarget.style.color = "#aaa"; e.currentTarget.style.background = "none" }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Module label */}
-              <button
-                onClick={() => navigate(item.path)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: hovered === item.label ? "#fff" : "#ccc",
-                  fontFamily: "inherit",
-                  fontSize: "0.62rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.1em",
-                  padding: 0,
-                  whiteSpace: "nowrap",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 5,
-                  transition: "color 0.15s",
-                }}
+        {!hideNav && (
+          <nav style={{ display: "flex", alignItems: "center", gap: 36 }}>
+            {FOOTER_NAV.map((item) => (
+              <div
+                key={item.label}
+                style={{ position: "relative" }}
+                onMouseEnter={() => item.sub.length > 0 && setHovered(item.label)}
+                onMouseLeave={() => setHovered(null)}
               >
-                {item.label}
-                {item.sub.length > 0 && (
-                  <span style={{ fontSize: "0.5rem", opacity: 0.6 }}>▲</span>
+                {hovered === item.label && item.sub.length > 0 && (
+                  <div style={{
+                    position: "absolute",
+                    bottom: "100%",
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    paddingBottom: 8,
+                    zIndex: 200,
+                  }}>
+                    <div style={{
+                      background: "#111",
+                      border: "1px solid #2a2a2a",
+                      borderRadius: 6,
+                      padding: "8px 0",
+                      minWidth: 190,
+                      boxShadow: "0 -4px 20px rgba(0,0,0,0.5)",
+                      whiteSpace: "nowrap",
+                    }}>
+                      {item.sub.map(({ label, path }) => (
+                        <button
+                          key={label}
+                          onClick={() => { navigate(path); setHovered(null) }}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            background: "none",
+                            border: "none",
+                            cursor: "pointer",
+                            color: "#aaa",
+                            fontFamily: "inherit",
+                            fontSize: "0.65rem",
+                            fontWeight: 400,
+                            letterSpacing: "0.05em",
+                            padding: "8px 18px",
+                            textAlign: "left",
+                            transition: "color 0.15s, background 0.15s",
+                          }}
+                          onMouseEnter={e => { e.currentTarget.style.color = "#fff"; e.currentTarget.style.background = "#1e1e1e" }}
+                          onMouseLeave={e => { e.currentTarget.style.color = "#aaa"; e.currentTarget.style.background = "none" }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
-              </button>
-            </div>
-          ))}
-        </nav>
+
+                <button
+                  onClick={() => navigate(item.path)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: hovered === item.label ? "#fff" : "#ccc",
+                    fontFamily: "inherit",
+                    fontSize: "0.62rem",
+                    fontWeight: 700,
+                    letterSpacing: "0.1em",
+                    padding: 0,
+                    whiteSpace: "nowrap",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 5,
+                    transition: "color 0.15s",
+                  }}
+                >
+                  {item.label}
+                  {item.sub.length > 0 && (
+                    <span style={{ fontSize: "0.5rem", opacity: 0.6 }}>▲</span>
+                  )}
+                </button>
+              </div>
+            ))}
+          </nav>
+        )}
 
         <span style={{ color: "#fff", fontSize: "0.75rem", letterSpacing: "0.04em", fontFamily: "inherit", whiteSpace: "nowrap" }}>
           © Artchitectours. All rights reserved
