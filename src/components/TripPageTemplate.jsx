@@ -113,6 +113,42 @@ export default function TripPageTemplate({
         <div style={{ position: "relative", height: "60vh", minHeight: "360px", flexShrink: 0 }}>
           <img src={heroImage} alt={heroTitle}
             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          <button
+            onClick={() => navigate("/trips")}
+            style={{
+              position: "absolute",
+              top: "24px",
+              left: "32px",
+              zIndex: 10,
+              background: "rgba(0, 0, 0, 0.5)",
+              color: "#fff",
+              border: "1.5px solid rgba(255, 255, 255, 0.8)",
+              borderRadius: "999px",
+              padding: "8px 18px",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "0.75rem",
+              fontWeight: 700,
+              fontFamily: "inherit",
+              letterSpacing: "0.08em",
+              backdropFilter: "blur(4px)",
+              transition: "all 0.2s ease",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "#fff"
+              e.currentTarget.style.color = "#000"
+              e.currentTarget.style.borderColor = "#fff"
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(0, 0, 0, 0.5)"
+              e.currentTarget.style.color = "#fff"
+              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.8)"
+            }}
+          >
+            ← BACK TO TRIPS
+          </button>
           <div style={{
             position: "absolute", inset: 0,
             background: "linear-gradient(to bottom, rgba(0,0,0,0.0) 40%, rgba(0,0,0,0.62) 100%)",
