@@ -40,7 +40,7 @@ const s = {
   sidebarBtn: (active) => ({
     width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
     padding: "12px 16px", fontFamily: "inherit", fontSize: "0.85rem",
-    fontWeight: active ? 600 : 500, color: active ? "#374151" : "#4B5563",
+    fontWeight: active ? 600 : 500, color: active ? "#0EA5B7" : "#4B5563",
     background: "transparent", border: "none", cursor: "pointer", textAlign: "left", transition: "all 0.15s",
   }),
   iconBtn: {

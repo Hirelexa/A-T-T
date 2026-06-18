@@ -1,5 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../store/useTripsStore'
+import SlideshowImage from '../../../components/SlideshowImage'
 import { formatDate, formatPrice, STATUS_CONFIG, TAG_COLORS } from '../utils/tripUtils'
 
 function PreviewSection({ title, children }) {
@@ -14,7 +16,8 @@ function PreviewSection({ title, children }) {
 }
 
 export default function TripPreview() {
-  const { previewTripId, closePreview, getTripById, openWizard } = useTripsStore()
+  const navigate = useNavigate()
+  const { previewTripId, closePreview, getTripById } = useTripsStore()
   const trip = getTripById(previewTripId)
 
   if (!previewTripId) return null
@@ -59,7 +62,7 @@ export default function TripPreview() {
           <div style={{ display: 'flex', gap: 8 }}>
             {trip?.status !== 'past' && trip?.status !== 'archived' && (
               <button
-                onClick={() => { closePreview(); openWizard(trip.id) }}
+                onClick={() => { closePreview(); navigate('/edit-trip/' + trip.id) }}
                 style={{ height: 36, padding: '0 14px', borderRadius: 6, background: '#000', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.62rem', fontWeight: 700 }}
               >
                 Edit
@@ -79,8 +82,8 @@ export default function TripPreview() {
             <>
               {/* Banner */}
               <div style={{ height: 220, position: 'relative', background: '#E5E7EB', flexShrink: 0 }}>
-                {trip.coverImage && (
-                  <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                {(trip.gallery?.length > 0 || trip.coverImage) && (
+                  <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
                 )}
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.7))' }} />
                 <div style={{ position: 'absolute', bottom: 20, left: 20, right: 20 }}>
@@ -175,7 +178,7 @@ export default function TripPreview() {
                           <p style={{ margin: '0 0 8px', fontSize: '0.62rem', fontWeight: 700, color: '#16A34A', fontFamily: 'inherit', textTransform: 'uppercase', letterSpacing: '0.08em' }}>✓ Included</p>
                           {trip.includedItems.map((item, i) => (
                             <p key={i} style={{ margin: '0 0 5px', fontSize: '0.72rem', color: '#374151', fontFamily: 'inherit', display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                              <span style={{ color: '#16A34A', flexShrink: 0 }}>✓</span> {item}
+                              <span style={{ color: '#16A34A', flexShrink: 0 }}>✓</span> {item.label || item}
                             </p>
                           ))}
                         </div>
@@ -185,7 +188,7 @@ export default function TripPreview() {
                           <p style={{ margin: '0 0 8px', fontSize: '0.62rem', fontWeight: 700, color: '#E8554A', fontFamily: 'inherit', textTransform: 'uppercase', letterSpacing: '0.08em' }}>✕ Not Included</p>
                           {trip.notIncludedItems.map((item, i) => (
                             <p key={i} style={{ margin: '0 0 5px', fontSize: '0.72rem', color: '#374151', fontFamily: 'inherit', display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                              <span style={{ color: '#E8554A', flexShrink: 0 }}>✕</span> {item}
+                              <span style={{ color: '#E8554A', flexShrink: 0 }}>✕</span> {item.label || item}
                             </p>
                           ))}
                         </div>

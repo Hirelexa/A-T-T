@@ -18,7 +18,6 @@ const MAIN_NAV = [
 export function DashboardShell({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const openWizard = useTripsStore(state => state.openWizard)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
 

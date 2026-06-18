@@ -256,7 +256,7 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      SAVE AS DRAFT (closes wizard)
   ───────────────────────────────────────── */
-  saveDraft: async () => {
+  saveDraft: async (keepState = false) => {
     const { editingTripId, wizardData } = get()
     const now = new Date().toISOString().split('T')[0]
     const payload = buildTripPayload(wizardData, 'draft')
@@ -267,9 +267,10 @@ const useTripsStore = create((set, get) => ({
         trips: s.trips.map(t => t.id === editingTripId
           ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: 'draft' }
           : t),
-        isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
+        ...(keepState ? {} : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
       }))
       get().addToast({ type: 'success', message: 'Draft saved successfully.' })
+      return editingTripId
     } else {
       const newTrip = {
         id: generateId(),
@@ -296,9 +297,10 @@ const useTripsStore = create((set, get) => ({
       }).catch(() => {})
       set(s => ({
         trips: [newTrip, ...s.trips],
-        isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {},
+        ...(keepState ? { editingTripId: newTrip.id } : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
       }))
       get().addToast({ type: 'success', message: 'Trip saved as draft.' })
+      return newTrip.id
     }
   },
 

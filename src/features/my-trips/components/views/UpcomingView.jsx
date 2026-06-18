@@ -1,5 +1,6 @@
 import { forwardRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
@@ -35,7 +36,8 @@ const EmptyUpcoming = forwardRef(function EmptyUpcoming({ onCreateTrip }, ref) {
 })
 
 export default function UpcomingView() {
-  const { getFilteredTrips, viewMode, setViewMode, openWizard, getCounts } = useTripsStore()
+  const navigate = useNavigate()
+  const { getFilteredTrips, viewMode, setViewMode, getCounts } = useTripsStore()
   const trips = getFilteredTrips()
   const count = getCounts().upcoming
 
@@ -96,7 +98,7 @@ export default function UpcomingView() {
       ) : (
         <AnimatePresence mode="popLayout">
           {trips.length === 0 ? (
-            <EmptyUpcoming onCreateTrip={() => openWizard()} />
+            <EmptyUpcoming onCreateTrip={() => navigate('/create-trip')} />
           ) : (
             <motion.div 
               initial={{ opacity: 0 }} 

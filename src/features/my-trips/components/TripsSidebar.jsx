@@ -37,7 +37,7 @@ export default function TripsSidebar() {
                 width: '100%', display: 'flex', alignItems: 'center',
                 justifyContent: 'space-between', padding: '12px 24px',
                 fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: active ? 600 : 500,
-                color: active ? '#374151' : '#6B7280',
+                color: active ? '#0EA5B7' : '#6B7280',
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s',

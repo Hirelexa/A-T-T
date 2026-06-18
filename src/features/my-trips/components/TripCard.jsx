@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Pencil, Eye, MoreVertical, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../store/useTripsStore'
+import SlideshowImage from '../../../components/SlideshowImage'
 import {
   STATUS_CONFIG, formatDate, formatPrice, formatRevenue,
   getAvailabilityLabel, getAvailabilityColor, getDaysUntilDeparture, TAG_COLORS,
@@ -233,12 +235,13 @@ const btnSecondary = { flex: 1, height: 40, borderRadius: 8, border: '1.5px soli
 const btnDanger = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#E8554A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 
 export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }) {
-  const { openWizard, openPreview, deleteTrip } = useTripsStore()
+  const navigate = useNavigate()
+  const { openPreview, deleteTrip } = useTripsStore()
   const daysUntil = variant === 'upcoming' ? getDaysUntilDeparture(trip.startDate) : null
   const availLabel = getAvailabilityLabel(trip)
   const availColor = getAvailabilityColor(trip)
 
-  const handleEdit = () => openWizard(trip.id)
+  const handleEdit = () => navigate('/edit-trip/' + trip.id)
   const handlePreview = () => openPreview(trip.id)
 
   const manageBtn = (
@@ -274,16 +277,14 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         style={{
           background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 8,
           display: 'flex', alignItems: 'stretch',
-          marginBottom: 16, transition: 'box-shadow 0.2s, border-color 0.2s',
-          height: 180
+          marginBottom: 16, height: 180
         }}
-        onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.05)'; e.currentTarget.style.borderColor = '#D1D5DB' }}
-        onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
+        whileHover={{ y: -4, boxShadow: '0 12px 24px -4px rgba(0,0,0,0.1), 0 4px 10px -2px rgba(0,0,0,0.04)', borderColor: '#0EA5B7' }}
       >
         {/* Image */}
         <div style={{ width: 260, flexShrink: 0, position: 'relative', overflow: 'hidden', background: variant === 'draft' ? '#D1D5DB' : '#EEF1FA', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }}>
-          {trip.coverImage ? (
-            <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
+          {(trip.gallery?.length > 0 || trip.coverImage) ? (
+            <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
           ) : (
             <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontSize: '2rem', opacity: variant === 'draft' ? 1 : 0.3, color: variant === 'draft' ? '#fff' : 'inherit' }}>📷</span>
@@ -427,14 +428,12 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
       style={{
         background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 12,
         display: 'flex', flexDirection: 'column',
-        transition: 'box-shadow 0.2s, border-color 0.2s',
       }}
-      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.08)'; e.currentTarget.style.borderColor = '#D0D0D0' }}
-      onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#E5E7EB' }}
+      whileHover={{ y: -6, boxShadow: '0 16px 32px -4px rgba(0,0,0,0.1), 0 8px 16px -4px rgba(0,0,0,0.06)', borderColor: '#0EA5B7' }}
     >
       <div style={{ height: 160, position: 'relative', overflow: 'hidden', background: '#F0F2FA', flexShrink: 0, borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
-        {trip.coverImage ? (
-          <img src={trip.coverImage} alt={trip.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
+        {(trip.gallery?.length > 0 || trip.coverImage) ? (
+          <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#EEF1FA' }}>
             <span style={{ fontSize: '2.5rem', opacity: 0.3 }}>✈</span>
