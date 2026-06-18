@@ -6,14 +6,14 @@ import Logo from "./Logo"
 import Footer from "./Footer"
 
 const SECONDARY_NAV = [
-  { label: "My Trips",    path: "/dashboard" },
+  { label: "My Trips", path: "/dashboard" },
   { label: "Itineraries", path: "/itineraries" },
-  { label: "CRM",         path: "/crm" },
-  { label: "Payments",    path: "/payments" },
-  { label: "Reports",     path: "/reports" },
-  { label: "Inventory",   path: "/inventory" },
-  { label: "Network",     path: "/network" },
-  { label: "Account",     path: "/account" },
+  { label: "CRM", path: "/crm" },
+  { label: "Payments", path: "/payments" },
+  { label: "Reports", path: "/reports" },
+  { label: "Inventory", path: "/inventory" },
+  { label: "Network", path: "/network" },
+  { label: "Account", path: "/account" },
 ]
 
 
@@ -41,7 +41,7 @@ export function DashboardShell({ children }) {
       {/* Ticker */}
       <div style={{ background: "#fff", borderBottom: "1.5px solid #D0D0D0", borderTop: "1.5px solid #D0D0D0", padding: "7px 0", overflow: "hidden", flexShrink: 0 }}>
         <div className="ticker-inner" style={{ color: "#000", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em" }}>
-          {["a","b","c"].map(k => (
+          {["a", "b", "c"].map(k => (
             <span key={k} style={{ paddingRight: "4rem" }}>
               TRAVEL AGENCY EXPERT IN ARCHITECTURAL TRIPS · CURATED BY ARCHITECTS · ARCHITECTURAL, URBANISM AND DESIGN FOCUS · TRAVEL : LIVE THE ARCHITECTURE ·{" "}
             </span>
