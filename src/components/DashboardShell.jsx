@@ -54,7 +54,12 @@ export function DashboardShell({ children }) {
             <Logo height={44} />
           </button>
           
-          <nav>
+          <nav style={{ overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none", display: "flex", alignItems: "center" }}>
+            <style dangerouslySetInnerHTML={{__html: `
+              nav::-webkit-scrollbar {
+                display: none;
+              }
+            `}} />
             <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: 0, gap: 24 }}>
               {MAIN_NAV.map(item => {
                 const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (location.pathname === '/' && item.path === '/network')

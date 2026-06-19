@@ -1361,7 +1361,7 @@ export default function AccountPage() {
   return (
     <DashboardShell>
       <div style={{ width: '100%', height: '100%', overflowY: 'auto', background: C.white }}>
-        <div style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', gap: 40, alignItems: 'flex-start', padding: '40px 20px 80px' }}>
+        <div className="account-container" style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', gap: 40, alignItems: 'flex-start', padding: '40px 20px 80px' }}>
           
           {/* Left Navigation */}
           <div style={{ width: 220, flexShrink: 0 }}>

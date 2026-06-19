@@ -109,7 +109,7 @@ export default function NextDeparturesPage() {
           </motion.div>
 
           {/* Trip cards */}
-          <div style={{
+          <div className="next-deps-grid" style={{
             display: "grid",
             gridTemplateColumns: "repeat(3, 1fr)",
             gap: "0",
