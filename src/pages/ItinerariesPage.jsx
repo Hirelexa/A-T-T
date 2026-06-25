@@ -200,10 +200,15 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
   const hasRange = !!row.start_date
 
   return (
-    <tr
+    <motion.tr
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
       style={{
         borderBottom: isLast ? "none" : "1px solid #E5E7EB",
-        transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1,
+        transition: "all 0.2s ease", position: "relative", zIndex: hovered ? 10 : 1,
+        backgroundColor: hovered ? "#F9FAFB" : "transparent",
+        boxShadow: hovered ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -247,15 +252,23 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
           </div>
         </div>
       </td>
-    </tr>
+    </motion.tr>
   )
 }
 
 function ArchivedListRow({ row, isLast, onUnarchive, onDelete }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <tr
-      style={{ borderBottom: isLast ? "none" : "1px solid #E5E7EB", transition: "background 0.2s", position: "relative", zIndex: hovered ? 10 : 1 }}
+    <motion.tr
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      style={{ 
+        borderBottom: isLast ? "none" : "1px solid #E5E7EB", 
+        transition: "all 0.2s ease", position: "relative", zIndex: hovered ? 10 : 1,
+        backgroundColor: hovered ? "#F9FAFB" : "transparent",
+        boxShadow: hovered ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={hovered ? "row-hovered" : ""}
@@ -270,7 +283,7 @@ function ArchivedListRow({ row, isLast, onUnarchive, onDelete }) {
           ]} />
         </div>
       </td>
-    </tr>
+    </motion.tr>
   )
 }
 
@@ -799,12 +812,25 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
 }
 
 function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
+  const [hovered, setHovered] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
   const dateLabel = dateRange || formatUpdated(row.created_at)
   const hasRange = !!row.start_date
 
   return (
-    <div style={{ background: "#fff", borderRadius: 8, border: "1px solid #E5E7EB", padding: 16, marginBottom: 12, boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
+    <motion.div 
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.2 }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{ 
+        background: "#fff", borderRadius: 8, border: "1px solid #E5E7EB", padding: 16, marginBottom: 12, 
+        transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+        boxShadow: hovered ? "0 10px 25px rgba(0,0,0,0.1)" : "0 1px 2px rgba(0,0,0,0.05)",
+        transform: hovered ? "translateY(-4px)" : "translateY(0)"
+      }}
+    >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
         <div style={{ fontSize: "0.8rem", fontWeight: 500, color: "#4B5563", fontFamily: "inherit", letterSpacing: "0.01em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, marginRight: 8 }}>
           {row.name}
@@ -826,7 +852,7 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
           {row.owner_initial || "?"}
         </div>
       </div>
-    </div>
+    </motion.div>
   )
 }
 
@@ -1212,11 +1238,20 @@ export default function ItinerariesPage() {
                 {filteredBlocks.map(block => {
                   const meta = blockTypeMeta(block.block_type)
                   return (
-                    <div
+                    <motion.div
                       key={block.id}
-                      style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, overflow: "hidden", display: "flex", flexDirection: "column", transition: "box-shadow 0.2s", cursor: "pointer" }}
-                      onMouseEnter={e => e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,0,0,0.08)"}
-                      onMouseLeave={e => e.currentTarget.style.boxShadow = "none"}
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25 }}
+                      style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, overflow: "hidden", display: "flex", flexDirection: "column", transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)", cursor: "pointer" }}
+                      onMouseEnter={e => {
+                        e.currentTarget.style.boxShadow = "0 12px 28px rgba(0,0,0,0.12)"
+                        e.currentTarget.style.transform = "translateY(-6px)"
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,0,0,0.05)"
+                        e.currentTarget.style.transform = "translateY(0)"
+                      }}
                       onClick={() => setPreviewBlock(block)}
                     >
                       {/* Card top stripe */}
@@ -1252,7 +1287,7 @@ export default function ItinerariesPage() {
                         </span>
                         <CopyButton content={block.content} />
                       </div>
-                    </div>
+                    </motion.div>
                   )
                 })}
               </div>

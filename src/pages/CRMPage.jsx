@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { AnimatePresence } from "framer-motion"
-import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical } from "lucide-react"
+import { AnimatePresence, motion } from "framer-motion"
+import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye } from "lucide-react"
 import { crmApi, tripsApi } from "../lib/api"
 
 const CATEGORIES = [
@@ -298,7 +298,10 @@ export default function CRMPage() {
   if (selectedOpportunity) {
     return (
       <DashboardShell>
-        <main style={{ flex: 1, display: "flex", overflow: "hidden", background: "#fff", fontFamily: "inherit" }}>
+        <motion.main 
+          initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}
+          style={{ flex: 1, display: "flex", overflow: "hidden", background: "#fff", fontFamily: "inherit" }}
+        >
           
           {/* Left Sidebar Profile */}
           <div style={{ width: 340, flexShrink: 0, borderRight: "1px solid #E5E7EB", background: "#F9FAFB", display: "flex", flexDirection: "column", overflowY: "auto" }}>
@@ -503,7 +506,7 @@ export default function CRMPage() {
             </div>
 
           </div>
-        </main>
+        </motion.main>
       </DashboardShell>
     )
   }
@@ -512,7 +515,10 @@ export default function CRMPage() {
     return (
       <DashboardShell>
         {/* Contact Details Full Page View */}
-        <main style={{ flex: 1, display: "flex", overflow: "hidden", background: "#fff", fontFamily: "inherit" }}>
+        <motion.main 
+          initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}
+          style={{ flex: 1, display: "flex", overflow: "hidden", background: "#fff", fontFamily: "inherit" }}
+        >
           
           {/* Left Sidebar Profile */}
           <div style={{ width: 340, flexShrink: 0, borderRight: "1px solid #E5E7EB", background: "#F9FAFB", display: "flex", flexDirection: "column", overflowY: "auto" }}>
@@ -683,7 +689,7 @@ export default function CRMPage() {
 
           </div>
 
-        </main>
+        </motion.main>
       </DashboardShell>
     )
   }
@@ -700,7 +706,6 @@ export default function CRMPage() {
               <li key={cat.id}>
                 <button onClick={() => setActiveCategory(cat.id)} style={s.sidebarBtn(active)}>
                   {cat.label}
-                  {active && <span style={{ color: "#6B7280" }}>›</span>}
                 </button>
               </li>
             )
@@ -968,8 +973,8 @@ export default function CRMPage() {
                 </div>
               </div>
             ) : (
-              <div style={{ flex: 1, overflow: "auto", borderTop: "1px solid #E5E7EB", margin: "0 -24px", padding: "0 24px" }}>
-                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 1000 }}>
+              <div className="hide-scrollbar" style={{ flex: 1, overflowX: "auto", overflowY: "auto", borderTop: "1px solid #E5E7EB", margin: "0 -24px", padding: "0 24px" }}>
+                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 800 }}>
                    <thead>
                      <tr>
                        <th style={{ padding: '16px', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, borderBottom: '1px solid #E5E7EB' }}>Opportunity title</th>
@@ -984,9 +989,11 @@ export default function CRMPage() {
                    </thead>
                    <tbody>
                       {filteredOpportunities.map((row, idx) => (
-                        <tr key={idx} style={{ borderBottom: "1px solid #E5E7EB", background: "#fff" }}
-                           onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
-                           onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                        <motion.tr key={idx} 
+                           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
+                           whileHover={{ backgroundColor: "#F9FAFB", scale: 1.002, boxShadow: "0 4px 12px rgba(0,0,0,0.05)" }}
+                           style={{ borderBottom: "1px solid #E5E7EB", background: "#fff", cursor: "pointer", transition: "all 0.2s ease" }}
+                           onClick={() => setSelectedOpportunity(row)}
                         >
                            <td style={{ padding: '16px', color: '#4B5563', fontWeight: 500 }}>{row.title}</td>
                            <td style={{ padding: '16px' }}>
@@ -1000,12 +1007,11 @@ export default function CRMPage() {
                            <td style={{ padding: '16px', color: '#9CA3AF' }}>{row.last_activity_at ? new Date(row.last_activity_at).toLocaleDateString() : "-"}</td>
                            <td style={{ padding: '16px', color: '#9CA3AF' }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}</td>
                            <td style={{ padding: '16px', textAlign: 'right', position: 'relative' }}>
-                              <MoreVertical size={16} color="#4B5563" style={{ cursor: 'pointer' }} onClick={(e) => toggleDropdown(`row-${idx}`, e)} />
-                              <Dropdown isOpen={activeDropdown === `row-${idx}`} onClose={() => setActiveDropdown(null)} style={{ width: 140, right: 32, top: '50%', transform: 'translateY(-50%)', padding: "8px 0" }}>
-                                 <button onClick={() => { setActiveDropdown(null); setSelectedOpportunity(row); }} style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}>View Details</button>
-                              </Dropdown>
+                              <button onClick={(e) => { e.stopPropagation(); setSelectedOpportunity(row); }} style={{ background: 'none', border: 'none', color: '#0EA5B7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%' }} title="View Details">
+                                 <Eye size={18} />
+                              </button>
                            </td>
-                        </tr>
+                        </motion.tr>
                       ))}
                       {filteredOpportunities.length === 0 && (
                         <tr><td colSpan={8} style={{ padding: '40px', textAlign: 'center', color: '#9CA3AF', fontSize: '0.9rem' }}>No opportunities found</td></tr>
@@ -1210,7 +1216,7 @@ export default function CRMPage() {
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    {["First Name ▼", "Last Name ▼", "Email ▼", "Number of Trips", "Amount Booked ▼", "Last Booked at ▼", "Status ▼", "Created at ▼", "Source"].map((h, i) => (
+                    {["First Name", "Last Name", "Email", "Number of Trips", "Amount Booked", "Last Booked at", "Status", "Created at", "Source"].map((h, i) => (
                       <th key={i} style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{h}</th>
                     ))}
                     <th style={{ padding: "14px 16px", textAlign: "right" }}></th>
@@ -1221,9 +1227,11 @@ export default function CRMPage() {
                     <tr><td colSpan={10} style={{ padding: "40px", textAlign: "center", color: "#9CA3AF", fontSize: "0.9rem" }}>No contacts found</td></tr>
                   )}
                   {filteredContacts.map((row, i) => (
-                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB", position: "relative" }}
-                      onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
-                      onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                    <motion.tr key={i} 
+                      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
+                      whileHover={{ backgroundColor: "#F9FAFB", scale: 1.002, boxShadow: "0 4px 12px rgba(0,0,0,0.05)" }}
+                      style={{ borderBottom: "1px solid #E5E7EB", position: "relative", cursor: "pointer", transition: "all 0.2s ease" }}
+                      onClick={() => setSelectedContactId(row.id)}
                     >
                       <td style={{ padding: "14px 16px", color: !row.first_name ? "#9CA3AF" : "#4B5563" }}>{row.first_name || "Not added"}</td>
                       <td style={{ padding: "14px 16px", color: !row.last_name ? "#9CA3AF" : "#4B5563" }}>{row.last_name || "Not added"}</td>
@@ -1241,16 +1249,11 @@ export default function CRMPage() {
                       <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}</td>
                       <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.source}</td>
                       <td style={{ padding: "14px 16px", textAlign: "right" }}>
-                        <div style={{ position: 'relative', display: 'inline-block' }}>
-                          <button onClick={(e) => toggleDropdown(`rowMenu-${row.id}`, e)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', padding: "4px 8px", fontSize: "1.1rem" }}>⋮</button>
-                          <Dropdown isOpen={activeDropdown === `rowMenu-${row.id}`} onClose={() => setActiveDropdown(null)} style={{ right: 0, left: 'auto', width: 140 }}>
-                             <button onClick={() => { setSelectedContactId(row.id); setActiveDropdown(null) }} style={{ width: "100%", textDecoration: "none", background: "none", border: "none", padding: "12px 16px", textAlign: "left", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", fontFamily: "inherit" }}>
-                               View Details
-                             </button>
-                          </Dropdown>
-                        </div>
+                         <button onClick={(e) => { e.stopPropagation(); setSelectedContactId(row.id); }} style={{ background: 'none', border: 'none', color: '#0EA5B7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%' }} title="View Details">
+                            <Eye size={18} />
+                         </button>
                       </td>
-                    </tr>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
@@ -1333,9 +1336,10 @@ export default function CRMPage() {
                     ? [...CONTACT_SYSTEM_FIELDS, ...customContactFields]
                     : [...OPP_SYSTEM_FIELDS, ...customOppFields]
                   ).map((f, i) => (
-                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}
-                        onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
-                        onMouseLeave={e => e.currentTarget.style.background = "#fff"}>
+                    <motion.tr key={i} 
+                        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
+                        whileHover={{ backgroundColor: "#F9FAFB", scale: 1.002, boxShadow: "0 4px 12px rgba(0,0,0,0.05)" }}
+                        style={{ borderBottom: "1px solid #E5E7EB", transition: "all 0.2s ease" }}>
                       <td style={{ padding: "14px 24px", color: "#4B5563", display: "flex", alignItems: "center", gap: 8 }}>
                         {f.system && <Lock size={12} color="#9CA3AF" />}
                         {f.name}
@@ -1353,7 +1357,7 @@ export default function CRMPage() {
                           }} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: 0 }}><Trash2 size={14} /></button>
                         )}
                       </td>
-                    </tr>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
