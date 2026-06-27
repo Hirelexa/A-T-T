@@ -132,6 +132,10 @@ body {
   overflow: visible;
 }
 
+.resizable-sidebar .nav-col {
+  justify-content: flex-start;
+}
+
 /* Drag handle on the left edge of the sidebar */
 .sidebar-resize-handle {
   position: absolute;
