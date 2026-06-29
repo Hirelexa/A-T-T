@@ -101,7 +101,7 @@ export default function TripPageTemplate({
   )
 
   return (
-    <PageLayout activeTab="TRIPS" onTabChange={(tab) => {
+    <PageLayout activeTab="TRIPS" showNavRail={false} onTabChange={(tab) => {
       if (tab === "TRIPS") navigate("/trips")
       if (tab === "CSR") navigate("/csr/unicef-pymes-amigas")
       if (tab === "CONTACT") navigate("/contact")
