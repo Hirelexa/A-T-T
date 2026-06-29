@@ -70,34 +70,35 @@ const DESTINATION_REGIONS = [
 
 function DestinationsDropdown({ onClose }) {
   const navigate = useNavigate()
-  const [hoveredRegion, setHoveredRegion] = useState(DESTINATION_REGIONS[0])
+  const [hoveredRegion, setHoveredRegion] = useState(null)
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: -8 }}
+      initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.15, ease: "easeOut" }}
       style={{
         position: "absolute",
         top: "100%",
         left: 0,
         zIndex: 300,
         display: "flex",
-        background: "transparent",
-        minWidth: "520px",
+        gap: "12px",
         maxHeight: "420px",
+        paddingTop: "12px",
+        marginTop: "-4px",
       }}
     >
       {/* Left panel — regions */}
       <div style={{
-        width: "220px",
+        width: "280px",
         flexShrink: 0,
-        borderRight: "1px solid rgba(0,0,0,0.1)",
         overflowY: "auto",
-        background: "rgba(255,255,255,0.18)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        background: "#ffffff",
+        borderRadius: "8px",
+        padding: "8px 0",
+        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
       }}>
         {DESTINATION_REGIONS.map((region) => {
           const isActive = hoveredRegion?.label === region.label
@@ -109,14 +110,14 @@ function DestinationsDropdown({ onClose }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                padding: "13px 18px",
-                cursor: "default",
-                borderBottom: "1px solid rgba(0,0,0,0.08)",
-                background: isActive ? "rgba(232,85,74,0.12)" : "transparent",
-                color: isActive ? "#E8554A" : "#222",
+                padding: "14px 20px",
+                cursor: "pointer",
+                borderBottom: "1px solid rgba(0,0,0,0.06)",
+                background: "transparent",
+                color: isActive ? "#FF5A5F" : "#222",
                 fontFamily: "inherit",
-                fontSize: "0.78rem",
-                fontWeight: isActive ? 700 : 500,
+                fontSize: "0.85rem",
+                fontWeight: isActive ? 600 : 500,
                 letterSpacing: "0.01em",
                 transition: "all 0.12s ease",
                 userSelect: "none",
@@ -126,7 +127,7 @@ function DestinationsDropdown({ onClose }) {
               {region.sub.length > 0 && (
                 <span style={{
                   fontSize: "1rem",
-                  color: isActive ? "#E8554A" : "#aaa",
+                  color: isActive ? "#FF5A5F" : "#222",
                   lineHeight: 1,
                 }}>›</span>
               )}
@@ -136,40 +137,43 @@ function DestinationsDropdown({ onClose }) {
       </div>
 
       {/* Right panel — sub-items of hovered region */}
-      <div style={{
-        flex: 1,
-        overflowY: "auto",
-        minWidth: 0,
-        background: "rgba(255,255,255,0.18)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-      }}>
-        {(hoveredRegion?.sub || []).map((sub) => (
-          <div
-            key={sub.label}
-            onClick={() => { navigate(sub.path); onClose() }}
-            style={{
-              padding: "12px 20px",
-              cursor: "pointer",
-              borderBottom: "1px solid rgba(0,0,0,0.08)",
-              color: "#333",
-              fontFamily: "inherit",
-              fontSize: "0.75rem",
-              fontWeight: 400,
-              letterSpacing: "0.01em",
-              transition: "color 0.1s ease",
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.color = "#E8554A"
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.color = "#333"
-            }}
-          >
-            {sub.label}
-          </div>
-        ))}
-      </div>
+      {hoveredRegion && (
+        <div style={{
+          overflowY: "auto",
+          width: "300px",
+          flexShrink: 0,
+          background: "#ffffff",
+          borderRadius: "8px",
+          padding: "8px 0",
+          boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+        }}>
+          {(hoveredRegion.sub || []).map((sub) => (
+            <div
+              key={sub.label}
+              onClick={() => { navigate(sub.path); onClose() }}
+              style={{
+                padding: "14px 20px",
+                cursor: "pointer",
+                borderBottom: "1px solid rgba(0,0,0,0.06)",
+                color: "#222",
+                fontFamily: "inherit",
+                fontSize: "0.85rem",
+                fontWeight: 500,
+                letterSpacing: "0.01em",
+                transition: "color 0.1s ease",
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.color = "#FF5A5F"
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.color = "#222"
+              }}
+            >
+              {sub.label}
+            </div>
+          ))}
+        </div>
+      )}
     </motion.div>
   )
 }
@@ -187,14 +191,15 @@ export default function TripsPage() {
     <PageLayout
       activeTab={activeTab}
       showNavRail={false}
+      footerStyle={{ background: "#000000" }}
       onTabChange={(tab) => {
         setActiveTab(tab)
-        if (tab === "ABOUT US") navigate("/about")
+        if (tab === "CSR") navigate("/csr/unicef-pymes-amigas")
         if (tab === "CONTACT") navigate("/contact")
       }}
     >
       <div style={{ padding: "20px", background: "#fff", flex: 1 }}>
-        <div className="arch-box" style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", flexDirection: "column", border: "1.5px solid #000000", background: "#fff" }}>
 
           {/* Submodule selection row */}
           <div style={{
@@ -203,8 +208,8 @@ export default function TripsPage() {
             justifyContent: "flex-end",
             gap: "10px",
             padding: "16px 20px",
-            borderBottom: "1.5px solid #D0D0D0",
-            background: "#fff",
+            borderBottom: "1.5px solid #000000",
+            background: "#EEF2F6",
             flexWrap: "wrap",
           }}>
             {/* NEXT DEPARTURES */}
@@ -253,8 +258,10 @@ export default function TripsPage() {
           {/* Trip cards grid */}
           <div style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: "0",
+            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+            gap: "24px",
+            padding: "24px",
+            background: "#EEF2F6",
           }}>
             {trips.map((trip, i) => (
               <motion.div
@@ -266,17 +273,17 @@ export default function TripsPage() {
                 onClick={() => navigate(`/trips/${trip.id}`)}
                 style={{
                   cursor: "pointer",
-                  borderRight: i < trips.length - 1 ? "1.5px solid #D0D0D0" : "none",
+                  border: "1.5px solid #000000",
                   display: "flex",
                   flexDirection: "column",
                   background: "#fff",
                 }}
               >
                 <div style={{
-                  background: "#000",
+                  background: "#000000",
                   color: "#fff",
                   padding: "8px 10px",
-                  fontSize: "calc(0.62rem + 10px)",
+                  fontSize: "0.75rem",
                   fontWeight: 700,
                   letterSpacing: "0.08em",
                   textAlign: "center",
@@ -285,20 +292,20 @@ export default function TripsPage() {
                   {trip.title}
                 </div>
 
-                <div style={{ position: "relative", flex: 1, padding: "0 14px", background: "#fff" }}>
+                <div style={{ position: "relative", flex: 1, padding: "16px", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img
                     src={trip.image}
                     alt={trip.title}
-                    style={{ width: "100%", height: "320px", objectFit: "cover", display: "block" }}
+                    style={{ width: "100%", height: "300px", objectFit: "cover", display: "block" }}
                   />
                   {(() => {
                     const positions = [
-                      { top: "35%", right: "0px" },
-                      { bottom: "18%", right: "0px" },
-                      { top: "12%", left: "0px" },
-                      { top: "45%", right: "0px" },
+                      { top: "35%", right: "16px" },
+                      { bottom: "18%", right: "16px" },
+                      { top: "12%", left: "16px" },
+                      { top: "45%", right: "16px" },
                     ]
-                    const pos = positions[i] ?? { bottom: "12px", right: "0px" }
+                    const pos = positions[i] ?? { bottom: "12px", right: "16px" }
                     return (
                       <div style={{
                         position: "absolute",
@@ -306,12 +313,13 @@ export default function TripsPage() {
                         background: "#E8554A",
                         color: "#fff",
                         borderRadius: "999px",
-                        padding: "2px 7px",
+                        padding: "3px 9px",
                         fontSize: "0.6rem",
                         fontWeight: 700,
                         fontFamily: "inherit",
                         letterSpacing: "0.05em",
                         whiteSpace: "nowrap",
+                        boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
                       }}>
                         price € {trip.price}
                       </div>
@@ -320,10 +328,10 @@ export default function TripsPage() {
                 </div>
 
                 <div style={{
-                  background: "#000",
+                  background: "#000000",
                   color: "#fff",
                   padding: "8px 10px",
-                  fontSize: "calc(0.62rem + 10px)",
+                  fontSize: "0.75rem",
                   fontWeight: 700,
                   letterSpacing: "0.08em",
                   textAlign: "center",

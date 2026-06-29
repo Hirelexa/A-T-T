@@ -1,10 +1,14 @@
-import { Routes, Route, Navigate, useLocation } from "react-router-dom"
-import { AnimatePresence } from "framer-motion"
+import { Routes, Route, Navigate } from "react-router-dom"
 import HomePage from "./pages/HomePage"
 import TripsPage from "./pages/TripsPage"
 import TripDetailPage from "./pages/TripDetailPage"
-import AboutPage from "./pages/AboutPage"
 import ContactPage from "./pages/ContactPage"
+import CompanyPage from "./pages/CompanyPage"
+import ClientsPage from "./pages/ClientsPage"
+import BookingConditionsPage from "./pages/BookingConditionsPage"
+import NewsletterPage from "./pages/NewsletterPage"
+import UnicefPymasAmigasPage from "./pages/UnicefPymasAmigasPage"
+import CO2FootprintPage from "./pages/CO2FootprintPage"
 import TravelServicesPage from "./pages/TravelServicesPage"
 
 import DashboardPage from "./pages/DashboardPage"
@@ -27,6 +31,7 @@ import StudentTripsPage from "./pages/StudentTripsPage"
 import ProfessionalsTripsPage from "./pages/ProfessionalsTripsPage"
 import TailorMadePage from "./pages/TailorMadePage"
 import CreateOptionsPage from "./pages/CreateOptionsPage"
+import CreateTripPage from "./pages/CreateTripPage"
 import FinlandAlvarAaltoPage from "./pages/FinlandAlvarAaltoPage"
 import DutchArchitecturePage from "./pages/DutchArchitecturePage"
 import FrenchArchitecturePage from "./pages/FrenchArchitecturePage"
@@ -54,17 +59,20 @@ import ChinaBeijingShanghaiPage from "./pages/ChinaBeijingShanghaiPage"
 import DubaiAbuDhabiPage from "./pages/DubaiAbuDhabiPage"
 
 export default function App() {
-  const location = useLocation()
-
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
+    <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/signup" element={<Navigate to="/" replace />} />
         <Route path="/trips" element={<TripsPage />} />
         <Route path="/trips/:id" element={<TripDetailPage />} />
-        <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/contact/company" element={<CompanyPage />} />
+        <Route path="/contact/clients" element={<ClientsPage />} />
+        <Route path="/contact/booking-conditions" element={<BookingConditionsPage />} />
+        <Route path="/contact/newsletter" element={<NewsletterPage />} />
+        <Route path="/csr/unicef-pymes-amigas" element={<UnicefPymasAmigasPage />} />
+        <Route path="/csr/co2-footprint" element={<CO2FootprintPage />} />
+        <Route path="/csr" element={<Navigate to="/csr/unicef-pymes-amigas" replace />} />
         <Route path="/travel-services" element={<TravelServicesPage />} />
 
         <Route path="/dashboard" element={<DashboardPage />} />
@@ -77,6 +85,8 @@ export default function App() {
         <Route path="/account" element={<AccountPage />} />
         <Route path="/coming-soon" element={<ComingSoonPage />} />
         <Route path="/next-departures" element={<NextDeparturesPage />} />
+        <Route path="/create-trip" element={<CreateTripPage />} />
+        <Route path="/edit-trip/:id" element={<CreateTripPage />} />
         <Route path="/passport" element={<PassportPage />} />
         <Route path="/destinations/european" element={<EuropeanArchitecturePage />} />
         <Route path="/destinations/mediterranean" element={<MediterraneanPage />} />
@@ -113,6 +123,5 @@ export default function App() {
         <Route path="/destinations/china-beijing-shanghai" element={<ChinaBeijingShanghaiPage />} />
         <Route path="/destinations/dubai-abu-dhabi" element={<DubaiAbuDhabiPage />} />
       </Routes>
-    </AnimatePresence>
   )
 }

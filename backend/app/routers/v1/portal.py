@@ -203,7 +203,7 @@ def list_reviews(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return TripReviewCRUD.get_by_reviewer(db, current_user.id)
+    return TripReviewCRUD.get_all(db)
 
 
 @router.post("/reviews", response_model=schemas.TripReviewResponse, status_code=201)

@@ -6,6 +6,7 @@ import Footer from "../components/Footer"
 import { NavRail } from "../components/NavRail"
 import { motion, AnimatePresence } from "framer-motion"
 
+
 const DETAIL_TABS = ["PROGRAM", "HIGHLIGHTS", "HOTELS", "PRICE / TERMS", "ADD ONS"]
 
 export default function TripDetailPage() {
@@ -90,25 +91,55 @@ export default function TripDetailPage() {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-      style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#f5f5f5" }}
-    >
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#f5f5f5" }}>
       <Ticker />
 
       {/* Main: image + right panel */}
-      <div style={{ display: "flex", flex: 1 }}>
-        {/* Left: hero image */}
-        <div style={{ flex: "0 0 65%", position: "relative", minHeight: "500px", background: "#D0D0D0" }}>
+      <div style={{ display: "flex", flex: 1, overflow: "hidden", minHeight: 0 }}>
+        {/* Left: hero image — fixed, non-scrolling */}
+        <div style={{ flex: "0 0 65%", position: "relative", background: "#D0D0D0" }}>
           <img
             src={trip.detailImage}
             alt=""
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}
             onError={e => { e.currentTarget.style.display = "none" }}
           />
+          <button
+            onClick={() => navigate("/trips")}
+            style={{
+              position: "absolute",
+              top: "24px",
+              left: "32px",
+              zIndex: 10,
+              background: "rgba(0, 0, 0, 0.5)",
+              color: "#fff",
+              border: "1.5px solid rgba(255, 255, 255, 0.8)",
+              borderRadius: "999px",
+              padding: "8px 18px",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "0.75rem",
+              fontWeight: 700,
+              fontFamily: "inherit",
+              letterSpacing: "0.08em",
+              backdropFilter: "blur(4px)",
+              transition: "all 0.2s ease",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "#fff"
+              e.currentTarget.style.color = "#000"
+              e.currentTarget.style.borderColor = "#fff"
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(0, 0, 0, 0.5)"
+              e.currentTarget.style.color = "#fff"
+              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.8)"
+            }}
+          >
+            ← BACK TO TRIPS
+          </button>
           <div style={{
             position: "absolute",
             bottom: "28px",
@@ -124,16 +155,16 @@ export default function TripDetailPage() {
         </div>
 
         {/* Right: tab content + tab nav */}
-        <div style={{ flex: 1, display: "flex", background: "#fff" }}>
-          {/* Content area */}
-          <div style={{ flex: 1, overflowY: "auto" }}>
+        <div style={{ flex: 1, display: "flex", background: "#fff", overflow: "hidden" }}>
+          {/* Content area — scrollable */}
+          <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.25 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
               >
                 {tabContent[activeTab]}
               </motion.div>
@@ -170,6 +201,6 @@ export default function TripDetailPage() {
       </div>
 
       <Footer />
-    </motion.div>
+    </div>
   )
 }

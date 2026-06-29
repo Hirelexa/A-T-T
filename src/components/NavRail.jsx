@@ -92,22 +92,21 @@ const MAIN_TABS = [
     ],
   },
   {
-    label: "ABOUT US",
-    path: "/about",
+    label: "CSR",
+    path: "/csr/unicef-pymes-amigas",
     sub: [
-      { label: "Our Mission", path: "/about", sub: [] },
-      { label: "Reviews", path: "/coming-soon", sub: [] },
-      { label: "CRS", path: "/coming-soon", sub: [] },
+      { label: "UNICEF – Pymes Amigas", path: "/csr/unicef-pymes-amigas", sub: [] },
+      { label: "CO2 Footprint", path: "/csr/co2-footprint", sub: [] },
     ],
   },
   {
     label: "CONTACT",
     path: "/contact",
     sub: [
-      { label: "Get in Touch", path: "/contact", sub: [] },
-      { label: "Social Media", path: "/coming-soon", sub: [] },
-      { label: "Artchitectours Passport", path: "/coming-soon", sub: [] },
-      { label: "Subscribe Newsletter", path: "/coming-soon", sub: [] },
+      { label: "Company", path: "/contact/company", sub: [] },
+      { label: "Clients", path: "/contact/clients", sub: [] },
+      { label: "Booking conditions", path: "/contact/booking-conditions", sub: [] },
+      { label: "Subscribe to our Newsletter", path: "/contact/newsletter", sub: [] },
     ],
   },
 ]

@@ -18,10 +18,25 @@ const MARKETPLACE_TABS = [
 ]
 
 
-function PostCard({ post, onConnect, connecting }) {
+function PostCard({ post, onConnect, connecting, connectionStatus }) {
   const tags = Array.isArray(post.tags)
     ? post.tags
     : (post.tags ? post.tags.split(",").map(t => t.trim()).filter(Boolean) : [])
+
+  const isAccepted = connectionStatus === "accepted"
+  const isPending  = connectionStatus === "pending"
+  const isDisabled = isAccepted || isPending || connecting
+
+  const btnStyle = isAccepted
+    ? { background: "#22C55E", color: "#fff", cursor: "default" }
+    : isPending
+    ? { background: "#E5E7EB", color: "#9CA3AF", cursor: "default" }
+    : connecting
+    ? { background: "#9CA3AF", color: "#fff", cursor: "default" }
+    : { background: "#22C55E", color: "#fff", cursor: "pointer" }
+
+  const btnLabel = isAccepted ? "Connected" : isPending ? "Pending" : connecting ? "Sending…" : "Connect"
+
   return (
     <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "flex-start", transition: "border-color 0.2s" }}
          onMouseEnter={(e) => e.currentTarget.style.borderColor = "#0EA5B7"}
@@ -39,11 +54,11 @@ function PostCard({ post, onConnect, connecting }) {
         </div>
       </div>
       <button
-        onClick={() => onConnect && onConnect(post.id)}
-        disabled={connecting}
-        style={{ height: 36, padding: "0 24px", borderRadius: 6, background: connecting ? "#9CA3AF" : "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: connecting ? "default" : "pointer", flexShrink: 0 }}
+        onClick={() => !isDisabled && onConnect && onConnect(post.id)}
+        disabled={isDisabled}
+        style={{ height: 36, padding: "0 24px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", flexShrink: 0, ...btnStyle }}
       >
-        {connecting ? "Sending…" : "Connect"}
+        {btnLabel}
       </button>
     </div>
   )
@@ -83,6 +98,7 @@ export default function NetworkPage() {
   const [marketplacePosts, setMarketplacePosts] = useState([])
   const [marketplaceLoading, setMarketplaceLoading] = useState(false)
   const [connectingPostId, setConnectingPostId] = useState(null)
+  const [postConnectionStatus, setPostConnectionStatus] = useState({})
   const [showMarketplaceFilters, setShowMarketplaceFilters] = useState(false)
   const [marketplaceSearch, setMarketplaceSearch] = useState("")
 
@@ -129,8 +145,15 @@ export default function NetworkPage() {
 
   const fetchMarketplacePosts = useCallback(() => {
     setMarketplaceLoading(true)
-    networkApi.listPosts()
-      .then(data => setMarketplacePosts(data || []))
+    Promise.all([networkApi.listPosts(), networkApi.getSent()])
+      .then(([data, sent]) => {
+        setMarketplacePosts(data || [])
+        const statusMap = {}
+        for (const conn of (sent || [])) {
+          if (conn.post_id) statusMap[conn.post_id] = conn.status
+        }
+        setPostConnectionStatus(statusMap)
+      })
       .catch(() => setMarketplacePosts([]))
       .finally(() => setMarketplaceLoading(false))
   }, [])
@@ -157,7 +180,10 @@ export default function NetworkPage() {
   const handleConnect = (postId) => {
     setConnectingPostId(postId)
     networkApi.connectViaPost(postId)
-      .then(() => showToast("Connection request sent!"))
+      .then(() => {
+        showToast("Connection request sent!")
+        setPostConnectionStatus(prev => ({ ...prev, [postId]: "pending" }))
+      })
       .catch(err => showToast(err.message || "Failed to send request", "error"))
       .finally(() => setConnectingPostId(null))
   }
@@ -540,21 +566,21 @@ export default function NetworkPage() {
                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("requested")}>See all</span>
                         </div>
                         <div style={{ marginBottom: 40 }}>
-                          {requested.length === 0 ? emptyState("requested services") : requested.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} />)}
+                          {requested.length === 0 ? emptyState("requested services") : requested.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                           <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>Offered Services</h2>
                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("offered")}>See all</span>
                         </div>
                         <div style={{ marginBottom: 40 }}>
-                          {offered.length === 0 ? emptyState("offered services") : offered.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} />)}
+                          {offered.length === 0 ? emptyState("offered services") : offered.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                           <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>Networking Opportunities</h2>
                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("networking")}>See all</span>
                         </div>
                         <div>
-                          {networking.length === 0 ? emptyState("networking opportunities") : networking.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} />)}
+                          {networking.length === 0 ? emptyState("networking opportunities") : networking.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
                         </div>
                       </div>
                     )
@@ -563,7 +589,7 @@ export default function NetworkPage() {
                       <div>
                         {tabPosts.length === 0
                           ? emptyState(marketplaceTab)
-                          : tabPosts.map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} />)
+                          : tabPosts.map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)
                         }
                       </div>
                     )

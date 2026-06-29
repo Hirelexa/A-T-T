@@ -1,5 +1,6 @@
 import { forwardRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
@@ -35,7 +36,8 @@ const EmptyUpcoming = forwardRef(function EmptyUpcoming({ onCreateTrip }, ref) {
 })
 
 export default function UpcomingView() {
-  const { getFilteredTrips, viewMode, setViewMode, openWizard, getCounts } = useTripsStore()
+  const navigate = useNavigate()
+  const { getFilteredTrips, viewMode, setViewMode, getCounts } = useTripsStore()
   const trips = getFilteredTrips()
   const count = getCounts().upcoming
 
@@ -75,6 +77,19 @@ export default function UpcomingView() {
           >
             <span style={{ fontSize: '1rem', fontWeight: 400, lineHeight: 1 }}>📅</span> Calendar
           </button>
+          <button
+            onClick={() => setViewMode('grid')}
+            title="Grid view"
+            style={{
+              padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
+              cursor: 'pointer', background: viewMode === 'grid' ? '#0EA5B7' : '#fff',
+              color: viewMode === 'grid' ? '#fff' : '#6B7280',
+              fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
+              transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
+            }}
+          >
+            <span style={{ fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>⊞</span> Grid
+          </button>
         </div>
       </div>
 
@@ -83,11 +98,15 @@ export default function UpcomingView() {
       ) : (
         <AnimatePresence mode="popLayout">
           {trips.length === 0 ? (
-            <EmptyUpcoming onCreateTrip={() => openWizard()} />
+            <EmptyUpcoming onCreateTrip={() => navigate('/create-trip')} />
           ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <motion.div 
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }}
+              style={viewMode === 'grid' ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 } : {}}
+            >
               {trips.map(trip => (
-                <TripCard key={trip.id} trip={trip} variant="upcoming" layout="list" />
+                <TripCard key={trip.id} trip={trip} variant="upcoming" layout={viewMode === 'grid' ? 'grid' : 'list'} />
               ))}
             </motion.div>
           )}

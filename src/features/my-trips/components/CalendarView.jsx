@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../store/useTripsStore'
 import { getCalendarDays, getMonthName, formatDate, STATUS_CONFIG } from '../utils/tripUtils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export default function CalendarView() {
+  const navigate = useNavigate()
   const { trips, openPreview, currentView } = useTripsStore()
   const today = new Date('2025-06-10')
   const [year, setYear] = useState(today.getFullYear())
@@ -207,7 +209,7 @@ export default function CalendarView() {
                   Preview
                 </button>
                 <button
-                  onClick={() => { useTripsStore.getState().openWizard(selectedTrip.id); setSelectedTrip(null) }}
+                  onClick={() => { navigate('/edit-trip/' + selectedTrip.id); setSelectedTrip(null) }}
                   style={{ flex: 1, height: 38, borderRadius: 6, background: '#000', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
                 >
                   Manage

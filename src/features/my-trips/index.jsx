@@ -8,7 +8,7 @@ import DraftView from './components/views/DraftView'
 import DeactivatedView from './components/views/DeactivatedView'
 import ArchivedView from './components/views/ArchivedView'
 import JoinedView from './components/views/JoinedView'
-import CreateTripWizard from './components/wizard/CreateTripWizard'
+
 import TripPreview from './components/TripPreview'
 import ToastProvider from './components/ToastProvider'
 
@@ -51,9 +51,6 @@ export default function MyTripsModule() {
       <MainContent />
 
       {/* Portaled overlays */}
-      <AnimatePresence>
-        <CreateTripWizard />
-      </AnimatePresence>
       <AnimatePresence>
         <TripPreview />
       </AnimatePresence>
