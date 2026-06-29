@@ -1,0 +1,104 @@
+import { useState } from "react"
+import { motion } from "framer-motion"
+
+const labelStyle = {
+  display: "block", fontSize: "0.75rem", fontWeight: 600,
+  color: "#222", fontFamily: "inherit", marginBottom: "5px",
+}
+const inputStyle = {
+  width: "100%", padding: "10px 12px", border: "1px solid #D0D0D0",
+  background: "#fff", fontFamily: "inherit", fontSize: "0.88rem",
+  color: "#000", outline: "none", borderRadius: "3px",
+  letterSpacing: "0.01em", boxSizing: "border-box",
+  transition: "border-color 0.15s",
+}
+
+export default function ContactSidebarForm() {
+  const [form, setForm] = useState({
+    firstName: "", lastName: "", email: "", phone: "",
+    destination: "", groupSize: "", inquiryType: "",
+    message: "", newsletter: "", language: "",
+  })
+  const [sent, setSent] = useState(false)
+
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+
+  const Field = ({ label, k, type = "text", required = true }) => (
+    <div style={{ marginBottom: "14px" }}>
+      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
+      <input type={type} required={required} value={form[k]} onChange={set(k)}
+        style={inputStyle}
+        onFocus={e => e.currentTarget.style.borderColor = "#2346C8"}
+        onBlur={e => e.currentTarget.style.borderColor = "#D0D0D0"}
+      />
+    </div>
+  )
+
+  const Select = ({ label, k, options, required = true }) => (
+    <div style={{ marginBottom: "14px" }}>
+      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
+      <select required={required} value={form[k]} onChange={set(k)}
+        style={{ ...inputStyle, appearance: "none", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none'/%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center", paddingRight: "32px", cursor: "pointer" }}
+        onFocus={e => e.currentTarget.style.borderColor = "#2346C8"}
+        onBlur={e => e.currentTarget.style.borderColor = "#D0D0D0"}
+      >
+        <option value="">Choose one option</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  )
+
+  if (sent) {
+    return (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+        style={{ padding: "60px 20px", textAlign: "center", fontFamily: "inherit" }}>
+        <div style={{ fontSize: "3rem", color: "#E8554A", marginBottom: "16px" }}>✓</div>
+        <p style={{ fontSize: "1rem", fontWeight: 700, color: "#111" }}>Thank you!</p>
+        <p style={{ fontSize: "0.88rem", color: "#666", marginTop: "8px" }}>We'll get back to you within 24–48 hours.</p>
+      </motion.div>
+    )
+  }
+
+  return (
+    <form onSubmit={e => { e.preventDefault(); setSent(true) }}
+      style={{ padding: "28px 24px", fontFamily: "inherit" }}>
+      <Field label="First name" k="firstName" />
+      <Field label="Last name" k="lastName" />
+      <Field label="Email" k="email" type="email" />
+      <Field label="Phone" k="phone" type="tel" required={false} />
+      <Field label="Destination" k="destination" />
+      <Field label="Group size" k="groupSize" />
+      <Select label="Inquiry type" k="inquiryType"
+        options={["Tours", "Conferences", "Trips", "Events", "Presentations and workshops", "Collaboration", "Other"]} />
+      <div style={{ marginBottom: "14px" }}>
+        <label style={labelStyle}>Message</label>
+        <textarea rows={3} value={form.message} onChange={set("message")}
+          style={{ ...inputStyle, resize: "vertical" }}
+          onFocus={e => e.currentTarget.style.borderColor = "#2346C8"}
+          onBlur={e => e.currentTarget.style.borderColor = "#D0D0D0"}
+        />
+      </div>
+      <Select label="Subscribe Newsletter" k="newsletter"
+        options={["I want to receive the newsletter", "I do not want to receive the newsletter"]} />
+      <Select label="Language" k="language" options={["English", "French", "Spanish", "Portuguese"]} />
+
+      <div style={{ fontSize: "0.65rem", color: "#888", lineHeight: 1.6, marginBottom: "14px", padding: "10px", background: "#F8F8F8", borderRadius: "3px", border: "1px solid #E8E8E8" }}>
+        <strong>Registrar:</strong> Arquitectura Lúdica S.L.<br />
+        <strong>Purpose:</strong> solve all doubts raised.<br />
+        <strong>Legitimation:</strong> is thanks to your consent.<br />
+        <strong>Recipients:</strong> your data is hosted on my Flashactiva hosting platform.<br />
+        You are entitled to correct and update any personal information about you, and to request this information be deleted. More information in <a href="/legal" style={{ color: "#2346C8" }}>LEGAL NOTICE</a>.
+      </div>
+
+      <button type="submit" style={{
+        width: "100%", padding: "14px", background: "#E8554A", color: "#fff",
+        border: "none", fontFamily: "inherit", fontSize: "0.88rem",
+        fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase",
+        cursor: "pointer", borderRadius: "3px",
+      }}
+        onMouseEnter={e => e.currentTarget.style.background = "#c0392b"}
+        onMouseLeave={e => e.currentTarget.style.background = "#E8554A"}
+      >Send</button>
+    </form>
+  )
+}
