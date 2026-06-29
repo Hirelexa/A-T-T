@@ -70,34 +70,35 @@ const DESTINATION_REGIONS = [
 
 function DestinationsDropdown({ onClose }) {
   const navigate = useNavigate()
-  const [hoveredRegion, setHoveredRegion] = useState(DESTINATION_REGIONS[0])
+  const [hoveredRegion, setHoveredRegion] = useState(null)
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: -8 }}
+      initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.15, ease: "easeOut" }}
       style={{
         position: "absolute",
         top: "100%",
         left: 0,
         zIndex: 300,
         display: "flex",
-        background: "#ffffff",
-        minWidth: "520px",
+        gap: "12px",
         maxHeight: "420px",
-        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
-        border: "1.5px solid #000000",
+        paddingTop: "12px",
+        marginTop: "-4px",
       }}
     >
       {/* Left panel — regions */}
       <div style={{
-        width: "220px",
+        width: "280px",
         flexShrink: 0,
-        borderRight: "1px solid rgba(0,0,0,0.1)",
         overflowY: "auto",
         background: "#ffffff",
+        borderRadius: "8px",
+        padding: "8px 0",
+        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
       }}>
         {DESTINATION_REGIONS.map((region) => {
           const isActive = hoveredRegion?.label === region.label
@@ -109,14 +110,14 @@ function DestinationsDropdown({ onClose }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                padding: "13px 18px",
-                cursor: "default",
-                borderBottom: "1px solid rgba(0,0,0,0.08)",
-                background: isActive ? "rgba(232,85,74,0.12)" : "transparent",
-                color: isActive ? "#E8554A" : "#222",
+                padding: "14px 20px",
+                cursor: "pointer",
+                borderBottom: "1px solid rgba(0,0,0,0.06)",
+                background: "transparent",
+                color: isActive ? "#FF5A5F" : "#222",
                 fontFamily: "inherit",
-                fontSize: "0.78rem",
-                fontWeight: isActive ? 700 : 500,
+                fontSize: "0.85rem",
+                fontWeight: isActive ? 600 : 500,
                 letterSpacing: "0.01em",
                 transition: "all 0.12s ease",
                 userSelect: "none",
@@ -126,7 +127,7 @@ function DestinationsDropdown({ onClose }) {
               {region.sub.length > 0 && (
                 <span style={{
                   fontSize: "1rem",
-                  color: isActive ? "#E8554A" : "#aaa",
+                  color: isActive ? "#FF5A5F" : "#222",
                   lineHeight: 1,
                 }}>›</span>
               )}
@@ -136,38 +137,43 @@ function DestinationsDropdown({ onClose }) {
       </div>
 
       {/* Right panel — sub-items of hovered region */}
-      <div style={{
-        flex: 1,
-        overflowY: "auto",
-        minWidth: 0,
-        background: "#ffffff",
-      }}>
-        {(hoveredRegion?.sub || []).map((sub) => (
-          <div
-            key={sub.label}
-            onClick={() => { navigate(sub.path); onClose() }}
-            style={{
-              padding: "12px 20px",
-              cursor: "pointer",
-              borderBottom: "1px solid rgba(0,0,0,0.08)",
-              color: "#333",
-              fontFamily: "inherit",
-              fontSize: "0.75rem",
-              fontWeight: 400,
-              letterSpacing: "0.01em",
-              transition: "color 0.1s ease",
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.color = "#E8554A"
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.color = "#333"
-            }}
-          >
-            {sub.label}
-          </div>
-        ))}
-      </div>
+      {hoveredRegion && (
+        <div style={{
+          overflowY: "auto",
+          width: "300px",
+          flexShrink: 0,
+          background: "#ffffff",
+          borderRadius: "8px",
+          padding: "8px 0",
+          boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+        }}>
+          {(hoveredRegion.sub || []).map((sub) => (
+            <div
+              key={sub.label}
+              onClick={() => { navigate(sub.path); onClose() }}
+              style={{
+                padding: "14px 20px",
+                cursor: "pointer",
+                borderBottom: "1px solid rgba(0,0,0,0.06)",
+                color: "#222",
+                fontFamily: "inherit",
+                fontSize: "0.85rem",
+                fontWeight: 500,
+                letterSpacing: "0.01em",
+                transition: "color 0.1s ease",
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.color = "#FF5A5F"
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.color = "#222"
+              }}
+            >
+              {sub.label}
+            </div>
+          ))}
+        </div>
+      )}
     </motion.div>
   )
 }
@@ -252,7 +258,7 @@ export default function TripsPage() {
           {/* Trip cards grid */}
           <div style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
+            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
             gap: "24px",
             padding: "24px",
             background: "#EEF2F6",
