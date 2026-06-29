@@ -194,7 +194,7 @@ export default function TripsPage() {
       footerStyle={{ background: "#000000" }}
       onTabChange={(tab) => {
         setActiveTab(tab)
-        if (tab === "ABOUT US") navigate("/about")
+        if (tab === "CSR") navigate("/csr/unicef-pymes-amigas")
         if (tab === "CONTACT") navigate("/contact")
       }}
     >

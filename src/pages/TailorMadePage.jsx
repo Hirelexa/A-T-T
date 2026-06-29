@@ -14,7 +14,7 @@ export default function TailorMadePage() {
   return (
     <PageLayout activeTab="TRIPS" onTabChange={(tab) => {
       if (tab === "TRIPS") navigate("/trips")
-      if (tab === "ABOUT US") navigate("/about")
+      if (tab === "CSR") navigate("/csr/unicef-pymes-amigas")
       if (tab === "CONTACT") navigate("/contact")
       if (tab === "TRAVEL SERVICES") navigate("/travel-services")
     }}>

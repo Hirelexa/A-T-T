@@ -2,8 +2,13 @@ import { Routes, Route, Navigate } from "react-router-dom"
 import HomePage from "./pages/HomePage"
 import TripsPage from "./pages/TripsPage"
 import TripDetailPage from "./pages/TripDetailPage"
-import AboutPage from "./pages/AboutPage"
 import ContactPage from "./pages/ContactPage"
+import CompanyPage from "./pages/CompanyPage"
+import ClientsPage from "./pages/ClientsPage"
+import BookingConditionsPage from "./pages/BookingConditionsPage"
+import NewsletterPage from "./pages/NewsletterPage"
+import UnicefPymasAmigasPage from "./pages/UnicefPymasAmigasPage"
+import CO2FootprintPage from "./pages/CO2FootprintPage"
 import TravelServicesPage from "./pages/TravelServicesPage"
 
 import DashboardPage from "./pages/DashboardPage"
@@ -60,8 +65,14 @@ export default function App() {
         <Route path="/signup" element={<Navigate to="/" replace />} />
         <Route path="/trips" element={<TripsPage />} />
         <Route path="/trips/:id" element={<TripDetailPage />} />
-        <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/contact/company" element={<CompanyPage />} />
+        <Route path="/contact/clients" element={<ClientsPage />} />
+        <Route path="/contact/booking-conditions" element={<BookingConditionsPage />} />
+        <Route path="/contact/newsletter" element={<NewsletterPage />} />
+        <Route path="/csr/unicef-pymes-amigas" element={<UnicefPymasAmigasPage />} />
+        <Route path="/csr/co2-footprint" element={<CO2FootprintPage />} />
+        <Route path="/csr" element={<Navigate to="/csr/unicef-pymes-amigas" replace />} />
         <Route path="/travel-services" element={<TravelServicesPage />} />
 
         <Route path="/dashboard" element={<DashboardPage />} />

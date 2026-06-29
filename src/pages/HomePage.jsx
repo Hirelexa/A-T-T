@@ -170,7 +170,7 @@ export default function HomePage() {
       onTabChange={(tab) => {
         setActiveTab(tab)
         if (tab === "TRIPS") navigate("/trips")
-        if (tab === "ABOUT US") navigate("/about")
+        if (tab === "CSR") navigate("/csr/unicef-pymes-amigas")
         if (tab === "CONTACT") navigate("/contact")
       }}
       onSignUpClick={() => setShowAuth(true)}
