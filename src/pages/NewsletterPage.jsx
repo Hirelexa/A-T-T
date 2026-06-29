@@ -2,59 +2,17 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
+import ContactSidebarForm from "../components/ContactSidebarForm"
 
-const h1Style = { fontSize: "2rem", fontWeight: 700, letterSpacing: "0.04em", color: "#111", fontFamily: "inherit", marginTop: 0, marginBottom: "10px" }
 const bodyText = { fontSize: "0.95rem", color: "#333", lineHeight: 1.9, fontFamily: "inherit", marginBottom: "12px" }
-
-const labelStyle = {
-  display: "block", fontSize: "0.72rem", fontWeight: 700,
-  letterSpacing: "0.1em", color: "#111", fontFamily: "inherit",
-  marginBottom: "6px", textTransform: "uppercase",
-}
-const inputStyle = {
-  width: "100%", padding: "10px 12px", border: "1.5px solid #D0D0D0",
-  background: "#fff", fontFamily: "inherit", fontSize: "0.88rem",
-  color: "#000", outline: "none", borderRadius: "2px",
-  letterSpacing: "0.02em", boxSizing: "border-box",
-}
-
-const SUB_NAV = [
-  { label: "Contact us",                  path: "/contact" },
-  { label: "Company",                     path: "/contact/company" },
-  { label: "Clients",                     path: "/contact/clients" },
-  { label: "Booking conditions",          path: "/contact/booking-conditions" },
-  { label: "Subscribe to our Newsletter", path: "/contact/newsletter" },
-]
 
 export default function NewsletterPage() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", destination: "", groupSize: "", inquiryType: "", message: "", newsletter: "", language: "" })
-  const [sent, setSent] = useState(false)
-
-  const handleSubmit = (e) => { e.preventDefault(); setSent(true) }
-
-  const Field = ({ label, fkey, type = "text", required = true }) => (
-    <div style={{ marginBottom: "14px" }}>
-      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
-      <input type={type} required={required} value={form[fkey]}
-        onChange={e => setForm(f => ({ ...f, [fkey]: e.target.value }))} style={inputStyle} />
-    </div>
-  )
-
-  const SelectField = ({ label, fkey, options }) => (
-    <div style={{ marginBottom: "14px" }}>
-      <label style={labelStyle}>{label} <span style={{ color: "#E8554A" }}>*</span></label>
-      <select required value={form[fkey]} onChange={e => setForm(f => ({ ...f, [fkey]: e.target.value }))}
-        style={{ ...inputStyle, appearance: "none", cursor: "pointer" }}>
-        <option value="">Choose one option</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  )
 
   return (
     <PageLayout
       activeTab="CONTACT"
+      showNavRail={false}
       onTabChange={(tab) => {
         if (tab === "TRIPS") navigate("/trips")
         if (tab === "CSR") navigate("/csr/unicef-pymes-amigas")
@@ -63,29 +21,10 @@ export default function NewsletterPage() {
     >
       <div style={{ overflowY: "auto", background: "#fff" }}>
 
-        {/* Sub-nav */}
-        <div style={{ borderBottom: "1.5px solid #D0D0D0", display: "flex", overflowX: "auto", background: "#F8F8F8" }}>
-          {SUB_NAV.map(item => {
-            const active = item.path === "/contact/newsletter"
-            return (
-              <button key={item.label} onClick={() => navigate(item.path)} style={{
-                background: active ? "#E8554A" : "none", border: "none",
-                borderRight: "1.5px solid #D0D0D0", padding: "13px 22px",
-                fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700,
-                letterSpacing: "0.08em", textTransform: "uppercase",
-                color: active ? "#fff" : "#444", cursor: "pointer", whiteSpace: "nowrap",
-              }}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.color = "#E8554A" }}
-                onMouseLeave={e => { if (!active) e.currentTarget.style.color = "#444" }}
-              >{item.label}</button>
-            )
-          })}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 440px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 380px" }}>
 
           {/* Left */}
-          <div style={{ padding: "40px 56px", borderRight: "1.5px solid #D0D0D0" }}>
+          <div style={{ padding: "48px 52px", borderRight: "1px solid #E0E0E0" }}>
             <button onClick={() => navigate(-1)} style={{
               background: "none", border: "none", cursor: "pointer", color: "#888",
               fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700,
@@ -97,7 +36,7 @@ export default function NewsletterPage() {
             >← BACK</button>
 
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.45 }}>
-              <h1 style={h1Style}>Subscribe to our Newsletter</h1>
+              <h1 style={{ fontSize: "2rem", fontWeight: 700, letterSpacing: "0.04em", color: "#111", fontFamily: "inherit", marginTop: 0, marginBottom: "10px" }}>Subscribe to our Newsletter</h1>
               <div style={{ width: "48px", height: "3px", background: "#E8554A", marginBottom: "32px" }} />
 
               <p style={bodyText}>Stay up to date with upcoming architecture trip departures and special promotions!</p>
@@ -116,7 +55,7 @@ export default function NewsletterPage() {
                     "Subscribe via our registration form",
                   ].map((step, i) => <li key={i} style={{ ...bodyText, marginBottom: "6px" }}>{step}</li>)}
                 </ol>
-                <p style={{ ...bodyText, marginTop: "14px", marginBottom: 0 }}>Travel with us, enjoy your discount, and don't forget your smile 😊</p>
+                <p style={{ ...bodyText, marginTop: "14px", marginBottom: 0 }}>Travel with us, enjoy your discount, and don't forget your smile!</p>
               </div>
 
               <p style={{ ...bodyText, fontWeight: 700 }}>Terms &amp; Conditions</p>
@@ -126,42 +65,9 @@ export default function NewsletterPage() {
             </motion.div>
           </div>
 
-          {/* Right: form */}
-          <div style={{ padding: "40px 36px", background: "#F8F8F8" }}>
-            <div style={{ fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.15em", color: "#E8554A", fontFamily: "inherit", marginBottom: "4px" }}>CONTACT FORM</div>
-            <div style={{ fontSize: "0.8rem", color: "#888", fontFamily: "inherit", marginBottom: "22px" }}>Response within 24/48 hours (Monday–Friday)</div>
-
-            {sent ? (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                style={{ textAlign: "center", padding: "40px 0", color: "#000", fontFamily: "inherit", fontSize: "1rem", fontWeight: 700, letterSpacing: "0.06em" }}>
-                <div style={{ fontSize: "2.2rem", marginBottom: "14px" }}>✓</div>
-                Thank you very much, you have been successfully registered!
-              </motion.div>
-            ) : (
-              <form onSubmit={handleSubmit}>
-                <Field label="First name" fkey="firstName" />
-                <Field label="Last name" fkey="lastName" />
-                <Field label="Email" fkey="email" type="email" />
-                <Field label="Phone" fkey="phone" type="tel" required={false} />
-                <Field label="Destination" fkey="destination" required={false} />
-                <Field label="Group size" fkey="groupSize" required={false} />
-                <SelectField label="Inquiry type" fkey="inquiryType"
-                  options={["Tours", "Conferences", "Trips", "Events", "Presentations and workshops", "Collaboration", "Other"]} />
-                <div style={{ marginBottom: "14px" }}>
-                  <label style={labelStyle}>Message</label>
-                  <textarea rows={3} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
-                    style={{ ...inputStyle, resize: "vertical" }} />
-                </div>
-                <SelectField label="Subscribe Newsletter" fkey="newsletter"
-                  options={["I want to receive the newsletter", "I do not want to receive the newsletter"]} />
-                <SelectField label="Language" fkey="language" options={["English", "French", "Spanish", "Portuguese"]} />
-                <button type="submit" style={{
-                  width: "100%", padding: "13px", background: "#000", color: "#fff", border: "none",
-                  fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.12em",
-                  textTransform: "uppercase", cursor: "pointer", borderRadius: "2px", marginTop: "6px",
-                }}>Send</button>
-              </form>
-            )}
+          {/* Right: contact form */}
+          <div style={{ background: "#F9F9F9", borderLeft: "1px solid #E0E0E0" }}>
+            <ContactSidebarForm />
           </div>
         </div>
       </div>

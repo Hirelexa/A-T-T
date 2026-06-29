@@ -205,13 +205,25 @@ export default function TripsPage() {
           <div style={{
             display: "flex",
             alignItems: "center",
-            justifyContent: "flex-end",
+            justifyContent: "space-between",
             gap: "10px",
             padding: "16px 20px",
             borderBottom: "1.5px solid #000000",
             background: "#EEF2F6",
             flexWrap: "wrap",
           }}>
+            <button
+              onClick={() => navigate(-1)}
+              style={{
+                background: "none", border: "none", cursor: "pointer", color: "#555",
+                fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700,
+                letterSpacing: "0.08em", padding: 0,
+                display: "flex", alignItems: "center", gap: "6px",
+              }}
+              onMouseEnter={e => e.currentTarget.style.color = "#E8554A"}
+              onMouseLeave={e => e.currentTarget.style.color = "#555"}
+            >← BACK</button>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             {/* NEXT DEPARTURES */}
             <button
               onClick={() => navigate("/passport")}
@@ -253,6 +265,7 @@ export default function TripsPage() {
             >
               CREATE YOUR TRIP
             </button>
+            </div>
           </div>
 
           {/* Trip cards grid */}
