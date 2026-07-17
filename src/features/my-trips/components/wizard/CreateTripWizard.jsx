@@ -313,6 +313,8 @@ function Step2TripPage() {
   const set = (key, val) => updateWizardData({ [key]: val })
   const includedItems = d.includedItems || []
   const notIncludedItems = d.notIncludedItems || []
+  const highlights = d.highlights || []
+  const hotels = d.hotels || []
   const customParagraphs = d.customParagraphs || []
 
   return (
@@ -349,13 +351,24 @@ function Step2TripPage() {
           <ItemList items={includedItems} setItems={items => set('includedItems', items)} addLabel="Add included item" />
         </div>
         {/* What's Not Included */}
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>What's not included?</label>
           <ItemList items={notIncludedItems} setItems={items => set('notIncludedItems', items)} addLabel="Add not included item" />
+        </div>
+        {/* Highlights */}
+        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Highlights</label>
+          <ItemList items={highlights} setItems={items => set('highlights', items)} addLabel="Add highlight" />
+        </div>
+        {/* Hotels */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Hotels</label>
+          <ItemList items={hotels} setItems={items => set('hotels', items)} addLabel="Add hotel" />
         </div>
       </div>
       <SideCard title="Included Items">
         <p>Add any included items (e.g. Accommodation, Food, Drinks, Internal Flights, Classes, Attractions).</p>
+        <p style={{ marginTop: 12 }}>Highlights and hotels show up on the public trip page's Highlights and Hotels tabs.</p>
       </SideCard>
     </div>
   )

@@ -165,6 +165,15 @@ export const toursApi = {
   createDestination:(data)   => json("/tours/destinations", { method: "POST", body: JSON.stringify(data) }),
 }
 
+// ── Resources (Inventory) ──────────────────────────────
+export const resourcesApi = {
+  list:  (tripId) => json(`/resources${tripId ? `?trip_id=${tripId}` : ""}`),
+  get:   (id)       => json(`/resources/${id}`),
+  create:(data)     => json("/resources",          { method: "POST", body: JSON.stringify(data) }),
+  update:(id, data) => json(`/resources/${id}`,    { method: "PUT",  body: JSON.stringify(data) }),
+  delete:(id)       => json(`/resources/${id}`,    { method: "DELETE" }),
+}
+
 // ── Analytics ───────────────────────────────────────────
 export const analyticsApi = {
   dashboard: () => json("/analytics/dashboard"),
