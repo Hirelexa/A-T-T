@@ -131,6 +131,9 @@ const useTripsStore = create((set, get) => ({
   /* ── Preview ── */
   previewTripId: null,
 
+  /* ── Trip resources (packages / tasks / itinerary) ── */
+  tripItinerary: [],
+
   /* ── Toasts ── */
   toasts: [],
 
@@ -331,7 +334,7 @@ const useTripsStore = create((set, get) => ({
   publishTrip: async (tripId) => {
     set(s => ({ trips: s.trips.map(t => t.id === tripId ? { ...t, status: 'upcoming' } : t) }))
     try {
-      await tripsApi.update(tripId, { status: 'upcoming' })
+      await tripsApi.publish(tripId)
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'success', message: 'Trip published and is now live!' })
     } catch {
@@ -342,14 +345,17 @@ const useTripsStore = create((set, get) => ({
 
   publishFromWizard: async () => {
     const { editingTripId, wizardData } = get()
-    const payload = buildTripPayload(wizardData, 'upcoming')
+    const payload = buildTripPayload(wizardData, 'draft')
     set({ isLoading: true })
     try {
-      if (editingTripId) {
-        await tripsApi.update(editingTripId, payload)
+      let tripId = editingTripId
+      if (tripId) {
+        await tripsApi.update(tripId, payload)
       } else {
-        await tripsApi.create(payload)
+        const created = await tripsApi.create(payload)
+        tripId = created?.id
       }
+      if (tripId) await tripsApi.publish(tripId)
       await get().fetchTripsFromAPI()
       set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
       get().addToast({ type: 'success', message: 'Trip published successfully!' })
@@ -458,6 +464,52 @@ const useTripsStore = create((set, get) => ({
   ───────────────────────────────────────── */
   openPreview: (tripId) => set({ previewTripId: tripId }),
   closePreview: () => set({ previewTripId: null }),
+
+  /* ─────────────────────────────────────────
+     TRIP RESOURCES (packages / tasks / itinerary)
+  ───────────────────────────────────────── */
+  addTripPackage: async (tripId, data) => {
+    try {
+      const created = await tripsApi.addPackage(tripId, data)
+      get().addToast({ type: 'success', message: 'Package added.' })
+      return created
+    } catch {
+      get().addToast({ type: 'error', message: 'Failed to add package.' })
+      return null
+    }
+  },
+
+  addTripTask: async (tripId, data) => {
+    try {
+      const created = await tripsApi.addTask(tripId, data)
+      get().addToast({ type: 'success', message: 'Task added.' })
+      return created
+    } catch {
+      get().addToast({ type: 'error', message: 'Failed to add task.' })
+      return null
+    }
+  },
+
+  fetchTripItinerary: async (tripId) => {
+    try {
+      const data = await tripsApi.listItinerary(tripId)
+      if (Array.isArray(data)) set({ tripItinerary: data })
+    } catch {
+      // keep existing on error
+    }
+  },
+
+  addTripItineraryDay: async (tripId, data) => {
+    try {
+      const created = await tripsApi.addItineraryDay(tripId, data)
+      await get().fetchTripItinerary(tripId)
+      get().addToast({ type: 'success', message: 'Itinerary day added.' })
+      return created
+    } catch {
+      get().addToast({ type: 'error', message: 'Failed to add itinerary day.' })
+      return null
+    }
+  },
 
   /* ─────────────────────────────────────────
      TOASTS

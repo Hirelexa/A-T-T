@@ -123,7 +123,32 @@ export default function CRMPage() {
     tags: false, sources: false, selectedSources: []
   })
 
+  // --- Phase 2 gap-filling additions ---
+  // Activity tab: timeline / notes / tasks (contact-scoped; the opportunity view resolves these via its linked contact)
+  const [contactTimeline, setContactTimeline] = useState([])
+  const [contactNotes, setContactNotes] = useState([])
+  const [contactTasks, setContactTasks] = useState([])
+  const [newNoteBody, setNewNoteBody] = useState("")
+  const [newTaskData, setNewTaskData] = useState({ title: "", due_date: "", assigned_to: "" })
+  const [isAddTaskOpen, setIsAddTaskOpen] = useState(false)
+
+  // Contact detail: edit modal
+  const [isEditContactModalOpen, setIsEditContactModalOpen] = useState(false)
+  const [editContactData, setEditContactData] = useState({ first_name: "", last_name: "", email: "", phone: "", status: "Lead", source: "" })
+  const [editContactErrors, setEditContactErrors] = useState({ first_name: false, last_name: false, email: false })
+
+  // Opportunity detail: edit modal
+  const [isEditOppModalOpen, setIsEditOppModalOpen] = useState(false)
+  const [editOppData, setEditOppData] = useState({ title: "", stage_id: "", source: "", value: "" })
+
+  // Pipeline stage inline edit (Kanban column headers)
+  const [editingStageId, setEditingStageId] = useState(null)
+  const [editStageName, setEditStageName] = useState("")
+  const [editStageColor, setEditStageColor] = useState("#E0F2FE")
+
   const selectedContact = contacts.find(c => c.id === selectedContactId)
+  // Contact id backing the Activity tab — direct for the contact view, resolved via the linked contact for the opportunity view
+  const activityContactId = selectedContactId || selectedOpportunity?.contact_id
 
   // Derived filtered lists
   const filteredContacts = contacts.filter(c => {
@@ -224,6 +249,32 @@ export default function CRMPage() {
       .catch(() => setContactTrips([]))
   }, [selectedContactId])
 
+  // Activity tab data: timeline, notes, tasks — keyed off the resolved contact id
+  useEffect(() => {
+    setNewNoteBody("")
+    setNewTaskData({ title: "", due_date: "", assigned_to: "" })
+    setIsAddTaskOpen(false)
+    if (!activityContactId) {
+      setContactTimeline([])
+      setContactNotes([])
+      setContactTasks([])
+      return
+    }
+    Promise.all([
+      crmApi.getTimeline(activityContactId),
+      crmApi.listNotes(activityContactId),
+      crmApi.listTasks(activityContactId),
+    ]).then(([timeline, notes, tasks]) => {
+      setContactTimeline(Array.isArray(timeline) ? timeline : [])
+      setContactNotes(Array.isArray(notes) ? notes : [])
+      setContactTasks(Array.isArray(tasks) ? tasks : [])
+    }).catch(() => {
+      setContactTimeline([])
+      setContactNotes([])
+      setContactTasks([])
+    })
+  }, [activityContactId])
+
   // Create Opportunity Handler
   const handleCreateOpportunity = async () => {
     if (!newOppTitle.trim()) return
@@ -269,6 +320,268 @@ export default function CRMPage() {
       console.error("Failed to create contact:", error)
     }
   }
+
+  // --- Activity tab: notes & tasks handlers ---
+  const handleAddNote = async () => {
+    if (!newNoteBody.trim() || !activityContactId) return
+    try {
+      const note = await crmApi.addNote(activityContactId, newNoteBody.trim())
+      setContactNotes(prev => [note, ...prev])
+      setNewNoteBody("")
+      crmApi.getTimeline(activityContactId).then(t => setContactTimeline(Array.isArray(t) ? t : [])).catch(() => {})
+    } catch (error) {
+      console.error("Failed to add note:", error)
+    }
+  }
+
+  const handleAddTask = async () => {
+    if (!newTaskData.title.trim() || !activityContactId) return
+    try {
+      const payload = { title: newTaskData.title.trim() }
+      if (newTaskData.due_date) payload.due_date = new Date(newTaskData.due_date).toISOString()
+      if (newTaskData.assigned_to.trim()) payload.assigned_to = newTaskData.assigned_to.trim()
+      const task = await crmApi.addTask(activityContactId, payload)
+      setContactTasks(prev => [task, ...prev])
+      setNewTaskData({ title: "", due_date: "", assigned_to: "" })
+      setIsAddTaskOpen(false)
+      crmApi.getTimeline(activityContactId).then(t => setContactTimeline(Array.isArray(t) ? t : [])).catch(() => {})
+    } catch (error) {
+      console.error("Failed to add task:", error)
+    }
+  }
+
+  // --- Contact detail: edit / delete / convert ---
+  const openEditContactModal = () => {
+    if (!selectedContact) return
+    setEditContactData({
+      first_name: selectedContact.first_name || "",
+      last_name:  selectedContact.last_name || "",
+      email:      selectedContact.email || "",
+      phone:      selectedContact.phone || "",
+      status:     selectedContact.status || "Lead",
+      source:     selectedContact.source || "",
+    })
+    setEditContactErrors({ first_name: false, last_name: false, email: false })
+    setIsEditContactModalOpen(true)
+  }
+
+  const handleUpdateContact = async () => {
+    const errors = {
+      first_name: !editContactData.first_name.trim(),
+      last_name:  !editContactData.last_name.trim(),
+      email:      !editContactData.email.trim(),
+    }
+    setEditContactErrors(errors)
+    if (errors.first_name || errors.last_name || errors.email) return
+    try {
+      await crmApi.updateContact(selectedContactId, editContactData)
+      setIsEditContactModalOpen(false)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to update contact:", error)
+    }
+  }
+
+  const handleDeleteContact = async () => {
+    if (!selectedContactId) return
+    if (!window.confirm("Delete this contact? This cannot be undone.")) return
+    try {
+      await crmApi.deleteContact(selectedContactId)
+      setSelectedContactId(null)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to delete contact:", error)
+    }
+  }
+
+  const handleConvertLead = async () => {
+    if (!selectedContactId) return
+    try {
+      await crmApi.convertLead(selectedContactId)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to convert lead:", error)
+    }
+  }
+
+  // --- Opportunity detail: edit / delete ---
+  const openEditOppModal = () => {
+    if (!selectedOpportunity) return
+    setEditOppData({
+      title:    selectedOpportunity.title || "",
+      stage_id: selectedOpportunity.stage_id || "",
+      source:   selectedOpportunity.source || "",
+      value:    selectedOpportunity.value ?? "",
+    })
+    setIsEditOppModalOpen(true)
+  }
+
+  const handleUpdateOpportunity = async () => {
+    if (!editOppData.title.trim()) return
+    try {
+      const payload = {
+        title:    editOppData.title.trim(),
+        stage_id: editOppData.stage_id || selectedOpportunity.stage_id,
+        source:   editOppData.source || null,
+        value:    editOppData.value === "" ? null : Number(editOppData.value),
+      }
+      const updated = await crmApi.updateOpportunity(selectedOpportunity.id, payload)
+      setSelectedOpportunity(prev => ({ ...prev, ...updated }))
+      setIsEditOppModalOpen(false)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to update opportunity:", error)
+    }
+  }
+
+  const handleDeleteOpportunity = async () => {
+    if (!selectedOpportunity) return
+    if (!window.confirm("Delete this opportunity? This cannot be undone.")) return
+    try {
+      await crmApi.deleteOpportunity(selectedOpportunity.id)
+      setSelectedOpportunity(null)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to delete opportunity:", error)
+    }
+  }
+
+  // --- Pipeline stage: rename / recolor / delete (Kanban column headers) ---
+  const startEditStage = (stage) => {
+    setEditingStageId(stage.id)
+    setEditStageName(stage.name)
+    setEditStageColor(stage.color_code || "#E0F2FE")
+  }
+
+  const cancelEditStage = () => {
+    setEditingStageId(null)
+    setEditStageName("")
+  }
+
+  const handleSaveStage = async (stageId) => {
+    if (!editStageName.trim()) return
+    try {
+      await crmApi.updatePipelineStage(stageId, { name: editStageName.trim(), color_code: editStageColor })
+      setEditingStageId(null)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to update pipeline stage:", error)
+    }
+  }
+
+  const handleDeleteStage = async (stageId) => {
+    if (!window.confirm("Delete this pipeline stage? Opportunities in this stage will be affected.")) return
+    try {
+      await crmApi.deletePipelineStage(stageId)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to delete pipeline stage:", error)
+    }
+  }
+
+  // --- Shared Activity tab content (used by both the contact and opportunity detail views) ---
+  const renderActivityContent = () => (
+    <div style={{ maxWidth: 800 }}>
+      <h3 style={{ margin: "0 0 24px 0", fontSize: "0.9rem", color: "#4B5563" }}>Activity</h3>
+
+      {/* Timeline */}
+      <div style={{ position: "relative", paddingLeft: 24, borderLeft: "2px solid #E5E7EB", display: "flex", flexDirection: "column", gap: 16, marginBottom: 32 }}>
+        {contactTimeline.length === 0 && (
+          <div style={{ color: "#9CA3AF", fontSize: "0.85rem" }}>No activity yet</div>
+        )}
+        {contactTimeline.map(entry => (
+          <div key={entry.id} style={{ position: "relative" }}>
+            <span style={{ position: "absolute", left: -31, top: 2, background: "#fff", width: 12, height: 12, borderRadius: "50%", border: "2px solid #E5E7EB" }}></span>
+            <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+                <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>{entry.description}</div>
+                <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>{entry.created_at ? new Date(entry.created_at).toLocaleDateString() : ""}</div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Notes */}
+      <div style={{ marginBottom: 32 }}>
+        <h4 style={{ margin: "0 0 12px 0", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Notes</h4>
+        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+          <input
+            value={newNoteBody}
+            onChange={e => setNewNoteBody(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") handleAddNote() }}
+            placeholder="Add a note..."
+            style={{ flex: 1, height: 38, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", outline: "none", fontFamily: "inherit" }}
+          />
+          <button onClick={handleAddNote} style={{ height: 38, padding: "0 16px", background: "#22C55E", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" }}>Add</button>
+        </div>
+        {contactNotes.length === 0 ? (
+          <div style={{ color: "#9CA3AF", fontSize: "0.85rem" }}>No notes yet</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {contactNotes.map(note => (
+              <div key={note.id} style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 12, background: "#F9FAFB" }}>
+                <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>{note.body}</div>
+                <div style={{ fontSize: "0.72rem", color: "#9CA3AF", marginTop: 4 }}>{note.created_by}{note.created_at ? ` · ${new Date(note.created_at).toLocaleString()}` : ""}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Tasks */}
+      <div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <h4 style={{ margin: 0, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Tasks</h4>
+          <button onClick={() => setIsAddTaskOpen(v => !v)} style={{ background: "none", border: "none", color: "#0EA5B7", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}>
+            {isAddTaskOpen ? "Cancel" : "+ Add Task"}
+          </button>
+        </div>
+        {isAddTaskOpen && (
+          <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 12, marginBottom: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+            <input
+              value={newTaskData.title}
+              onChange={e => setNewTaskData({ ...newTaskData, title: e.target.value })}
+              placeholder="Task title"
+              style={{ height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.82rem", outline: "none", fontFamily: "inherit" }}
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                type="date"
+                value={newTaskData.due_date}
+                onChange={e => setNewTaskData({ ...newTaskData, due_date: e.target.value })}
+                style={{ flex: 1, height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.82rem", outline: "none", fontFamily: "inherit" }}
+              />
+              <input
+                value={newTaskData.assigned_to}
+                onChange={e => setNewTaskData({ ...newTaskData, assigned_to: e.target.value })}
+                placeholder="Assigned to"
+                style={{ flex: 1, height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.82rem", outline: "none", fontFamily: "inherit" }}
+              />
+            </div>
+            <button onClick={handleAddTask} style={{ height: 36, background: "#22C55E", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" }}>Save Task</button>
+          </div>
+        )}
+        {contactTasks.length === 0 ? (
+          <div style={{ color: "#9CA3AF", fontSize: "0.85rem" }}>No tasks yet</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {contactTasks.map(task => (
+              <div key={task.id} style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <div style={{ fontSize: "0.85rem", color: task.completed ? "#9CA3AF" : "#4B5563", textDecoration: task.completed ? "line-through" : "none" }}>{task.title}</div>
+                  <div style={{ fontSize: "0.72rem", color: "#9CA3AF", marginTop: 2 }}>
+                    {task.due_date ? `Due ${new Date(task.due_date).toLocaleDateString()}` : "No due date"}{task.assigned_to ? ` · ${task.assigned_to}` : ""}
+                  </div>
+                </div>
+                <span style={{ fontSize: "0.72rem", fontWeight: 600, color: task.completed ? "#16A34A" : "#F59E0B" }}>{task.completed ? "Done" : "Open"}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
 
   const toggleDropdown = (id, e) => {
     e.stopPropagation()
@@ -321,13 +634,21 @@ export default function CRMPage() {
                   </p>
                   <button style={{ background: "none", border: "none", color: "#0EA5B7", fontSize: "0.8rem", cursor: "pointer", padding: 0 }}>View contact</button>
                 </div>
-                <button style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#6B7280", cursor: "pointer", padding: 0 }}>⋮</button>
+                <div style={{ position: "relative" }}>
+                  <button onClick={(e) => toggleDropdown('oppActions', e)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#6B7280", cursor: "pointer", padding: 0 }}>⋮</button>
+                  <Dropdown isOpen={activeDropdown === 'oppActions'} onClose={() => setActiveDropdown(null)} style={{ width: 180, right: 0, left: 'auto' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '8px 0' }}>
+                      <button onClick={() => { setActiveDropdown(null); openEditOppModal() }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>Edit Opportunity</button>
+                      <button onClick={() => { setActiveDropdown(null); handleDeleteOpportunity() }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#EF4444', cursor: 'pointer', fontFamily: 'inherit' }}>Delete Opportunity</button>
+                    </div>
+                  </Dropdown>
+                </div>
               </div>
             </div>
 
             {/* Accordions */}
             <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 24 }}>
-              
+
               {/* Overview (Expanded) */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem", color: "#4B5563" }}>
@@ -400,42 +721,7 @@ export default function CRMPage() {
 
             {/* Content Area */}
             <div style={{ flex: 1, overflowY: "auto", padding: 32, background: "#fff" }}>
-              {opportunityDetailsTab === 'activity' && (
-                 <div style={{ maxWidth: 800 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-                       <h3 style={{ margin: 0, fontSize: "0.9rem", color: "#4B5563" }}>Activity</h3>
-                       <button style={{ height: 32, padding: "0 12px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontSize: "0.8rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>Actions ▼</button>
-                    </div>
-                    
-                    <div style={{ position: "relative", paddingLeft: 24, borderLeft: "2px solid #E5E7EB", display: "flex", flexDirection: "column", gap: 24 }}>
-                       <div style={{ position: "relative" }}>
-                          <span style={{ position: "absolute", left: -31, top: 2, background: "#fff", width: 12, height: 12, borderRadius: "50%", border: "2px solid #E5E7EB" }}></span>
-                          <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff" }}>
-                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
-                                <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
-                                   <strong>Opportunity created</strong> by {selectedOpportunity.email} (Lead) from Brochure Download (Trip Page)
-                                </div>
-                                <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>2 days ago</div>
-                             </div>
-                          </div>
-                       </div>
-                       
-                       <div style={{ position: "relative" }}>
-                          <span style={{ position: "absolute", left: -31, top: 2, background: "#fff", width: 12, height: 12, borderRadius: "50%", border: "2px solid #E5E7EB" }}></span>
-                          <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#fff" }}>
-                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
-                                <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
-                                   <strong>Brochure downloaded</strong> by {selectedOpportunity.email} (Lead) for <span style={{ color: "#0EA5B7" }}>{selectedOpportunity.title}</span>
-                                </div>
-                                <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>2 days ago</div>
-                             </div>
-                          </div>
-                       </div>
-                       
-                       <div style={{ color: "#9CA3AF", fontSize: "0.85rem", marginTop: 8 }}>No more activities</div>
-                    </div>
-                 </div>
-              )}
+              {opportunityDetailsTab === 'activity' && renderActivityContent()}
               {opportunityDetailsTab === 'messages' && (
                  <div style={{ maxWidth: 1000 }}>
                     <h3 style={{ margin: "0 0 16px 0", fontSize: "0.9rem", color: "#4B5563" }}>Messages</h3>
@@ -507,6 +793,42 @@ export default function CRMPage() {
 
           </div>
         </motion.main>
+
+        {/* Edit Opportunity Modal */}
+        <AnimatePresence>
+          {isEditOppModalOpen && (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setIsEditOppModalOpen(false)}>
+              <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 440, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                  <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Edit Opportunity</h2>
+                  <button onClick={() => setIsEditOppModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                </div>
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Opportunity Title <span style={{ color: '#F97316' }}>*</span></label>
+                  <input value={editOppData.title} onChange={e => setEditOppData({ ...editOppData, title: e.target.value })} placeholder="Enter opportunity title" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Stage</label>
+                  <select value={editOppData.stage_id} onChange={e => setEditOppData({ ...editOppData, stage_id: e.target.value })} style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
+                    {pipelineStages.map(st => <option key={st.id} value={st.id}>{st.name}</option>)}
+                  </select>
+                </div>
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Source</label>
+                  <input value={editOppData.source} onChange={e => setEditOppData({ ...editOppData, source: e.target.value })} placeholder="e.g. Brochure Download" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div style={{ marginBottom: 24 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Potential Value</label>
+                  <input type="number" value={editOppData.value} onChange={e => setEditOppData({ ...editOppData, value: e.target.value })} placeholder="0" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                  <button onClick={() => setIsEditOppModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                  <button onClick={handleUpdateOpportunity} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Save Changes</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </AnimatePresence>
       </DashboardShell>
     )
   }
@@ -540,13 +862,24 @@ export default function CRMPage() {
                     <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>{selectedContact.email}</p>
                   </div>
                 </div>
-                <button style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#6B7280", cursor: "pointer", padding: 0 }}>⋮</button>
+                <div style={{ position: "relative" }}>
+                  <button onClick={(e) => toggleDropdown('contactActions', e)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#6B7280", cursor: "pointer", padding: 0 }}>⋮</button>
+                  <Dropdown isOpen={activeDropdown === 'contactActions'} onClose={() => setActiveDropdown(null)} style={{ width: 190, right: 0, left: 'auto' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '8px 0' }}>
+                      <button onClick={() => { setActiveDropdown(null); openEditContactModal() }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>Edit Contact</button>
+                      {selectedContact.status === 'Lead' && (
+                        <button onClick={() => { setActiveDropdown(null); handleConvertLead() }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit' }}>Convert to Customer</button>
+                      )}
+                      <button onClick={() => { setActiveDropdown(null); handleDeleteContact() }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#EF4444', cursor: 'pointer', fontFamily: 'inherit' }}>Delete Contact</button>
+                    </div>
+                  </Dropdown>
+                </div>
               </div>
             </div>
 
             {/* Accordions */}
             <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 24 }}>
-              
+
               {/* Overview (Expanded) */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem", color: "#4B5563" }}>
@@ -620,31 +953,7 @@ export default function CRMPage() {
 
             {/* Content Body */}
             <div style={{ padding: 32, flex: 1, overflowY: "auto" }}>
-              {opportunityDetailsTab !== 'trips' && (
-                <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
-                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 600, color: "#4B5563" }}>Activity</h3>
-                    <button style={{ height: 36, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                      Actions <span style={{ fontSize: "0.6rem" }}>▼</span>
-                    </button>
-                  </div>
-                  <div style={{ position: "relative", paddingLeft: 32 }}>
-                    <div style={{ position: "absolute", left: 15, top: 20, bottom: 0, width: 2, background: "#E5E7EB" }} />
-                    <div style={{ position: "relative", marginBottom: 24 }}>
-                      <div style={{ position: "absolute", left: -32, top: 0, width: 32, display: "flex", justifyContent: "center" }}>
-                        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F3F4F6", border: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", color: "#6B7280", zIndex: 2 }}>👤</div>
-                      </div>
-                      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
-                        <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>
-                          <strong>Contact created</strong> — {selectedContact.first_name} {selectedContact.last_name}
-                        </div>
-                        <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>{selectedContact.created_at ? new Date(selectedContact.created_at).toLocaleDateString() : ""}</div>
-                      </div>
-                    </div>
-                    <div style={{ fontSize: "0.85rem", color: "#D1D5DB", fontWeight: 500, paddingLeft: 4 }}>No more activities</div>
-                  </div>
-                </>
-              )}
+              {opportunityDetailsTab !== 'trips' && renderActivityContent()}
               {opportunityDetailsTab === 'trips' && (
                 <div>
                   <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: "#4B5563" }}>
@@ -690,6 +999,55 @@ export default function CRMPage() {
           </div>
 
         </motion.main>
+
+        {/* Edit Contact Modal */}
+        <AnimatePresence>
+          {isEditContactModalOpen && (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setIsEditContactModalOpen(false)}>
+              <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                  <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Edit Contact</h2>
+                  <button onClick={() => setIsEditContactModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: editContactErrors.first_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>First Name <span style={{ color: '#F97316' }}>*</span></label>
+                    <input autoFocus value={editContactData.first_name} onChange={e => setEditContactData({ ...editContactData, first_name: e.target.value })} placeholder="First name" style={{ width: '100%', height: 40, padding: '0 12px', border: editContactErrors.first_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: editContactErrors.last_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Last Name <span style={{ color: '#F97316' }}>*</span></label>
+                    <input value={editContactData.last_name} onChange={e => setEditContactData({ ...editContactData, last_name: e.target.value })} placeholder="Last name" style={{ width: '100%', height: 40, padding: '0 12px', border: editContactErrors.last_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                  </div>
+                </div>
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: editContactErrors.email ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Email <span style={{ color: '#F97316' }}>*</span></label>
+                  <input value={editContactData.email} onChange={e => setEditContactData({ ...editContactData, email: e.target.value })} placeholder="email@example.com" style={{ width: '100%', height: 40, padding: '0 12px', border: editContactErrors.email ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Phone</label>
+                    <input value={editContactData.phone} onChange={e => setEditContactData({ ...editContactData, phone: e.target.value })} placeholder="+1 234 567 890" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Status</label>
+                    <select value={editContactData.status} onChange={e => setEditContactData({ ...editContactData, status: e.target.value })} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
+                      <option value="Lead">Lead</option>
+                      <option value="Customer">Customer</option>
+                    </select>
+                  </div>
+                </div>
+                <div style={{ marginBottom: 24 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Source</label>
+                  <input value={editContactData.source} onChange={e => setEditContactData({ ...editContactData, source: e.target.value })} placeholder="e.g. Brochure Download, Referral" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                  <button onClick={() => setIsEditContactModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                  <button onClick={handleUpdateContact} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Save Changes</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </AnimatePresence>
       </DashboardShell>
     )
   }
@@ -937,16 +1295,42 @@ export default function CRMPage() {
                 <div style={{ display: "flex", gap: 16, height: "100%", minWidth: "max-content", alignItems: 'flex-start' }}>
                   {pipelineStages.map((col, idx) => {
                     const colOpps = filteredOpportunities.filter(o => o.stage_id === col.id);
+                    const isEditingStage = editingStageId === col.id
                     return (
                       <div key={idx} style={{ width: 340, display: "flex", flexDirection: "column" }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                             <span style={{ display: "inline-block", padding: "4px 12px", borderRadius: 4, background: col.color_code || "#E0F2FE", color: "#0EA5B7", fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>{col.name}</span>
-                             <span style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", fontWeight: 600 }}>{colOpps.length}</span>
-                           </div>
-                           <MoreVertical size={16} color="#9CA3AF" style={{ cursor: "pointer" }} onClick={(e) => toggleDropdown(`col-${idx}`, e)} />
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 8 }}>
+                           {isEditingStage ? (
+                             <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
+                               <input type="color" value={editStageColor} onChange={e => setEditStageColor(e.target.value)} style={{ width: 28, height: 28, border: "none", padding: 0, cursor: "pointer", background: "none", flexShrink: 0 }} />
+                               <input
+                                 autoFocus
+                                 value={editStageName}
+                                 onChange={e => setEditStageName(e.target.value)}
+                                 onKeyDown={e => { if (e.key === "Enter") handleSaveStage(col.id); if (e.key === "Escape") cancelEditStage() }}
+                                 style={{ flex: 1, minWidth: 0, height: 28, padding: "0 8px", border: "1px solid #0EA5B7", borderRadius: 4, fontSize: "0.75rem", outline: "none", fontFamily: "inherit" }}
+                               />
+                               <button onClick={() => handleSaveStage(col.id)} title="Save" style={{ background: "none", border: "none", color: "#22C55E", cursor: "pointer", padding: 2, fontSize: "0.95rem", flexShrink: 0 }}>✓</button>
+                               <button onClick={cancelEditStage} title="Cancel" style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", padding: 2, fontSize: "0.95rem", flexShrink: 0 }}>✕</button>
+                             </div>
+                           ) : (
+                             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                               <span style={{ display: "inline-block", padding: "4px 12px", borderRadius: 4, background: col.color_code || "#E0F2FE", color: "#0EA5B7", fontSize: "0.75rem", fontWeight: 600, fontFamily: "inherit" }}>{col.name}</span>
+                               <span style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit", fontWeight: 600 }}>{colOpps.length}</span>
+                             </div>
+                           )}
+                           {!isEditingStage && (
+                             <div style={{ position: "relative" }}>
+                               <MoreVertical size={16} color="#9CA3AF" style={{ cursor: "pointer" }} onClick={(e) => toggleDropdown(`col-${col.id}`, e)} />
+                               <Dropdown isOpen={activeDropdown === `col-${col.id}`} onClose={() => setActiveDropdown(null)} style={{ width: 170, right: 0, left: 'auto' }}>
+                                 <div style={{ display: 'flex', flexDirection: 'column', padding: '8px 0' }}>
+                                   <button onClick={() => { setActiveDropdown(null); startEditStage(col) }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>Rename / Recolor</button>
+                                   <button onClick={() => { setActiveDropdown(null); handleDeleteStage(col.id) }} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#EF4444', cursor: 'pointer', fontFamily: 'inherit' }}>Delete Stage</button>
+                                 </div>
+                               </Dropdown>
+                             </div>
+                           )}
                         </div>
-                        
+
                         <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
                            {colOpps.map((card, cIdx) => (
                              <div key={cIdx} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, cursor: "grab", position: "relative" }}>
