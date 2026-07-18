@@ -16,6 +16,8 @@ import UsersAdminPage from "./pages/UsersAdminPage"
 import ContentPage from "./pages/ContentPage"
 import CreateOptionsPage from "./pages/CreateOptionsPage"
 import CreateTripPage from "./pages/CreateTripPage"
+import CreateDestinationPage from "./pages/CreateDestinationPage"
+import CreateTourPage from "./pages/CreateTourPage"
 
 export default function App() {
   return (
@@ -38,6 +40,8 @@ export default function App() {
         <Route path="/create-trip" element={<ProtectedRoute><CreateTripPage /></ProtectedRoute>} />
         <Route path="/edit-trip/:id" element={<ProtectedRoute><CreateTripPage /></ProtectedRoute>} />
         <Route path="/create-options" element={<ProtectedRoute><CreateOptionsPage /></ProtectedRoute>} />
+        <Route path="/create-destination" element={<ProtectedRoute><CreateDestinationPage /></ProtectedRoute>} />
+        <Route path="/create-tour" element={<ProtectedRoute><CreateTourPage /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

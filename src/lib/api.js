@@ -163,6 +163,8 @@ export const toursApi = {
   assignGuide:      (tourId, guideId) => json(`/tours/${tourId}/assign-guide`, { method: "POST", body: JSON.stringify({ guide_id: guideId }) }),
   listDestinations: ()       => json("/tours/destinations"),
   createDestination:(data)   => json("/tours/destinations", { method: "POST", body: JSON.stringify(data) }),
+  updateDestination:(id, data) => json(`/tours/destinations/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
+  deleteDestination:(id)      => json(`/tours/destinations/${id}`, { method: "DELETE" }),
 }
 
 // ── Analytics ───────────────────────────────────────────
@@ -340,6 +342,74 @@ export const usersApi = {
   get:    (id)        => json(`/users/${id}`),
   update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
+}
+
+const TOURS_SERVICE_BASE = "http://localhost:8000/tours/api"
+
+async function toursRequest(path, options = {}) {
+  const headers = { ...options.headers }
+  headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+
+  let res = await fetch(`${TOURS_SERVICE_BASE}${path}`, { ...options, headers })
+  return res
+}
+
+async function toursJson(path, options = {}) {
+  const res = await toursRequest(path, options)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || "Request failed")
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+export const packagesApi = {
+  list:   ()          => toursJson("/tour-packages"),
+  create: (data)      => toursJson("/tour-packages",              { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/tour-packages/${id}`,        { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/tour-packages/${id}`,        { method: "DELETE" }),
+}
+
+export const testimonialsApi = {
+  list:   (tag)       => toursJson(`/testimonials${tag ? `?tag=${tag}` : ""}`),
+  create: (data)      => toursJson("/testimonials",               { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/testimonials/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/testimonials/${id}`,         { method: "DELETE" }),
+}
+
+export const inquiriesApi = {
+  list:   (status)    => toursJson(`/inquiries${status ? `?status=${status}` : ""}`),
+  update: (id, status) => toursJson(`/inquiries/${id}?status=${status}`, { method: "PUT" }),
+  delete: (id)        => toursJson(`/inquiries/${id}`,                 { method: "DELETE" }),
+}
+
+export const eventCategoriesApi = {
+  list:   ()          => toursJson("/event-categories"),
+  create: (data)      => toursJson("/event-categories",               { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/event-categories/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/event-categories/${id}`,         { method: "DELETE" }),
+}
+
+export const eventOffersApi = {
+  list:   ()          => toursJson("/event-offers"),
+  create: (data)      => toursJson("/event-offers",                   { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/event-offers/${id}`,             { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/event-offers/${id}`,             { method: "DELETE" }),
+}
+
+export const eventProcessStepsApi = {
+  list:   ()          => toursJson("/event-process-steps"),
+  create: (data)      => toursJson("/event-process-steps",            { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/event-process-steps/${id}`,      { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/event-process-steps/${id}`,      { method: "DELETE" }),
+}
+
+export const statsApi = {
+  get:    ()     => toursJson("/stats"),
+  update: (data) => toursJson("/stats", { method: "PUT", body: JSON.stringify(data) }),
 }
 
 // ── File upload ─────────────────────────────────────────

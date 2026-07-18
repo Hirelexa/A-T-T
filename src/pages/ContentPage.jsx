@@ -1,10 +1,16 @@
 import { useState, useEffect, useCallback } from "react"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, isAdmin } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, isAdmin } from "../lib/api"
 
 const TABS = [
   { id: "pages", label: "Pages" },
   { id: "posts", label: "Blog Posts" },
+  { id: "packages", label: "Tour Packages" },
+  { id: "testimonials", label: "Testimonials" },
+  { id: "event-categories", label: "Event Categories" },
+  { id: "event-offers", label: "Event Offers" },
+  { id: "event-steps", label: "Event Steps" },
+  { id: "stats", label: "Company Stats" },
 ]
 
 // ─── Design tokens (copied/adapted from AccountPage.jsx) ──
@@ -319,6 +325,656 @@ function PostsContent() {
 }
 
 // ════════════════════════════════════════
+//  TOUR PACKAGES
+// ════════════════════════════════════════
+const EMPTY_PACKAGE_FORM = { duration: "", title: "", body: "" }
+
+function PackagesContent() {
+  const admin = isAdmin()
+  const [packages, setPackages] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editPackage, setEditPackage] = useState(null)
+  const [form, setForm] = useState(EMPTY_PACKAGE_FORM)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    packagesApi.list()
+      .then(res => setPackages(res?.data || []))
+      .catch(() => setPackages([]))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => { setForm(EMPTY_PACKAGE_FORM); setEditPackage(null); setShowModal(true) }
+  const openEdit = (p) => {
+    if (!admin) return
+    setForm({ duration: p.duration || "", title: p.title || "", body: p.body || "" })
+    setEditPackage(p)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.duration.trim() || !form.title.trim() || !form.body.trim()) {
+      showToast("Duration, title and description body are required", false)
+      return
+    }
+    setSaving(true)
+    const payload = { duration: form.duration.trim(), title: form.title.trim(), body: form.body.trim() }
+    const p = editPackage ? packagesApi.update(editPackage.id, payload) : packagesApi.create(payload)
+    p.then(() => { load(); setShowModal(false); showToast(editPackage ? "Package updated" : "Package created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (p, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete package "${p.title}"? This cannot be undone.`)) return
+    packagesApi.delete(p.id)
+      .then(() => { load(); showToast("Package deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Tour Packages"
+        subtitle="Manage 4-hour, 8-hour, 2-day, or 3-day tour package structures."
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Package</button> : null}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 1.5 }}>DURATION CODE</div>
+          <div style={{ flex: 3.5 }}>TITLE</div>
+          <div style={{ flex: 5 }}>BODY</div>
+          <div style={{ flex: 1 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : packages.length === 0 ? (
+          <EmptyState emoji="📦" title="No tour packages yet" subtitle={admin ? "Create your first package to get started." : "Check back later."} />
+        ) : packages.map(p => (
+          <div key={p.id} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 1.5, fontWeight: 700, color: C.primary, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.duration}</div>
+            <div style={{ flex: 3.5, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
+            <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{p.body}</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDelete(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editPackage ? "Edit Package" : "New Package"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editPackage ? "Update Package" : "Create Package"}</button></>}
+      >
+        <Field label="Duration Code">
+          <input type="text" style={s.input} value={form.duration} onChange={e => setForm(p => ({ ...p, duration: e.target.value }))} placeholder="e.g. 4H, 8H, 2D, 3D" />
+        </Field>
+        <Field label="Title">
+          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Half-Day Essentials" />
+        </Field>
+        <Field label="Body Description">
+          <textarea style={{ ...s.textarea, minHeight: 100 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Package details displayed on page..." />
+        </Field>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  TESTIMONIALS
+// ════════════════════════════════════════
+const EMPTY_TESTIMONIAL_FORM = { tag: "workshops", quote: "", authorName: "" }
+
+function TestimonialsContent() {
+  const admin = isAdmin()
+  const [testimonials, setTestimonials] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editTestimonial, setEditTestimonial] = useState(null)
+  const [form, setForm] = useState(EMPTY_TESTIMONIAL_FORM)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    testimonialsApi.list()
+      .then(res => setTestimonials(res?.data || []))
+      .catch(() => setTestimonials([]))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => { setForm(EMPTY_TESTIMONIAL_FORM); setEditTestimonial(null); setShowModal(true) }
+  const openEdit = (t) => {
+    if (!admin) return
+    setForm({ tag: t.tag || "workshops", quote: t.quote || "", authorName: t.authorName || "" })
+    setEditTestimonial(t)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.quote.trim() || !form.authorName.trim()) {
+      showToast("Quote and Author Name are required", false)
+      return
+    }
+    setSaving(true)
+    const payload = { tag: form.tag, quote: form.quote.trim(), authorName: form.authorName.trim() }
+    const p = editTestimonial ? testimonialsApi.update(editTestimonial.id, payload) : testimonialsApi.create(payload)
+    p.then(() => { load(); setShowModal(false); showToast(editTestimonial ? "Testimonial updated" : "Testimonial created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (t, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete quote by "${t.authorName}"? This cannot be undone.`)) return
+    testimonialsApi.delete(t.id)
+      .then(() => { load(); showToast("Testimonial deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Testimonials & Reviews"
+        subtitle="Manage client review quotes shown on Workshops, Talks, and Event pages."
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Quote</button> : null}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 2 }}>TAG / SECTION</div>
+          <div style={{ flex: 3 }}>AUTHOR</div>
+          <div style={{ flex: 5 }}>QUOTE</div>
+          <div style={{ flex: 1 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : testimonials.length === 0 ? (
+          <EmptyState emoji="💬" title="No testimonials yet" subtitle={admin ? "Create your first quote to get started." : "Check back later."} />
+        ) : testimonials.map(t => (
+          <div key={t.id} onClick={() => openEdit(t)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 2 }}><Badge label={t.tag} color={t.tag === "workshops" ? "purple" : t.tag === "talks" ? "blue" : "events"} /></div>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{t.authorName}</div>
+            <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{t.quote}"</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDelete(t, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editTestimonial ? "Edit Testimonial" : "New Testimonial"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editTestimonial ? "Update Testimonial" : "Create Testimonial"}</button></>}
+      >
+        <Field label="Section Tag">
+          <select style={{ ...s.input, cursor: "pointer" }} value={form.tag} onChange={e => setForm(p => ({ ...p, tag: e.target.value }))}>
+            <option value="workshops">Workshops</option>
+            <option value="talks">Talks</option>
+            <option value="events">Events</option>
+          </select>
+        </Field>
+        <Field label="Author Name">
+          <input type="text" style={s.input} value={form.authorName} onChange={e => setForm(p => ({ ...p, authorName: e.target.value }))} placeholder="e.g. Barcelona University Representative" />
+        </Field>
+        <Field label="Quote">
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.quote} onChange={e => setForm(p => ({ ...p, quote: e.target.value }))} placeholder="Quote text..." />
+        </Field>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  EVENT CATEGORIES CONTENT
+// ════════════════════════════════════════
+const EMPTY_CATEGORY_FORM = { title: "", body: "", sort_order: 0 }
+
+function EventCategoriesContent() {
+  const admin = isAdmin()
+  const [categories, setCategories] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editCategory, setEditCategory] = useState(null)
+  const [form, setForm] = useState(EMPTY_CATEGORY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    eventCategoriesApi.list()
+      .then(res => setCategories(res?.data || []))
+      .catch(() => setCategories([]))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => { setForm(EMPTY_CATEGORY_FORM); setEditCategory(null); setShowModal(true) }
+  const openEdit = (c) => {
+    if (!admin) return
+    setForm({ title: c.title || "", body: c.body || "", sort_order: c.sort_order || 0 })
+    setEditCategory(c)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.title.trim() || !form.body.trim()) {
+      showToast("Title and Body are required", false)
+      return
+    }
+    setSaving(true)
+    const payload = { title: form.title.trim(), body: form.body.trim(), sort_order: Number(form.sort_order || 0) }
+    const p = editCategory ? eventCategoriesApi.update(editCategory.id, payload) : eventCategoriesApi.create(payload)
+    p.then(() => { load(); setShowModal(false); showToast(editCategory ? "Category updated" : "Category created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (c, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete category "${c.title}"? This cannot be undone.`)) return
+    eventCategoriesApi.delete(c.id)
+      .then(() => { load(); showToast("Category deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Event Categories"
+        subtitle="Manage categories shown on the Events page (Congresses, Conventions, Fairs, Seminars)."
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Category</button> : null}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 1 }}>SORT</div>
+          <div style={{ flex: 3 }}>TITLE</div>
+          <div style={{ flex: 6 }}>BODY</div>
+          <div style={{ flex: 1 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : categories.length === 0 ? (
+          <EmptyState emoji="📂" title="No categories yet" subtitle={admin ? "Create your first category to get started." : "Check back later."} />
+        ) : categories.map(c => (
+          <div key={c.id} onClick={() => openEdit(c)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{c.sort_order}</div>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{c.title}</div>
+            <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{c.body}</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDelete(c, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editCategory ? "Edit Category" : "New Category"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editCategory ? "Update Category" : "Create Category"}</button></>}
+      >
+        <Field label="Category Title">
+          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Congresses" />
+        </Field>
+        <Field label="Sort Order">
+          <input type="number" style={s.input} value={form.sort_order} onChange={e => setForm(p => ({ ...p, sort_order: e.target.value }))} placeholder="0" />
+        </Field>
+        <Field label="Description">
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
+        </Field>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  EVENT OFFERS CONTENT
+// ════════════════════════════════════════
+const EMPTY_OFFER_FORM = { title: "", body: "", sort_order: 0 }
+
+function EventOffersContent() {
+  const admin = isAdmin()
+  const [offers, setOffers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editOffer, setEditOffer] = useState(null)
+  const [form, setForm] = useState(EMPTY_OFFER_FORM)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    eventOffersApi.list()
+      .then(res => setOffers(res?.data || []))
+      .catch(() => setOffers([]))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => { setForm(EMPTY_OFFER_FORM); setEditOffer(null); setShowModal(true) }
+  const openEdit = (o) => {
+    if (!admin) return
+    setForm({ title: o.title || "", body: o.body || "", sort_order: o.sort_order || 0 })
+    setEditOffer(o)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.title.trim() || !form.body.trim()) {
+      showToast("Title and Body are required", false)
+      return
+    }
+    setSaving(true)
+    const payload = { title: form.title.trim(), body: form.body.trim(), sort_order: Number(form.sort_order || 0) }
+    const p = editOffer ? eventOffersApi.update(editOffer.id, payload) : eventOffersApi.create(payload)
+    p.then(() => { load(); setShowModal(false); showToast(editOffer ? "Offer updated" : "Offer created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (o, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete offer "${o.title}"? This cannot be undone.`)) return
+    eventOffersApi.delete(o.id)
+      .then(() => { load(); showToast("Offer deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Event Offers"
+        subtitle="Manage offer columns shown on the Events page (Congress Locations, Design-forward Hotels, Catering, etc.)."
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Offer</button> : null}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 1 }}>SORT</div>
+          <div style={{ flex: 3 }}>TITLE</div>
+          <div style={{ flex: 6 }}>BODY</div>
+          <div style={{ flex: 1 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : offers.length === 0 ? (
+          <EmptyState emoji="🎁" title="No offers yet" subtitle={admin ? "Create your first offer to get started." : "Check back later."} />
+        ) : offers.map(o => (
+          <div key={o.id} onClick={() => openEdit(o)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{o.sort_order}</div>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{o.title}</div>
+            <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{o.body}</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDelete(o, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editOffer ? "Edit Offer" : "New Offer"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editOffer ? "Update Offer" : "Create Offer"}</button></>}
+      >
+        <Field label="Offer Title">
+          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Congress Locations" />
+        </Field>
+        <Field label="Sort Order">
+          <input type="number" style={s.input} value={form.sort_order} onChange={e => setForm(p => ({ ...p, sort_order: e.target.value }))} placeholder="0" />
+        </Field>
+        <Field label="Description">
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
+        </Field>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  EVENT PROCESS STEPS CONTENT
+// ════════════════════════════════════════
+const EMPTY_STEP_FORM = { step_number: "", title: "", body: "", sort_order: 0 }
+
+function EventStepsContent() {
+  const admin = isAdmin()
+  const [steps, setSteps] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editStep, setEditStep] = useState(null)
+  const [form, setForm] = useState(EMPTY_STEP_FORM)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    eventProcessStepsApi.list()
+      .then(res => setSteps(res?.data || []))
+      .catch(() => setSteps([]))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => { setForm(EMPTY_STEP_FORM); setEditStep(null); setShowModal(true) }
+  const openEdit = (s) => {
+    if (!admin) return
+    setForm({ step_number: s.step_number || "", title: s.title || "", body: s.body || "", sort_order: s.sort_order || 0 })
+    setEditStep(s)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.step_number.trim() || !form.title.trim() || !form.body.trim()) {
+      showToast("Step Number, Title, and Body are required", false)
+      return
+    }
+    setSaving(true)
+    const payload = { step_number: form.step_number.trim(), title: form.title.trim(), body: form.body.trim(), sort_order: Number(form.sort_order || 0) }
+    const p = editStep ? eventProcessStepsApi.update(editStep.id, payload) : eventProcessStepsApi.create(payload)
+    p.then(() => { load(); setShowModal(false); showToast(editStep ? "Step updated" : "Step created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (s, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete step "${s.title}"? This cannot be undone.`)) return
+    eventProcessStepsApi.delete(s.id)
+      .then(() => { load(); showToast("Step deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Event Process Steps"
+        subtitle="Manage the 'How We Work' process flow steps shown on the Events page."
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Step</button> : null}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 1 }}>SORT</div>
+          <div style={{ flex: 2 }}>STEP #</div>
+          <div style={{ flex: 3 }}>TITLE</div>
+          <div style={{ flex: 5 }}>BODY</div>
+          <div style={{ flex: 1 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : steps.length === 0 ? (
+          <EmptyState emoji="👣" title="No steps yet" subtitle={admin ? "Create your first step to get started." : "Check back later."} />
+        ) : steps.map(step => (
+          <div key={step.id} onClick={() => openEdit(step)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{step.sort_order}</div>
+            <div style={{ flex: 2, fontWeight: 700, color: C.primary, fontSize: "0.875rem", fontFamily: "inherit" }}>{step.step_number}</div>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{step.title}</div>
+            <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{step.body}</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDelete(step, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editStep ? "Edit Step" : "New Step"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editStep ? "Update Step" : "Create Step"}</button></>}
+      >
+        <Field label="Step Number Label">
+          <input type="text" style={s.input} value={form.step_number} onChange={e => setForm(p => ({ ...p, step_number: e.target.value }))} placeholder="e.g. 01" />
+        </Field>
+        <Field label="Step Title">
+          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Conceptualisation" />
+        </Field>
+        <Field label="Sort Order">
+          <input type="number" style={s.input} value={form.sort_order} onChange={e => setForm(p => ({ ...p, sort_order: e.target.value }))} placeholder="0" />
+        </Field>
+        <Field label="Description">
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
+        </Field>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  COMPANY STATS CONTENT
+// ════════════════════════════════════════
+function StatsContent() {
+  const admin = isAdmin()
+  const [form, setForm] = useState({ collaborators: 0, cities: 0, countries: 0, personsPerYear: 0, clients: 0 })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  useEffect(() => {
+    setLoading(true)
+    statsApi.get()
+      .then(res => {
+        setForm({
+          collaborators: res.collaborators || 0,
+          cities: res.cities || 0,
+          countries: res.countries || 0,
+          personsPerYear: res.personsPerYear || 0,
+          clients: res.clients || 0,
+        })
+      })
+      .catch(() => showToast("Failed to load company stats", false))
+      .finally(() => setLoading(false))
+  }, [showToast])
+
+  const handleSave = (e) => {
+    e.preventDefault()
+    if (!admin) return
+    setSaving(true)
+    statsApi.update({
+      collaborators: Number(form.collaborators || 0),
+      cities: Number(form.cities || 0),
+      countries: Number(form.countries || 0),
+      personsPerYear: Number(form.personsPerYear || 0),
+      clients: Number(form.clients || 0),
+    })
+      .then(() => showToast("Company statistics updated successfully!"))
+      .catch(e => showToast(e.message || "Failed to update stats", false))
+      .finally(() => setSaving(false))
+  }
+
+  if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+
+  return (
+    <div style={{ maxWidth: 600 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Company Statistics"
+        subtitle="Configure the statistics numbers displayed on the About page."
+      />
+
+      <form onSubmit={handleSave} style={s.card}>
+        <Field label="Collaborators">
+          <input
+            type="number"
+            style={s.input}
+            disabled={!admin || saving}
+            value={form.collaborators}
+            onChange={e => setForm(p => ({ ...p, collaborators: e.target.value }))}
+            required
+          />
+        </Field>
+        <Field label="Cities">
+          <input
+            type="number"
+            style={s.input}
+            disabled={!admin || saving}
+            value={form.cities}
+            onChange={e => setForm(p => ({ ...p, cities: e.target.value }))}
+            required
+          />
+        </Field>
+        <Field label="Countries">
+          <input
+            type="number"
+            style={s.input}
+            disabled={!admin || saving}
+            value={form.countries}
+            onChange={e => setForm(p => ({ ...p, countries: e.target.value }))}
+            required
+          />
+        </Field>
+        <Field label="Persons Per Year">
+          <input
+            type="number"
+            style={s.input}
+            disabled={!admin || saving}
+            value={form.personsPerYear}
+            onChange={e => setForm(p => ({ ...p, personsPerYear: e.target.value }))}
+            required
+          />
+        </Field>
+        <Field label="Clients">
+          <input
+            type="number"
+            style={s.input}
+            disabled={!admin || saving}
+            value={form.clients}
+            onChange={e => setForm(p => ({ ...p, clients: e.target.value }))}
+            required
+          />
+        </Field>
+
+        {admin && (
+          <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
+            <button type="submit" disabled={saving} style={s.btnPrimary}>
+              {saving ? "Saving…" : "Save Stats"}
+            </button>
+          </div>
+        )}
+      </form>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
 //  MAIN PAGE
 // ════════════════════════════════════════
 export default function ContentPage() {
@@ -328,6 +984,12 @@ export default function ContentPage() {
     switch (activeTab) {
       case "pages": return <PagesContent />
       case "posts": return <PostsContent />
+      case "packages": return <PackagesContent />
+      case "testimonials": return <TestimonialsContent />
+      case "event-categories": return <EventCategoriesContent />
+      case "event-offers": return <EventOffersContent />
+      case "event-steps": return <EventStepsContent />
+      case "stats": return <StatsContent />
       default: return null
     }
   }

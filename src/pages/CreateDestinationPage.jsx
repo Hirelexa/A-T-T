@@ -1,0 +1,309 @@
+import { useState, useEffect, useCallback } from "react"
+import { useNavigate } from "react-router-dom"
+import { DashboardShell } from "../components/DashboardShell"
+import { toursApi, uploadsApi } from "../lib/api"
+
+const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"]
+
+const C = {
+  primary: "#0EA5B7", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
+  border: "#E5E7EB", bg: "#F7F8FA", white: "#fff",
+  green: "#22C55E", red: "#EF4444",
+}
+
+const th = { padding: "14px 20px", textAlign: "left", fontWeight: 600, color: C.muted, fontSize: "0.78rem", letterSpacing: "0.03em", fontFamily: "inherit" }
+const td = { padding: "16px 20px", fontFamily: "inherit" }
+const emptyTd = { padding: "48px 20px", textAlign: "center", color: C.subtle, fontFamily: "inherit" }
+const label = { display: "block", fontSize: "0.83rem", fontWeight: 600, color: C.dark, marginBottom: 6, fontFamily: "inherit" }
+const input = { width: "100%", height: 40, padding: "0 12px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }
+const textarea = { ...input, height: "auto", padding: "10px 12px", resize: "vertical" }
+const fieldWrap = { marginBottom: 16 }
+const submitBtn = (disabled) => ({ height: 42, padding: "0 24px", borderRadius: 6, background: disabled ? "#9CA3AF" : C.green, color: "#fff", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "none", cursor: disabled ? "default" : "pointer" })
+const cancelBtn = { height: 42, padding: "0 24px", borderRadius: 6, background: "#fff", color: C.dark, fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: `1px solid ${C.border}`, cursor: "pointer" }
+const linkBtn = { background: "none", border: "none", color: C.primary, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", padding: "6px 10px" }
+const dangerLinkBtn = { ...linkBtn, color: C.red }
+
+function emptyForm() {
+  return { name: "", country: "", region: "", description: "", cover_image: "", is_featured: false }
+}
+
+export default function CreateDestinationPage() {
+  const navigate = useNavigate()
+
+  const [destinations, setDestinations] = useState([])
+  const [loading, setLoading] = useState(false)
+
+  const [editingId, setEditingId] = useState(null)
+  const [form, setForm] = useState(emptyForm())
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState("")
+
+  // Photo picker: upload several candidates, click one to set it as the
+  // single cover image the tours website actually displays.
+  const [photoCandidates, setPhotoCandidates] = useState([])
+  const [uploading, setUploading] = useState(false)
+
+  const [deletingId, setDeletingId] = useState(null)
+
+  const [toast, setToast] = useState(null)
+  const showToast = useCallback((message, type = "success") => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000)
+  }, [])
+
+  const fetchDestinations = useCallback(() => {
+    setLoading(true)
+    toursApi.listDestinations()
+      .then(data => setDestinations(data || []))
+      .catch(() => setDestinations([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => { fetchDestinations() }, [fetchDestinations])
+
+  async function handlePhotosChange(e) {
+    const files = Array.from(e.target.files)
+    if (files.length === 0) return
+    setUploading(true)
+    try {
+      const results = await Promise.all(files.map(file => uploadsApi.upload(file)))
+      const urls = results.map(r => r.url)
+      setPhotoCandidates(prev => {
+        const merged = [...prev, ...urls]
+        // Auto-select the first upload as cover if nothing chosen yet.
+        if (!form.cover_image && merged.length) setForm(f => ({ ...f, cover_image: merged[0] }))
+        return merged
+      })
+    } catch {
+      showToast("Photo upload failed.", "error")
+    } finally {
+      setUploading(false)
+      e.target.value = ""
+    }
+  }
+
+  function selectCover(url) {
+    setForm(f => ({ ...f, cover_image: url }))
+  }
+
+  function resetForm() {
+    setEditingId(null)
+    setForm(emptyForm())
+    setPhotoCandidates([])
+    setError("")
+  }
+
+  function startEdit(dest) {
+    setEditingId(dest.id)
+    setForm({
+      name: dest.name || "",
+      country: dest.country || "",
+      region: CONTINENTS.includes(dest.region) ? dest.region : "",
+      description: dest.description || "",
+      cover_image: dest.cover_image || "",
+      is_featured: !!dest.is_featured,
+    })
+    setPhotoCandidates(dest.cover_image ? [dest.cover_image] : [])
+    setError("")
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) { setError("Please enter a destination name."); return }
+    if (!form.country.trim()) { setError("Please enter a country."); return }
+    if (!form.region) { setError("Please select a continent/region."); return }
+
+    const payload = {
+      name: form.name.trim(),
+      country: form.country.trim(),
+      region: form.region,
+      description: form.description.trim() || undefined,
+      cover_image: form.cover_image || undefined,
+      is_featured: !!form.is_featured,
+    }
+
+    setSubmitting(true)
+    setError("")
+    const req = editingId ? toursApi.updateDestination(editingId, payload) : toursApi.createDestination(payload)
+    req
+      .then(() => {
+        resetForm()
+        showToast(editingId ? "Destination updated." : "Destination created — now live on the tours website.")
+        fetchDestinations()
+      })
+      .catch(err => setError(err.message || "Failed to save destination."))
+      .finally(() => setSubmitting(false))
+  }
+
+  const handleDelete = (dest) => {
+    if (!window.confirm(`Delete "${dest.name}"? This cannot be undone.`)) return
+    setDeletingId(dest.id)
+    toursApi.deleteDestination(dest.id)
+      .then(() => {
+        if (editingId === dest.id) resetForm()
+        showToast("Destination deleted.")
+        fetchDestinations()
+      })
+      .catch(err => showToast(err.message || "Failed to delete destination.", "error"))
+      .finally(() => setDeletingId(null))
+  }
+
+  return (
+    <DashboardShell>
+      <div style={{ flex: 1, overflowY: "auto", background: C.bg, padding: 40 }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+
+          <div style={{ marginBottom: 32 }}>
+            <button onClick={() => navigate("/create-options")} style={{ background: "none", border: "none", color: C.primary, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 12 }}>
+              ← Back
+            </button>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? "Edit Destination" : "Create Destination"}</h1>
+            <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Cities shown on the tours website's Destinations page.</p>
+          </div>
+
+          <div style={{ display: "flex", gap: 32, flexWrap: "wrap" }}>
+            {/* Form */}
+            <div style={{ flex: "1 1 380px", background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 28, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
+              <div style={fieldWrap}>
+                <label style={label}>Name <span style={{ color: C.red }}>*</span></label>
+                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={input} placeholder="e.g. Barcelona" />
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={label}>Country <span style={{ color: C.red }}>*</span></label>
+                <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} style={input} placeholder="e.g. Spain" />
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={label}>Continent <span style={{ color: C.red }}>*</span></label>
+                <select value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} style={{ ...input, cursor: "pointer" }}>
+                  <option value="">Select a continent…</option>
+                  {CONTINENTS.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div style={{ ...fieldWrap, display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  id="dest-featured"
+                  checked={form.is_featured}
+                  onChange={e => setForm(f => ({ ...f, is_featured: e.target.checked }))}
+                  style={{ cursor: "pointer" }}
+                />
+                <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.dark, cursor: "pointer", fontFamily: "inherit" }}>
+                  Show as Popular / Featured Tour City
+                </label>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={label}>Photos</label>
+                <p style={{ fontSize: "0.75rem", color: C.subtle, margin: "0 0 8px" }}>
+                  Upload one or more photos, then click the one you want as the cover image —
+                  the tours website only shows a single image per destination.
+                </p>
+                {photoCandidates.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                    {photoCandidates.map((url, i) => {
+                      const selected = url === form.cover_image
+                      return (
+                        <button
+                          type="button"
+                          key={url + i}
+                          onClick={() => selectCover(url)}
+                          style={{
+                            padding: 0, cursor: "pointer", position: "relative",
+                            border: selected ? `3px solid ${C.green}` : `1px solid ${C.border}`,
+                            borderRadius: 6, background: "none",
+                          }}
+                          title={selected ? "Cover image" : "Set as cover image"}
+                        >
+                          <img src={url} alt={`Candidate ${i + 1}`} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4, display: "block" }} />
+                          {selected && (
+                            <span style={{ position: "absolute", top: 2, right: 2, background: C.green, color: "#fff", fontSize: "0.6rem", fontWeight: 700, borderRadius: 4, padding: "1px 4px" }}>COVER</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <input type="file" accept="image/*" multiple onChange={handlePhotosChange} disabled={uploading} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
+                {uploading && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 6 }}>Uploading…</p>}
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={label}>Description</label>
+                <textarea rows={4} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} style={textarea} placeholder="What makes this destination worth a guided architecture tour…" />
+              </div>
+
+              {error && <p style={{ color: C.red, fontSize: "0.83rem", marginBottom: 16 }}>{error}</p>}
+
+              <div style={{ display: "flex", gap: 12 }}>
+                <button onClick={handleSubmit} disabled={submitting} style={submitBtn(submitting)}>
+                  {submitting ? "Saving…" : editingId ? "Save Changes" : "Create Destination"}
+                </button>
+                {editingId && (
+                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>Cancel</button>
+                )}
+              </div>
+            </div>
+
+            {/* List */}
+            <div style={{ flex: "2 1 500px", background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", overflow: "hidden" }}>
+              <div style={{ padding: "18px 20px", borderBottom: `1px solid ${C.border}`, fontWeight: 600, color: C.dark, fontFamily: "inherit", fontSize: "0.95rem" }}>
+                Destinations ({destinations.length})
+              </div>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", minWidth: 560, borderCollapse: "collapse", fontSize: "0.85rem", color: C.dark }}>
+                  <thead>
+                    <tr style={{ borderBottom: `1px solid ${C.border}` }}>
+                      <th style={th}></th>
+                      <th style={th}>Name</th>
+                      <th style={th}>Country</th>
+                      <th style={th}>Continent</th>
+                      <th style={th}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loading ? (
+                      <tr><td colSpan={5} style={emptyTd}>Loading destinations…</td></tr>
+                    ) : destinations.length === 0 ? (
+                      <tr><td colSpan={5} style={emptyTd}>No destinations yet — create the first one.</td></tr>
+                    ) : destinations.map(d => (
+                      <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}`, background: editingId === d.id ? C.bg : "transparent" }}>
+                        <td style={{ ...td, width: 56 }}>
+                          {d.cover_image
+                            ? <img src={d.cover_image} alt={d.name} style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }} />
+                            : <div style={{ width: 40, height: 40, borderRadius: 6, background: C.bg }} />}
+                        </td>
+                        <td style={td}>
+                          {d.name}
+                          {d.is_featured && (
+                            <span style={{ marginLeft: 8, background: "#FEF9C3", color: "#78350F", padding: "2px 6px", borderRadius: 4, fontSize: "0.68rem", fontWeight: 600 }}>Popular</span>
+                          )}
+                        </td>
+                        <td style={td}>{d.country}</td>
+                        <td style={td}>{d.region || "—"}</td>
+                        <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
+                          <button onClick={() => startEdit(d)} style={linkBtn}>Edit</button>
+                          <button onClick={() => handleDelete(d)} disabled={deletingId === d.id} style={dangerLinkBtn}>
+                            {deletingId === d.id ? "Deleting…" : "Delete"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {toast && (
+          <div style={{ position: "fixed", bottom: 32, right: 32, zIndex: 300, background: toast.type === "error" ? C.red : C.green, color: "#fff", padding: "12px 24px", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.15)", fontSize: "0.88rem", fontWeight: 500, fontFamily: "inherit", maxWidth: 360 }}>
+            {toast.message}
+          </div>
+        )}
+      </div>
+    </DashboardShell>
+  )
+}
