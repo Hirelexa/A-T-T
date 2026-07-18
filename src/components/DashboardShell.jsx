@@ -12,6 +12,7 @@ const MAIN_NAV = [
   { label: "Payments",    path: "/payments" },
   { label: "Reports",     path: "/reports" },
   { label: "Inventory",   path: "/inventory" },
+  { label: "Destinations",path: "/create-destination" },
   { label: "Network",     path: "/network" },
   { label: "Guides",      path: "/guides",   adminOnly: true },
   { label: "Suppliers",   path: "/suppliers",adminOnly: true },
