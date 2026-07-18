@@ -246,7 +246,6 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
             ><Eye size={18} strokeWidth={2} /></button>
             <ThreeDotsMenu options={[
               { label: "Duplicate", onClick: () => onDuplicate(row.id) },
-              { label: "Archive",   onClick: () => onArchive(row.id) },
               { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
             ]} />
           </div>
@@ -837,7 +836,6 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
         </div>
         <ThreeDotsMenu options={[
           { label: "Duplicate", onClick: () => onDuplicate(row.id) },
-          { label: "Archive",   onClick: () => onArchive(row.id) },
           { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
         ]} />
       </div>
@@ -856,9 +854,16 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
   )
 }
 
-export default function ItinerariesPage() {
+export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const navigate = useNavigate()
   const [activeCategory, setActiveCategory] = useState("itineraries")
+
+  useEffect(() => {
+    if (embed && embeddedTab) {
+      setActiveCategory(embeddedTab)
+    }
+  }, [embed, embeddedTab])
+
   const [view, setView] = useState("list")
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -1008,7 +1013,6 @@ export default function ItinerariesPage() {
   const CATEGORIES = [
     { id: "itineraries", label: "Itineraries", count: itineraryDocs.length },
     { id: "library",     label: "Library",     count: libraryDocs.length || null },
-    { id: "archived",    label: "Archived Itineraries", count: archivedDocs.length || null },
   ]
 
   const cardGroups = [
@@ -1017,36 +1021,37 @@ export default function ItinerariesPage() {
     { title: "Confirmed", color: "#22C55E", bg: "#DCFCE7" },
   ]
 
-  return (
-    <DashboardShell>
+  const content = (
+    <div style={{ display: "flex", flex: 1, minWidth: 0, overflow: "hidden", height: "100%" }}>
       <style>{`.row-hovered { background: #F9FAFB !important; }`}</style>
 
-      {/* Sidebar */}
-      <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 0" }}>
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {CATEGORIES.map(cat => {
-            const active = cat.id === activeCategory
-            return (
-              <li key={cat.id}>
-                <button
-                  onClick={() => setActiveCategory(cat.id)}
-                  style={s.sidebarBtn(active)}
-                  onMouseEnter={e => { if (!active) e.currentTarget.style.color = "#111827" }}
-                  onMouseLeave={e => { if (!active) e.currentTarget.style.color = "#4B5563" }}
-                >
-                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {cat.label} {cat.count != null && cat.count > 0 && `(${cat.count})`}
-                  </span>
-                  {active && <span style={{ color: "#9CA3AF" }}>&gt;</span>}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </aside>
+      {!embed && (
+        <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 0" }}>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {CATEGORIES.map(cat => {
+              const active = cat.id === activeCategory
+              return (
+                <li key={cat.id}>
+                  <button
+                    onClick={() => setActiveCategory(cat.id)}
+                    style={s.sidebarBtn(active)}
+                    onMouseEnter={e => { if (!active) e.currentTarget.style.color = "#111827" }}
+                    onMouseLeave={e => { if (!active) e.currentTarget.style.color = "#4B5563" }}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      {cat.label} {cat.count != null && cat.count > 0 && `(${cat.count})`}
+                    </span>
+                    {active && <span style={{ color: "#9CA3AF" }}>&gt;</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </aside>
+      )}
 
       {/* Main */}
-      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflowY: "auto" }}>
+      <main style={{ flex: 1, minWidth: 0, padding: embed ? "0px" : "24px 32px", overflowY: "auto" }}>
 
         {/* ── ITINERARIES TAB ── */}
         {activeCategory === "itineraries" && (
@@ -1295,40 +1300,7 @@ export default function ItinerariesPage() {
           </>
         )}
 
-        {/* ── ARCHIVED TAB ── */}
-        {activeCategory === "archived" && (
-          <>
-            <div style={{ marginBottom: 24 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Archived Itineraries</h1>
-            </div>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, minHeight: "60vh" }}>
-              {archivedDocs.length === 0 ? (
-                <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, fontFamily: "inherit" }}>No archived itineraries.</div>
-              ) : (
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
-                  <thead>
-                    <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                      <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", width: "50%" }}>Name</th>
-                      <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem" }}>Last Updated</th>
-                      <th style={{ width: "10%" }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {archivedDocs.map((row, i) => (
-                      <ArchivedListRow
-                        key={row.id}
-                        row={row}
-                        isLast={i === archivedDocs.length - 1}
-                        onUnarchive={handleUnarchive}
-                        onDelete={handleDelete}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </>
-        )}
+
       </main>
 
       <AnimatePresence>
@@ -1355,6 +1327,9 @@ export default function ItinerariesPage() {
           />
         )}
       </AnimatePresence>
-    </DashboardShell>
+    </div>
   )
+
+  if (embed) return content
+  return <DashboardShell>{content}</DashboardShell>
 }

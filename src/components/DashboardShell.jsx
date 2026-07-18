@@ -6,16 +6,12 @@ import Logo from "./Logo"
 import Footer from "./Footer"
 
 const MAIN_NAV = [
-  { label: "My Trips",    path: "/dashboard" },
-  { label: "Itineraries", path: "/itineraries" },
+  { label: "Dashboard",   path: "/dashboard" },
   { label: "CRM",         path: "/crm" },
   { label: "Payments",    path: "/payments" },
   { label: "Reports",     path: "/reports" },
-  { label: "Inventory",   path: "/inventory" },
   { label: "Destinations",path: "/create-destination" },
   { label: "Network",     path: "/network" },
-  { label: "Guides",      path: "/guides",   adminOnly: true },
-  { label: "Suppliers",   path: "/suppliers",adminOnly: true },
   { label: "Content",     path: "/content",  adminOnly: true },
   { label: "Users",       path: "/users",    adminOnly: true },
 ]

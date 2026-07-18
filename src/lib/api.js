@@ -101,6 +101,7 @@ export const tripsApi = {
   addTask:         (id, data) => json(`/trips/${id}/tasks`,     { method: "POST", body: JSON.stringify(data) }),
   listItinerary:   (id)       => json(`/trips/${id}/itinerary`),
   addItineraryDay: (id, data) => json(`/trips/${id}/itinerary`, { method: "POST", body: JSON.stringify(data) }),
+  listCategories:  ()         => json("/trips/categories"),
 }
 
 // ── CRM ─────────────────────────────────────────────────
@@ -309,10 +310,6 @@ export const aiApi = {
 
 // ── CMS (Pages + Blog Posts) ─────────────────────────────
 export const contentApi = {
-  createPage:  (data)       => json("/cms/pages",              { method: "POST", body: JSON.stringify(data) }),
-  listPages:   (skip = 0, limit = 200) => json(`/cms/pages?skip=${skip}&limit=${limit}`),
-  getPage:     (slug)       => json(`/cms/pages/${slug}`),
-  updatePage:  (slug, data) => json(`/cms/pages/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
   createPost:  (data)       => json("/cms/posts",              { method: "POST", body: JSON.stringify(data) }),
   listPosts:   (skip = 0, limit = 200) => json(`/cms/posts?skip=${skip}&limit=${limit}`),
   getPost:     (slug)       => json(`/cms/posts/${slug}`),
@@ -349,6 +346,7 @@ export const libraryBlocksApi = {
 export const usersApi = {
   list:   ()          => json("/users"),
   get:    (id)        => json(`/users/${id}`),
+  create: (data)      => json("/users",       { method: "POST",   body: JSON.stringify(data) }),
   update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
 }

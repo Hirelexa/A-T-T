@@ -1,16 +1,16 @@
 import { useState, useRef, useEffect, useCallback } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye } from "lucide-react"
 import { crmApi, tripsApi, inquiriesApi } from "../lib/api"
+import ItinerariesPage from "./ItinerariesPage"
 
 const CATEGORIES = [
-  { id: "opportunities", label: "Opportunities" },
   { id: "contacts",      label: "Contacts" },
   { id: "inquiries",     label: "Inquiries" },
-  { id: "fields",        label: "Fields" },
-  { id: "email-settings",label: "Email Settings" },
+  { id: "itineraries",   label: "Itineraries" },
+  { id: "library",       label: "Library" },
 ]
 
 const CONTACT_SYSTEM_FIELDS = [
@@ -84,7 +84,8 @@ const fmtDate = (dStr) => {
 
 export default function CRMPage() {
   const navigate = useNavigate()
-  const [activeCategory, setActiveCategory] = useState("opportunities")
+  const { tab } = useParams()
+  const activeCategory = tab || "contacts"
   const [view, setView] = useState("board")
   
   // Backend Data States
@@ -118,6 +119,7 @@ export default function CRMPage() {
   const [isCreateContactModalOpen, setIsCreateContactModalOpen] = useState(false)
   const [newContactData, setNewContactData] = useState({ first_name: "", last_name: "", email: "", phone: "", status: "Lead", source: "" })
   const [contactErrors, setContactErrors] = useState({ first_name: false, last_name: false, email: false })
+
 
   // Opportunity: contact + stage selector in modal
   const [newOppContactId, setNewOppContactId] = useState("")
@@ -387,6 +389,8 @@ export default function CRMPage() {
     }
   }
 
+
+
   // --- Activity tab: notes & tasks handlers ---
   const handleAddNote = async () => {
     if (!newNoteBody.trim() || !activityContactId) return
@@ -457,6 +461,32 @@ export default function CRMPage() {
       fetchData()
     } catch (error) {
       console.error("Failed to delete contact:", error)
+    }
+  }
+
+  const openEditContactForRow = (contact) => {
+    setSelectedContactId(contact.id)
+    setEditContactData({
+      first_name: contact.first_name || "",
+      last_name:  contact.last_name || "",
+      email:      contact.email || "",
+      phone:      contact.phone || "",
+      status:     contact.status || "Lead",
+      source:     contact.source || "",
+    })
+    setEditContactErrors({ first_name: false, last_name: false, email: false })
+    setIsEditContactModalOpen(true)
+  }
+
+  const handleDeleteContactForRow = async (contact) => {
+    if (!window.confirm(`Are you sure you want to delete contact "${contact.first_name || ""} ${contact.last_name || ""}"? This cannot be undone.`)) return
+    try {
+      await crmApi.deleteContact(contact.id)
+      if (selectedContactId === contact.id) setSelectedContactId(null)
+      fetchData()
+    } catch (error) {
+      console.error("Failed to delete contact:", error)
+      alert(error.message || "Failed to delete contact")
     }
   }
 
@@ -1128,7 +1158,7 @@ export default function CRMPage() {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
-                <button onClick={() => setActiveCategory(cat.id)} style={s.sidebarBtn(active)}>
+                <button onClick={() => navigate(`/crm/${cat.id}`)} style={s.sidebarBtn(active)}>
                   {cat.label}
                 </button>
               </li>
@@ -1698,9 +1728,15 @@ export default function CRMPage() {
                       </td>
                       <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}</td>
                       <td style={{ padding: "14px 16px", color: "#9CA3AF" }}>{row.source}</td>
-                      <td style={{ padding: "14px 16px", textAlign: "right" }}>
+                      <td style={{ padding: "14px 16px", display: "flex", justifyContent: "flex-end", gap: 8 }}>
                          <button onClick={(e) => { e.stopPropagation(); setSelectedContactId(row.id); }} style={{ background: 'none', border: 'none', color: '#0EA5B7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%' }} title="View Details">
                             <Eye size={18} />
+                         </button>
+                         <button onClick={(e) => { e.stopPropagation(); openEditContactForRow(row); }} style={{ background: 'none', border: 'none', color: '#F59E0B', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%' }} title="Edit Contact">
+                            <Pencil size={16} />
+                         </button>
+                         <button onClick={(e) => { e.stopPropagation(); handleDeleteContactForRow(row); }} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%' }} title="Delete Contact">
+                            <Trash2 size={16} />
                          </button>
                       </td>
                     </motion.tr>
@@ -1928,6 +1964,8 @@ export default function CRMPage() {
               </table>
             </div>
           </div>
+        ) : activeCategory === "itineraries" || activeCategory === "library" ? (
+          <ItinerariesPage embed={true} embeddedTab={activeCategory} />
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
             <div style={{ textAlign: "center" }}>
@@ -2077,6 +2115,55 @@ export default function CRMPage() {
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
                 <button onClick={() => setIsCreateContactModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
                 <button onClick={handleCreateContact} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Contact</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Contact Modal */}
+      <AnimatePresence>
+        {isEditContactModalOpen && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setIsEditContactModalOpen(false)}>
+            <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Edit Contact</h2>
+                <button onClick={() => setIsEditContactModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.first_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>First Name <span style={{ color: '#F97316' }}>*</span></label>
+                  <input autoFocus value={editingContact.first_name} onChange={e => setEditingContact({...editingContact, first_name: e.target.value})} placeholder="First name" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.first_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.last_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Last Name <span style={{ color: '#F97316' }}>*</span></label>
+                  <input value={editingContact.last_name} onChange={e => setEditingContact({...editingContact, last_name: e.target.value})} placeholder="Last name" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.last_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+              </div>
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.email ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Email <span style={{ color: '#F97316' }}>*</span></label>
+                <input value={editingContact.email} onChange={e => setEditingContact({...editingContact, email: e.target.value})} placeholder="email@example.com" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.email ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Phone</label>
+                  <input value={editingContact.phone} onChange={e => setEditingContact({...editingContact, phone: e.target.value})} placeholder="+1 234 567 890" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Status</label>
+                  <select value={editingContact.status} onChange={e => setEditingContact({...editingContact, status: e.target.value})} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
+                    <option value="Lead">Lead</option>
+                    <option value="Customer">Customer</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{ marginBottom: 24 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Source</label>
+                <input value={editingContact.source} onChange={e => setEditingContact({...editingContact, source: e.target.value})} placeholder="e.g. Brochure Download, Referral" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                <button onClick={() => setIsEditContactModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                <button onClick={handleUpdateContact} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Save Changes</button>
               </div>
             </div>
           </div>

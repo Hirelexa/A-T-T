@@ -7,7 +7,6 @@ import ItinerariesPage from "./pages/ItinerariesPage"
 import CRMPage from "./pages/CRMPage"
 import PaymentsPage from "./pages/PaymentsPage"
 import ReportsPage from "./pages/ReportsPage"
-import InventoryPage from "./pages/InventoryPage"
 import NetworkPage from "./pages/NetworkPage"
 import AccountPage from "./pages/AccountPage"
 import GuidesPage from "./pages/GuidesPage"
@@ -26,16 +25,15 @@ export default function App() {
         <Route path="/signup" element={<Navigate to="/" replace />} />
 
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-        <Route path="/itineraries" element={<ProtectedRoute><ItinerariesPage /></ProtectedRoute>} />
-        <Route path="/crm" element={<ProtectedRoute><CRMPage /></ProtectedRoute>} />
+        <Route path="/itineraries" element={<Navigate to="/crm/itineraries" replace />} />
+        <Route path="/crm/:tab?" element={<ProtectedRoute><CRMPage /></ProtectedRoute>} />
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
-        <Route path="/inventory" element={<ProtectedRoute><InventoryPage /></ProtectedRoute>} />
         <Route path="/network" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
-        <Route path="/content" element={<ProtectedRoute><ContentPage /></ProtectedRoute>} />
+        <Route path="/content/:tab?" element={<ProtectedRoute><ContentPage /></ProtectedRoute>} />
         <Route path="/users" element={<ProtectedRoute><UsersAdminPage /></ProtectedRoute>} />
         <Route path="/create-trip" element={<ProtectedRoute><CreateTripPage /></ProtectedRoute>} />
         <Route path="/edit-trip/:id" element={<ProtectedRoute><CreateTripPage /></ProtectedRoute>} />

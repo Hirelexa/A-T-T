@@ -6,7 +6,6 @@ const CATEGORIES = [
   { id: "resource-list",     label: "Resource List" },
   { id: "resource-calendar", label: "Resource Calendar" },
   { id: "tours",             label: "Tours" },
-  { id: "destinations",      label: "Destinations" },
 ]
 
 const TOUR_STATUSES = ["scheduled", "confirmed", "in_progress", "completed", "cancelled"]
@@ -240,53 +239,7 @@ export default function InventoryPage() {
       .finally(() => setAssignSubmitting(false))
   }
 
-  // ── Destinations ───────────────────────────────────────
-  const [destinations, setDestinations] = useState([])
-  const [destinationsLoading, setDestinationsLoading] = useState(false)
-  const [destModalOpen, setDestModalOpen] = useState(false)
-  const [destForm, setDestForm] = useState({ name: "", country: "", region: "", description: "", cover_image: "" })
-  const [destSubmitting, setDestSubmitting] = useState(false)
-  const [destError, setDestError] = useState("")
 
-  const fetchDestinations = useCallback(() => {
-    setDestinationsLoading(true)
-    toursApi.listDestinations()
-      .then(data => setDestinations(data || []))
-      .catch(() => setDestinations([]))
-      .finally(() => setDestinationsLoading(false))
-  }, [])
-
-  useEffect(() => {
-    if (activeCategory === "destinations") fetchDestinations()
-  }, [activeCategory, fetchDestinations])
-
-  const openCreateDestination = () => {
-    setDestForm({ name: "", country: "", region: "", description: "", cover_image: "" })
-    setDestError("")
-    setDestModalOpen(true)
-  }
-
-  const handleSubmitDestination = () => {
-    if (!destForm.name.trim()) { setDestError("Please enter a destination name."); return }
-    if (!destForm.country.trim()) { setDestError("Please enter a country."); return }
-
-    setDestSubmitting(true)
-    setDestError("")
-    toursApi.createDestination({
-      name: destForm.name.trim(),
-      country: destForm.country.trim(),
-      region: destForm.region.trim() || undefined,
-      description: destForm.description.trim() || undefined,
-      cover_image: destForm.cover_image.trim() || undefined,
-    })
-      .then(() => {
-        setDestModalOpen(false)
-        showToast("Destination created successfully!")
-        fetchDestinations()
-      })
-      .catch(err => setDestError(err.message || "Failed to create destination."))
-      .finally(() => setDestSubmitting(false))
-  }
 
   const tripLabel = (tripId) => {
     const t = trips.find(t => t.id === tripId)
@@ -472,42 +425,7 @@ export default function InventoryPage() {
               </table>
             </div>
           </div>
-        ) : activeCategory === "destinations" ? (
-          <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 400, color: "#4B5563", margin: 0 }}>Destinations</h1>
-              {admin && (
-                <button onClick={openCreateDestination} style={{ height: 38, padding: "0 18px", borderRadius: 4, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
-                  + New Destination
-                </button>
-              )}
-            </div>
 
-            {destinationsLoading ? (
-              <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF" }}>Loading destinations…</div>
-            ) : destinations.length === 0 ? (
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 4, padding: "60px 24px", textAlign: "center", color: "#9CA3AF", fontSize: "0.88rem" }}>
-                No destinations yet.
-              </div>
-            ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
-                {destinations.map(dest => (
-                  <div key={dest.id} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-                    {dest.cover_image && (
-                      <img src={dest.cover_image} alt={dest.name} style={{ width: "100%", height: 130, objectFit: "cover", display: "block" }} />
-                    )}
-                    <div style={{ padding: 16 }}>
-                      <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#4B5563", margin: "0 0 4px 0" }}>{dest.name}</h3>
-                      <p style={{ fontSize: "0.8rem", color: "#6B7280", margin: "0 0 8px 0" }}>
-                        {dest.region ? `${dest.region}, ` : ""}{dest.country}
-                      </p>
-                      {dest.description && <p style={{ fontSize: "0.8rem", color: "#9CA3AF", margin: 0, lineHeight: 1.5 }}>{dest.description}</p>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
             <div style={{ textAlign: "center" }}>
@@ -680,54 +598,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Create Destination Modal */}
-      {destModalOpen && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <div style={{ width: 520, background: "#fff", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", position: "relative", padding: 32, maxHeight: "88vh", overflowY: "auto" }}>
-            <button onClick={() => setDestModalOpen(false)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.4rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
-            <h2 style={{ fontSize: "1.2rem", fontWeight: 600, color: "#4B5563", marginBottom: 24, fontFamily: "inherit" }}>New destination</h2>
 
-            <div style={fieldWrap}>
-              <label style={labelStyle}>Name <span style={{ color: "#EF4444" }}>*</span></label>
-              <input value={destForm.name} onChange={e => setDestForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Bali" style={inputStyle} />
-            </div>
-
-            <div style={{ display: "flex", gap: 16 }}>
-              <div style={{ ...fieldWrap, flex: 1 }}>
-                <label style={labelStyle}>Country <span style={{ color: "#EF4444" }}>*</span></label>
-                <input value={destForm.country} onChange={e => setDestForm(f => ({ ...f, country: e.target.value }))} placeholder="e.g. Indonesia" style={inputStyle} />
-              </div>
-              <div style={{ ...fieldWrap, flex: 1 }}>
-                <label style={labelStyle}>Region</label>
-                <input value={destForm.region} onChange={e => setDestForm(f => ({ ...f, region: e.target.value }))} placeholder="e.g. Southeast Asia" style={inputStyle} />
-              </div>
-            </div>
-
-            <div style={fieldWrap}>
-              <label style={labelStyle}>Description</label>
-              <textarea value={destForm.description} onChange={e => setDestForm(f => ({ ...f, description: e.target.value }))} rows={4} placeholder="Describe this destination…" style={{ ...inputStyle, height: "auto", padding: "10px 12px", resize: "vertical" }} />
-            </div>
-
-            <div style={fieldWrap}>
-              <label style={labelStyle}>Cover image URL</label>
-              <input value={destForm.cover_image} onChange={e => setDestForm(f => ({ ...f, cover_image: e.target.value }))} placeholder="https://…" style={inputStyle} />
-            </div>
-
-            {destError && <p style={{ color: "#EF4444", fontSize: "0.83rem", marginTop: 4, marginBottom: 0 }}>{destError}</p>}
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24 }}>
-              <button onClick={() => setDestModalOpen(false)} style={{ height: 40, padding: "0 20px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-              <button
-                onClick={handleSubmitDestination}
-                disabled={destSubmitting}
-                style={{ height: 40, padding: "0 24px", background: destSubmitting ? "#9CA3AF" : "#22C55E", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: destSubmitting ? "default" : "pointer", fontFamily: "inherit" }}
-              >
-                {destSubmitting ? "Creating…" : "Create destination"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Toast notification */}
       {toast && (

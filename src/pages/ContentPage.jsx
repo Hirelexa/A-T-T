@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from "react"
+import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, isAdmin } from "../lib/api"
 
 const TABS = [
-  { id: "pages", label: "Pages" },
   { id: "posts", label: "Blog Posts" },
   { id: "packages", label: "Tour Packages" },
   { id: "testimonials", label: "Testimonials" },
@@ -117,107 +117,7 @@ function fmtDate(d) {
   try { return new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) } catch { return "—" }
 }
 
-// ════════════════════════════════════════
-//  PAGES
-// ════════════════════════════════════════
-const EMPTY_PAGE_FORM = { title: "", slug: "", body: "", seo_title: "", seo_description: "", is_published: false }
 
-function PagesContent() {
-  const admin = isAdmin()
-  const [pages, setPages] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [showModal, setShowModal] = useState(false)
-  const [editPage, setEditPage] = useState(null)
-  const [form, setForm] = useState(EMPTY_PAGE_FORM)
-  const [saving, setSaving] = useState(false)
-  const [toast, showToast, closeToast] = useToast()
-
-  const load = useCallback(() => {
-    setLoading(true)
-    contentApi.listPages().then(setPages).catch(() => setPages([])).finally(() => setLoading(false))
-  }, [])
-  useEffect(() => { load() }, [load])
-
-  const openCreate = () => { setForm(EMPTY_PAGE_FORM); setEditPage(null); setShowModal(true) }
-  const openEdit = (p) => {
-    if (!admin) return
-    setForm({ title: p.title || "", slug: p.slug || "", body: p.body || "", seo_title: p.seo_title || "", seo_description: p.seo_description || "", is_published: !!p.is_published })
-    setEditPage(p)
-    setShowModal(true)
-  }
-
-  const handleSave = () => {
-    if (!form.title.trim() || (!editPage && !form.slug.trim()) || !form.body.trim()) {
-      showToast("Title, slug and body are required", false)
-      return
-    }
-    setSaving(true)
-    const payload = editPage
-      ? { title: form.title, body: form.body, seo_title: form.seo_title, seo_description: form.seo_description, is_published: form.is_published }
-      : { title: form.title, slug: form.slug, body: form.body, seo_title: form.seo_title, seo_description: form.seo_description, is_published: form.is_published }
-    const p = editPage ? contentApi.updatePage(editPage.slug, payload) : contentApi.createPage(payload)
-    p.then(() => { load(); setShowModal(false); showToast(editPage ? "Page updated" : "Page created") })
-      .catch(e => showToast(e.message, false))
-      .finally(() => setSaving(false))
-  }
-
-  return (
-    <div style={{ maxWidth: 900 }}>
-      <Toast {...toast} onClose={closeToast} />
-      <PageHeader
-        title="Pages"
-        subtitle="Manage static site pages such as About, Terms, and Privacy Policy."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Page</button> : null}
-      />
-
-      <div style={s.cardFlat}>
-        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 2.5 }}>TITLE</div>
-          <div style={{ flex: 2 }}>SLUG</div>
-          <div style={{ flex: 1 }}>STATUS</div>
-          <div style={{ flex: 1.5 }}>CREATED</div>
-        </div>
-
-        {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
-        ) : pages.length === 0 ? (
-          <EmptyState emoji="📄" title="No pages yet" subtitle={admin ? "Create your first page to get started." : "Check back later."} />
-        ) : pages.map(p => (
-          <div key={p.slug} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-            <div style={{ flex: 2.5, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
-            <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>/{p.slug}</div>
-            <div style={{ flex: 1 }}><Badge label={p.is_published ? "Published" : "Draft"} color={p.is_published ? "green" : "gray"} /></div>
-            <div style={{ flex: 1.5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{fmtDate(p.created_at)}</div>
-          </div>
-        ))}
-      </div>
-
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editPage ? "Edit Page" : "New Page"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editPage ? "Update Page" : "Create Page"}</button></>}
-      >
-        <Field label="Title">
-          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="About Us" />
-        </Field>
-        <Field label="Slug">
-          <input type="text" style={{ ...s.input, background: editPage ? C.bg : C.white }} disabled={!!editPage} value={form.slug} onChange={e => setForm(p => ({ ...p, slug: e.target.value }))} placeholder="about-us" />
-        </Field>
-        <Field label="Body">
-          <textarea style={{ ...s.textarea, minHeight: 140 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Page content…" />
-        </Field>
-        <Field label="SEO Title">
-          <input type="text" style={s.input} value={form.seo_title} onChange={e => setForm(p => ({ ...p, seo_title: e.target.value }))} placeholder="Optional SEO title" />
-        </Field>
-        <Field label="SEO Description">
-          <textarea style={{ ...s.textarea, minHeight: 70 }} value={form.seo_description} onChange={e => setForm(p => ({ ...p, seo_description: e.target.value }))} placeholder="Optional SEO description" />
-        </Field>
-        <div style={s.checkboxRow}>
-          <input type="checkbox" id="page-published" checked={form.is_published} onChange={e => setForm(p => ({ ...p, is_published: e.target.checked }))} />
-          <label htmlFor="page-published" style={{ fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Published</label>
-        </div>
-      </Modal>
-    </div>
-  )
-}
 
 // ════════════════════════════════════════
 //  BLOG POSTS
@@ -978,11 +878,12 @@ function StatsContent() {
 //  MAIN PAGE
 // ════════════════════════════════════════
 export default function ContentPage() {
-  const [activeTab, setActiveTab] = useState("pages")
+  const navigate = useNavigate()
+  const { tab } = useParams()
+  const activeTab = tab || "posts"
 
   const renderContent = () => {
     switch (activeTab) {
-      case "pages": return <PagesContent />
       case "posts": return <PostsContent />
       case "packages": return <PackagesContent />
       case "testimonials": return <TestimonialsContent />
@@ -1002,7 +903,7 @@ export default function ContentPage() {
             {TABS.map(tab => {
               const active = activeTab === tab.id
               return (
-                <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
+                <button key={tab.id} onClick={() => navigate(`/content/${tab.id}`)} style={{
                   padding: "10px 18px",
                   background: "transparent",
                   border: "none",
