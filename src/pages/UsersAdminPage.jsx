@@ -67,8 +67,14 @@ export default function UsersAdminPage() {
     if (admin) fetchUsers()
   }, [admin, fetchUsers])
 
+  const openCreate = () => {
+    setForm({ email: "", password: "", full_name: "", role: "customer", is_active: true })
+    setFormError("")
+    setEditingUser({ id: "new" })
+  }
+
   const openEdit = (u) => {
-    setForm({ full_name: u.full_name || "", role: u.role, is_active: u.is_active })
+    setForm({ email: u.email || "", password: "", full_name: u.full_name || "", role: u.role, is_active: u.is_active })
     setFormError("")
     setEditingUser(u)
   }
@@ -76,22 +82,35 @@ export default function UsersAdminPage() {
   const handleSave = () => {
     setFormError("")
     setSaving(true)
-    // NOTE: backend/app/schemas.py UserUpdate only accepts email/full_name/is_active —
-    // there is no `role` field on that schema, so a role change sent here is silently
-    // dropped by the API today. Sending it anyway keeps the UI ready for when the
-    // backend adds support (or a dedicated endpoint) without another frontend change.
-    usersApi.update(editingUser.id, {
-      full_name: form.full_name.trim() || undefined,
-      is_active: form.is_active,
-      role: form.role,
-    })
-      .then(updated => {
-        setUsers(us => us.map(u => u.id === editingUser.id ? { ...u, ...updated } : u))
-        setEditingUser(null)
-        showToast("User updated")
+    if (editingUser.id === "new") {
+      usersApi.create({
+        email: form.email.trim(),
+        password: form.password,
+        full_name: form.full_name.trim() || undefined,
+        role: form.role,
+        is_active: form.is_active,
       })
-      .catch(err => setFormError(err.message || "Failed to update user."))
-      .finally(() => setSaving(false))
+        .then(newUser => {
+          setUsers(us => [...us, newUser])
+          setEditingUser(null)
+          showToast("User created")
+        })
+        .catch(err => setFormError(err.message || "Failed to create user."))
+        .finally(() => setSaving(false))
+    } else {
+      usersApi.update(editingUser.id, {
+        full_name: form.full_name.trim() || undefined,
+        is_active: form.is_active,
+        role: form.role,
+      })
+        .then(updated => {
+          setUsers(us => us.map(u => u.id === editingUser.id ? { ...u, ...updated } : u))
+          setEditingUser(null)
+          showToast("User updated")
+        })
+        .catch(err => setFormError(err.message || "Failed to update user."))
+        .finally(() => setSaving(false))
+    }
   }
 
   const handleDelete = (u) => {
@@ -125,9 +144,24 @@ export default function UsersAdminPage() {
       <div style={{ flex: 1, overflowY: "auto", background: C.bg, padding: 40 }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
 
-          <div style={{ marginBottom: 32 }}>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>Users</h1>
-            <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Manage user accounts, roles, and access.</p>
+          <div style={{ marginBottom: 32, display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+            <div>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>Users</h1>
+              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Manage user accounts, roles, and access.</p>
+            </div>
+            {admin && (
+              <button
+                onClick={openCreate}
+                style={{
+                  height: 40, padding: "0 20px", borderRadius: 6,
+                  background: C.primary, color: "#fff", fontFamily: "inherit",
+                  fontSize: "0.88rem", fontWeight: 600, border: "none",
+                  cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8
+                }}
+              >
+                + Add User
+              </button>
+            )}
           </div>
 
           <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", overflow: "hidden" }}>
@@ -199,8 +233,22 @@ export default function UsersAdminPage() {
           <div style={overlay} onClick={e => e.target === e.currentTarget && !saving && setEditingUser(null)}>
             <div style={modalBox}>
               <button onClick={() => setEditingUser(null)} style={closeBtn}>✕</button>
-              <h2 style={modalTitle}>Edit User</h2>
-              <p style={{ fontSize: "0.8rem", color: C.subtle, marginTop: -16, marginBottom: 20, fontFamily: "inherit" }}>{editingUser.email}</p>
+              <h2 style={modalTitle}>{editingUser.id === "new" ? "Add User" : "Edit User"}</h2>
+              
+              {editingUser.id !== "new" ? (
+                <p style={{ fontSize: "0.8rem", color: C.subtle, marginTop: -16, marginBottom: 20, fontFamily: "inherit" }}>{editingUser.email}</p>
+              ) : (
+                <>
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={label}>Email</label>
+                    <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} style={input} placeholder="user@example.com" required />
+                  </div>
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={label}>Password</label>
+                    <input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} style={input} placeholder="Password" required />
+                  </div>
+                </>
+              )}
 
               <div style={{ marginBottom: 16 }}>
                 <label style={label}>Full Name</label>
@@ -232,7 +280,9 @@ export default function UsersAdminPage() {
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 16, marginTop: 24 }}>
                 <button onClick={() => setEditingUser(null)} style={cancelBtn}>Cancel</button>
-                <button onClick={handleSave} disabled={saving} style={submitBtn(saving)}>{saving ? "Saving…" : "Save Changes"}</button>
+                <button onClick={handleSave} disabled={saving} style={submitBtn(saving)}>
+                  {saving ? "Saving…" : (editingUser.id === "new" ? "Create User" : "Save Changes")}
+                </button>
               </div>
             </div>
           </div>

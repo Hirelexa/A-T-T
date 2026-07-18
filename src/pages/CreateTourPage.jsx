@@ -29,6 +29,7 @@ export default function CreateTourPage() {
   const navigate = useNavigate()
 
   const [destinations, setDestinations] = useState([])
+  const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
   const [tours, setTours] = useState([])
   const [loading, setLoading] = useState(false)
 
@@ -57,6 +58,11 @@ export default function CreateTourPage() {
   useEffect(() => {
     fetchTours()
     toursApi.listDestinations().then(data => setDestinations(data || [])).catch(() => setDestinations([]))
+    tripsApi.listCategories().then(data => {
+      const defaults = ["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"]
+      const combined = Array.from(new Set([...defaults, ...(data || [])]))
+      setCategories(combined)
+    }).catch(() => {})
   }, [fetchTours])
 
   async function handleHeroChange(e) {
@@ -194,18 +200,20 @@ export default function CreateTourPage() {
 
               <div style={fieldWrap}>
                 <label style={label}>City <span style={{ color: C.red }}>*</span></label>
-                <input
-                  list="destination-names"
+                <select
                   value={form.city}
                   onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
-                  style={input}
-                  placeholder="e.g. Barcelona"
-                />
-                <datalist id="destination-names">
-                  {destinations.map(d => <option key={d.id} value={d.name} />)}
-                </datalist>
+                  style={{ ...input, height: 40, background: C.white }}
+                >
+                  <option value="">-- Select Destination --</option>
+                  {destinations.map(d => (
+                    <option key={d.id} value={d.name}>
+                      {d.name} ({d.country})
+                    </option>
+                  ))}
+                </select>
                 <p style={{ fontSize: "0.75rem", color: C.subtle, marginTop: 6 }}>
-                  Match an existing destination's name so this tour links up on the tours website.
+                  Select an existing destination to link this tour on the website.
                 </p>
               </div>
 
@@ -226,7 +234,18 @@ export default function CreateTourPage() {
 
               <div style={fieldWrap}>
                 <label style={label}>Category</label>
-                <input value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={input} placeholder="e.g. Private Tour, Shared Group" />
+                <select
+                  value={form.category}
+                  onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                  style={{ ...input, height: 40, background: C.white }}
+                >
+                  <option value="">-- Select Category --</option>
+                  {categories.map((cat, idx) => (
+                    <option key={idx} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div style={fieldWrap}>
