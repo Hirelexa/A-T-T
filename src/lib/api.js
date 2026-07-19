@@ -97,7 +97,9 @@ export const tripsApi = {
   update:  (id, data)               => json(`/trips/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
   delete:  (id)                     => json(`/trips/${id}`,        { method: "DELETE" }),
   publish: (id)                     => json(`/trips/${id}/publish`,{ method: "POST" }),
-  addPackage:      (id, data) => json(`/trips/${id}/packages`,  { method: "POST", body: JSON.stringify(data) }),
+  addPackage:      (id, data)            => json(`/trips/${id}/packages`,             { method: "POST",   body: JSON.stringify(data) }),
+  updatePackage:   (id, packageId, data) => json(`/trips/${id}/packages/${packageId}`, { method: "PUT",    body: JSON.stringify(data) }),
+  deletePackage:   (id, packageId)       => json(`/trips/${id}/packages/${packageId}`, { method: "DELETE" }),
   addTask:         (id, data) => json(`/trips/${id}/tasks`,     { method: "POST", body: JSON.stringify(data) }),
   listItinerary:   (id)       => json(`/trips/${id}/itinerary`),
   addItineraryDay: (id, data) => json(`/trips/${id}/itinerary`, { method: "POST", body: JSON.stringify(data) }),
@@ -387,10 +389,74 @@ export const testimonialsApi = {
   delete: (id)        => toursJson(`/testimonials/${id}`,         { method: "DELETE" }),
 }
 
+// ── Trip service (artchitectours-grid-journey / "trips" site backend) ───
+const TRIP_SERVICE_BASE = "http://localhost:8007/api/v1/trip"
+
+async function tripServiceRequest(path, options = {}) {
+  const headers = { ...options.headers, "X-User-Roles": "admin" }
+  headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+
+  return fetch(`${TRIP_SERVICE_BASE}${path}`, { ...options, headers })
+}
+
+async function tripServiceJson(path, options = {}) {
+  const res = await tripServiceRequest(path, options)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || "Request failed")
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+// UUIDs identify trip-service records; tours_service inquiry ids are plain integers.
+const isTripServiceId = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id))
+
+function tripInquiryToInquiry(i) {
+  return {
+    id: i.id,
+    formType: i.inquiryType,
+    status: i.status,
+    name: `${i.firstName} ${i.lastName}`.trim(),
+    email: i.email,
+    city: i.destination || null,
+    date: null,
+    packageType: null,
+    groupSize: i.groupSize,
+    duration: null,
+    interests: null,
+    message: i.message,
+    source: "trip",
+    createdAt: i.createdAt,
+  }
+}
+
 export const inquiriesApi = {
-  list:   (status)    => toursJson(`/inquiries${status ? `?status=${status}` : ""}`),
-  update: (id, status) => toursJson(`/inquiries/${id}?status=${status}`, { method: "PUT" }),
-  delete: (id)        => toursJson(`/inquiries/${id}`,                 { method: "DELETE" }),
+  list: async (status) => {
+    const [toursRes, tripRes] = await Promise.all([
+      toursJson(`/inquiries${status ? `?status=${status}` : ""}`).catch(() => ({ data: [] })),
+      tripServiceJson("/inquiries").then(rows => rows.map(tripInquiryToInquiry)).catch(() => []),
+    ])
+    const tripFiltered = status ? tripRes.filter(i => i.status === status) : tripRes
+    const merged = [...(toursRes?.data || []), ...tripFiltered]
+    merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    return { data: merged }
+  },
+  update: (id, status) => isTripServiceId(id)
+    ? tripServiceJson(`/inquiries/${id}`, { method: "PUT", body: JSON.stringify({ status }) })
+    : toursJson(`/inquiries/${id}?status=${status}`, { method: "PUT" }),
+  delete: (id) => isTripServiceId(id)
+    ? tripServiceJson(`/inquiries/${id}`, { method: "DELETE" })
+    : toursJson(`/inquiries/${id}`, { method: "DELETE" }),
+}
+
+// Trips authored on the public trips site (artchitectours-grid-journey), stored
+// in trip-service — separate catalogue from we-travel's own "My Trips" builder.
+export const websiteTripsApi = {
+  list: () => tripServiceJson("/trips").then(res => res?.data || []),
+  get:  (slug) => tripServiceJson(`/trips/${encodeURIComponent(slug)}`),
 }
 
 export const eventCategoriesApi = {

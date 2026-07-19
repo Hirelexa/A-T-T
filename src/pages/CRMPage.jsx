@@ -3,12 +3,13 @@ import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye } from "lucide-react"
-import { crmApi, tripsApi, inquiriesApi } from "../lib/api"
+import { crmApi, tripsApi, inquiriesApi, websiteTripsApi } from "../lib/api"
 import ItinerariesPage from "./ItinerariesPage"
 
 const CATEGORIES = [
   { id: "contacts",      label: "Contacts" },
   { id: "inquiries",     label: "Inquiries" },
+  { id: "website-trips", label: "Website Trips" },
   { id: "itineraries",   label: "Itineraries" },
   { id: "library",       label: "Library" },
 ]
@@ -135,6 +136,12 @@ export default function CRMPage() {
   const [inquirySearch, setInquirySearch] = useState("")
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState("")
   const [selectedInquiry, setSelectedInquiry] = useState(null)
+
+  // Website Trips State (trip-service catalogue, powers the public trips site)
+  const [websiteTrips, setWebsiteTrips] = useState([])
+  const [websiteTripsLoading, setWebsiteTripsLoading] = useState(false)
+  const [websiteTripSearch, setWebsiteTripSearch] = useState("")
+  const [selectedWebsiteTrip, setSelectedWebsiteTrip] = useState(null)
 
   // Trips integration
   const [allTrips, setAllTrips] = useState([])
@@ -292,6 +299,27 @@ export default function CRMPage() {
       fetchInquiries()
     }
   }, [activeCategory, fetchInquiries])
+
+  const fetchWebsiteTrips = useCallback(() => {
+    setWebsiteTripsLoading(true)
+    websiteTripsApi.list()
+      .then(rows => setWebsiteTrips(Array.isArray(rows) ? rows : []))
+      .catch(() => setWebsiteTrips([]))
+      .finally(() => setWebsiteTripsLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (activeCategory === "website-trips") {
+      fetchWebsiteTrips()
+    }
+  }, [activeCategory, fetchWebsiteTrips])
+
+  const openWebsiteTrip = (trip) => {
+    setSelectedWebsiteTrip(trip)
+    websiteTripsApi.get(trip.slug)
+      .then(full => setSelectedWebsiteTrip(full))
+      .catch(() => {})
+  }
 
   const handleUpdateInquiryStatus = (id, newStatus) => {
     inquiriesApi.update(id, newStatus)
@@ -1964,6 +1992,74 @@ export default function CRMPage() {
               </table>
             </div>
           </div>
+        ) : activeCategory === "website-trips" ? (
+          <div style={{ background: "#fff", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+            <div style={{ padding: "24px 24px 0" }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>Website Trips</h1>
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>Trips published on the public trips website (artchitectours-grid-journey), read from the trip service.</p>
+            </div>
+
+            <div style={{ padding: "24px", borderBottom: "1px solid #E5E7EB" }}>
+              <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+                <input
+                  placeholder="Search trips (destination, country, status...)"
+                  value={websiteTripSearch}
+                  onChange={e => setWebsiteTripSearch(e.target.value)}
+                  style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
+                />
+              </div>
+            </div>
+
+            <div style={{ flex: 1, overflowX: "auto", overflowY: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid #E5E7EB", position: "sticky", top: 0, background: "#fff" }}>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Destination</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Country</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Dates</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Price</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Status</th>
+                    <th style={{ padding: "14px 24px" }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {websiteTripsLoading ? (
+                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>Loading trips…</td></tr>
+                  ) : websiteTrips.length === 0 ? (
+                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>No trips yet.</td></tr>
+                  ) : websiteTrips
+                      .filter(t => {
+                        const s = websiteTripSearch.toLowerCase()
+                        if (!s) return true
+                        return t.destination.toLowerCase().includes(s) ||
+                          t.country.toLowerCase().includes(s) ||
+                          (t.status || "").toLowerCase().includes(s)
+                      })
+                      .map(t => (
+                        <motion.tr
+                          key={t.slug}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2 }}
+                          whileHover={{ backgroundColor: "#F9FAFB" }}
+                          style={{ borderBottom: "1px solid #E5E7EB", cursor: "pointer" }}
+                          onClick={() => openWebsiteTrip(t)}
+                        >
+                          <td style={{ padding: "14px 24px", color: "#4B5563", fontWeight: 600 }}>{t.destination}</td>
+                          <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.country}</td>
+                          <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.dates || "—"}</td>
+                          <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.price || "—"}</td>
+                          <td style={{ padding: "14px 24px" }}><Badge label={t.status || "—"} color={t.status === "Open" ? "green" : t.status === "Sold out" ? "orange" : "gray"} /></td>
+                          <td style={{ padding: "14px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
+                            <button onClick={() => openWebsiteTrip(t)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
+                          </td>
+                        </motion.tr>
+                      ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         ) : activeCategory === "itineraries" || activeCategory === "library" ? (
           <ItinerariesPage embed={true} embeddedTab={activeCategory} />
         ) : (
@@ -2323,6 +2419,115 @@ export default function CRMPage() {
 
               <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16, display: "flex", justifyContent: "flex-end" }}>
                 <button onClick={() => setSelectedInquiry(null)} style={{ height: 40, padding: "0 24px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Website Trip Detail Modal */}
+      <AnimatePresence>
+        {selectedWebsiteTrip && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setSelectedWebsiteTrip(null)}>
+            <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 640, maxWidth: "90vw", boxSizing: "border-box", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", display: "flex", flexDirection: "column", maxHeight: "85vh" }} onClick={e => e.stopPropagation()}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, borderBottom: "1px solid #E5E7EB", paddingBottom: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>{selectedWebsiteTrip.destination}</h2>
+                  <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{selectedWebsiteTrip.country} · {selectedWebsiteTrip.slug}</span>
+                </div>
+                <button onClick={() => setSelectedWebsiteTrip(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+              </div>
+
+              <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16, fontSize: "0.88rem", color: "#4B5563" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Status</label>
+                    <span>{selectedWebsiteTrip.status || "—"}</span>
+                  </div>
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Dates</label>
+                    <span>{selectedWebsiteTrip.dates || "—"}</span>
+                  </div>
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Price</label>
+                    <span>{selectedWebsiteTrip.price || "—"}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Duration</label>
+                    <span>{selectedWebsiteTrip.duration || "—"}</span>
+                  </div>
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Participants</label>
+                    <span>{selectedWebsiteTrip.participants || "—"}</span>
+                  </div>
+                </div>
+
+                {selectedWebsiteTrip.intro && (
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Intro</label>
+                    <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 12, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                      {selectedWebsiteTrip.intro}
+                    </div>
+                  </div>
+                )}
+
+                {!!selectedWebsiteTrip.program?.length && (
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Program</label>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {selectedWebsiteTrip.program.map((day, idx) => (
+                        <div key={idx} style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 10 }}>
+                          <div style={{ fontWeight: 600, fontSize: "0.8rem" }}>{day.date} · {day.title}</div>
+                          <div style={{ fontSize: "0.82rem", marginTop: 4 }}>{day.body}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {!!selectedWebsiteTrip.highlights?.length && (
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Highlights</label>
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {selectedWebsiteTrip.highlights.map((h, idx) => <li key={idx}>{h}</li>)}
+                    </ul>
+                  </div>
+                )}
+
+                {!!selectedWebsiteTrip.hotels?.length && (
+                  <div>
+                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Hotels</label>
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {selectedWebsiteTrip.hotels.map((h, idx) => <li key={idx}>{h}</li>)}
+                    </ul>
+                  </div>
+                )}
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  {!!selectedWebsiteTrip.included?.length && (
+                    <div>
+                      <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Included</label>
+                      <ul style={{ margin: 0, paddingLeft: 18 }}>
+                        {selectedWebsiteTrip.included.map((h, idx) => <li key={idx}>{h}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {!!selectedWebsiteTrip.notIncluded?.length && (
+                    <div>
+                      <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Not Included</label>
+                      <ul style={{ margin: 0, paddingLeft: 18 }}>
+                        {selectedWebsiteTrip.notIncluded.map((h, idx) => <li key={idx}>{h}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16, display: "flex", justifyContent: "flex-end" }}>
+                <button onClick={() => setSelectedWebsiteTrip(null)} style={{ height: 40, padding: "0 24px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
               </div>
             </div>
           </div>

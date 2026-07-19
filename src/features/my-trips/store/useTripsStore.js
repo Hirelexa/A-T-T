@@ -65,6 +65,25 @@ function mapApiTrip(t) {
     ? meta.gallery
     : (t.cover_image ? [t.cover_image] : [])
 
+  // Real TripPackage rows (persisted via syncTripPackages) are the source of truth
+  // once they exist — trip_metadata.packages is only a fallback for trips created
+  // before this sync existed, or ones with no priced packages yet.
+  const packages = t.packages?.length
+    ? t.packages.map(p => ({
+        id: p.id,
+        name: p.name || '',
+        fullPrice: p.price ?? '',
+        currency: p.currency || 'USD',
+        type: p.type || 'Shared',
+        minPax: p.min_pax ?? '',
+        maxPax: p.max_pax ?? '',
+        description: p.description || '',
+        depositAmount: p.deposit_amount ?? '',
+        installmentCount: p.installment_count ?? '',
+        availability: 'Unlimited',
+      }))
+    : (meta.packages || [])
+
   return {
     // List-view fields
     id: t.id,
@@ -96,7 +115,7 @@ function mapApiTrip(t) {
     highlights: meta.highlights || [],
     hotels: meta.hotels || [],
     customParagraphs: meta.customParagraphs || [],
-    packages: meta.packages || [],
+    packages,
     addons: meta.addons || [],
     offeringAddons: meta.offeringAddons !== undefined ? meta.offeringAddons : true,
     carbonOffset: meta.carbonOffset || false,
@@ -269,7 +288,9 @@ const useTripsStore = create((set, get) => ({
     const payload = buildTripPayload(wizardData, 'draft')
 
     if (editingTripId) {
-      tripsApi.update(editingTripId, payload).catch(() => {})
+      tripsApi.update(editingTripId, payload)
+        .then(() => get().syncTripPackages(editingTripId, wizardData.packages))
+        .catch(() => {})
       set(s => ({
         trips: s.trips.map(t => t.id === editingTripId
           ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: 'draft' }
@@ -300,6 +321,7 @@ const useTripsStore = create((set, get) => ({
       tripsApi.create(payload).then(created => {
         if (created?.id) {
           set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
+          get().syncTripPackages(created.id, wizardData.packages)
         }
       }).catch(() => {})
       set(s => ({
@@ -325,6 +347,7 @@ const useTripsStore = create((set, get) => ({
         trip = await tripsApi.create(payload)
         if (trip?.id) set({ editingTripId: trip.id })
       }
+      if (trip?.id) await get().syncTripPackages(trip.id)
       await get().fetchTripsFromAPI()
       return trip
     } catch (err) {
@@ -359,7 +382,10 @@ const useTripsStore = create((set, get) => ({
         const created = await tripsApi.create(payload)
         tripId = created?.id
       }
-      if (tripId) await tripsApi.publish(tripId)
+      if (tripId) {
+        await get().syncTripPackages(tripId)
+        await tripsApi.publish(tripId)
+      }
       await get().fetchTripsFromAPI()
       set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
       get().addToast({ type: 'success', message: 'Trip published successfully!' })
@@ -472,6 +498,72 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      TRIP RESOURCES (packages / tasks / itinerary)
   ───────────────────────────────────────── */
+  // Reconciles the wizard's local package list (Step 3) against real TripPackage rows,
+  // so pricing set in the wizard is actually queryable/bookable (previously Step 3 only
+  // wrote to trip_metadata — see buildTripPayload — and was invisible to the booking
+  // API's resolve_public_package()). A local package's `id` doubles as the sync key:
+  // once a package round-trips through addPackage, its local id is overwritten with the
+  // real backend id, so the next sync recognizes it and calls updatePackage instead.
+  syncTripPackages: async (tripId, packagesOverride = null) => {
+    // packagesOverride lets callers that clear wizardData synchronously (saveDraft's
+    // fire-and-forget branches) pass the list captured *before* it's wiped, since by
+    // the time the create/update promise resolves, get().wizardData may already be {}.
+    const localPackages = packagesOverride ?? (get().wizardData.packages || [])
+    if (!tripId) return localPackages
+
+    let existingIds = []
+    try {
+      const trip = await tripsApi.get(tripId)
+      existingIds = (trip.packages || []).map(p => p.id)
+    } catch {
+      return localPackages
+    }
+
+    const keptIds = new Set()
+    const syncedPackages = []
+
+    for (const pkg of localPackages) {
+      const price = Number(pkg.fullPrice)
+      if (!pkg.fullPrice || Number.isNaN(price)) {
+        // Not priced yet — nothing meaningful to persist as a real package.
+        syncedPackages.push(pkg)
+        continue
+      }
+      const payload = {
+        name: pkg.name || 'Package',
+        price,
+        currency: pkg.currency || 'USD',
+        type: pkg.type === 'Private' ? 'Private' : 'Shared',
+        min_pax: pkg.minPax ? Number(pkg.minPax) : null,
+        max_pax: pkg.maxPax ? Number(pkg.maxPax) : null,
+        description: pkg.description || null,
+        deposit_amount: pkg.depositAmount ? Number(pkg.depositAmount) : null,
+        installment_count: pkg.installmentCount ? Number(pkg.installmentCount) : null,
+      }
+      if (existingIds.includes(pkg.id)) {
+        await tripsApi.updatePackage(tripId, pkg.id, payload).catch(() => {})
+        keptIds.add(pkg.id)
+        syncedPackages.push(pkg)
+      } else {
+        const created = await tripsApi.addPackage(tripId, payload).catch(() => null)
+        if (created?.id) {
+          keptIds.add(created.id)
+          syncedPackages.push({ ...pkg, id: created.id })
+        } else {
+          syncedPackages.push(pkg)
+        }
+      }
+    }
+
+    // Anything that existed on the backend but is no longer in the local list was
+    // removed in the UI (PackageForm's delete button) — remove it server-side too.
+    const toDelete = existingIds.filter(id => !keptIds.has(id))
+    await Promise.all(toDelete.map(id => tripsApi.deletePackage(tripId, id).catch(() => {})))
+
+    set(s => ({ wizardData: { ...s.wizardData, packages: syncedPackages } }))
+    return syncedPackages
+  },
+
   addTripPackage: async (tripId, data) => {
     try {
       const created = await tripsApi.addPackage(tripId, data)
