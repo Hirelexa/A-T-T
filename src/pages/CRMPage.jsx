@@ -136,6 +136,48 @@ export default function CRMPage() {
   const [inquirySearch, setInquirySearch] = useState("")
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState("")
   const [selectedInquiry, setSelectedInquiry] = useState(null)
+  const [replySubject, setReplySubject] = useState("")
+  const [replyBody, setReplyBody] = useState("")
+  const [replySending, setReplySending] = useState(false)
+  const [replySuccess, setReplySuccess] = useState(false)
+  const [replyError, setReplyError] = useState(null)
+
+  const handleOpenInquiry = (inquiry) => {
+    setSelectedInquiry(inquiry)
+    setReplySubject(`Re: [We Travel] Inquiry Confirmation regarding ${inquiry.formType || "your request"}`)
+    setReplyBody(`Dear ${inquiry.name},\n\nThank you for reaching out to We Travel regarding your request. \n\n`)
+    setReplySending(false)
+    setReplySuccess(false)
+    setReplyError(null)
+  }
+
+  const handleSendInquiryReply = async () => {
+    if (!replySubject.trim() || !replyBody.trim()) {
+      setReplyError("Subject and Message body are required.")
+      return
+    }
+    setReplySending(true)
+    setReplyError(null)
+    try {
+      // 1. Dispatch custom reply email via SMTP gateway
+      await crmApi.sendInquiryReply(selectedInquiry.email, replySubject, replyBody)
+      setReplySuccess(true)
+      
+      // 2. Automatically update inquiry status to responded in database
+      await inquiriesApi.update(selectedInquiry.id, "responded")
+      
+      // 3. Update active modal view status
+      setSelectedInquiry(prev => prev ? { ...prev, status: "responded" } : null)
+      
+      // 4. Reload inquiries table list
+      fetchInquiries()
+    } catch (err) {
+      console.error(err)
+      setReplyError(err instanceof Error ? err.message : "Failed to send email reply.")
+    } finally {
+      setReplySending(false)
+    }
+  }
 
   // Website Trips State (trip-service catalogue, powers the public trips site)
   const [websiteTrips, setWebsiteTrips] = useState([])
@@ -1956,7 +1998,7 @@ export default function CRMPage() {
                             transition={{ duration: 0.2 }}
                             whileHover={{ backgroundColor: "#F9FAFB" }}
                             style={{ borderBottom: "1px solid #E5E7EB", cursor: "pointer" }}
-                            onClick={() => setSelectedInquiry(i)}
+                            onClick={() => handleOpenInquiry(i)}
                           >
                             <td style={{ padding: "14px 24px" }}>
                               <Badge label={i.formType} color={badgeColor} />
@@ -1981,7 +2023,7 @@ export default function CRMPage() {
                             <td style={{ padding: "14px 24px", color: "#6B7280" }}>{fmtDate(i.createdAt)}</td>
                             <td style={{ padding: "14px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
                               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                                <button onClick={() => setSelectedInquiry(i)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
+                                <button onClick={() => handleOpenInquiry(i)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
                                 <button onClick={() => handleDeleteInquiry(i.id, i.name)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={16} /></button>
                               </div>
                             </td>
@@ -2414,6 +2456,69 @@ export default function CRMPage() {
                   <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 12, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
                     {selectedInquiry.message}
                   </div>
+                </div>
+
+                {/* Send Custom Reply Box */}
+                <div style={{ marginTop: 12, borderTop: "1px solid #F3F4F6", paddingTop: 16 }}>
+                  <label style={{ fontWeight: 700, display: "block", fontSize: "0.8rem", color: "#111827", textTransform: "uppercase", marginBottom: 10 }}>Send Email Reply</label>
+                  
+                  {replySuccess ? (
+                    <div style={{ background: "#ECFDF5", border: "1px solid #10B981", borderRadius: 8, padding: 12, color: "#065F46", fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 4 }}>
+                      <span style={{ fontWeight: 600 }}>✓ Reply sent successfully!</span>
+                      <span>The inquiry status has been updated to "Responded".</span>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      <div>
+                        <input
+                          type="text"
+                          placeholder="Subject"
+                          value={replySubject}
+                          onChange={e => setReplySubject(e.target.value)}
+                          disabled={replySending}
+                          style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", outline: "none", color: "#374151" }}
+                        />
+                      </div>
+                      <div>
+                        <textarea
+                          placeholder="Compose your reply here..."
+                          rows={4}
+                          value={replyBody}
+                          onChange={e => setReplyBody(e.target.value)}
+                          disabled={replySending}
+                          style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", resize: "vertical", minHeight: 80, outline: "none", color: "#374151", fontFamily: "inherit" }}
+                        />
+                      </div>
+                      
+                      {replyError && (
+                        <div style={{ color: "#EF4444", fontSize: "0.78rem", fontWeight: 600 }}>
+                          ⚠ {replyError}
+                        </div>
+                      )}
+                      
+                      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                        <button
+                          onClick={handleSendInquiryReply}
+                          disabled={replySending}
+                          style={{
+                            height: 36,
+                            padding: "0 16px",
+                            background: replySending ? "#9CA3AF" : "#0EA5B7",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: 6,
+                            fontWeight: 600,
+                            cursor: replySending ? "not-allowed" : "pointer",
+                            fontSize: "0.82rem",
+                            fontFamily: "inherit",
+                            transition: "background 0.2s"
+                          }}
+                        >
+                          {replySending ? "Sending Reply..." : "Send Reply Email"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

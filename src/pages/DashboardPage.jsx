@@ -13,9 +13,13 @@ import {
   TrendingUp,
   Inbox,
   AlertCircle,
-  Plus
+  Plus,
+  BookOpen,
+  FileText,
+  UserCheck,
+  MessageSquare
 } from "lucide-react"
-import { analyticsApi, toursApi, tripsApi, paymentsApi, authApi } from "../lib/api"
+import { analyticsApi, toursApi, tripsApi, paymentsApi, authApi, crmApi, inquiriesApi, itineraryDocsApi, libraryBlocksApi } from "../lib/api"
 
 export default function DashboardPage() {
   const navigate = useNavigate()
@@ -34,6 +38,10 @@ export default function DashboardPage() {
   const [trips, setTrips] = useState([])
   const [payments, setPayments] = useState([])
   const [destinations, setDestinations] = useState([])
+  const [contacts, setContacts] = useState([])
+  const [inquiries, setInquiries] = useState([])
+  const [itineraries, setItineraries] = useState([])
+  const [library, setLibrary] = useState([])
 
   const currentUser = authApi.getUser()
   const displayName = currentUser?.full_name?.trim() || currentUser?.email?.split("@")[0] || "Admin"
@@ -42,12 +50,16 @@ export default function DashboardPage() {
     async function loadDashboardData() {
       setLoading(true)
       try {
-        const [statsData, toursData, tripsData, paymentsData, destData] = await Promise.all([
+        const [statsData, toursData, tripsData, paymentsData, destData, contactsData, inquiriesData, itDocsData, libBlocksData] = await Promise.all([
           analyticsApi.dashboard().catch(() => ({})),
           toursApi.list(0, 5).catch(() => []),
           tripsApi.list(0, 5).catch(() => []),
           paymentsApi.list(0, 100).catch(() => []),
-          toursApi.listDestinations().catch(() => [])
+          toursApi.listDestinations().catch(() => []),
+          crmApi.listContacts().catch(() => []),
+          inquiriesApi.list().catch(() => ({ data: [] })),
+          itineraryDocsApi.list().catch(() => []),
+          libraryBlocksApi.list().catch(() => [])
         ])
 
         // Merge defaults in case of empty API returns
@@ -66,6 +78,10 @@ export default function DashboardPage() {
         setTrips(Array.isArray(tripsData) ? tripsData : [])
         setPayments(Array.isArray(paymentsData) ? paymentsData : [])
         setDestinations(Array.isArray(destData) ? destData : [])
+        setContacts(Array.isArray(contactsData) ? contactsData : [])
+        setInquiries(Array.isArray(inquiriesData?.data) ? inquiriesData.data : [])
+        setItineraries(Array.isArray(itDocsData) ? itDocsData : [])
+        setLibrary(Array.isArray(libBlocksData) ? libBlocksData : [])
       } catch (err) {
         console.error("Failed to load dashboard statistics:", err)
       } finally {
@@ -529,6 +545,139 @@ export default function DashboardPage() {
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
                       <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#10B981" }}>+{formatCurrency(p.amount)}</span>
                       <span style={{ fontSize: "0.62rem", color: p.status === "completed" ? "#16A34A" : "#F59E0B", fontWeight: 600, textTransform: "uppercase" }}>{p.status || "Pending"}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+        {/* CRM Quick Access Grid (Contacts, Inquiries, Itineraries, Library) */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 24, marginTop: 32 }}>
+          
+          {/* Card 1: Contacts */}
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Recent Contacts</h3>
+              <span onClick={() => navigate("/crm/contacts")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+                View All <ArrowUpRight size={12} />
+              </span>
+            </div>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Customer profiles and active lead communication channels</p>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {contacts.length === 0 ? (
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No contacts registered.</span>
+              ) : (
+                contacts.slice(0, 3).map((c, idx) => (
+                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === contacts.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F0FDF4", display: "flex", alignItems: "center", justifyContent: "center", color: "#16A34A", fontSize: "0.75rem", fontWeight: 600 }}>
+                        <UserCheck size={14} />
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{c.name}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{c.email}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Card 2: Inquiries */}
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Recent Inquiries</h3>
+              <span onClick={() => navigate("/crm/inquiries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+                View All <ArrowUpRight size={12} />
+              </span>
+            </div>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Traveler inquiries from web-portal forms</p>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {inquiries.length === 0 ? (
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No active inquiries.</span>
+              ) : (
+                inquiries.slice(0, 3).map((i, idx) => (
+                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === inquiries.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center", color: "#3B82F6", fontSize: "0.75rem", fontWeight: 600 }}>
+                        <MessageSquare size={14} />
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{i.name}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#6B7280" }}>{i.message?.length > 30 ? i.message.slice(0, 30) + "..." : i.message}</span>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: "0.65rem", fontWeight: 600, padding: "2px 6px", borderRadius: 4, background: i.status === "responded" ? "#DCFCE7" : "#FFF7ED", color: i.status === "responded" ? "#16A34A" : "#D97706" }}>
+                      {i.status}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Card 3: Itineraries */}
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Itinerary Documents</h3>
+              <span onClick={() => navigate("/crm/itineraries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+                View All <ArrowUpRight size={12} />
+              </span>
+            </div>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Custom proposal and itinerary document templates</p>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {itineraries.length === 0 ? (
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No itinerary documents created.</span>
+              ) : (
+                itineraries.slice(0, 3).map((it, idx) => (
+                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === itineraries.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F5F3FF", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6", fontSize: "0.75rem", fontWeight: 600 }}>
+                        <FileText size={14} />
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{it.title || "Untitled Itinerary"}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>Updated {new Date(it.updated_at || it.created_at).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: "0.65rem", fontWeight: 600, padding: "2px 6px", borderRadius: 4, background: it.status === "Confirmed" ? "#DCFCE7" : "#F3F4F6", color: it.status === "Confirmed" ? "#16A34A" : "#4B5563" }}>
+                      {it.status || "Draft"}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Card 4: Library */}
+          <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Library Content</h3>
+              <span onClick={() => navigate("/crm/library")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+                View All <ArrowUpRight size={12} />
+              </span>
+            </div>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Modular itinerary day and info blocks database</p>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {library.length === 0 ? (
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No library blocks seeded.</span>
+              ) : (
+                library.slice(0, 3).map((l, idx) => (
+                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === library.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#FFF7ED", display: "flex", alignItems: "center", justifyContent: "center", color: "#D97706", fontSize: "0.75rem", fontWeight: 600 }}>
+                        <BookOpen size={14} />
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{l.title}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>Type: {l.type || "block"}</span>
+                      </div>
                     </div>
                   </div>
                 ))

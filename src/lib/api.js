@@ -131,6 +131,7 @@ export const crmApi = {
   addOppTrip:          (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "POST" }),
   removeOppTrip:       (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "DELETE" }),
   listContactTrips:    (contact_id)      => json(`/contacts/${contact_id}/trips`),
+  sendInquiryReply:    (email, subject, body) => json("/inquiries/reply", { method: "POST", body: JSON.stringify({ email, subject, body }) }),
 }
 
 // ── Payments ────────────────────────────────────────────
