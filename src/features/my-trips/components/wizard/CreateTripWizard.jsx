@@ -6,7 +6,7 @@ import {
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
 } from 'lucide-react'
 import useTripsStore from '../../store/useTripsStore'
-import { uploadsApi, resourcesApi } from '../../../../lib/api'
+import { uploadsApi, resourcesApi, toursApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 
 // ─── Shared helpers ──────────────────────────────────────
@@ -76,6 +76,11 @@ function Step1Basics() {
   const [photos, setPhotos] = useState(d.gallery || (d.coverImage ? [d.coverImage] : []))
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+  const [destinations, setDestinations] = useState([])
+
+  useEffect(() => {
+    toursApi.listDestinations().then(list => setDestinations(list || [])).catch(() => setDestinations([]))
+  }, [])
 
   function set(key, val) { updateWizardData({ [key]: val }) }
 
@@ -152,8 +157,13 @@ function Step1Basics() {
         <div style={rowStyle}>
           <div style={labelStyle}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
           <div style={{ flex: 1, position: 'relative' }}>
-            <input style={{ ...baseInput, width: '100%', paddingRight: 40 }} value={d.destination || ''} onChange={e => set('destination', e.target.value)} placeholder="What's the destination?" />
-            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex' }}><MapPin size={16} /></span>
+            <select style={{ ...baseSelect, width: '100%', paddingRight: 40 }} value={d.destination || ''} onChange={e => set('destination', e.target.value)}>
+              <option value="">-- Select Destination --</option>
+              {destinations.map(dest => (
+                <option key={dest.id} value={dest.name}>{dest.name} ({dest.country})</option>
+              ))}
+            </select>
+            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex', pointerEvents: 'none' }}><MapPin size={16} /></span>
           </div>
         </div>
         {/* Show on (which public site lists this trip) */}
@@ -171,9 +181,9 @@ function Step1Basics() {
         {/* Trip Offered / Dates */}
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
           <div style={{ ...labelStyle, paddingTop: 11 }}>Trip is Offered</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <div style={{ position: 'relative', width: 130 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ position: 'relative', width: 130, flexShrink: 0 }}>
                 <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
                   <option value="oneTime">One Time</option>
                   <option value="recurring">Recurring</option>
@@ -185,7 +195,7 @@ function Step1Basics() {
                 value={d.startDate || ''}
                 max={d.endDate || undefined}
                 onChange={e => handleDateChange('startDate', e.target.value)}
-                style={{ ...baseInput, flex: 1 }}
+                style={{ ...baseInput, flex: '1 1 140px', minWidth: 0 }}
               />
               <span style={{ color: '#9CA3AF', alignSelf: 'center' }}>→</span>
               <input
@@ -193,7 +203,7 @@ function Step1Basics() {
                 value={d.endDate || ''}
                 min={d.startDate || undefined}
                 onChange={e => handleDateChange('endDate', e.target.value)}
-                style={{ ...baseInput, flex: 1 }}
+                style={{ ...baseInput, flex: '1 1 140px', minWidth: 0 }}
               />
             </div>
             <p style={{ margin: '8px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
@@ -321,6 +331,67 @@ function ItemList({ items, setItems, addLabel }) {
   )
 }
 
+function HotelCard({ hotel, onChange, onDelete }) {
+  const fileRef = useRef(null)
+  const [uploading, setUploading] = useState(false)
+
+  async function handleImage(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const res = await uploadsApi.upload(file)
+      onChange({ ...hotel, image: res.url })
+    } catch (err) {
+      console.error('Hotel image upload failed:', err)
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 14, padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 12 }}>
+      <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImage} />
+      <div
+        onClick={() => fileRef.current?.click()}
+        style={{ width: 96, height: 96, flexShrink: 0, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', position: 'relative', background: '#F9FAFB', border: '1.5px dashed #D1D5DB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        {hotel.image ? (
+          <img src={hotel.image} alt={hotel.title || 'Hotel'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : (
+          <span style={{ fontSize: '0.65rem', color: '#9CA3AF', textAlign: 'center', padding: 4 }}>{uploading ? 'Uploading…' : 'Add photo'}</span>
+        )}
+      </div>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <input value={hotel.title || ''} onChange={e => onChange({ ...hotel, title: e.target.value })} placeholder="Hotel name" style={{ ...baseInput, width: '100%' }} />
+        <input value={hotel.location || ''} onChange={e => onChange({ ...hotel, location: e.target.value })} placeholder="Location (e.g. Alfama, Lisbon)" style={{ ...baseInput, width: '100%' }} />
+        <input value={hotel.price || ''} onChange={e => onChange({ ...hotel, price: e.target.value })} placeholder="Price (e.g. € 180 / night)" style={{ ...baseInput, width: '100%' }} />
+      </div>
+      <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignSelf: 'flex-start' }}><Trash2 size={15} /></button>
+    </div>
+  )
+}
+
+function HotelList({ hotels, setHotels }) {
+  return (
+    <div>
+      {hotels.map((hotel, i) => (
+        <HotelCard
+          key={hotel.id || i}
+          hotel={hotel}
+          onChange={h => setHotels(hotels.map((x, idx) => idx === i ? h : x))}
+          onDelete={() => setHotels(hotels.filter((_, idx) => idx !== i))}
+        />
+      ))}
+      <button onClick={() => setHotels([...hotels, { id: `hotel-${Date.now()}`, image: '', title: '', location: '', price: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add hotel</span>
+      </button>
+    </div>
+  )
+}
+
 function CustomParagraph({ para, updatePara, deletePara }) {
   const [open, setOpen] = useState(true)
   return (
@@ -404,7 +475,7 @@ function Step2TripPage() {
         {/* Hotels */}
         <div style={{ marginBottom: 16 }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Hotels</label>
-          <ItemList items={hotels} setItems={items => set('hotels', items)} addLabel="Add hotel" />
+          <HotelList hotels={hotels} setHotels={items => set('hotels', items)} />
         </div>
       </div>
       <SideCard title="Included Items">

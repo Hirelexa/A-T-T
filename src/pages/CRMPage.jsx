@@ -316,7 +316,7 @@ export default function CRMPage() {
 
   const openWebsiteTrip = (trip) => {
     setSelectedWebsiteTrip(trip)
-    websiteTripsApi.get(trip.slug)
+    websiteTripsApi.get(trip.id)
       .then(full => setSelectedWebsiteTrip(full))
       .catch(() => {})
   }
@@ -1996,14 +1996,14 @@ export default function CRMPage() {
           <div style={{ background: "#fff", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
             <div style={{ padding: "24px 24px 0" }}>
               <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>Website Trips</h1>
-              <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>Trips published on the public trips website (artchitectours-grid-journey), read from the trip service.</p>
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>Trips published on the public trips website (artchitectours-grid-journey), managed via the My Trips builder.</p>
             </div>
 
             <div style={{ padding: "24px", borderBottom: "1px solid #E5E7EB" }}>
               <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
                 <input
-                  placeholder="Search trips (destination, country, status...)"
+                  placeholder="Search trips (destination, status...)"
                   value={websiteTripSearch}
                   onChange={e => setWebsiteTripSearch(e.target.value)}
                   style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
@@ -2016,8 +2016,8 @@ export default function CRMPage() {
                 <thead>
                   <tr style={{ borderBottom: "1px solid #E5E7EB", position: "sticky", top: 0, background: "#fff" }}>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Destination</th>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Country</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Dates</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Duration</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Price</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Status</th>
                     <th style={{ padding: "14px 24px" }}></th>
@@ -2032,13 +2032,12 @@ export default function CRMPage() {
                       .filter(t => {
                         const s = websiteTripSearch.toLowerCase()
                         if (!s) return true
-                        return t.destination.toLowerCase().includes(s) ||
-                          t.country.toLowerCase().includes(s) ||
+                        return (t.destination || "").toLowerCase().includes(s) ||
                           (t.status || "").toLowerCase().includes(s)
                       })
                       .map(t => (
                         <motion.tr
-                          key={t.slug}
+                          key={t.id}
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.2 }}
@@ -2047,12 +2046,15 @@ export default function CRMPage() {
                           onClick={() => openWebsiteTrip(t)}
                         >
                           <td style={{ padding: "14px 24px", color: "#4B5563", fontWeight: 600 }}>{t.destination}</td>
-                          <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.country}</td>
                           <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.dates || "—"}</td>
+                          <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.duration || "—"}</td>
                           <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.price || "—"}</td>
-                          <td style={{ padding: "14px 24px" }}><Badge label={t.status || "—"} color={t.status === "Open" ? "green" : t.status === "Sold out" ? "orange" : "gray"} /></td>
+                          <td style={{ padding: "14px 24px" }}><Badge label={t.status || "—"} color={t.status === "upcoming" || t.status === "active" ? "green" : t.status === "draft" ? "yellow" : t.status === "cancelled" ? "red" : "gray"} /></td>
                           <td style={{ padding: "14px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
-                            <button onClick={() => openWebsiteTrip(t)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
+                            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                              <button onClick={() => openWebsiteTrip(t)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
+                              <button onClick={() => navigate(`/edit-trip/${t.id}`)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Pencil size={16} /></button>
+                            </div>
                           </td>
                         </motion.tr>
                       ))}
@@ -2433,7 +2435,7 @@ export default function CRMPage() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, borderBottom: "1px solid #E5E7EB", paddingBottom: 12 }}>
                 <div>
                   <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>{selectedWebsiteTrip.destination}</h2>
-                  <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{selectedWebsiteTrip.country} · {selectedWebsiteTrip.slug}</span>
+                  {selectedWebsiteTrip.slug && <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{selectedWebsiteTrip.slug}</span>}
                 </div>
                 <button onClick={() => setSelectedWebsiteTrip(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
               </div>
@@ -2470,20 +2472,6 @@ export default function CRMPage() {
                     <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Intro</label>
                     <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 12, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
                       {selectedWebsiteTrip.intro}
-                    </div>
-                  </div>
-                )}
-
-                {!!selectedWebsiteTrip.program?.length && (
-                  <div>
-                    <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Program</label>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      {selectedWebsiteTrip.program.map((day, idx) => (
-                        <div key={idx} style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 10 }}>
-                          <div style={{ fontWeight: 600, fontSize: "0.8rem" }}>{day.date} · {day.title}</div>
-                          <div style={{ fontSize: "0.82rem", marginTop: 4 }}>{day.body}</div>
-                        </div>
-                      ))}
                     </div>
                   </div>
                 )}
@@ -2526,8 +2514,9 @@ export default function CRMPage() {
                 </div>
               </div>
 
-              <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16, display: "flex", justifyContent: "flex-end" }}>
-                <button onClick={() => setSelectedWebsiteTrip(null)} style={{ height: 40, padding: "0 24px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
+              <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16, display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <button onClick={() => setSelectedWebsiteTrip(null)} style={{ height: 40, padding: "0 24px", background: "#fff", color: "#4B5563", border: "1px solid #E5E7EB", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
+                <button onClick={() => navigate(`/edit-trip/${selectedWebsiteTrip.id}`)} style={{ height: 40, padding: "0 24px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6 }}><Pencil size={14} /> Edit Trip</button>
               </div>
             </div>
           </div>

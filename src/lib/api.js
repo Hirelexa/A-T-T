@@ -452,11 +452,59 @@ export const inquiriesApi = {
     : toursJson(`/inquiries/${id}`, { method: "DELETE" }),
 }
 
-// Trips authored on the public trips site (artchitectours-grid-journey), stored
-// in trip-service — separate catalogue from we-travel's own "My Trips" builder.
+// Trips shown on the public trips site (artchitectours-grid-journey). These are
+// we-travel's own "My Trips" records (tripsApi, /we-travel/api/v1/trips) tagged
+// with tripType "trip" or "both" in trip_metadata — NOT trip-service's separate
+// `trip.trips` table, which mirrors almost nothing and was the source of a bug
+// where this list showed far fewer trips than actually exist.
+function websiteTripMeta(t) {
+  if (!t.trip_metadata) return {}
+  try { return JSON.parse(t.trip_metadata) } catch { return {} }
+}
+
+// Wizard-authored list fields are sometimes plain strings and sometimes objects —
+// { id, label } for highlights/included/notIncluded, { id, image, title, location,
+// price } for hotels (or, from a past bug, objects with stray numeric-index keys
+// from a string spread) — always reduce to a renderable string.
+function toLabel(item) {
+  if (typeof item === "string") return item
+  if (item && typeof item === "object") return item.title || item.label || ""
+  return ""
+}
+
+function toWebsiteTrip(t) {
+  const meta = websiteTripMeta(t)
+  const pkg = (t.packages || [])[0]
+  return {
+    id: t.id,
+    slug: t.slug,
+    destination: t.destination || t.title || "Untitled",
+    status: t.status,
+    dates: t.start_date
+      ? `${t.start_date.slice(0, 10)}${t.end_date ? ` – ${t.end_date.slice(0, 10)}` : ""}`
+      : null,
+    duration: t.duration_days ? `${t.duration_days} days` : null,
+    price: pkg ? `${pkg.currency || "USD"} ${pkg.price}` : null,
+    participants: t.max_pax ? `Up to ${t.max_pax}` : null,
+    intro: meta.about || t.description || "",
+    highlights: (meta.highlights || []).map(toLabel).filter(Boolean),
+    hotels: (meta.hotels || []).map(toLabel).filter(Boolean),
+    included: (meta.includedItems || []).map(toLabel).filter(Boolean),
+    notIncluded: (meta.notIncludedItems || []).map(toLabel).filter(Boolean),
+  }
+}
+
 export const websiteTripsApi = {
-  list: () => tripServiceJson("/trips").then(res => res?.data || []),
-  get:  (slug) => tripServiceJson(`/trips/${encodeURIComponent(slug)}`),
+  list: async () => {
+    const rows = await tripsApi.list()
+    return (Array.isArray(rows) ? rows : [])
+      .filter(t => {
+        const tripType = websiteTripMeta(t).tripType
+        return !tripType || tripType === "trip" || tripType === "both"
+      })
+      .map(toWebsiteTrip)
+  },
+  get: (id) => tripsApi.get(id).then(toWebsiteTrip),
 }
 
 export const eventCategoriesApi = {

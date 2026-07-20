@@ -257,21 +257,30 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      WIZARD
   ───────────────────────────────────────── */
-  openWizard: (tripId = null) => {
-    const trip = tripId ? get().trips.find(t => t.id === tripId) : null
+  openWizard: async (tripId = null) => {
+    const blankData = {
+      title: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
+      duration: 0, coverImage: '', gallery: [], visibility: 'public',
+      groupSize: { min: 1, max: 20 }, owner: '',
+      about: '', includedItems: [], notIncludedItems: [],
+      customParagraphs: [], packages: [], addons: [], offeringAddons: true,
+      carbonOffset: false, checkoutQuestions: [], tasks: [],
+      eSignature: { enabled: false }, settings: {}, tags: [],
+    }
+    let trip = tripId ? get().trips.find(t => t.id === tripId) : null
+    // Deep links (e.g. from the CRM) land here without the trips list ever having
+    // been fetched, so `trips` is empty even though the trip itself exists — fetch
+    // it directly instead of silently opening a blank wizard.
+    if (tripId && !trip) {
+      try {
+        trip = mapApiTrip(await tripsApi.get(tripId))
+      } catch { /* fall back to blank wizard below */ }
+    }
     set({
       isWizardOpen: true,
       editingTripId: tripId,
       wizardStep: 1,
-      wizardData: trip ? { ...trip } : {
-        title: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
-        duration: 0, coverImage: '', gallery: [], visibility: 'public',
-        groupSize: { min: 1, max: 20 }, owner: '',
-        about: '', includedItems: [], notIncludedItems: [],
-        customParagraphs: [], packages: [], addons: [], offeringAddons: true,
-        carbonOffset: false, checkoutQuestions: [], tasks: [],
-        eSignature: { enabled: false }, settings: {}, tags: [],
-      },
+      wizardData: trip ? { ...trip } : blankData,
     })
   },
 
