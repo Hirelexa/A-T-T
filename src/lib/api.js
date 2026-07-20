@@ -261,6 +261,39 @@ export const portalApi = {
   lookupUserByEmail:       (email)       => json(`/portal/users/search?email=${encodeURIComponent(email)}`),
 }
 
+// ── News Articles ──────────────────────────────────────────
+export const newsApi = {
+  list: (params = {}) => {
+    const limit = params.limit ? `?limit=${params.limit}` : ""
+    return toursJson(`/news${limit}`)
+  },
+  create: (data) => toursJson("/news", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => toursJson(`/news/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id) => toursJson(`/news/${id}`, { method: "DELETE" }),
+}
+
+// ── Reviews ────────────────────────────────────────────────
+export const reviewsApi = {
+  list: (params = {}) => {
+    const limit = params.limit ? `?limit=${params.limit}` : ""
+    return toursJson(`/reviews${limit}`)
+  },
+  create: (data) => toursJson("/reviews", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => toursJson(`/reviews/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id) => toursJson(`/reviews/${id}`, { method: "DELETE" }),
+}
+
+// ── Blog Posts ──────────────────────────────────────────────
+export const blogPostsApi = {
+  list: (params = {}) => {
+    const limit = params.limit ? `?limit=${params.limit}` : ""
+    return toursJson(`/blog-posts${limit}`)
+  },
+  create: (data) => toursJson("/blog-posts", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => toursJson(`/blog-posts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id) => toursJson(`/blog-posts/${id}`, { method: "DELETE" }),
+}
+
 // ── Network ─────────────────────────────────────────────────
 export const networkApi = {
   // Partner Directory

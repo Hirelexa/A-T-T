@@ -5,6 +5,9 @@ import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye } from "lucide-react"
 import { crmApi, tripsApi, inquiriesApi, websiteTripsApi } from "../lib/api"
 import ItinerariesPage from "./ItinerariesPage"
+import NewsPage from "./NewsPage"
+import ReviewsPage from "./ReviewsPage"
+import BlogPostsPage from "./BlogPostsPage"
 
 const CATEGORIES = [
   { id: "contacts",      label: "Contacts" },
@@ -12,6 +15,9 @@ const CATEGORIES = [
   { id: "website-trips", label: "Website Trips" },
   { id: "itineraries",   label: "Itineraries" },
   { id: "library",       label: "Library" },
+  { id: "news",          label: "News Articles" },
+  { id: "reviews",       label: "Reviews" },
+  { id: "blog-posts",    label: "Blog Posts" },
 ]
 
 const CONTACT_SYSTEM_FIELDS = [
@@ -2104,6 +2110,12 @@ export default function CRMPage() {
           </div>
         ) : activeCategory === "itineraries" || activeCategory === "library" ? (
           <ItinerariesPage embed={true} embeddedTab={activeCategory} />
+        ) : activeCategory === "news" ? (
+          <NewsPage embed={true} />
+        ) : activeCategory === "reviews" ? (
+          <ReviewsPage embed={true} />
+        ) : activeCategory === "blog-posts" ? (
+          <BlogPostsPage embed={true} />
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
             <div style={{ textAlign: "center" }}>
