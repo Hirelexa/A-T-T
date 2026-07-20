@@ -17,6 +17,9 @@ import CreateOptionsPage from "./pages/CreateOptionsPage"
 import CreateTripPage from "./pages/CreateTripPage"
 import CreateDestinationPage from "./pages/CreateDestinationPage"
 import CreateTourPage from "./pages/CreateTourPage"
+import NewsPage from "./pages/NewsPage"
+import ReviewsPage from "./pages/ReviewsPage"
+import BlogPostsPage from "./pages/BlogPostsPage"
 
 export default function App() {
   return (
@@ -26,6 +29,9 @@ export default function App() {
 
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
         <Route path="/itineraries" element={<Navigate to="/crm/itineraries" replace />} />
+        <Route path="/crm/news" element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
+        <Route path="/crm/reviews" element={<ProtectedRoute><ReviewsPage /></ProtectedRoute>} />
+        <Route path="/crm/blog-posts" element={<ProtectedRoute><BlogPostsPage /></ProtectedRoute>} />
         <Route path="/crm/:tab?" element={<ProtectedRoute><CRMPage /></ProtectedRoute>} />
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
