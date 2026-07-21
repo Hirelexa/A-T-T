@@ -369,6 +369,16 @@ export default function CRMPage() {
       .catch(() => {})
   }
 
+  const handleDeleteWebsiteTrip = (trip) => {
+    if (!window.confirm(`Delete trip "${trip.destination || ""}"? This cannot be undone.`)) return
+    websiteTripsApi.delete(trip.id)
+      .then(() => {
+        if (selectedWebsiteTrip?.id === trip.id) setSelectedWebsiteTrip(null)
+        fetchWebsiteTrips()
+      })
+      .catch(err => alert(err.message || "Failed to delete trip"))
+  }
+
   const handleUpdateInquiryStatus = (id, newStatus) => {
     inquiriesApi.update(id, newStatus)
       .then(() => {
@@ -2102,6 +2112,7 @@ export default function CRMPage() {
                             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                               <button onClick={() => openWebsiteTrip(t)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
                               <button onClick={() => navigate(`/edit-trip/${t.id}`)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Pencil size={16} /></button>
+                              <button onClick={() => handleDeleteWebsiteTrip(t)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={16} /></button>
                             </div>
                           </td>
                         </motion.tr>
