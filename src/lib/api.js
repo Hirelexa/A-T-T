@@ -505,6 +505,7 @@ export const websiteTripsApi = {
       .map(toWebsiteTrip)
   },
   get: (id) => tripsApi.get(id).then(toWebsiteTrip),
+  delete: (id) => tripsApi.delete(id),
 }
 
 export const eventCategoriesApi = {
