@@ -1,4 +1,4 @@
-const BASE = "http://localhost:8000/we-travel/api/v1"
+const BASE = "https://3-111-170-250.sslip.io/we-travel/api/v1"
 
 const storage = {
   getAccess:   () => localStorage.getItem("artch.access_token"),
@@ -387,7 +387,7 @@ export const usersApi = {
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
 }
 
-const TOURS_SERVICE_BASE = "http://localhost:8000/tours/api"
+const TOURS_SERVICE_BASE = "https://3-111-170-250.sslip.io/tours/api"
 
 async function toursRequest(path, options = {}) {
   const headers = { ...options.headers }
@@ -424,7 +424,7 @@ export const testimonialsApi = {
 }
 
 // ── Trip service (artchitectours-grid-journey / "trips" site backend) ───
-const TRIP_SERVICE_BASE = "http://localhost:8007/api/v1/trip"
+const TRIP_SERVICE_BASE = "https://3-111-170-250.sslip.io/api/v1/trip"
 
 async function tripServiceRequest(path, options = {}) {
   const headers = { ...options.headers, "X-User-Roles": "admin" }
