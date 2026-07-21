@@ -1,18 +1,19 @@
 import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect, useState, useRef } from "react"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
-import { authApi } from "../lib/api"
+import { authApi, isAdmin } from "../lib/api"
 import Logo from "./Logo"
 import Footer from "./Footer"
 
 const MAIN_NAV = [
-  { label: "My Trips",    path: "/dashboard" },
-  { label: "Itineraries", path: "/itineraries" },
+  { label: "Dashboard",   path: "/dashboard" },
   { label: "CRM",         path: "/crm" },
   { label: "Payments",    path: "/payments" },
   { label: "Reports",     path: "/reports" },
-  { label: "Inventory",   path: "/inventory" },
+  { label: "Destinations",path: "/create-destination" },
   { label: "Network",     path: "/network" },
+  { label: "Content",     path: "/content",  adminOnly: true },
+  { label: "Users",       path: "/users",    adminOnly: true },
 ]
 
 export function DashboardShell({ children }) {
@@ -27,7 +28,7 @@ export function DashboardShell({ children }) {
   })()
 
   const hasToken = !!localStorage.getItem("artch.access_token")
-  useEffect(() => { if (!stored && !hasToken) navigate("/signup") }, [])
+  useEffect(() => { if (!stored && !hasToken) navigate("/") }, [])
   
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -61,7 +62,7 @@ export function DashboardShell({ children }) {
               }
             `}} />
             <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: 0, gap: 24 }}>
-              {MAIN_NAV.map(item => {
+              {MAIN_NAV.filter(item => !item.adminOnly || isAdmin()).map(item => {
                 const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (location.pathname === '/' && item.path === '/network')
                 return (
                   <li key={item.label}>

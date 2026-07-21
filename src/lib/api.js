@@ -1,4 +1,4 @@
-const BASE = "http://localhost:8000/api/v1"
+const BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/we-travel/api/v1"
 
 const storage = {
   getAccess:   () => localStorage.getItem("artch.access_token"),
@@ -15,6 +15,8 @@ const storage = {
   getUser:  () => { try { return JSON.parse(localStorage.getItem("artch.user") || "null") } catch { return null } },
   saveUser: (u) => localStorage.setItem("artch.user", JSON.stringify(u)),
 }
+
+export const isAdmin = () => storage.getUser()?.role === "admin"
 
 let refreshPromise = null
 
@@ -44,7 +46,7 @@ async function request(path, options = {}) {
           if (dest !== "/" && dest !== "/signup") {
             localStorage.setItem("artch.redirect", dest)
           }
-          window.location.href = "/signup"
+          window.location.href = "/"
         })
         .finally(() => { refreshPromise = null })
     }
@@ -95,17 +97,28 @@ export const tripsApi = {
   update:  (id, data)               => json(`/trips/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
   delete:  (id)                     => json(`/trips/${id}`,        { method: "DELETE" }),
   publish: (id)                     => json(`/trips/${id}/publish`,{ method: "POST" }),
+  addPackage:      (id, data)            => json(`/trips/${id}/packages`,             { method: "POST",   body: JSON.stringify(data) }),
+  updatePackage:   (id, packageId, data) => json(`/trips/${id}/packages/${packageId}`, { method: "PUT",    body: JSON.stringify(data) }),
+  deletePackage:   (id, packageId)       => json(`/trips/${id}/packages/${packageId}`, { method: "DELETE" }),
+  addTask:         (id, data) => json(`/trips/${id}/tasks`,     { method: "POST", body: JSON.stringify(data) }),
+  listItinerary:   (id)       => json(`/trips/${id}/itinerary`),
+  addItineraryDay: (id, data) => json(`/trips/${id}/itinerary`, { method: "POST", body: JSON.stringify(data) }),
+  listCategories:  ()         => json("/trips/categories"),
 }
 
 // ── CRM ─────────────────────────────────────────────────
 export const crmApi = {
   listContacts:        (skip = 0, limit = 200) => json(`/contacts?skip=${skip}&limit=${limit}`),
+  getContact:          (id)      => json(`/contacts/${id}`),
   createContact:       (data)    => json("/contacts",              { method: "POST",   body: JSON.stringify(data) }),
   updateContact:       (id, data)=> json(`/contacts/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
   deleteContact:       (id)      => json(`/contacts/${id}`,        { method: "DELETE" }),
   convertLead:         (id)      => json(`/contacts/${id}/convert`,{ method: "POST" }),
   listNotes:           (id)      => json(`/contacts/${id}/notes`),
   addNote:             (id, body)=> json(`/contacts/${id}/notes`,  { method: "POST",   body: JSON.stringify({ body }) }),
+  listTasks:           (id)      => json(`/contacts/${id}/tasks`),
+  addTask:             (id, data)=> json(`/contacts/${id}/tasks`,  { method: "POST",   body: JSON.stringify(data) }),
+  getTimeline:         (id)      => json(`/contacts/${id}/timeline`),
   listOpportunities:   (skip = 0, limit = 200) => json(`/opportunities?skip=${skip}&limit=${limit}`),
   createOpportunity:   (data)    => json("/opportunities",         { method: "POST",   body: JSON.stringify(data) }),
   updateOpportunity:   (id, data)=> json(`/opportunities/${id}`,   { method: "PUT",    body: JSON.stringify(data) }),
@@ -118,28 +131,53 @@ export const crmApi = {
   addOppTrip:          (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "POST" }),
   removeOppTrip:       (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "DELETE" }),
   listContactTrips:    (contact_id)      => json(`/contacts/${contact_id}/trips`),
+  sendInquiryReply:    (email, subject, body) => json("/inquiries/reply", { method: "POST", body: JSON.stringify({ email, subject, body }) }),
 }
 
 // ── Payments ────────────────────────────────────────────
 export const paymentsApi = {
-  list:            (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
-  get:             (id)        => json(`/payments/${id}`),
-  refund:          (data)      => json("/payments/stripe/refund",   { method: "POST",   body: JSON.stringify(data) }),
-  downloadInvoice: (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
+  list:              (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
+  get:               (id)        => json(`/payments/${id}`),
+  refund:            (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
+  downloadInvoice:   (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
+  stripeCreateIntent:(data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
+  paypalCreateOrder: (data)      => json("/payments/paypal/create-order",   { method: "POST", body: JSON.stringify(data) }),
+  paypalCapture:     (data)      => json("/payments/paypal/capture",        { method: "POST", body: JSON.stringify(data) }),
+  validateDiscount:  (code)      => json("/payments/discounts/validate",    { method: "POST", body: JSON.stringify({ code }) }),
 }
 
 // ── Bookings ────────────────────────────────────────────
 export const bookingsApi = {
-  list:         (skip = 0, limit = 200) => json(`/bookings?skip=${skip}&limit=${limit}`),
-  get:          (id)          => json(`/bookings/${id}`),
-  create:       (data)        => json("/bookings",            { method: "POST", body: JSON.stringify(data) }),
-  updateStatus: (id, status)  => json(`/bookings/${id}/status`,{ method: "PUT",  body: JSON.stringify({ status }) }),
+  list:            (skip = 0, limit = 200) => json(`/bookings?skip=${skip}&limit=${limit}`),
+  get:             (id)          => json(`/bookings/${id}`),
+  create:          (data)        => json("/bookings",            { method: "POST", body: JSON.stringify(data) }),
+  updateStatus:    (id, status)  => json(`/bookings/${id}/status`,{ method: "PUT",  body: JSON.stringify({ status }) }),
+  addParticipant:  (id, data)    => json(`/bookings/${id}/participants`, { method: "POST", body: JSON.stringify(data) }),
+  listParticipants:(id)          => json(`/bookings/${id}/participants`),
+  getInvoice:      (id)          => json(`/bookings/${id}/invoice`),
 }
 
 // ── Tours ────────────────────────────────────────────────
 export const toursApi = {
-  list: (skip = 0, limit = 200) => json(`/tours?skip=${skip}&limit=${limit}`),
-  get:  (id) => json(`/tours/${id}`),
+  list:  (skip = 0, limit = 200) => json(`/tours?skip=${skip}&limit=${limit}`),
+  get:   (id)       => json(`/tours/${id}`),
+  create:(data)     => json("/tours",             { method: "POST",   body: JSON.stringify(data) }),
+  update:(id, data) => json(`/tours/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
+  delete:(id)       => json(`/tours/${id}`,        { method: "DELETE" }),
+  assignGuide:      (tourId, guideId) => json(`/tours/${tourId}/assign-guide`, { method: "POST", body: JSON.stringify({ guide_id: guideId }) }),
+  listDestinations: ()       => json("/tours/destinations"),
+  createDestination:(data)   => json("/tours/destinations", { method: "POST", body: JSON.stringify(data) }),
+  updateDestination:(id, data) => json(`/tours/destinations/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
+  deleteDestination:(id)      => json(`/tours/destinations/${id}`, { method: "DELETE" }),
+}
+
+// ── Resources (Inventory) ──────────────────────────────
+export const resourcesApi = {
+  list:  (tripId) => json(`/resources${tripId ? `?trip_id=${tripId}` : ""}`),
+  get:   (id)       => json(`/resources/${id}`),
+  create:(data)     => json("/resources",          { method: "POST", body: JSON.stringify(data) }),
+  update:(id, data) => json(`/resources/${id}`,    { method: "PUT",  body: JSON.stringify(data) }),
+  delete:(id)       => json(`/resources/${id}`,    { method: "DELETE" }),
 }
 
 // ── Analytics ───────────────────────────────────────────
@@ -158,6 +196,10 @@ export const portalApi = {
 
   // Bookings
   myBookings:              ()            => json("/portal/bookings"),
+  getBooking:              (id)          => json(`/portal/bookings/${id}`),
+  addParticipant:          (id, data)    => json(`/portal/bookings/${id}/participants`,   { method: "POST",   body: JSON.stringify(data) }),
+  getInvoice:              (id)          => json(`/portal/invoices/${id}`),
+  makePayment:             (data)        => json("/portal/payments",                      { method: "POST",   body: JSON.stringify(data) }),
 
   // Team Members
   getTeamMembers:          ()            => json("/portal/team-members"),
@@ -188,6 +230,7 @@ export const portalApi = {
 
   // Discounts
   getDiscounts:            ()            => json("/portal/discounts"),
+  getDiscount:             (id)          => json(`/portal/discounts/${id}`),
   createDiscount:          (data)        => json("/portal/discounts",                      { method: "POST",   body: JSON.stringify(data) }),
   deleteDiscount:          (id)          => json(`/portal/discounts/${id}`,                { method: "DELETE" }),
 
@@ -218,6 +261,39 @@ export const portalApi = {
   lookupUserByEmail:       (email)       => json(`/portal/users/search?email=${encodeURIComponent(email)}`),
 }
 
+// ── News Articles ──────────────────────────────────────────
+export const newsApi = {
+  list: (params = {}) => {
+    const limit = params.limit ? `?limit=${params.limit}` : ""
+    return toursJson(`/news${limit}`)
+  },
+  create: (data) => toursJson("/news", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => toursJson(`/news/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id) => toursJson(`/news/${id}`, { method: "DELETE" }),
+}
+
+// ── Reviews ────────────────────────────────────────────────
+export const reviewsApi = {
+  list: (params = {}) => {
+    const limit = params.limit ? `?limit=${params.limit}` : ""
+    return toursJson(`/reviews${limit}`)
+  },
+  create: (data) => toursJson("/reviews", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => toursJson(`/reviews/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id) => toursJson(`/reviews/${id}`, { method: "DELETE" }),
+}
+
+// ── Blog Posts ──────────────────────────────────────────────
+export const blogPostsApi = {
+  list: (params = {}) => {
+    const limit = params.limit ? `?limit=${params.limit}` : ""
+    return toursJson(`/blog-posts${limit}`)
+  },
+  create: (data) => toursJson("/blog-posts", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => toursJson(`/blog-posts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id) => toursJson(`/blog-posts/${id}`, { method: "DELETE" }),
+}
+
 // ── Network ─────────────────────────────────────────────────
 export const networkApi = {
   // Partner Directory
@@ -240,6 +316,40 @@ export const networkApi = {
   sendConnection:   (data)    => json("/network/connections",                         { method: "POST",   body: JSON.stringify(data) }),
   acceptConnection: (id)      => json(`/network/connections/${id}/accept`,            { method: "PUT",    body: JSON.stringify({}) }),
   rejectConnection: (id)      => json(`/network/connections/${id}/reject`,            { method: "PUT",    body: JSON.stringify({}) }),
+}
+
+// ── Guides ───────────────────────────────────────────────
+export const guidesApi = {
+  create:              (data)      => json("/guides",                     { method: "POST", body: JSON.stringify(data) }),
+  list:                (skip = 0, limit = 200) => json(`/guides?skip=${skip}&limit=${limit}`),
+  getAssignments:      (guideId)   => json(`/guides/${guideId}/assignments`),
+  updateAssignmentStatus: (assignmentId, status) => json(`/guides/assignments/${assignmentId}`, { method: "PUT", body: JSON.stringify({ status }) }),
+}
+
+// ── Suppliers ────────────────────────────────────────────
+export const suppliersApi = {
+  create:       (data)               => json("/suppliers",                     { method: "POST", body: JSON.stringify(data) }),
+  list:         (skip = 0, limit = 200) => json(`/suppliers?skip=${skip}&limit=${limit}`),
+  get:          (id)                 => json(`/suppliers/${id}`),
+  addService:   (supplierId, data)   => json(`/suppliers/${supplierId}/services`, { method: "POST", body: JSON.stringify(data) }),
+  listServices: (supplierId)         => json(`/suppliers/${supplierId}/services`),
+}
+
+// ── AI Assistant ─────────────────────────────────────────
+export const aiApi = {
+  chat:             (data)  => json("/ai/chat",        { method: "POST", body: JSON.stringify(data) }),
+  listConversations:()      => json("/ai/conversations"),
+  getConversation:  (id)    => json(`/ai/conversations/${id}`),
+  addKnowledge:     (data)  => json("/ai/knowledge",    { method: "POST", body: JSON.stringify(data) }),
+  searchKnowledge:  (q)     => json(`/ai/knowledge/search?q=${encodeURIComponent(q)}`),
+}
+
+// ── CMS (Pages + Blog Posts) ─────────────────────────────
+export const contentApi = {
+  createPost:  (data)       => json("/cms/posts",              { method: "POST", body: JSON.stringify(data) }),
+  listPosts:   (skip = 0, limit = 200) => json(`/cms/posts?skip=${skip}&limit=${limit}`),
+  getPost:     (slug)       => json(`/cms/posts/${slug}`),
+  updatePost:  (slug, data) => json(`/cms/posts/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
 }
 
 // ── Itinerary Documents ─────────────────────────────────
@@ -272,8 +382,190 @@ export const libraryBlocksApi = {
 export const usersApi = {
   list:   ()          => json("/users"),
   get:    (id)        => json(`/users/${id}`),
+  create: (data)      => json("/users",       { method: "POST",   body: JSON.stringify(data) }),
   update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
+}
+
+const TOURS_SERVICE_BASE = import.meta.env.VITE_TOURS_API_BASE_URL || "http://localhost:8000/tours/api"
+
+async function toursRequest(path, options = {}) {
+  const headers = { ...options.headers }
+  headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+
+  let res = await fetch(`${TOURS_SERVICE_BASE}${path}`, { ...options, headers })
+  return res
+}
+
+async function toursJson(path, options = {}) {
+  const res = await toursRequest(path, options)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || "Request failed")
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+export const packagesApi = {
+  list:   ()          => toursJson("/tour-packages"),
+  create: (data)      => toursJson("/tour-packages",              { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/tour-packages/${id}`,        { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/tour-packages/${id}`,        { method: "DELETE" }),
+}
+
+export const testimonialsApi = {
+  list:   (tag)       => toursJson(`/testimonials${tag ? `?tag=${tag}` : ""}`),
+  create: (data)      => toursJson("/testimonials",               { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/testimonials/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/testimonials/${id}`,         { method: "DELETE" }),
+}
+
+// ── Trip service (artchitectours-grid-journey / "trips" site backend) ───
+const TRIP_SERVICE_BASE = import.meta.env.VITE_TRIP_API_BASE_URL || "http://localhost:8007/api/v1/trip"
+
+async function tripServiceRequest(path, options = {}) {
+  const headers = { ...options.headers, "X-User-Roles": "admin" }
+  headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+
+  return fetch(`${TRIP_SERVICE_BASE}${path}`, { ...options, headers })
+}
+
+async function tripServiceJson(path, options = {}) {
+  const res = await tripServiceRequest(path, options)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || "Request failed")
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+// UUIDs identify trip-service records; tours_service inquiry ids are plain integers.
+const isTripServiceId = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id))
+
+function tripInquiryToInquiry(i) {
+  return {
+    id: i.id,
+    formType: i.inquiryType,
+    status: i.status,
+    name: `${i.firstName} ${i.lastName}`.trim(),
+    email: i.email,
+    city: i.destination || null,
+    date: null,
+    packageType: null,
+    groupSize: i.groupSize,
+    duration: null,
+    interests: null,
+    message: i.message,
+    source: "trip",
+    createdAt: i.createdAt,
+  }
+}
+
+export const inquiriesApi = {
+  list: async (status) => {
+    const [toursRes, tripRes] = await Promise.all([
+      toursJson(`/inquiries${status ? `?status=${status}` : ""}`).catch(() => ({ data: [] })),
+      tripServiceJson("/inquiries").then(rows => rows.map(tripInquiryToInquiry)).catch(() => []),
+    ])
+    const tripFiltered = status ? tripRes.filter(i => i.status === status) : tripRes
+    const merged = [...(toursRes?.data || []), ...tripFiltered]
+    merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    return { data: merged }
+  },
+  update: (id, status) => isTripServiceId(id)
+    ? tripServiceJson(`/inquiries/${id}`, { method: "PUT", body: JSON.stringify({ status }) })
+    : toursJson(`/inquiries/${id}?status=${status}`, { method: "PUT" }),
+  delete: (id) => isTripServiceId(id)
+    ? tripServiceJson(`/inquiries/${id}`, { method: "DELETE" })
+    : toursJson(`/inquiries/${id}`, { method: "DELETE" }),
+}
+
+// Trips shown on the public trips site (artchitectours-grid-journey). These are
+// we-travel's own "My Trips" records (tripsApi, /we-travel/api/v1/trips) tagged
+// with tripType "trip" or "both" in trip_metadata — NOT trip-service's separate
+// `trip.trips` table, which mirrors almost nothing and was the source of a bug
+// where this list showed far fewer trips than actually exist.
+function websiteTripMeta(t) {
+  if (!t.trip_metadata) return {}
+  try { return JSON.parse(t.trip_metadata) } catch { return {} }
+}
+
+// Wizard-authored list fields are sometimes plain strings and sometimes objects —
+// { id, label } for highlights/included/notIncluded, { id, image, title, location,
+// price } for hotels (or, from a past bug, objects with stray numeric-index keys
+// from a string spread) — always reduce to a renderable string.
+function toLabel(item) {
+  if (typeof item === "string") return item
+  if (item && typeof item === "object") return item.title || item.label || ""
+  return ""
+}
+
+function toWebsiteTrip(t) {
+  const meta = websiteTripMeta(t)
+  const pkg = (t.packages || [])[0]
+  return {
+    id: t.id,
+    slug: t.slug,
+    destination: t.destination || t.title || "Untitled",
+    status: t.status,
+    dates: t.start_date
+      ? `${t.start_date.slice(0, 10)}${t.end_date ? ` – ${t.end_date.slice(0, 10)}` : ""}`
+      : null,
+    duration: t.duration_days ? `${t.duration_days} days` : null,
+    price: pkg ? `${pkg.currency || "USD"} ${pkg.price}` : null,
+    participants: t.max_pax ? `Up to ${t.max_pax}` : null,
+    intro: meta.about || t.description || "",
+    highlights: (meta.highlights || []).map(toLabel).filter(Boolean),
+    hotels: (meta.hotels || []).map(toLabel).filter(Boolean),
+    included: (meta.includedItems || []).map(toLabel).filter(Boolean),
+    notIncluded: (meta.notIncludedItems || []).map(toLabel).filter(Boolean),
+  }
+}
+
+export const websiteTripsApi = {
+  list: async () => {
+    const rows = await tripsApi.list()
+    return (Array.isArray(rows) ? rows : [])
+      .filter(t => {
+        const tripType = websiteTripMeta(t).tripType
+        return !tripType || tripType === "trip" || tripType === "both"
+      })
+      .map(toWebsiteTrip)
+  },
+  get: (id) => tripsApi.get(id).then(toWebsiteTrip),
+  delete: (id) => tripsApi.delete(id),
+}
+
+export const eventCategoriesApi = {
+  list:   ()          => toursJson("/event-categories"),
+  create: (data)      => toursJson("/event-categories",               { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/event-categories/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/event-categories/${id}`,         { method: "DELETE" }),
+}
+
+export const eventOffersApi = {
+  list:   ()          => toursJson("/event-offers"),
+  create: (data)      => toursJson("/event-offers",                   { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/event-offers/${id}`,             { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/event-offers/${id}`,             { method: "DELETE" }),
+}
+
+export const eventProcessStepsApi = {
+  list:   ()          => toursJson("/event-process-steps"),
+  create: (data)      => toursJson("/event-process-steps",            { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)  => toursJson(`/event-process-steps/${id}`,      { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)        => toursJson(`/event-process-steps/${id}`,      { method: "DELETE" }),
+}
+
+export const statsApi = {
+  get:    ()     => toursJson("/stats"),
+  update: (data) => toursJson("/stats", { method: "PUT", body: JSON.stringify(data) }),
 }
 
 // ── File upload ─────────────────────────────────────────

@@ -1,18 +1,22 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import PageLayout from "../components/PageLayout"
 import { motion, AnimatePresence } from "framer-motion"
 import Logo from "../components/Logo"
 import { authApi } from "../lib/api"
 
 /* ── Inline auth panel ── */
-function InlineAuthPanel({ onBack }) {
+function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
   const navigate = useNavigate()
-  const [mode, setMode] = useState("signup")
+  const [mode, setMode] = useState(initialMode)
   const [form, setForm] = useState({ name: "", email: "", password: "" })
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const [info, setInfo] = useState("")
+  const [forgotEmail, setForgotEmail] = useState("")
+  const [forgotSent, setForgotSent] = useState(false)
+  const [resetForm, setResetForm] = useState({ password: "", confirm: "" })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -32,6 +36,40 @@ function InlineAuthPanel({ onBack }) {
       setTimeout(() => navigate(savedRedirect || "/dashboard"), 1200)
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault()
+    setError("")
+    setLoading(true)
+    try {
+      await authApi.forgotPassword(forgotEmail)
+    } catch (err) {
+      // Intentionally ignore errors here too — showing a generic success message
+      // regardless of outcome avoids leaking whether an email is registered.
+    } finally {
+      setLoading(false)
+      setForgotSent(true)
+    }
+  }
+
+  const handleResetSubmit = async (e) => {
+    e.preventDefault()
+    setError("")
+    if (resetForm.password !== resetForm.confirm) {
+      setError("Passwords do not match.")
+      return
+    }
+    setLoading(true)
+    try {
+      await authApi.resetPassword(resetToken, resetForm.password)
+      setInfo("Password reset successful. Please log in with your new password.")
+      setMode("login")
+    } catch (err) {
+      setError(err.message || "This reset link is invalid or has expired.")
     } finally {
       setLoading(false)
     }
@@ -61,29 +99,31 @@ function InlineAuthPanel({ onBack }) {
       </div>
 
       {/* Mode toggle */}
-      <div style={{ display: "flex", marginBottom: "28px", border: "1.5px solid #D0D0D0", borderRadius: "999px", overflow: "hidden" }}>
-        {["signup", "login"].map((m) => (
-          <button
-            key={m}
-            onClick={() => { setMode(m); setError("") }}
-            style={{
-              padding: "8px 28px",
-              fontFamily: "inherit",
-              fontSize: "0.65rem",
-              fontWeight: 700,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              border: "none",
-              cursor: "pointer",
-              background: mode === m ? "#000" : "#fff",
-              color: mode === m ? "#fff" : "#000",
-              transition: "background 0.2s",
-            }}
-          >
-            {m === "signup" ? "SIGN UP" : "LOG IN"}
-          </button>
-        ))}
-      </div>
+      {(mode === "signup" || mode === "login") && (
+        <div style={{ display: "flex", marginBottom: "28px", border: "1.5px solid #D0D0D0", borderRadius: "999px", overflow: "hidden" }}>
+          {["signup", "login"].map((m) => (
+            <button
+              key={m}
+              onClick={() => { setMode(m); setError(""); setInfo("") }}
+              style={{
+                padding: "8px 28px",
+                fontFamily: "inherit",
+                fontSize: "0.65rem",
+                fontWeight: 700,
+                letterSpacing: "0.1em",
+                textTransform: "uppercase",
+                border: "none",
+                cursor: "pointer",
+                background: mode === m ? "#000" : "#fff",
+                color: mode === m ? "#fff" : "#000",
+                transition: "background 0.2s",
+              }}
+            >
+              {m === "signup" ? "SIGN UP" : "LOG IN"}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Success or form */}
       <AnimatePresence mode="wait">
@@ -98,6 +138,90 @@ function InlineAuthPanel({ onBack }) {
             WELCOME TO ARTCHITECTOURS
             <div style={{ fontSize: "0.65rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>Redirecting...</div>
           </motion.div>
+        ) : mode === "forgot" ? (
+          <motion.div
+            key="forgot"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            style={{ width: "100%", maxWidth: "280px" }}
+          >
+            {forgotSent ? (
+              <div style={{ textAlign: "center", color: "#000", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+                <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
+                CHECK YOUR EMAIL
+                <div style={{ fontSize: "0.65rem", color: "#888", marginTop: "8px", fontWeight: 400, letterSpacing: "0.02em" }}>
+                  If that email exists, a password reset link has been sent.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setMode("login"); setForgotSent(false); setForgotEmail("") }}
+                  style={{ marginTop: "20px", padding: "10px 0", width: "100%", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                >
+                  BACK TO LOG IN
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleForgotSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <div>
+                  <label style={labelStyle}>EMAIL</label>
+                  <input type="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} style={inputStyle} placeholder="your@email.com" />
+                </div>
+                {error && (
+                  <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
+                    {error}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
+                  <button type="submit" disabled={loading} className="pill-btn" style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}>
+                    {loading ? "..." : "SEND RESET LINK"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setMode("login"); setError("") }}
+                    style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                  >
+                    BACK
+                  </button>
+                </div>
+              </form>
+            )}
+          </motion.div>
+        ) : mode === "reset" ? (
+          <motion.form
+            key="reset"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            onSubmit={handleResetSubmit}
+            style={{ width: "100%", maxWidth: "280px", display: "flex", flexDirection: "column", gap: "14px" }}
+          >
+            <div>
+              <label style={labelStyle}>NEW PASSWORD</label>
+              <input type="password" required value={resetForm.password} onChange={(e) => setResetForm(f => ({ ...f, password: e.target.value }))} style={inputStyle} placeholder="••••••••" />
+            </div>
+            <div>
+              <label style={labelStyle}>CONFIRM PASSWORD</label>
+              <input type="password" required value={resetForm.confirm} onChange={(e) => setResetForm(f => ({ ...f, confirm: e.target.value }))} style={inputStyle} placeholder="••••••••" />
+            </div>
+            {error && (
+              <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
+                {error}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
+              <button type="submit" disabled={loading} className="pill-btn" style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}>
+                {loading ? "..." : "RESET PASSWORD"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode("login"); setError("") }}
+                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+              >
+                BACK
+              </button>
+            </div>
+          </motion.form>
         ) : (
           <motion.form
             key="form"
@@ -121,6 +245,22 @@ function InlineAuthPanel({ onBack }) {
               <label style={labelStyle}>PASSWORD</label>
               <input type="password" required value={form.password} onChange={(e) => setForm(f => ({ ...f, password: e.target.value }))} style={inputStyle} placeholder="••••••••" />
             </div>
+            {mode === "login" && (
+              <div style={{ textAlign: "right", marginTop: "-8px" }}>
+                <button
+                  type="button"
+                  onClick={() => { setMode("forgot"); setError(""); setInfo("") }}
+                  style={{ background: "none", border: "none", padding: 0, fontFamily: "inherit", fontSize: "0.62rem", color: "#666", cursor: "pointer", textDecoration: "underline", letterSpacing: "0.04em" }}
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+            {info && (
+              <div style={{ color: "#15803D", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#F0FDF4", borderRadius: 4, border: "1px solid #BBF7D0" }}>
+                {info}
+              </div>
+            )}
             {error && (
               <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
                 {error}
@@ -158,8 +298,10 @@ const inputStyle = {
 /* ── Home page ── */
 export default function HomePage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const resetToken = searchParams.get("token") || ""
   const [activeTab, setActiveTab] = useState("TRIPS")
-  const [showAuth, setShowAuth] = useState(false)
+  const [showAuth, setShowAuth] = useState(!!resetToken)
 
   return (
     <PageLayout
@@ -176,7 +318,11 @@ export default function HomePage() {
       onSignUpClick={() => setShowAuth(true)}
       authPanel={
         showAuth
-          ? <InlineAuthPanel onBack={() => setShowAuth(false)} />
+          ? <InlineAuthPanel
+              onBack={() => setShowAuth(false)}
+              initialMode={resetToken ? "reset" : "signup"}
+              resetToken={resetToken}
+            />
           : null
       }
     >

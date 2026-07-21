@@ -1,15 +1,65 @@
+# ==========================================
+# ─── FRONTEND (React / Vite / Node) ───────
+# ==========================================
 node_modules/
-.env
-backend/.env
-backend/node_modules/
+/dist/
+/build/
+.eslintcache
+.stylelintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# Python cache files
+# ==========================================
+# ─── BACKEND (Python / FastAPI) ───────────
+# ==========================================
+# Byte-compiled / optimized / DLL files
 __pycache__/
-**/__pycache__/
 *.py[cod]
 *$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 
-# Python virtual environment
-backend/venv/
+# Virtual environments
 venv/
 .venv/
+env/
+ENV/
+backend/venv/
+backend/.venv/
+backend/env/
+
+# Database files
+*.db
+*.sqlite3
+
+# ==========================================
+# ─── ENVIRONMENT / SECRETS ────────────────
+# ==========================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/.env
+backend/.env.local
+
+# ==========================================
+# ─── IDE & OS FILES ───────────────────────
+# ==========================================
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

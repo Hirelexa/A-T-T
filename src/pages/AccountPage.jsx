@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react"
 import { DashboardShell } from "../components/DashboardShell"
-import { portalApi, authApi } from "../lib/api"
+import { portalApi, authApi, bookingsApi, paymentsApi } from "../lib/api"
 
 const CATEGORIES = [
   { id: "profile", label: "Profile" },
+  { id: "bookings", label: "My Bookings" },
   { id: "partner-hub", label: "Partner Hub" },
   { id: "trust", label: "Trust & Verification" },
   { id: "reviews", label: "Reviews" },
@@ -439,13 +440,45 @@ function ReviewsContent() {
   const [loading, setLoading] = useState(true)
   const [replyId, setReplyId] = useState(null)
   const [replyText, setReplyText] = useState("")
+  const [showCreate, setShowCreate] = useState(false)
+  const [createForm, setCreateForm] = useState({ trip_id: "", booking_id: "", rating: "5", title: "", body: "" })
+  const [creating, setCreating] = useState(false)
+  const [editId, setEditId] = useState(null)
+  const [editForm, setEditForm] = useState({ rating: "", title: "", body: "" })
+  const [editSaving, setEditSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
+  const myId = authApi.getUser()?.id
 
   const load = useCallback(() => {
     setLoading(true)
     portalApi.getReviews().then(setReviews).catch(() => setReviews([])).finally(() => setLoading(false))
   }, [])
   useEffect(() => { load() }, [load])
+
+  const handleCreate = () => {
+    if (!createForm.trip_id || !createForm.body) { showToast("Trip ID and review body are required", false); return }
+    setCreating(true)
+    portalApi.createReview({
+      trip_id: createForm.trip_id,
+      booking_id: createForm.booking_id || null,
+      rating: Number(createForm.rating) || 5,
+      title: createForm.title || null,
+      body: createForm.body,
+    })
+      .then(r => { setReviews(rs => [r, ...rs]); setShowCreate(false); setCreateForm({ trip_id: "", booking_id: "", rating: "5", title: "", body: "" }); showToast("Review submitted") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setCreating(false))
+  }
+
+  const startEdit = (r) => { setEditId(r.id); setEditForm({ rating: String(r.rating || ""), title: r.title || "", body: r.body || "" }); setReplyId(null) }
+  const cancelEdit = () => setEditId(null)
+  const handleUpdate = (id) => {
+    setEditSaving(true)
+    portalApi.updateReview(id, { rating: Number(editForm.rating) || undefined, title: editForm.title, body: editForm.body })
+      .then(u => { setReviews(rs => rs.map(r => r.id === id ? u : r)); setEditId(null); showToast("Review updated") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setEditSaving(false))
+  }
 
   const handleReply = (id) => {
     portalApi.replyToReview(id, replyText)
@@ -471,7 +504,38 @@ function ReviewsContent() {
   return (
     <div style={{ maxWidth: 800, paddingBottom: 40 }}>
       <Toast {...toast} onClose={closeToast} />
-      <PageHeader title="Reviews" subtitle="Read and respond to reviews left by your travellers." />
+      <PageHeader
+        title="Reviews"
+        subtitle="Read and respond to reviews left by your travellers, or write your own."
+        action={<button onClick={() => setShowCreate(v => !v)} style={s.btnPrimary}>{showCreate ? "Cancel" : "+ Write a Review"}</button>}
+      />
+
+      {showCreate && (
+        <div style={{ ...s.card, marginBottom: 24 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 700, color: C.dark, fontFamily: "inherit", marginBottom: 18 }}>Write a Review</h3>
+          <Field label="Trip ID">
+            <input type="text" style={s.input} value={createForm.trip_id} onChange={e => setCreateForm(f => ({ ...f, trip_id: e.target.value }))} placeholder="ID of the trip you took" />
+          </Field>
+          <Field label="Booking ID — optional">
+            <input type="text" style={s.input} value={createForm.booking_id} onChange={e => setCreateForm(f => ({ ...f, booking_id: e.target.value }))} placeholder="ID of the related booking" />
+          </Field>
+          <Field label="Rating (1–5)">
+            <select style={{ ...s.input, width: 100, cursor: "pointer" }} value={createForm.rating} onChange={e => setCreateForm(f => ({ ...f, rating: e.target.value }))}>
+              {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+          <Field label="Title — optional">
+            <input type="text" style={s.input} value={createForm.title} onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))} placeholder="Summarize your experience" />
+          </Field>
+          <Field label="Review">
+            <textarea style={{ ...s.textarea, height: 100 }} value={createForm.body} onChange={e => setCreateForm(f => ({ ...f, body: e.target.value }))} placeholder="Share details of your trip…" />
+          </Field>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={handleCreate} disabled={creating} style={s.btnPrimary}>{creating ? "Submitting…" : "Submit Review"}</button>
+            <button onClick={() => setShowCreate(false)} style={s.btnGhost}>Cancel</button>
+          </div>
+        </div>
+      )}
 
       {/* Stats */}
       <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
@@ -504,12 +568,38 @@ function ReviewsContent() {
                   {r.title && <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.92rem", fontFamily: "inherit", marginTop: 6 }}>{r.title}</div>}
                 </div>
                 <div style={{ display: "flex", gap: 4 }}>
+                  {r.reviewer_id === myId && (
+                    <button onClick={() => startEdit(r)} style={s.btnIcon} title="Edit your review">{Ico.edit()}</button>
+                  )}
                   <button onClick={() => handleFeature(r.id)} style={{ ...s.btnIcon, color: r.is_featured ? C.primary : C.subtle }} title={r.is_featured ? "Unfeature" : "Feature"}>{Ico.bookmark(r.is_featured)}</button>
                   <button onClick={() => handleDelete(r.id)} style={s.btnIcon} title="Delete">{Ico.trash()}</button>
                 </div>
               </div>
-              <p style={{ fontSize: "0.875rem", color: C.mid, lineHeight: 1.65, margin: "0 0 10px", fontFamily: "inherit" }}>{r.body}</p>
-              <div style={{ fontSize: "0.78rem", color: C.subtle, fontFamily: "inherit" }}>{new Date(r.created_at).toLocaleDateString()}</div>
+
+              {editId === r.id ? (
+                <div style={{ marginTop: 4, marginBottom: 10 }}>
+                  <Field label="Rating (1–5)">
+                    <select style={{ ...s.input, width: 100, cursor: "pointer" }} value={editForm.rating} onChange={e => setEditForm(f => ({ ...f, rating: e.target.value }))}>
+                      {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Title">
+                    <input type="text" style={s.input} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} />
+                  </Field>
+                  <Field label="Review">
+                    <textarea style={{ ...s.textarea, height: 90 }} value={editForm.body} onChange={e => setEditForm(f => ({ ...f, body: e.target.value }))} />
+                  </Field>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => handleUpdate(r.id)} disabled={editSaving} style={{ ...s.btnPrimary, height: 34, fontSize: "0.82rem" }}>{editSaving ? "Saving…" : "Save"}</button>
+                    <button onClick={cancelEdit} style={{ ...s.btnGhost, height: 34, fontSize: "0.82rem" }}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p style={{ fontSize: "0.875rem", color: C.mid, lineHeight: 1.65, margin: "0 0 10px", fontFamily: "inherit" }}>{r.body}</p>
+                  <div style={{ fontSize: "0.78rem", color: C.subtle, fontFamily: "inherit" }}>{new Date(r.created_at).toLocaleDateString()}</div>
+                </>
+              )}
 
               {r.reply && (
                 <div style={{ marginTop: 14, background: "#F0FDFA", border: `1px solid #5EEAD4`, borderRadius: 8, padding: "12px 16px" }}>
@@ -552,6 +642,9 @@ function ReferencesContent() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ to_email: "", body: "", rating: "" })
   const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [editForm, setEditForm] = useState({ rating: "", body: "" })
+  const [editSaving, setEditSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   const load = useCallback(() => {
@@ -587,17 +680,45 @@ function ReferencesContent() {
       .catch(e => showToast(e.message, false))
   }
 
-  const RefCard = ({ item, canDelete }) => (
-    <div style={{ ...s.cardFlat, padding: "18px 22px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-      <div style={{ flex: 1 }}>
-        {item.rating && <div style={{ marginBottom: 8 }}><Stars rating={item.rating} /></div>}
-        <p style={{ fontSize: "0.875rem", color: C.mid, lineHeight: 1.65, margin: "0 0 8px", fontFamily: "inherit" }}>{item.body}</p>
-        <div style={{ fontSize: "0.78rem", color: C.subtle, fontFamily: "inherit" }}>{new Date(item.created_at).toLocaleDateString()}</div>
+  const startEdit = (item) => { setEditingId(item.id); setEditForm({ rating: item.rating ? String(item.rating) : "", body: item.body }) }
+  const cancelEdit = () => setEditingId(null)
+  const saveEdit = (id) => {
+    setEditSaving(true)
+    portalApi.updateReference(id, { body: editForm.body, rating: editForm.rating ? Number(editForm.rating) : null })
+      .then(u => { setWritten(w => w.map(r => r.id === id ? u : r)); setEditingId(null); showToast("Reference updated") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setEditSaving(false))
+  }
+
+  const RefCard = ({ item, canDelete, canEdit }) => (
+    editingId === item.id ? (
+      <div style={{ ...s.cardFlat, padding: "18px 22px" }}>
+        <Field label="Rating (1–5)">
+          <input type="number" min="1" max="5" style={{ ...s.input, width: 100 }} value={editForm.rating} onChange={e => setEditForm(f => ({ ...f, rating: e.target.value }))} />
+        </Field>
+        <Field label="Message">
+          <textarea style={{ ...s.textarea, height: 90 }} value={editForm.body} onChange={e => setEditForm(f => ({ ...f, body: e.target.value }))} />
+        </Field>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => saveEdit(item.id)} disabled={editSaving} style={{ ...s.btnPrimary, height: 34, fontSize: "0.82rem" }}>{editSaving ? "Saving…" : "Save"}</button>
+          <button onClick={cancelEdit} style={{ ...s.btnGhost, height: 34, fontSize: "0.82rem" }}>Cancel</button>
+        </div>
       </div>
-      {canDelete && (
-        <button onClick={() => handleDelete(item.id)} style={{ ...s.btnIcon, marginLeft: 12, color: C.red }}>{Ico.trash(C.red)}</button>
-      )}
-    </div>
+    ) : (
+      <div style={{ ...s.cardFlat, padding: "18px 22px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div style={{ flex: 1 }}>
+          {item.rating && <div style={{ marginBottom: 8 }}><Stars rating={item.rating} /></div>}
+          <p style={{ fontSize: "0.875rem", color: C.mid, lineHeight: 1.65, margin: "0 0 8px", fontFamily: "inherit" }}>{item.body}</p>
+          <div style={{ fontSize: "0.78rem", color: C.subtle, fontFamily: "inherit" }}>{new Date(item.created_at).toLocaleDateString()}</div>
+        </div>
+        {(canEdit || canDelete) && (
+          <div style={{ display: "flex", gap: 4, marginLeft: 12 }}>
+            {canEdit && <button onClick={() => startEdit(item)} style={s.btnIcon} title="Edit reference">{Ico.edit()}</button>}
+            {canDelete && <button onClick={() => handleDelete(item.id)} style={{ ...s.btnIcon, color: C.red }} title="Delete">{Ico.trash(C.red)}</button>}
+          </div>
+        )}
+      </div>
+    )
   )
 
   return (
@@ -641,7 +762,7 @@ function ReferencesContent() {
           <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", margin: "0 0 12px" }}>REFERENCES YOU WROTE</h2>
           {written.length === 0
             ? <div style={s.cardFlat}><EmptyState emoji="✍️" title="You haven't written any references yet" /></div>
-            : <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{written.map(r => <RefCard key={r.id} item={r} canDelete={true} />)}</div>
+            : <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{written.map(r => <RefCard key={r.id} item={r} canDelete={true} canEdit={true} />)}</div>
           }
         </>
       )}
@@ -662,6 +783,7 @@ function TeamMembersContent() {
   const [form, setForm] = useState({ email: "", full_name: "", role: "viewer", permissions: "" })
   const [saving, setSaving] = useState(false)
   const [menuId, setMenuId] = useState(null)
+  const [expandedId, setExpandedId] = useState(null)
   const [toast, showToast, closeToast] = useToast()
 
   const load = useCallback(() => {
@@ -719,28 +841,41 @@ function TeamMembersContent() {
         ) : filtered.length === 0 ? (
           <EmptyState emoji="👥" title="No team members found" />
         ) : filtered.map(m => (
-          <div key={m.id} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, position: "relative" }}>
-            <div style={{ flex: 2.5, display: "flex", alignItems: "center", gap: 12 }}>
-              <Avatar name={m.full_name} size={34} />
-              <span style={{ fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{m.full_name}</span>
+          <div key={m.id}>
+            <div style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, position: "relative" }}>
+              <div style={{ flex: 2.5, display: "flex", alignItems: "center", gap: 12 }}>
+                <Avatar name={m.full_name} size={34} />
+                <span style={{ fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{m.full_name}</span>
+              </div>
+              <div style={{ flex: 2, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit" }}>{m.email}</div>
+              <div style={{ flex: 1 }}><Badge label={m.role} color={roleColor[m.role] || "gray"} /></div>
+              <div style={{ flex: 1 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.83rem", fontFamily: "inherit", color: m.is_active ? C.green : C.subtle }}>
+                  <div style={{ width: 7, height: 7, borderRadius: "50%", background: m.is_active ? C.green : C.subtle }} />
+                  {m.is_active ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <button onClick={() => setExpandedId(expandedId === m.id ? null : m.id)} style={{ ...s.btnIcon, width: 32, height: 32 }} title="View details">
+                {expandedId === m.id ? Ico.chevUp() : Ico.chevDown()}
+              </button>
+              <div style={{ width: 44, position: "relative" }}>
+                <button onClick={() => setMenuId(menuId === m.id ? null : m.id)} style={{ ...s.btnIcon, width: 32, height: 32 }}>⋮</button>
+                {menuId === m.id && (
+                  <div style={{ position: "absolute", right: 0, top: 34, background: "#fff", border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 10, minWidth: 160, overflow: "hidden" }}>
+                    <div onClick={() => openEdit(m)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>Edit permissions</div>
+                    <div onClick={() => handleRemove(m.id)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.red, cursor: "pointer", fontFamily: "inherit" }}>Remove member</div>
+                  </div>
+                )}
+              </div>
             </div>
-            <div style={{ flex: 2, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit" }}>{m.email}</div>
-            <div style={{ flex: 1 }}><Badge label={m.role} color={roleColor[m.role] || "gray"} /></div>
-            <div style={{ flex: 1 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.83rem", fontFamily: "inherit", color: m.is_active ? C.green : C.subtle }}>
-                <div style={{ width: 7, height: 7, borderRadius: "50%", background: m.is_active ? C.green : C.subtle }} />
-                {m.is_active ? "Active" : "Inactive"}
-              </span>
-            </div>
-            <div style={{ width: 44, position: "relative" }}>
-              <button onClick={() => setMenuId(menuId === m.id ? null : m.id)} style={{ ...s.btnIcon, width: 32, height: 32 }}>⋮</button>
-              {menuId === m.id && (
-                <div style={{ position: "absolute", right: 0, top: 34, background: "#fff", border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 10, minWidth: 160, overflow: "hidden" }}>
-                  <div onClick={() => openEdit(m)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>Edit permissions</div>
-                  <div onClick={() => handleRemove(m.id)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.red, cursor: "pointer", fontFamily: "inherit" }}>Remove member</div>
-                </div>
-              )}
-            </div>
+            {expandedId === m.id && (
+              <div style={{ padding: "4px 20px 14px", background: C.bg, borderBottom: `1px solid ${C.border}` }}>
+                <InfoRow label="Member ID" value={m.id} />
+                <InfoRow label="Permissions" value={m.permissions || "Default for role"} />
+                <InfoRow label="Invited On" value={m.invited_at ? new Date(m.invited_at).toLocaleDateString() : "—"} />
+                <InfoRow label="Member Since" value={m.created_at ? new Date(m.created_at).toLocaleDateString() : "—"} />
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -1332,6 +1467,182 @@ function WidgetsContent() {
 
 
 // ════════════════════════════════════════
+//  MY BOOKINGS
+// ════════════════════════════════════════
+function BookingsContent() {
+  const [bookings, setBookings] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [detailId, setDetailId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [invoice, setInvoice] = useState(null)
+  const [participants, setParticipants] = useState([])
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [payAmount, setPayAmount] = useState("")
+  const [paying, setPaying] = useState(false)
+  const [pForm, setPForm] = useState({ first_name: "", last_name: "", passport_number: "", dob: "", nationality: "" })
+  const [savingP, setSavingP] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    portalApi.myBookings().then(setBookings).catch(() => setBookings([])).finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openDetail = (id) => {
+    setDetailId(id)
+    setDetail(null)
+    setInvoice(null)
+    setParticipants([])
+    setPayAmount("")
+    setPForm({ first_name: "", last_name: "", passport_number: "", dob: "", nationality: "" })
+    setDetailLoading(true)
+    Promise.all([
+      portalApi.getBooking(id),
+      portalApi.getInvoice(id).catch(() => null),
+      bookingsApi.listParticipants(id).catch(() => []),
+    ])
+      .then(([b, inv, parts]) => { setDetail(b); setInvoice(inv); setParticipants(parts); setPayAmount(b.balance_due > 0 ? String(b.balance_due) : "") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setDetailLoading(false))
+  }
+
+  const closeDetail = () => { setDetailId(null); setDetail(null); setInvoice(null); setParticipants([]) }
+
+  const handlePay = () => {
+    const amount = Number(payAmount)
+    if (!amount || amount <= 0) { showToast("Enter a valid amount", false); return }
+    setPaying(true)
+    portalApi.makePayment({ booking_id: detailId, amount, currency: "usd" })
+      .then(() => { showToast("Payment initiated"); closeDetail(); load() })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setPaying(false))
+  }
+
+  const handleAddParticipant = () => {
+    if (!pForm.first_name || !pForm.last_name) { showToast("First and last name are required", false); return }
+    setSavingP(true)
+    bookingsApi.addParticipant(detailId, {
+      first_name: pForm.first_name,
+      last_name: pForm.last_name,
+      passport_number: pForm.passport_number || null,
+      dob: pForm.dob ? new Date(pForm.dob).toISOString() : null,
+      nationality: pForm.nationality || null,
+    })
+      .then(p => { setParticipants(ps => [...ps, p]); setPForm({ first_name: "", last_name: "", passport_number: "", dob: "", nationality: "" }); showToast("Participant added") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingP(false))
+  }
+
+  const handleDownloadInvoice = (bookingId) => {
+    paymentsApi.downloadInvoice(bookingId)
+      .then(res => { if (!res.ok) throw new Error("Invoice not available yet"); return res.blob() })
+      .then(blob => {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `invoice-${bookingId}.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+      })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const statusColor = { pending: "yellow", confirmed: "green", cancelled: "red", completed: "blue" }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader title="My Bookings" subtitle="View your trip bookings, manage participants, invoices and outstanding balances." />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 2 }}>BOOKING</div>
+          <div style={{ flex: 1 }}>STATUS</div>
+          <div style={{ flex: 1 }}>TOTAL</div>
+          <div style={{ flex: 1 }}>BALANCE DUE</div>
+          <div style={{ flex: 1.5 }}>DATE</div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : bookings.length === 0 ? (
+          <EmptyState emoji="🧳" title="No bookings yet" subtitle="Your trip bookings will appear here." />
+        ) : bookings.map(b => (
+          <div key={b.id} onClick={() => openDetail(b.id)} style={{ display: "flex", alignItems: "center", padding: "13px 20px", borderBottom: `1px solid ${C.bg}`, fontSize: "0.85rem", cursor: "pointer" }}>
+            <div style={{ flex: 2, fontWeight: 700, color: C.dark, fontFamily: "monospace" }}>#{String(b.id).slice(0, 8)}</div>
+            <div style={{ flex: 1 }}><Badge label={b.status} color={statusColor[b.status] || "gray"} /></div>
+            <div style={{ flex: 1, color: C.dark, fontWeight: 600, fontFamily: "inherit" }}>{b.total_price}</div>
+            <div style={{ flex: 1, color: b.balance_due > 0 ? C.red : C.muted, fontFamily: "inherit" }}>{b.balance_due}</div>
+            <div style={{ flex: 1.5, color: C.muted, fontFamily: "inherit" }}>{new Date(b.created_at).toLocaleDateString()}</div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={!!detailId} onClose={closeDetail} title="Booking Details"
+        footer={detail && detail.balance_due > 0 ? (
+          <>
+            <input type="number" min="0" step="0.01" style={{ ...s.input, width: 130 }} value={payAmount} onChange={e => setPayAmount(e.target.value)} />
+            <button onClick={handlePay} disabled={paying} style={s.btnPrimary}>{paying ? "Processing…" : "Pay Balance"}</button>
+          </>
+        ) : <button onClick={closeDetail} style={s.btnGhost}>Close</button>}
+      >
+        {detailLoading ? (
+          <div style={{ textAlign: "center", color: C.subtle, padding: 20 }}>Loading…</div>
+        ) : detail && (
+          <div>
+            <InfoRow label="Booking ID" value={detail.id} />
+            <InfoRow label="Status" value={<Badge label={detail.status} color={statusColor[detail.status] || "gray"} />} />
+            <InfoRow label="Total Price" value={detail.total_price} />
+            <InfoRow label="Deposit Paid" value={detail.deposit_paid} />
+            <InfoRow label="Balance Due" value={detail.balance_due} />
+            <InfoRow label="Notes" value={detail.notes} />
+            <InfoRow label="Booked On" value={new Date(detail.created_at).toLocaleDateString()} />
+
+            <div style={{ marginTop: 18, marginBottom: 8, fontSize: "0.78rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit" }}>PARTICIPANTS</div>
+            {participants.length === 0 ? (
+              <div style={{ fontSize: "0.83rem", color: C.subtle, fontFamily: "inherit", marginBottom: 12 }}>No participants added yet.</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+                {participants.map(p => (
+                  <div key={p.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 14px", background: C.bg, borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit" }}>
+                    <span style={{ fontWeight: 600, color: C.dark }}>{p.first_name} {p.last_name}</span>
+                    <span style={{ color: C.muted }}>{p.nationality || "—"}{p.passport_number ? ` · ${p.passport_number}` : ""}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input type="text" placeholder="First name" value={pForm.first_name} onChange={e => setPForm(f => ({ ...f, first_name: e.target.value }))} style={{ ...s.input, width: 120, height: 36 }} />
+              <input type="text" placeholder="Last name" value={pForm.last_name} onChange={e => setPForm(f => ({ ...f, last_name: e.target.value }))} style={{ ...s.input, width: 120, height: 36 }} />
+              <input type="text" placeholder="Passport #" value={pForm.passport_number} onChange={e => setPForm(f => ({ ...f, passport_number: e.target.value }))} style={{ ...s.input, width: 110, height: 36 }} />
+              <input type="date" value={pForm.dob} onChange={e => setPForm(f => ({ ...f, dob: e.target.value }))} style={{ ...s.input, width: 130, height: 36 }} />
+              <input type="text" placeholder="Nationality" value={pForm.nationality} onChange={e => setPForm(f => ({ ...f, nationality: e.target.value }))} style={{ ...s.input, width: 110, height: 36 }} />
+              <button onClick={handleAddParticipant} disabled={savingP} style={{ ...s.btnPrimary, height: 36 }}>{savingP ? "Adding…" : "+ Add"}</button>
+            </div>
+
+            <div style={{ marginTop: 18, marginBottom: 8, fontSize: "0.78rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit" }}>INVOICE</div>
+            {invoice ? (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ fontSize: "0.85rem", color: C.mid, fontFamily: "inherit" }}>
+                  Invoice {invoice.number} · issued {new Date(invoice.issued_at).toLocaleDateString()}
+                </div>
+                <button onClick={() => handleDownloadInvoice(detail.id)} style={s.btnOutline}>Download PDF</button>
+              </div>
+            ) : (
+              <div style={{ fontSize: "0.82rem", color: C.subtle, fontFamily: "inherit" }}>No invoice generated yet.</div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+
+// ════════════════════════════════════════
 //  MAIN PAGE
 // ════════════════════════════════════════
 export default function AccountPage() {
@@ -1344,6 +1655,7 @@ export default function AccountPage() {
   const renderContent = () => {
     switch (activeCategory) {
       case "profile": return <ProfileContent />
+      case "bookings": return <BookingsContent />
       case "partner-hub": return <PartnerHubContent />
       case "trust": return <TrustContent />
       case "reviews": return <ReviewsContent />

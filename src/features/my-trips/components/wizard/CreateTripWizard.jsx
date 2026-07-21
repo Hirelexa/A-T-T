@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   MapPin, Lightbulb, Pencil, Trash2, ClipboardList, Bell,
@@ -6,7 +6,7 @@ import {
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
 } from 'lucide-react'
 import useTripsStore from '../../store/useTripsStore'
-import { uploadsApi } from '../../../../lib/api'
+import { uploadsApi, resourcesApi, toursApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 
 // ─── Shared helpers ──────────────────────────────────────
@@ -76,17 +76,32 @@ function Step1Basics() {
   const [photos, setPhotos] = useState(d.gallery || (d.coverImage ? [d.coverImage] : []))
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+  const [destinations, setDestinations] = useState([])
+
+  useEffect(() => {
+    toursApi.listDestinations().then(list => setDestinations(list || [])).catch(() => setDestinations([]))
+  }, [])
 
   function set(key, val) { updateWizardData({ [key]: val }) }
 
   function handleDateChange(key, val) {
     const updates = { [key]: val }
-    const start = key === 'startDate' ? val : d.startDate
-    const end = key === 'endDate' ? val : d.endDate
+    let start = key === 'startDate' ? val : d.startDate
+    let end = key === 'endDate' ? val : d.endDate
+
+    // Keep the date the user just picked; clear the other end if that would
+    // put the range in reverse (end before start).
+    if (start && end && new Date(end) < new Date(start)) {
+      if (key === 'startDate') { end = ''; updates.endDate = '' }
+      else { start = ''; updates.startDate = '' }
+    }
+
     if (start && end) {
       const s = new Date(start), e = new Date(end)
       if (!isNaN(s) && !isNaN(e) && e >= s)
         updates.duration = Math.ceil((e - s) / (1000 * 60 * 60 * 24)) + 1
+    } else {
+      updates.duration = ''
     }
     updateWizardData(updates)
   }
@@ -142,24 +157,60 @@ function Step1Basics() {
         <div style={rowStyle}>
           <div style={labelStyle}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
           <div style={{ flex: 1, position: 'relative' }}>
-            <input style={{ ...baseInput, width: '100%', paddingRight: 40 }} value={d.destination || ''} onChange={e => set('destination', e.target.value)} placeholder="What's the destination?" />
-            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex' }}><MapPin size={16} /></span>
+            <select style={{ ...baseSelect, width: '100%', paddingRight: 40 }} value={d.destination || ''} onChange={e => set('destination', e.target.value)}>
+              <option value="">-- Select Destination --</option>
+              {destinations.map(dest => (
+                <option key={dest.id} value={dest.name}>{dest.name} ({dest.country})</option>
+              ))}
+            </select>
+            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex', pointerEvents: 'none' }}><MapPin size={16} /></span>
+          </div>
+        </div>
+        {/* Show on (which public site lists this trip) */}
+        <div style={rowStyle}>
+          <div style={labelStyle}>Show on</div>
+          <div style={{ position: 'relative', width: 200 }}>
+            <select value={d.tripType || 'both'} onChange={e => set('tripType', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
+              <option value="both">Both sites</option>
+              <option value="trip">Trips site only</option>
+              <option value="tour">Tours site only</option>
+            </select>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
           </div>
         </div>
         {/* Trip Offered / Dates */}
-        <div style={rowStyle}>
-          <div style={labelStyle}>Trip is Offered</div>
-          <div style={{ flex: 1, display: 'flex', gap: 10 }}>
-            <div style={{ position: 'relative', width: 130 }}>
-              <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
-                <option value="oneTime">One Time</option>
-                <option value="recurring">Recurring</option>
-              </select>
-              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+        <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
+          <div style={{ ...labelStyle, paddingTop: 11 }}>Trip is Offered</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ position: 'relative', width: 130, flexShrink: 0 }}>
+                <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
+                  <option value="oneTime">One Time</option>
+                  <option value="recurring">Recurring</option>
+                </select>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+              </div>
+              <input
+                type="date"
+                value={d.startDate || ''}
+                max={d.endDate || undefined}
+                onChange={e => handleDateChange('startDate', e.target.value)}
+                style={{ ...baseInput, flex: '1 1 140px', minWidth: 0 }}
+              />
+              <span style={{ color: '#9CA3AF', alignSelf: 'center' }}>→</span>
+              <input
+                type="date"
+                value={d.endDate || ''}
+                min={d.startDate || undefined}
+                onChange={e => handleDateChange('endDate', e.target.value)}
+                style={{ ...baseInput, flex: '1 1 140px', minWidth: 0 }}
+              />
             </div>
-            <input type="date" value={d.startDate || ''} onChange={e => handleDateChange('startDate', e.target.value)} style={{ ...baseInput, flex: 1 }} />
-            <span style={{ color: '#9CA3AF', alignSelf: 'center' }}>→</span>
-            <input type="date" value={d.endDate || ''} onChange={e => handleDateChange('endDate', e.target.value)} style={{ ...baseInput, flex: 1 }} />
+            <p style={{ margin: '8px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
+              {d.startDate && d.endDate
+                ? `${d.duration || 1} day${(d.duration || 1) === 1 ? '' : 's'} — every date and deadline below must fall within this range.`
+                : 'Pick a start and end date — every date and deadline below will be limited to this range.'}
+            </p>
           </div>
         </div>
         {/* Photos */}
@@ -280,6 +331,67 @@ function ItemList({ items, setItems, addLabel }) {
   )
 }
 
+function HotelCard({ hotel, onChange, onDelete }) {
+  const fileRef = useRef(null)
+  const [uploading, setUploading] = useState(false)
+
+  async function handleImage(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const res = await uploadsApi.upload(file)
+      onChange({ ...hotel, image: res.url })
+    } catch (err) {
+      console.error('Hotel image upload failed:', err)
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 14, padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 12 }}>
+      <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImage} />
+      <div
+        onClick={() => fileRef.current?.click()}
+        style={{ width: 96, height: 96, flexShrink: 0, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', position: 'relative', background: '#F9FAFB', border: '1.5px dashed #D1D5DB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        {hotel.image ? (
+          <img src={hotel.image} alt={hotel.title || 'Hotel'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : (
+          <span style={{ fontSize: '0.65rem', color: '#9CA3AF', textAlign: 'center', padding: 4 }}>{uploading ? 'Uploading…' : 'Add photo'}</span>
+        )}
+      </div>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <input value={hotel.title || ''} onChange={e => onChange({ ...hotel, title: e.target.value })} placeholder="Hotel name" style={{ ...baseInput, width: '100%' }} />
+        <input value={hotel.location || ''} onChange={e => onChange({ ...hotel, location: e.target.value })} placeholder="Location (e.g. Alfama, Lisbon)" style={{ ...baseInput, width: '100%' }} />
+        <input value={hotel.price || ''} onChange={e => onChange({ ...hotel, price: e.target.value })} placeholder="Price (e.g. € 180 / night)" style={{ ...baseInput, width: '100%' }} />
+      </div>
+      <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignSelf: 'flex-start' }}><Trash2 size={15} /></button>
+    </div>
+  )
+}
+
+function HotelList({ hotels, setHotels }) {
+  return (
+    <div>
+      {hotels.map((hotel, i) => (
+        <HotelCard
+          key={hotel.id || i}
+          hotel={hotel}
+          onChange={h => setHotels(hotels.map((x, idx) => idx === i ? h : x))}
+          onDelete={() => setHotels(hotels.filter((_, idx) => idx !== i))}
+        />
+      ))}
+      <button onClick={() => setHotels([...hotels, { id: `hotel-${Date.now()}`, image: '', title: '', location: '', price: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add hotel</span>
+      </button>
+    </div>
+  )
+}
+
 function CustomParagraph({ para, updatePara, deletePara }) {
   const [open, setOpen] = useState(true)
   return (
@@ -313,6 +425,8 @@ function Step2TripPage() {
   const set = (key, val) => updateWizardData({ [key]: val })
   const includedItems = d.includedItems || []
   const notIncludedItems = d.notIncludedItems || []
+  const highlights = d.highlights || []
+  const hotels = d.hotels || []
   const customParagraphs = d.customParagraphs || []
 
   return (
@@ -349,13 +463,24 @@ function Step2TripPage() {
           <ItemList items={includedItems} setItems={items => set('includedItems', items)} addLabel="Add included item" />
         </div>
         {/* What's Not Included */}
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>What's not included?</label>
           <ItemList items={notIncludedItems} setItems={items => set('notIncludedItems', items)} addLabel="Add not included item" />
+        </div>
+        {/* Highlights */}
+        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Highlights</label>
+          <ItemList items={highlights} setItems={items => set('highlights', items)} addLabel="Add highlight" />
+        </div>
+        {/* Hotels */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Hotels</label>
+          <HotelList hotels={hotels} setHotels={items => set('hotels', items)} />
         </div>
       </div>
       <SideCard title="Included Items">
         <p>Add any included items (e.g. Accommodation, Food, Drinks, Internal Flights, Classes, Attractions).</p>
+        <p style={{ marginTop: 12 }}>Highlights and hotels show up on the public trip page's Highlights and Hotels tabs.</p>
       </SideCard>
     </div>
   )
@@ -364,7 +489,8 @@ function Step2TripPage() {
 // ═══════════════════════════════════════════════════
 // STEP 3 — PACKAGES
 // ═══════════════════════════════════════════════════
-function PackageForm({ pkg, onChange, onDelete, isLast }) {
+function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }) {
+  const { wizardData } = useTripsStore()
   const [open, setOpen] = useState(true)
   const [editDeposit, setEditDeposit] = useState(!pkg.depositAmount)
   const up = (field, val) => onChange({ ...pkg, [field]: val })
@@ -443,7 +569,31 @@ function PackageForm({ pkg, onChange, onDelete, isLast }) {
             <YesNo value={pkg.connectResources || false} onChange={v => up('connectResources', v)} />
             {pkg.connectResources && (
               <div style={{ marginTop: 10 }}>
-                <input value={pkg.resourceName || ''} onChange={e => up('resourceName', e.target.value)} placeholder="Resource name (e.g. Hotel Barcelona, Guide Name)" style={{ ...baseInput, width: '100%' }} />
+                {resources.length > 0 ? (
+                  <div style={{ position: 'relative', width: '100%' }}>
+                    <select
+                      value={pkg.resourceId || ''}
+                      onChange={e => {
+                        const r = resources.find(x => x.id === e.target.value)
+                        onChange({ ...pkg, resourceId: r?.id || '', resourceName: r?.name || '' })
+                      }}
+                      style={{ ...baseSelect, width: '100%' }}
+                    >
+                      <option value="">Select a resource…</option>
+                      {resources.map(r => (
+                        <option key={r.id} value={r.id}>{r.name} ({r.resource_type})</option>
+                      ))}
+                    </select>
+                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                  </div>
+                ) : (
+                  <>
+                    <input value={pkg.resourceName || ''} onChange={e => up('resourceName', e.target.value)} placeholder="Resource name (e.g. Hotel Barcelona, Guide Name)" style={{ ...baseInput, width: '100%' }} />
+                    <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
+                      {tripId ? 'No resources in your inventory yet — add them under Resources, or leave this as a plain label.' : 'Save this trip as a draft to link real resources from your inventory instead of a plain label.'}
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -484,7 +634,16 @@ function PackageForm({ pkg, onChange, onDelete, isLast }) {
             {pkg.hasBookingDeadline && (
               <div style={{ marginTop: 10 }}>
                 <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', marginBottom: 4 }}>Deadline date</label>
-                <input type="date" value={pkg.bookingDeadlineDate || ''} onChange={e => up('bookingDeadlineDate', e.target.value)} style={{ ...baseInput, width: 200 }} />
+                <input
+                  type="date"
+                  value={pkg.bookingDeadlineDate || ''}
+                  max={wizardData.startDate || undefined}
+                  onChange={e => up('bookingDeadlineDate', e.target.value)}
+                  style={{ ...baseInput, width: 200 }}
+                />
+                {wizardData.startDate && (
+                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>Must be on or before the trip start date ({wizardData.startDate}).</p>
+                )}
               </div>
             )}
           </div>
@@ -495,14 +654,21 @@ function PackageForm({ pkg, onChange, onDelete, isLast }) {
 }
 
 function Step3Packages() {
-  const { wizardData, updateWizardData } = useTripsStore()
+  const { wizardData, updateWizardData, editingTripId } = useTripsStore()
   const packages = wizardData.packages?.length ? wizardData.packages : [{ id: `pkg-${Date.now()}`, availability: 'Unlimited' }]
   const setPkgs = pkgs => updateWizardData({ packages: pkgs })
+  const [resources, setResources] = useState([])
+
+  useEffect(() => {
+    if (!editingTripId) { setResources([]); return }
+    resourcesApi.list(editingTripId).then(list => setResources(Array.isArray(list) ? list : [])).catch(() => setResources([]))
+  }, [editingTripId])
+
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
         {packages.map((pkg, i) => (
-          <PackageForm key={pkg.id || i} pkg={pkg} onChange={p => setPkgs(packages.map((x, idx) => idx === i ? p : x))} onDelete={packages.length > 1 ? () => setPkgs(packages.filter((_, idx) => idx !== i)) : undefined} isLast={i === packages.length - 1} />
+          <PackageForm key={pkg.id || i} pkg={pkg} onChange={p => setPkgs(packages.map((x, idx) => idx === i ? p : x))} onDelete={packages.length > 1 ? () => setPkgs(packages.filter((_, idx) => idx !== i)) : undefined} isLast={i === packages.length - 1} resources={resources} tripId={editingTripId} />
         ))}
         <button onClick={() => setPkgs([...packages, { id: `pkg-${Date.now()}`, availability: 'Unlimited' }])} style={{ marginTop: 24, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
           <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
@@ -521,6 +687,7 @@ function Step3Packages() {
 // STEP 4 — ADD-ONS
 // ═══════════════════════════════════════════════════
 function AddonRow({ addon, onChange, onDelete }) {
+  const { wizardData } = useTripsStore()
   const [expanded, setExpanded] = useState(true)
   const [editDeposit, setEditDeposit] = useState(!addon.depositAmount)
   const up = (field, val) => onChange({ ...addon, [field]: val })
@@ -614,7 +781,16 @@ function AddonRow({ addon, onChange, onDelete }) {
             <YesNo value={addon.hasDeadline || false} onChange={v => up('hasDeadline', v)} />
             {addon.hasDeadline && (
               <div style={{ marginTop: 10 }}>
-                <input type="date" value={addon.deadlineDate || ''} onChange={e => up('deadlineDate', e.target.value)} style={{ ...baseInput, width: 200 }} />
+                <input
+                  type="date"
+                  value={addon.deadlineDate || ''}
+                  max={wizardData.startDate || undefined}
+                  onChange={e => up('deadlineDate', e.target.value)}
+                  style={{ ...baseInput, width: 200 }}
+                />
+                {wizardData.startDate && (
+                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>Must be on or before the trip start date ({wizardData.startDate}).</p>
+                )}
               </div>
             )}
           </div>
@@ -976,7 +1152,10 @@ function Step7Settings() {
         <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
         {/* Contributions */}
         <div style={{ marginBottom: 32 }}>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Allow participants to add contributions?</label>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Allow participants to add contributions?</label>
+          <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
+            Lets participants voluntarily pay extra on top of the package price — useful for tips, a shared group gift, or topping up a partial payment.
+          </p>
           <YesNo value={settings.allowContributions || false} onChange={v => setSetting('allowContributions', v)} />
         </div>
         <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
@@ -1008,6 +1187,205 @@ function Step7Settings() {
 }
 
 // ═══════════════════════════════════════════════════
+// STEP 8 — ITINERARY & RESOURCES (server-backed: packages, tasks, itinerary days)
+// ═══════════════════════════════════════════════════
+function TripPackagesSection({ tripId }) {
+  const { addTripPackage } = useTripsStore()
+  const [items, setItems] = useState([])
+  const [draft, setDraft] = useState({ name: '', price: '', type: 'Shared', min_pax: '', max_pax: '', description: '' })
+  const [saving, setSaving] = useState(false)
+  const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
+
+  const handleAdd = async () => {
+    if (!draft.name.trim() || draft.price === '') return
+    setSaving(true)
+    const created = await addTripPackage(tripId, {
+      name: draft.name,
+      price: Number(draft.price),
+      type: draft.type,
+      min_pax: draft.min_pax === '' ? null : Number(draft.min_pax),
+      max_pax: draft.max_pax === '' ? null : Number(draft.max_pax),
+      description: draft.description || null,
+    })
+    if (created) {
+      setItems([...items, created])
+      setDraft({ name: '', price: '', type: 'Shared', min_pax: '', max_pax: '', description: '' })
+    }
+    setSaving(false)
+  }
+
+  return (
+    <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
+      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Packages</label>
+      {items.map((pkg, i) => (
+        <div key={pkg.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
+          <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
+          <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151' }}>{pkg.name} <span style={{ color: '#9CA3AF' }}>· {pkg.type} · {pkg.price}</span></span>
+        </div>
+      ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: items.length ? 16 : 0 }}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input value={draft.name} onChange={e => up('name', e.target.value)} placeholder="Package name" style={{ ...baseInput, flex: 1 }} maxLength={40} />
+          <input type="number" min={0} value={draft.price} onChange={e => up('price', e.target.value)} placeholder="Price" style={{ ...baseInput, width: 120 }} />
+          <div style={{ position: 'relative', width: 130 }}>
+            <select value={draft.type} onChange={e => up('type', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
+              <option value="Shared">Shared</option>
+              <option value="Private">Private</option>
+            </select>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input type="number" min={0} value={draft.min_pax} onChange={e => up('min_pax', e.target.value)} placeholder="Min pax" style={{ ...baseInput, width: 120 }} />
+          <input type="number" min={0} value={draft.max_pax} onChange={e => up('max_pax', e.target.value)} placeholder="Max pax" style={{ ...baseInput, width: 120 }} />
+        </div>
+        <textarea value={draft.description} onChange={e => up('description', e.target.value)} placeholder="Package description (optional)" rows={2} style={{ width: '100%', padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+        <button onClick={handleAdd} disabled={saving || !draft.name.trim() || draft.price === ''} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add package'}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function TripTasksSection({ tripId }) {
+  const { addTripTask } = useTripsStore()
+  const [items, setItems] = useState([])
+  const [draft, setDraft] = useState({ title: '', description: '', is_mandatory: false })
+  const [saving, setSaving] = useState(false)
+  const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
+
+  const handleAdd = async () => {
+    if (!draft.title.trim()) return
+    setSaving(true)
+    const created = await addTripTask(tripId, {
+      title: draft.title,
+      description: draft.description || null,
+      is_mandatory: draft.is_mandatory,
+    })
+    if (created) {
+      setItems([...items, created])
+      setDraft({ title: '', description: '', is_mandatory: false })
+    }
+    setSaving(false)
+  }
+
+  return (
+    <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
+      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Participant Tasks</label>
+      {items.map((task, i) => (
+        <div key={task.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
+          <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
+          <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151' }}>{task.title} {task.is_mandatory && <span style={{ color: '#EF4444' }}>*</span>}</span>
+        </div>
+      ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: items.length ? 16 : 0 }}>
+        <input value={draft.title} onChange={e => up('title', e.target.value)} placeholder="Task title" style={{ ...baseInput, width: '100%' }} />
+        <textarea value={draft.description} onChange={e => up('description', e.target.value)} placeholder="Task description (optional)" rows={2} style={{ width: '100%', padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', cursor: 'pointer' }}>
+          <input type="checkbox" checked={draft.is_mandatory} onChange={e => up('is_mandatory', e.target.checked)} />
+          Mandatory
+        </label>
+        <button onClick={handleAdd} disabled={saving || !draft.title.trim()} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add task'}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function TripItinerarySection({ tripId }) {
+  const { wizardData, tripItinerary, fetchTripItinerary, addTripItineraryDay } = useTripsStore()
+  const [draft, setDraft] = useState({ day_number: '', title: '', description: '', overnight_city: '' })
+  const [saving, setSaving] = useState(false)
+  const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
+  const maxDay = wizardData.duration || undefined
+
+  useEffect(() => {
+    if (tripId) fetchTripItinerary(tripId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripId])
+
+  const dayOutOfRange = draft.day_number !== '' && maxDay && Number(draft.day_number) > maxDay
+
+  const handleAdd = async () => {
+    if (draft.day_number === '' || !draft.title.trim() || dayOutOfRange) return
+    setSaving(true)
+    const created = await addTripItineraryDay(tripId, {
+      day_number: Number(draft.day_number),
+      title: draft.title,
+      description: draft.description || null,
+      overnight_city: draft.overnight_city || null,
+    })
+    if (created) setDraft({ day_number: '', title: '', description: '', overnight_city: '' })
+    setSaving(false)
+  }
+
+  const days = [...(tripItinerary || [])].sort((a, b) => (a.day_number || 0) - (b.day_number || 0))
+
+  return (
+    <div>
+      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 4 }}>Itinerary Days</label>
+      {maxDay && (
+        <p style={{ margin: '0 0 14px', fontSize: '0.75rem', color: '#9CA3AF' }}>This trip runs {maxDay} day{maxDay === 1 ? '' : 's'} — day numbers are limited to 1–{maxDay}.</p>
+      )}
+      {days.map((day, i) => (
+        <div key={day.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
+          <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
+          <span style={{ width: 56, flexShrink: 0, fontSize: '0.75rem', fontWeight: 700, color: '#0EA5B7' }}>Day {day.day_number}</span>
+          <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151' }}>{day.title}{day.overnight_city ? ` — overnight in ${day.overnight_city}` : ''}</span>
+        </div>
+      ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: days.length ? 16 : 0 }}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input type="number" min={1} max={maxDay} value={draft.day_number} onChange={e => up('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90, ...(dayOutOfRange ? { borderColor: '#EF4444' } : {}) }} />
+          <input value={draft.title} onChange={e => up('title', e.target.value)} placeholder="Day title" style={{ ...baseInput, flex: 1 }} />
+          <input value={draft.overnight_city} onChange={e => up('overnight_city', e.target.value)} placeholder="Overnight city (optional)" style={{ ...baseInput, width: 200 }} />
+        </div>
+        {dayOutOfRange && (
+          <p style={{ margin: 0, fontSize: '0.7rem', color: '#EF4444' }}>Day {draft.day_number} is beyond the trip's {maxDay}-day length.</p>
+        )}
+        <textarea value={draft.description} onChange={e => up('description', e.target.value)} placeholder="Description (optional)" rows={2} style={{ width: '100%', padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+        <button onClick={handleAdd} disabled={saving || draft.day_number === '' || !draft.title.trim() || dayOutOfRange} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add itinerary day'}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Step8ItineraryResources() {
+  const { editingTripId } = useTripsStore()
+
+  if (!editingTripId) {
+    return (
+      <div style={{ maxWidth: 940, margin: '0 auto', width: '100%' }}>
+        <div style={{ padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', textAlign: 'center' }}>
+          <p style={{ margin: 0, fontSize: '0.8rem', color: '#6B7280' }}>Save this trip as a draft first to manage packages, tasks, and itinerary days.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+        <TripPackagesSection tripId={editingTripId} />
+        <TripTasksSection tripId={editingTripId} />
+        <TripItinerarySection tripId={editingTripId} />
+      </div>
+      <SideCard title="Itinerary & Resources">
+        <p style={{ marginBottom: 12 }}>Add bookable packages, participant tasks, and a day-by-day itinerary for this trip.</p>
+        <p>These are saved immediately when you click Add — no need to wait for Save Draft.</p>
+      </SideCard>
+    </div>
+  )
+}
+
+// ═══════════════════════════════════════════════════
 // WIZARD SHELL
 // ═══════════════════════════════════════════════════
 const WIZARD_STEPS = [
@@ -1018,6 +1396,7 @@ const WIZARD_STEPS = [
   { label: 'Participant Info',  component: Step5ParticipantInfo },
   { label: 'eSignature',        component: Step6ESignature },
   { label: 'Settings',          component: Step7Settings },
+  { label: 'Itinerary & Resources', component: Step8ItineraryResources, requiresTripId: true },
 ]
 
 function StepCircle({ number, status }) {
@@ -1059,7 +1438,11 @@ export default function CreateTripWizard({ onRouteBack }) {
   const [prevStep, setPrevStep] = useState(wizardStep)
 
   const isDir = wizardStep > prevStep
-  const goToStep = n => { if (n >= 1 && n <= 7) setWizardStep(n) }
+  const goToStep = n => {
+    if (n < 1 || n > WIZARD_STEPS.length) return
+    if (WIZARD_STEPS[n - 1]?.requiresTripId && !editingTripId) return
+    setWizardStep(n)
+  }
 
   const handleClose = () => {
     if (Object.keys(wizardData).length > 0) setConfirmClose(true)
@@ -1076,7 +1459,17 @@ export default function CreateTripWizard({ onRouteBack }) {
   }
 
   const handleNextWithSave = async () => {
-    goToStep(wizardStep + 1)
+    const nextStep = wizardStep + 1
+    const nextDef = WIZARD_STEPS[nextStep - 1]
+    if (nextDef?.requiresTripId && !editingTripId) {
+      // Trip doesn't exist yet — save it first so the gated step has an id to work with.
+      const trip = await autoSaveDraft().catch(() => null)
+      setAutoSaveMsg('Auto-saved')
+      setTimeout(() => setAutoSaveMsg(''), 3000)
+      if (trip?.id) setWizardStep(nextStep)
+      return
+    }
+    goToStep(nextStep)
     autoSaveDraft().then(() => {
       setAutoSaveMsg('Auto-saved')
       setTimeout(() => setAutoSaveMsg(''), 3000)
@@ -1094,7 +1487,7 @@ export default function CreateTripWizard({ onRouteBack }) {
   }
 
   const StepComponent = WIZARD_STEPS[wizardStep - 1]?.component
-  const stepsLeft = 7 - wizardStep
+  const stepsLeft = WIZARD_STEPS.length - wizardStep
 
   if (!wizardData || Object.keys(wizardData).length === 0) return null
 
@@ -1125,8 +1518,9 @@ export default function CreateTripWizard({ onRouteBack }) {
                 const isActive = n === wizardStep
                 const isDone = n < wizardStep
                 const status = isDone ? 'completed' : isActive ? 'active' : 'pending'
+                const disabled = step.requiresTripId && !editingTripId
                 return (
-                  <button key={n} onClick={() => goToStep(n)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', border: 'none', background: isActive ? '#F0FDFA' : 'none', borderRadius: 8, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                  <button key={n} onClick={() => goToStep(n)} disabled={disabled} title={disabled ? 'Save this trip as a draft first' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', border: 'none', background: isActive ? '#F0FDFA' : 'none', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'inherit', opacity: disabled ? 0.5 : 1 }}>
                     <StepCircle number={n} status={status} />
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isActive ? '#0EA5B7' : isDone ? '#16A34A' : '#9CA3AF', flex: 1 }}>{step.label}</span>
                     {isActive && <span style={{ color: '#0EA5B7', fontSize: '1rem' }}>›</span>}
@@ -1180,7 +1574,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                 <button onClick={handleSaveDraft} disabled={saving} style={{ height: 42, padding: '0 20px', borderRadius: 6, border: '1.5px solid #6B7280', background: '#fff', color: saving ? '#9CA3AF' : '#374151', cursor: saving ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}>
                   {saving ? 'Saving...' : 'Save Draft'}
                 </button>
-                {wizardStep < 7 ? (
+                {wizardStep < WIZARD_STEPS.length ? (
                   <button onClick={handleNextWithSave} style={{ height: 42, padding: '0 32px', borderRadius: 6, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}>
                     Next →
                   </button>

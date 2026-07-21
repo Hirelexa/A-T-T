@@ -1,13 +1,19 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { trips } from "../data/trips"
 import Ticker from "../components/Ticker"
 import Footer from "../components/Footer"
 import { NavRail } from "../components/NavRail"
 import { motion, AnimatePresence } from "framer-motion"
+import { authApi, bookingsApi, toursApi, paymentsApi } from "../lib/api"
 
 
 const DETAIL_TABS = ["PROGRAM", "HIGHLIGHTS", "HOTELS", "PRICE / TERMS", "ADD ONS"]
+
+function parsePrice(p) {
+  const n = Number(String(p ?? "").replace(/\./g, "").replace(/,/g, "."))
+  return Number.isFinite(n) ? n : 0
+}
 
 export default function TripDetailPage() {
   const { id } = useParams()
@@ -15,6 +21,95 @@ export default function TripDetailPage() {
   const trip = trips.find((t) => t.id === Number(id))
   const [activeTab, setActiveTab] = useState("PROGRAM")
   const [navTab, setNavTab] = useState("TRIPS")
+
+  // ── Booking flow ──────────────────────────────────────
+  const [showBooking, setShowBooking] = useState(false)
+  const [departures, setDepartures] = useState([])
+  const [departuresLoading, setDeparturesLoading] = useState(false)
+  const [selectedTourId, setSelectedTourId] = useState("")
+  const [booking, setBooking] = useState(null)
+  const [participants, setParticipants] = useState([])
+  const [participantForm, setParticipantForm] = useState({ first_name: "", last_name: "", passport_number: "", dob: "", nationality: "" })
+  const [invoice, setInvoice] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState(null)
+
+  const showToast = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3500) }
+
+  useEffect(() => {
+    if (!booking) return
+    bookingsApi.listParticipants(booking.id).then(setParticipants).catch(() => setParticipants([]))
+  }, [booking?.id])
+
+  const openBooking = () => {
+    const user = authApi.getUser()
+    if (!user) {
+      localStorage.setItem("artch.redirect", window.location.pathname)
+      showToast("Please log in to book this trip", false)
+      navigate("/signup")
+      return
+    }
+    setShowBooking(true)
+    if (departures.length === 0 && !booking) {
+      setDeparturesLoading(true)
+      toursApi.list()
+        .then(list => setDepartures((list || []).filter(t => t.status !== "cancelled")))
+        .catch(() => setDepartures([]))
+        .finally(() => setDeparturesLoading(false))
+    }
+  }
+
+  const confirmBooking = () => {
+    if (!selectedTourId) { showToast("Please select a departure date", false); return }
+    setBusy(true)
+    bookingsApi.create({ tour_id: selectedTourId, total_price: parsePrice(trip.price), notes: `Booking for ${trip.title}` })
+      .then(b => { setBooking(b); showToast("Booking confirmed!") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setBusy(false))
+  }
+
+  const handleAddParticipant = () => {
+    if (!participantForm.first_name || !participantForm.last_name) { showToast("First and last name are required", false); return }
+    setBusy(true)
+    bookingsApi.addParticipant(booking.id, {
+      first_name: participantForm.first_name,
+      last_name: participantForm.last_name,
+      passport_number: participantForm.passport_number || null,
+      dob: participantForm.dob ? new Date(participantForm.dob).toISOString() : null,
+      nationality: participantForm.nationality || null,
+    })
+      .then(p => {
+        setParticipants(ps => [...ps, p])
+        setParticipantForm({ first_name: "", last_name: "", passport_number: "", dob: "", nationality: "" })
+        showToast("Participant added")
+      })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setBusy(false))
+  }
+
+  const handleViewInvoice = () => {
+    setBusy(true)
+    bookingsApi.getInvoice(booking.id)
+      .then(setInvoice)
+      .catch(() => showToast("Invoice not generated yet", false))
+      .finally(() => setBusy(false))
+  }
+
+  const handleDownloadInvoice = () => {
+    paymentsApi.downloadInvoice(booking.id)
+      .then(res => { if (!res.ok) throw new Error("Invoice not available yet"); return res.blob() })
+      .then(blob => {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `invoice-${booking.id}.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+      })
+      .catch(e => showToast(e.message, false))
+  }
 
   if (!trip) {
     return <div style={{ padding: 40, color: "#000", fontFamily: "inherit" }}>Trip not found.</div>
@@ -73,7 +168,9 @@ export default function TripDetailPage() {
           </div>
         ))}
         <div style={{ marginTop: "28px" }}>
-          <button className="pill-btn" style={{ fontSize: "calc(0.72rem + 10px)", padding: "10px 28px" }}>BOOK THIS TRIP</button>
+          <button className="pill-btn" onClick={openBooking} style={{ fontSize: "calc(0.72rem + 10px)", padding: "10px 28px" }}>
+            {booking ? "VIEW MY BOOKING" : "BOOK THIS TRIP"}
+          </button>
         </div>
       </div>
     ),
@@ -201,6 +298,120 @@ export default function TripDetailPage() {
       </div>
 
       <Footer />
+
+      {/* Toast */}
+      {toast && (
+        <div style={{
+          position: "fixed", bottom: 24, right: 24, zIndex: 9999,
+          background: toast.ok ? "#22C55E" : "#E8554A", color: "#fff",
+          padding: "12px 20px", borderRadius: 10, fontWeight: 700, fontSize: "0.85rem",
+          fontFamily: "inherit", boxShadow: "0 4px 20px rgba(0,0,0,0.25)",
+        }}>
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Booking modal */}
+      {showBooking && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center" }}
+          onClick={e => e.target === e.currentTarget && setShowBooking(false)}
+        >
+          <div style={{ background: "#fff", borderRadius: 14, width: 520, maxWidth: "94vw", maxHeight: "86vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.25)" }}>
+            <div style={{ padding: "20px 26px", borderBottom: "1.5px solid #D0D0D0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ fontSize: "1rem", fontWeight: 700, color: "#000", letterSpacing: "0.04em", fontFamily: "inherit" }}>
+                {booking ? "YOUR BOOKING" : `BOOK: ${trip.title}`}
+              </div>
+              <button onClick={() => setShowBooking(false)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.1rem", color: "#000" }}>✕</button>
+            </div>
+
+            <div style={{ padding: "24px 26px" }}>
+              {!booking ? (
+                <>
+                  <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#000", letterSpacing: "0.08em", marginBottom: 12, fontFamily: "inherit" }}>
+                    SELECT A DEPARTURE
+                  </div>
+                  {departuresLoading ? (
+                    <div style={{ color: "#4a5a99", fontFamily: "inherit", padding: "16px 0" }}>Loading available departures…</div>
+                  ) : departures.length === 0 ? (
+                    <div style={{ color: "#4a5a99", fontFamily: "inherit", padding: "16px 0" }}>No departures are currently available for booking. Please check back later.</div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+                      {departures.map(t => (
+                        <label key={t.id} style={{
+                          display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+                          border: selectedTourId === t.id ? "1.5px solid #E8554A" : "1px solid #D0D0D0",
+                          borderRadius: 8, cursor: "pointer", fontFamily: "inherit",
+                        }}>
+                          <input type="radio" name="tour" checked={selectedTourId === t.id} onChange={() => setSelectedTourId(t.id)} style={{ accentColor: "#E8554A" }} />
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 700, color: "#000", fontSize: "0.85rem" }}>
+                              {new Date(t.departure_date).toLocaleDateString()} → {new Date(t.return_date).toLocaleDateString()}
+                            </div>
+                            <div style={{ fontSize: "0.78rem", color: "#4a5a99", marginTop: 2 }}>
+                              {Math.max((t.available_slots || 0) - (t.booked_slots || 0), 0)} spots left · {t.status}
+                            </div>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <button onClick={confirmBooking} disabled={busy || departures.length === 0} className="pill-btn" style={{ width: "100%", padding: "12px 0", fontSize: "0.85rem" }}>
+                    {busy ? "BOOKING…" : "CONFIRM BOOKING"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div style={{ background: "#F3FBF4", border: "1px solid #86EFAC", borderRadius: 8, padding: "12px 16px", marginBottom: 22, fontSize: "0.83rem", color: "#166534", fontFamily: "inherit" }}>
+                    Booking #{booking.id.slice(0, 8)} confirmed · Status: {booking.status} · Total: € {booking.total_price}
+                  </div>
+
+                  {/* Participants */}
+                  <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#000", letterSpacing: "0.08em", marginBottom: 12, fontFamily: "inherit" }}>
+                    PARTICIPANTS
+                  </div>
+                  {participants.length === 0 ? (
+                    <div style={{ color: "#4a5a99", fontFamily: "inherit", fontSize: "0.83rem", marginBottom: 14 }}>No participants added yet.</div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+                      {participants.map(p => (
+                        <div key={p.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", background: "#f5f5f5", borderRadius: 6, fontSize: "0.82rem", fontFamily: "inherit" }}>
+                          <span style={{ fontWeight: 700, color: "#000" }}>{p.first_name} {p.last_name}</span>
+                          <span style={{ color: "#4a5a99" }}>{p.nationality || "—"}{p.passport_number ? ` · ${p.passport_number}` : ""}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 22 }}>
+                    <input type="text" placeholder="First name" value={participantForm.first_name} onChange={e => setParticipantForm(f => ({ ...f, first_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="Last name" value={participantForm.last_name} onChange={e => setParticipantForm(f => ({ ...f, last_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="Passport #" value={participantForm.passport_number} onChange={e => setParticipantForm(f => ({ ...f, passport_number: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="date" value={participantForm.dob} onChange={e => setParticipantForm(f => ({ ...f, dob: e.target.value }))} style={{ flex: "1 1 140px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="Nationality" value={participantForm.nationality} onChange={e => setParticipantForm(f => ({ ...f, nationality: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <button onClick={handleAddParticipant} disabled={busy} className="pill-btn" style={{ padding: "0 18px", fontSize: "0.78rem" }}>+ ADD</button>
+                  </div>
+
+                  {/* Invoice */}
+                  <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#000", letterSpacing: "0.08em", marginBottom: 12, fontFamily: "inherit" }}>
+                    INVOICE
+                  </div>
+                  {invoice ? (
+                    <div style={{ fontSize: "0.82rem", color: "#4a5a99", fontFamily: "inherit", marginBottom: 12 }}>
+                      Invoice {invoice.number} · issued {new Date(invoice.issued_at).toLocaleDateString()}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: "0.82rem", color: "#4a5a99", fontFamily: "inherit", marginBottom: 12 }}>
+                      <button onClick={handleViewInvoice} disabled={busy} style={{ background: "none", border: "none", color: "#E8554A", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "0.82rem", padding: 0 }}>Check invoice status</button>
+                    </div>
+                  )}
+                  <button onClick={handleDownloadInvoice} className="pill-btn" style={{ width: "100%", padding: "10px 0", fontSize: "0.8rem" }}>DOWNLOAD INVOICE PDF</button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

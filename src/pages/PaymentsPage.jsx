@@ -91,6 +91,124 @@ export default function PaymentsPage() {
     setActiveDropdown(activeDropdown === id ? null : id)
   }
 
+  // Toast
+  const [toast, setToast] = useState(null)
+  const showToast = (message, type = "success") => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000)
+  }
+
+  // Discount code validation
+  const [discountCode, setDiscountCode] = useState("")
+  const [discountResult, setDiscountResult] = useState(null)
+  const [discountChecking, setDiscountChecking] = useState(false)
+
+  const handleValidateDiscount = () => {
+    if (!discountCode.trim()) return
+    setDiscountChecking(true)
+    setDiscountResult(null)
+    paymentsApi.validateDiscount(discountCode.trim())
+      .then(data => {
+        setDiscountResult({ valid: true, ...data })
+        showToast(`Discount "${data.code}" is valid`)
+      })
+      .catch(err => {
+        setDiscountResult({ valid: false, message: err.message || "Invalid discount code" })
+        showToast(err.message || "Invalid discount code", "error")
+      })
+      .finally(() => setDiscountChecking(false))
+  }
+
+  // Request modal (Stripe / PayPal charge creation)
+  const [requestBookingId, setRequestBookingId] = useState("")
+  const [requestAmount, setRequestAmount] = useState("")
+  const [requestCurrency, setRequestCurrency] = useState("USD")
+  const [requestSubmitting, setRequestSubmitting] = useState(false)
+  const [requestResult, setRequestResult] = useState(null) // { type: 'stripe'|'paypal', ... }
+
+  const openRequestModal = () => {
+    setRequestBookingId("")
+    setRequestAmount("")
+    setRequestCurrency("USD")
+    setRequestResult(null)
+    setDiscountCode("")
+    setDiscountResult(null)
+    setActiveModal('request')
+  }
+
+  const handleStripeCharge = () => {
+    if (!requestBookingId || !requestAmount) {
+      showToast("Booking ID and amount are required", "error")
+      return
+    }
+    setRequestSubmitting(true)
+    paymentsApi.stripeCreateIntent({ booking_id: requestBookingId, amount: Number(requestAmount), currency: requestCurrency.toLowerCase() })
+      .then(data => {
+        setRequestResult({ type: 'stripe', ...data })
+        showToast("Stripe payment intent created")
+      })
+      .catch(err => showToast(err.message || "Failed to create Stripe payment intent", "error"))
+      .finally(() => setRequestSubmitting(false))
+  }
+
+  const handlePaypalOrder = () => {
+    if (!requestBookingId || !requestAmount) {
+      showToast("Booking ID and amount are required", "error")
+      return
+    }
+    setRequestSubmitting(true)
+    paymentsApi.paypalCreateOrder({ booking_id: requestBookingId, amount: Number(requestAmount), currency: requestCurrency })
+      .then(data => {
+        setRequestResult({ type: 'paypal', ...data })
+        showToast("PayPal order created")
+      })
+      .catch(err => showToast(err.message || "Failed to create PayPal order", "error"))
+      .finally(() => setRequestSubmitting(false))
+  }
+
+  const handlePaypalCapture = () => {
+    if (!requestResult?.order_id) return
+    setRequestSubmitting(true)
+    paymentsApi.paypalCapture({ order_id: requestResult.order_id })
+      .then(data => {
+        setRequestResult(prev => ({ ...prev, ...data, captured: true }))
+        showToast("PayPal order captured")
+      })
+      .catch(err => showToast(err.message || "Failed to capture PayPal order", "error"))
+      .finally(() => setRequestSubmitting(false))
+  }
+
+  // Refund modal
+  const [refundPaymentId, setRefundPaymentId] = useState(null)
+  const [refundAmount, setRefundAmount] = useState("")
+  const [refundReason, setRefundReason] = useState("")
+  const [refundSubmitting, setRefundSubmitting] = useState(false)
+  const [refundResult, setRefundResult] = useState(null)
+
+  const openRefundModal = (payment) => {
+    setRefundPaymentId(payment.id)
+    setRefundAmount(String(parseFloat(String(payment.amount).replace(/[^0-9.]/g, "")) || ""))
+    setRefundReason("")
+    setRefundResult(null)
+    setActiveDropdown(null)
+    setActiveModal('refund')
+  }
+
+  const handleProcessRefund = () => {
+    if (!refundPaymentId || !refundAmount) {
+      showToast("Amount is required", "error")
+      return
+    }
+    setRefundSubmitting(true)
+    paymentsApi.refund({ payment_id: refundPaymentId, amount: Number(refundAmount), reason: refundReason || undefined })
+      .then(data => {
+        setRefundResult(data)
+        showToast("Refund processed")
+      })
+      .catch(err => showToast(err.message || "Failed to process refund", "error"))
+      .finally(() => setRefundSubmitting(false))
+  }
+
   return (
     <DashboardShell>
       {/* Sidebar */}
@@ -122,7 +240,7 @@ export default function PaymentsPage() {
                 <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#111827", margin: 0 }}>Overview</h1>
               </div>
               <div style={{ display: "flex", gap: 12 }}>
-                <button onClick={() => setActiveModal('request')} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Request</button>
+                <button onClick={openRequestModal} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Request</button>
                 <button onClick={() => setActiveModal('convert')} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Convert</button>
                 <button onClick={() => setActiveModal('transfer')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
               </div>
@@ -176,8 +294,17 @@ export default function PaymentsPage() {
                       <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer}</td>
                       <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.trip}</td>
                       <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.date}</td>
-                      <td style={{ padding: "16px 24px", textAlign: "right" }}>
-                        <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                      <td style={{ padding: "16px 24px", textAlign: "right", position: "relative" }}>
+                        <button onClick={(e) => toggleDropdown(`payment-${i}`, e)} style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                        <Dropdown isOpen={activeDropdown === `payment-${i}`} onClose={() => setActiveDropdown(null)} style={{ right: 0, left: "auto", width: 180, padding: 8 }}>
+                          <button
+                            disabled={!p.id}
+                            onClick={() => p.id ? openRefundModal(p) : showToast("No payment ID available for this row", "error")}
+                            style={{ width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderRadius: 6, fontSize: "0.85rem", color: p.id ? "#4B5563" : "#D1D5DB", cursor: p.id ? "pointer" : "not-allowed", fontFamily: "inherit" }}
+                          >
+                            Refund payment
+                          </button>
+                        </Dropdown>
                       </td>
                     </tr>
                   ))}
@@ -231,7 +358,7 @@ export default function PaymentsPage() {
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
               <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Business Payment Requests</h1>
-              <button onClick={() => setActiveModal('request')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Request</button>
+              <button onClick={openRequestModal} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Request</button>
             </div>
 
             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
@@ -442,12 +569,29 @@ export default function PaymentsPage() {
                 <div style={{ marginBottom: 24 }}>
                    <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Amount</label>
                    <div style={{ display: "flex", gap: 12 }}>
-                     <input defaultValue="0" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
-                     <select style={{ width: 100, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", background: "#fff" }}>
+                     <input type="number" value={requestAmount} onChange={e => setRequestAmount(e.target.value)} placeholder="0" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                     <select value={requestCurrency} onChange={e => setRequestCurrency(e.target.value)} style={{ width: 100, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", background: "#fff" }}>
                        <option>USD</option>
                        <option>EUR</option>
                      </select>
                    </div>
+                </div>
+
+                <div style={{ marginBottom: 24 }}>
+                   <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Discount code (optional)</label>
+                   <div style={{ display: "flex", gap: 12 }}>
+                     <input value={discountCode} onChange={e => setDiscountCode(e.target.value)} placeholder="e.g. SUMMER25" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                     <button type="button" onClick={handleValidateDiscount} disabled={discountChecking || !discountCode.trim()} style={{ height: 42, padding: "0 20px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: discountChecking ? "default" : "pointer" }}>
+                       {discountChecking ? "Checking..." : "Validate"}
+                     </button>
+                   </div>
+                   {discountResult && (
+                     <div style={{ marginTop: 8, fontSize: "0.8rem", fontWeight: 600, color: discountResult.valid ? "#22C55E" : "#EF4444" }}>
+                       {discountResult.valid
+                         ? `Valid — ${discountResult.type === "percent" ? `${discountResult.value}% off` : `${discountResult.value} off`} (used ${discountResult.used_count}${discountResult.max_uses ? `/${discountResult.max_uses}` : ""})`
+                         : discountResult.message}
+                     </div>
+                   )}
                 </div>
 
                 <div style={{ marginBottom: 24 }}>
@@ -484,14 +628,43 @@ export default function PaymentsPage() {
                    </div>
                 </div>
 
-                <div style={{ marginBottom: 40, display: "flex", alignItems: "center", gap: 16 }}>
-                   <label style={{ width: 140, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Link a trip (optional) <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
-                   <select style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#9CA3AF", fontFamily: "inherit", background: "#fff", appearance: "none" }}>
-                     <option>Search for a trip</option>
-                   </select>
+                <div style={{ marginBottom: 24, display: "flex", alignItems: "center", gap: 16 }}>
+                   <label style={{ width: 140, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Booking ID <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
+                   <input value={requestBookingId} onChange={e => setRequestBookingId(e.target.value)} placeholder="Booking ID this charge is for" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
                 </div>
 
-                <button style={{ height: 42, padding: "0 32px", background: "#22C55E", border: "none", borderRadius: 8, color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Create Request</button>
+                <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+                   <button onClick={handleStripeCharge} disabled={requestSubmitting} style={{ flex: 1, height: 42, padding: "0 24px", background: "#22C55E", border: "none", borderRadius: 8, color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: requestSubmitting ? "default" : "pointer" }}>
+                     {requestSubmitting ? "Processing..." : "Charge via Stripe"}
+                   </button>
+                   <button onClick={handlePaypalOrder} disabled={requestSubmitting} style={{ flex: 1, height: 42, padding: "0 24px", background: "#fff", border: "1px solid #0EA5B7", borderRadius: 8, color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: requestSubmitting ? "default" : "pointer" }}>
+                     {requestSubmitting ? "Processing..." : "Charge via PayPal"}
+                   </button>
+                </div>
+
+                {requestResult && (
+                  <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#F9FAFB" }}>
+                    {requestResult.type === "stripe" ? (
+                      <>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Stripe payment intent created</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280", wordBreak: "break-all" }}>Payment Intent: {requestResult.payment_intent_id}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280", wordBreak: "break-all" }}>Client Secret: {requestResult.client_secret}</div>
+                        <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginTop: 8 }}>Card capture requires the Stripe.js Elements SDK, which isn't wired into this app yet — this confirms the intent was created server-side.</div>
+                      </>
+                    ) : (
+                      <>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>PayPal order {requestResult.captured ? "captured" : "created"}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280", wordBreak: "break-all" }}>Order ID: {requestResult.order_id}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>Status: {requestResult.status}</div>
+                        {!requestResult.captured && (
+                          <button onClick={handlePaypalCapture} disabled={requestSubmitting} style={{ marginTop: 12, height: 38, padding: "0 20px", background: "#22C55E", border: "none", borderRadius: 6, color: "#fff", fontWeight: 600, fontSize: "0.8rem", cursor: requestSubmitting ? "default" : "pointer" }}>
+                            {requestSubmitting ? "Processing..." : "Capture Payment"}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
               </div>
             </div>
@@ -856,6 +1029,50 @@ export default function PaymentsPage() {
                 💬
                 <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
              </div>
+          </div>
+        )}
+
+        {activeModal === 'refund' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+             <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+
+             <div style={{ background: "#fff", width: 440, borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", overflow: "hidden" }}>
+                <div style={{ padding: "32px 24px 24px", textAlign: "center", borderBottom: "1px solid #E5E7EB" }}>
+                   <div style={{ fontSize: "1.1rem", color: "#4B5563", fontWeight: 600, marginBottom: 4, fontFamily: "inherit" }}>Refund Payment</div>
+                   <div style={{ fontSize: "0.8rem", color: "#9CA3AF" }}>Payment ID: {refundPaymentId}</div>
+                </div>
+
+                <div style={{ padding: 24 }}>
+                   {refundResult ? (
+                     <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#22C55E", marginBottom: 8 }}>Refund {refundResult.status || "processed"}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280", marginBottom: 4 }}>Refund ID: {refundResult.id}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>Amount: {refundResult.amount}</div>
+                     </div>
+                   ) : (
+                     <>
+                       <div style={{ marginBottom: 16 }}>
+                         <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Amount</label>
+                         <input type="number" value={refundAmount} onChange={e => setRefundAmount(e.target.value)} style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                       </div>
+                       <div style={{ marginBottom: 24 }}>
+                         <label style={{ display: "block", fontSize: "0.75rem", color: "#6B7280", marginBottom: 8, fontWeight: 600 }}>Reason (optional)</label>
+                         <textarea value={refundReason} onChange={e => setRefundReason(e.target.value)} placeholder="Reason for this refund..." style={{ width: "100%", height: 70, padding: 12, border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", boxSizing: "border-box", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", resize: "none" }} />
+                       </div>
+                       <button onClick={handleProcessRefund} disabled={refundSubmitting} style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: refundSubmitting ? "default" : "pointer", fontFamily: "inherit" }}>
+                         {refundSubmitting ? "Processing..." : "Process Refund"}
+                       </button>
+                     </>
+                   )}
+                </div>
+             </div>
+          </div>
+        )}
+
+        {/* Toast notification */}
+        {toast && (
+          <div style={{ position: "fixed", bottom: 32, right: 32, zIndex: 10000, background: toast.type === "error" ? "#EF4444" : "#22C55E", color: "#fff", padding: "12px 24px", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.15)", fontSize: "0.88rem", fontWeight: 500, fontFamily: "inherit", maxWidth: 360 }}>
+            {toast.message}
           </div>
         )}
       </AnimatePresence>
