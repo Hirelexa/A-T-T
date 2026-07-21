@@ -36,6 +36,7 @@ export default function CreateTourPage() {
   const [editingId, setEditingId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [form, setForm] = useState(emptyForm())
+  const [galleryUrlInput, setGalleryUrlInput] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
   const [uploadingHero, setUploadingHero] = useState(false)
@@ -95,6 +96,13 @@ export default function CreateTourPage() {
     }
   }
 
+  function handleAddGalleryUrl() {
+    if (!galleryUrlInput.trim()) return
+    const url = galleryUrlInput.trim()
+    setForm(f => ({ ...f, gallery: [...f.gallery, url] }))
+    setGalleryUrlInput("")
+  }
+
   function removeGalleryImage(idx) {
     setForm(f => ({ ...f, gallery: f.gallery.filter((_, i) => i !== idx) }))
   }
@@ -102,6 +110,7 @@ export default function CreateTourPage() {
   function resetForm() {
     setEditingId(null)
     setForm(emptyForm())
+    setGalleryUrlInput("")
     setError("")
   }
 
@@ -127,6 +136,7 @@ export default function CreateTourPage() {
       gallery: gallery,
       category: tour.category || "",
     })
+    setGalleryUrlInput("")
     setError("")
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
@@ -134,7 +144,7 @@ export default function CreateTourPage() {
   const handleSubmit = () => {
     if (!form.title.trim()) { setError("Please enter a tour title."); return }
     if (!form.city.trim()) { setError("Please select a city."); return }
-    if (!form.cover_image) { setError("Please upload a hero image."); return }
+    if (!form.cover_image) { setError("Please provide a hero image or image URL."); return }
     if (!form.description.trim()) { setError("Please enter a description."); return }
 
     setSubmitting(true)
@@ -248,29 +258,119 @@ export default function CreateTourPage() {
                 </select>
               </div>
 
+              {/* Hero Image */}
               <div style={fieldWrap}>
-                <label style={label}>Hero image <span style={{ color: C.red }}>*</span></label>
-                {form.cover_image && (
-                  <img src={form.cover_image} alt="Hero preview" style={{ width: "100%", height: 140, objectFit: "cover", borderRadius: 6, marginBottom: 8 }} />
-                )}
-                <input type="file" accept="image/*" onChange={handleHeroChange} disabled={uploadingHero} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
-                {uploadingHero && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 6 }}>Uploading…</p>}
-              </div>
+                <label style={label}>Hero Image <span style={{ color: C.red }}>*</span></label>
+                <p style={{ fontSize: "0.75rem", color: C.subtle, margin: "0 0 10px" }}>
+                  Upload a photo from device OR enter a direct Image URL.
+                </p>
 
-              <div style={fieldWrap}>
-                <label style={label}>Gallery (optional)</label>
-                {form.gallery.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-                    {form.gallery.map((url, i) => (
-                      <div key={url + i} style={{ position: "relative" }}>
-                        <img src={url} alt={`Gallery ${i + 1}`} style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 6 }} />
-                        <button onClick={() => removeGalleryImage(i)} style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: C.red, color: "#fff", border: "none", fontSize: "0.7rem", cursor: "pointer", lineHeight: 1 }}>✕</button>
-                      </div>
-                    ))}
+                {form.cover_image && (
+                  <div style={{ position: "relative", marginBottom: 10 }}>
+                    <img
+                      src={form.cover_image}
+                      alt="Hero preview"
+                      style={{ width: "100%", height: 140, objectFit: "cover", borderRadius: 6, display: "block" }}
+                      onError={(e) => { e.target.src = "https://placehold.co/600x200?text=Hero+Image+Preview" }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setForm(f => ({ ...f, cover_image: "" }))}
+                      style={{ position: "absolute", top: 6, right: 6, background: C.red, color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, fontSize: "0.75rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                      title="Remove hero image"
+                    >
+                      ✕
+                    </button>
                   </div>
                 )}
-                <input type="file" accept="image/*" multiple onChange={handleGalleryChange} disabled={uploadingGallery} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
-                {uploadingGallery && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 6 }}>Uploading…</p>}
+
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+                    Option A: Enter Hero Image URL (Direct / Online)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.cover_image}
+                    onChange={e => setForm(f => ({ ...f, cover_image: e.target.value }))}
+                    style={input}
+                    placeholder="e.g. https://images.unsplash.com/photo-..."
+                  />
+                </div>
+
+                <div>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+                    Option B: Upload Photo from Device
+                  </label>
+                  <input type="file" accept="image/*" onChange={handleHeroChange} disabled={uploadingHero} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
+                  {uploadingHero && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 4 }}>Uploading…</p>}
+                </div>
+              </div>
+
+              {/* Gallery Images */}
+              <div style={fieldWrap}>
+                <label style={label}>Gallery Images (optional)</label>
+                <p style={{ fontSize: "0.75rem", color: C.subtle, margin: "0 0 10px" }}>
+                  Upload multiple photos from device OR enter Image URLs with the + button.
+                </p>
+
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+                    Option A: Add Gallery Image URL
+                  </label>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      type="text"
+                      value={galleryUrlInput}
+                      onChange={e => setGalleryUrlInput(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddGalleryUrl(); } }}
+                      style={{ ...input, flex: 1 }}
+                      placeholder="e.g. https://images.unsplash.com/photo-..."
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddGalleryUrl}
+                      style={{ height: 40, padding: "0 16px", background: C.primary, color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, shrink: 0 }}
+                    >
+                      + Add URL
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+                    Option B: Upload Photos from Device
+                  </label>
+                  <input type="file" accept="image/*" multiple onChange={handleGalleryChange} disabled={uploadingGallery} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
+                  {uploadingGallery && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 4 }}>Uploading…</p>}
+                </div>
+
+                {form.gallery.length > 0 && (
+                  <div>
+                    <label style={{ fontSize: "0.75rem", fontWeight: 600, color: C.subtle, display: "block", marginBottom: 6 }}>
+                      Current Gallery ({form.gallery.length}):
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {form.gallery.map((url, i) => (
+                        <div key={url + i} style={{ position: "relative" }}>
+                          <img
+                            src={url}
+                            alt={`Gallery ${i + 1}`}
+                            style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 6, display: "block" }}
+                            onError={(e) => { e.target.src = "https://placehold.co/150x150?text=Image" }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeGalleryImage(i)}
+                            style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: C.red, color: "#fff", border: "none", fontSize: "0.7rem", cursor: "pointer", lineHeight: 1 }}
+                            title="Remove image"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div style={fieldWrap}>
@@ -314,9 +414,36 @@ export default function CreateTourPage() {
                     ) : tours.map(t => (
                       <tr key={t.id} style={{ borderBottom: `1px solid ${C.border}`, background: editingId === t.id ? C.bg : "transparent" }}>
                         <td style={{ ...td, width: 56 }}>
-                          {t.cover_image
-                            ? <img src={t.cover_image} alt={t.title} style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }} />
-                            : <div style={{ width: 40, height: 40, borderRadius: 6, background: C.bg }} />}
+                          <div style={{ width: 40, height: 40, position: "relative" }}>
+                            {t.cover_image && (
+                              <img
+                                src={t.cover_image}
+                                alt={t.title}
+                                style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6, display: "block" }}
+                                onError={(e) => {
+                                  e.target.style.display = "none";
+                                  if (e.target.nextSibling) e.target.nextSibling.style.display = "flex";
+                                }}
+                              />
+                            )}
+                            <div
+                              style={{
+                                width: 40,
+                                height: 40,
+                                borderRadius: 6,
+                                background: C.bg,
+                                display: t.cover_image ? "none" : "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: "0.75rem",
+                                fontWeight: 700,
+                                color: C.muted,
+                                border: `1px solid ${C.border}`,
+                              }}
+                            >
+                              {t.title ? t.title.slice(0, 2).toUpperCase() : "TO"}
+                            </div>
+                          </div>
                         </td>
                         <td style={td}>{t.title}</td>
                         <td style={td}>{t.destination || "—"}</td>
