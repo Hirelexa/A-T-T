@@ -86,6 +86,13 @@ export default function CreateDestinationPage() {
     setForm(f => ({ ...f, cover_image: url }))
   }
 
+  function handleImageUrlChange(url) {
+    setForm(f => ({ ...f, cover_image: url }))
+    if (url.trim() && !photoCandidates.includes(url.trim())) {
+      setPhotoCandidates(prev => [url.trim(), ...prev])
+    }
+  }
+
   function resetForm() {
     setEditingId(null)
     setForm(emptyForm())
@@ -95,15 +102,16 @@ export default function CreateDestinationPage() {
 
   function startEdit(dest) {
     setEditingId(dest.id)
+    const imgUrl = dest.cover_image || ""
     setForm({
       name: dest.name || "",
       country: dest.country || "",
       region: CONTINENTS.includes(dest.region) ? dest.region : "",
       description: dest.description || "",
-      cover_image: dest.cover_image || "",
+      cover_image: imgUrl,
       is_featured: !!dest.is_featured,
     })
-    setPhotoCandidates(dest.cover_image ? [dest.cover_image] : [])
+    setPhotoCandidates(imgUrl ? [imgUrl] : [])
     setError("")
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
@@ -118,7 +126,7 @@ export default function CreateDestinationPage() {
       country: form.country.trim(),
       region: form.region,
       description: form.description.trim() || undefined,
-      cover_image: form.cover_image || undefined,
+      cover_image: form.cover_image ? form.cover_image.trim() : undefined,
       is_featured: !!form.is_featured,
     }
 
@@ -195,39 +203,72 @@ export default function CreateDestinationPage() {
                 </label>
               </div>
 
+              {/* Photos & Cover Image */}
               <div style={fieldWrap}>
-                <label style={label}>Photos</label>
-                <p style={{ fontSize: "0.75rem", color: C.subtle, margin: "0 0 8px" }}>
-                  Upload one or more photos, then click the one you want as the cover image —
-                  the tours website only shows a single image per destination.
+                <label style={label}>Photos & Cover Image</label>
+                <p style={{ fontSize: "0.75rem", color: C.subtle, margin: "0 0 10px" }}>
+                  You can upload photos from your device OR enter an Image URL directly.
                 </p>
+
+                {/* Option 1: Image URL Input */}
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+                    Image URL (Direct / Online)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.cover_image}
+                    onChange={e => handleImageUrlChange(e.target.value)}
+                    style={input}
+                    placeholder="e.g. https://images.unsplash.com/... or /src/assets/..."
+                  />
+                </div>
+
+                {/* Option 2: File Upload */}
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+                    Upload Photo from Device
+                  </label>
+                  <input type="file" accept="image/*" multiple onChange={handlePhotosChange} disabled={uploading} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
+                  {uploading && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 4 }}>Uploading…</p>}
+                </div>
+
+                {/* Photo candidates preview picker */}
                 {photoCandidates.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-                    {photoCandidates.map((url, i) => {
-                      const selected = url === form.cover_image
-                      return (
-                        <button
-                          type="button"
-                          key={url + i}
-                          onClick={() => selectCover(url)}
-                          style={{
-                            padding: 0, cursor: "pointer", position: "relative",
-                            border: selected ? `3px solid ${C.green}` : `1px solid ${C.border}`,
-                            borderRadius: 6, background: "none",
-                          }}
-                          title={selected ? "Cover image" : "Set as cover image"}
-                        >
-                          <img src={url} alt={`Candidate ${i + 1}`} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4, display: "block" }} />
-                          {selected && (
-                            <span style={{ position: "absolute", top: 2, right: 2, background: C.green, color: "#fff", fontSize: "0.6rem", fontWeight: 700, borderRadius: 4, padding: "1px 4px" }}>COVER</span>
-                          )}
-                        </button>
-                      )
-                    })}
+                  <div>
+                    <label style={{ fontSize: "0.75rem", fontWeight: 600, color: C.subtle, display: "block", marginBottom: 6 }}>
+                      Selected Candidates (Click to set Cover Image):
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {photoCandidates.map((url, i) => {
+                        const selected = url === form.cover_image
+                        return (
+                          <button
+                            type="button"
+                            key={url + i}
+                            onClick={() => selectCover(url)}
+                            style={{
+                              padding: 0, cursor: "pointer", position: "relative",
+                              border: selected ? `3px solid ${C.green}` : `1px solid ${C.border}`,
+                              borderRadius: 6, background: "none",
+                            }}
+                            title={selected ? "Cover image" : "Set as cover image"}
+                          >
+                            <img
+                              src={url}
+                              alt={`Candidate ${i + 1}`}
+                              style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4, display: "block" }}
+                              onError={(e) => { e.target.src = "https://placehold.co/150x150?text=Image" }}
+                            />
+                            {selected && (
+                              <span style={{ position: "absolute", top: 2, right: 2, background: C.green, color: "#fff", fontSize: "0.6rem", fontWeight: 700, borderRadius: 4, padding: "1px 4px" }}>COVER</span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
-                <input type="file" accept="image/*" multiple onChange={handlePhotosChange} disabled={uploading} style={{ fontFamily: "inherit", fontSize: "0.82rem" }} />
-                {uploading && <p style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 6 }}>Uploading…</p>}
               </div>
 
               <div style={fieldWrap}>
@@ -271,9 +312,36 @@ export default function CreateDestinationPage() {
                     ) : destinations.map(d => (
                       <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}`, background: editingId === d.id ? C.bg : "transparent" }}>
                         <td style={{ ...td, width: 56 }}>
-                          {d.cover_image
-                            ? <img src={d.cover_image} alt={d.name} style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }} />
-                            : <div style={{ width: 40, height: 40, borderRadius: 6, background: C.bg }} />}
+                          <div style={{ width: 40, height: 40, position: "relative" }}>
+                            {d.cover_image && (
+                              <img
+                                src={d.cover_image}
+                                alt={d.name}
+                                style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6, display: "block" }}
+                                onError={(e) => {
+                                  e.target.style.display = "none";
+                                  if (e.target.nextSibling) e.target.nextSibling.style.display = "flex";
+                                }}
+                              />
+                            )}
+                            <div
+                              style={{
+                                width: 40,
+                                height: 40,
+                                borderRadius: 6,
+                                background: C.bg,
+                                display: d.cover_image ? "none" : "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: "0.75rem",
+                                fontWeight: 700,
+                                color: C.muted,
+                                border: `1px solid ${C.border}`,
+                              }}
+                            >
+                              {d.name ? d.name.slice(0, 2).toUpperCase() : "DE"}
+                            </div>
+                          </div>
                         </td>
                         <td style={td}>
                           {d.name}
