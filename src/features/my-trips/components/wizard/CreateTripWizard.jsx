@@ -157,7 +157,15 @@ function Step1Basics() {
         <div style={rowStyle}>
           <div style={labelStyle}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
           <div style={{ flex: 1, position: 'relative' }}>
-            <select style={{ ...baseSelect, width: '100%', paddingRight: 40 }} value={d.destination || ''} onChange={e => set('destination', e.target.value)}>
+            <select
+              style={{ ...baseSelect, width: '100%', paddingRight: 40 }}
+              value={d.destination || ''}
+              onChange={e => {
+                const name = e.target.value
+                const match = destinations.find(dest => dest.name === name)
+                updateWizardData({ destination: name, destinationId: match ? match.id : null })
+              }}
+            >
               <option value="">-- Select Destination --</option>
               {destinations.map(dest => (
                 <option key={dest.id} value={dest.name}>{dest.name} ({dest.country})</option>

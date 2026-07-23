@@ -32,6 +32,7 @@ function buildTripPayload(wizardData, status = 'draft') {
   return {
     title: wizardData.title || 'Untitled',
     destination: wizardData.destination || '',
+    destination_id: wizardData.destinationId || null,
     description: wizardData.about || wizardData.description || '',
     duration_days: wizardData.duration || null,
     start_date: wizardData.startDate || null,
@@ -89,6 +90,7 @@ function mapApiTrip(t) {
     id: t.id,
     title: t.title || 'Untitled',
     destination: t.destination || '',
+    destinationId: t.destination_id || null,
     status: t.status || 'draft',
     startDate: t.start_date ? t.start_date.slice(0, 10) : '',
     endDate: t.end_date ? t.end_date.slice(0, 10) : '',
@@ -470,6 +472,7 @@ const useTripsStore = create((set, get) => ({
       await tripsApi.create({
         title: `${trip.title} (Copy)`,
         destination: trip.destination || '',
+        destination_id: trip.destinationId || null,
         description: trip.description || '',
         start_date: trip.startDate || null,
         end_date: trip.endDate || null,
