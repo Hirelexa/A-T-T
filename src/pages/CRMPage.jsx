@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react"
+import { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
@@ -522,6 +522,8 @@ export default function CRMPage() {
   const [websiteTripsLoading, setWebsiteTripsLoading] = useState(false)
   const [websiteTripSearch, setWebsiteTripSearch] = useState("")
   const [selectedWebsiteTrip, setSelectedWebsiteTrip] = useState(null)
+  const [websiteTripsPage, setWebsiteTripsPage] = useState(1)
+  const websiteTripsPageSize = 10
 
   // Trips integration
   const [allTrips, setAllTrips] = useState([])
@@ -687,6 +689,30 @@ export default function CRMPage() {
       .catch(() => setWebsiteTrips([]))
       .finally(() => setWebsiteTripsLoading(false))
   }, [])
+
+  useEffect(() => {
+    setWebsiteTripsPage(1)
+  }, [websiteTripSearch])
+
+  const filteredWebsiteTrips = useMemo(() => {
+    const s = websiteTripSearch.toLowerCase()
+    if (!s) return websiteTrips
+    return websiteTrips.filter(t =>
+      (t.destination || "").toLowerCase().includes(s) ||
+      (t.status || "").toLowerCase().includes(s)
+    )
+  }, [websiteTrips, websiteTripSearch])
+
+  const websiteTripsTotalPages = Math.max(1, Math.ceil(filteredWebsiteTrips.length / websiteTripsPageSize))
+
+  useEffect(() => {
+    setWebsiteTripsPage(p => Math.min(p, websiteTripsTotalPages))
+  }, [websiteTripsTotalPages])
+
+  const paginatedWebsiteTrips = useMemo(() => {
+    const start = (websiteTripsPage - 1) * websiteTripsPageSize
+    return filteredWebsiteTrips.slice(start, start + websiteTripsPageSize)
+  }, [filteredWebsiteTrips, websiteTripsPage])
 
   useEffect(() => {
     if (activeCategory === "website-trips" || activeCategory === "calendar") {
@@ -2444,15 +2470,9 @@ export default function CRMPage() {
                 <tbody>
                   {websiteTripsLoading ? (
                     <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>Loading trips…</td></tr>
-                  ) : websiteTrips.length === 0 ? (
+                  ) : filteredWebsiteTrips.length === 0 ? (
                     <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>No trips yet.</td></tr>
-                  ) : websiteTrips
-                      .filter(t => {
-                        const s = websiteTripSearch.toLowerCase()
-                        if (!s) return true
-                        return (t.destination || "").toLowerCase().includes(s) ||
-                          (t.status || "").toLowerCase().includes(s)
-                      })
+                  ) : paginatedWebsiteTrips
                       .map(t => (
                         <motion.tr
                           key={t.id}
@@ -2487,6 +2507,39 @@ export default function CRMPage() {
                 </tbody>
               </table>
             </div>
+
+            {filteredWebsiteTrips.length > 0 && (
+              <div style={{ borderTop: "1px solid #E5E7EB", padding: "16px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff" }}>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>
+                  Showing {(websiteTripsPage - 1) * websiteTripsPageSize + 1}–{Math.min(websiteTripsPage * websiteTripsPageSize, filteredWebsiteTrips.length)} of {filteredWebsiteTrips.length} trips
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <button
+                    onClick={() => setWebsiteTripsPage(p => Math.max(1, p - 1))}
+                    disabled={websiteTripsPage <= 1}
+                    style={{ height: 32, padding: "0 12px", border: "1px solid #E5E7EB", background: "#fff", color: websiteTripsPage <= 1 ? "#D1D5DB" : "#4B5563", borderRadius: 6, fontSize: "0.85rem", cursor: websiteTripsPage <= 1 ? "default" : "pointer" }}
+                  >
+                    Prev
+                  </button>
+                  {Array.from({ length: websiteTripsTotalPages }, (_, i) => i + 1).map(pageNum => (
+                    <button
+                      key={pageNum}
+                      onClick={() => setWebsiteTripsPage(pageNum)}
+                      style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", border: pageNum === websiteTripsPage ? "1px solid #0EA5B7" : "1px solid #E5E7EB", background: "#fff", color: pageNum === websiteTripsPage ? "#0EA5B7" : "#4B5563", borderRadius: 6, fontSize: "0.85rem", cursor: "pointer", fontWeight: pageNum === websiteTripsPage ? 600 : 400 }}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setWebsiteTripsPage(p => Math.min(websiteTripsTotalPages, p + 1))}
+                    disabled={websiteTripsPage >= websiteTripsTotalPages}
+                    style={{ height: 32, padding: "0 12px", border: "1px solid #E5E7EB", background: "#fff", color: websiteTripsPage >= websiteTripsTotalPages ? "#D1D5DB" : "#4B5563", borderRadius: 6, fontSize: "0.85rem", cursor: websiteTripsPage >= websiteTripsTotalPages ? "default" : "pointer" }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : activeCategory === "calendar" ? (
           <CalendarSection
