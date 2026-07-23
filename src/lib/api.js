@@ -159,7 +159,7 @@ export const bookingsApi = {
 
 // ── Tours ────────────────────────────────────────────────
 export const toursApi = {
-  list:  (skip = 0, limit = 200) => json(`/tours?skip=${skip}&limit=${limit}`),
+  list:  (skip = 0, limit = 200, tripId = null) => json(`/tours?skip=${skip}&limit=${limit}${tripId ? `&trip_id=${tripId}` : ""}`),
   get:   (id)       => json(`/tours/${id}`),
   create:(data)     => json("/tours",             { method: "POST",   body: JSON.stringify(data) }),
   update:(id, data) => json(`/tours/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
@@ -178,6 +178,12 @@ export const resourcesApi = {
   create:(data)     => json("/resources",          { method: "POST", body: JSON.stringify(data) }),
   update:(id, data) => json(`/resources/${id}`,    { method: "PUT",  body: JSON.stringify(data) }),
   delete:(id)       => json(`/resources/${id}`,    { method: "DELETE" }),
+}
+
+// ── Site Stats (manual marketing numbers shown on the trips website) ────
+export const siteStatsApi = {
+  get:    ()     => json("/site-stats"),
+  update: (data) => json("/site-stats", { method: "PUT", body: JSON.stringify(data) }),
 }
 
 // ── Analytics ───────────────────────────────────────────
@@ -540,6 +546,10 @@ export const websiteTripsApi = {
   },
   get: (id) => tripsApi.get(id).then(toWebsiteTrip),
   delete: (id) => tripsApi.delete(id),
+  // "Completed" has no dedicated backend enum value — the public site maps both
+  // PAST and ARCHIVED trip status to the "Completed" label (we_travel_service
+  // crud.py _PUBLIC_STATUS_MAP), so marking a trip complete sets status: "past".
+  complete: (id) => tripsApi.update(id, { status: "past" }).then(toWebsiteTrip),
 }
 
 export const eventCategoriesApi = {
