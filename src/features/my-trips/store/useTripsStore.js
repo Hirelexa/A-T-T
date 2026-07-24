@@ -16,6 +16,7 @@ function buildTripPayload(wizardData, status = 'draft') {
     notIncludedItems: wizardData.notIncludedItems,
     highlights: wizardData.highlights,
     hotels: wizardData.hotels,
+    transport: wizardData.transport,
     customParagraphs: wizardData.customParagraphs,
     packages: wizardData.packages,
     addons: wizardData.addons,
@@ -116,6 +117,7 @@ function mapApiTrip(t) {
     notIncludedItems,
     highlights: meta.highlights || [],
     hotels: meta.hotels || [],
+    transport: meta.transport || [],
     customParagraphs: meta.customParagraphs || [],
     packages,
     addons: meta.addons || [],
@@ -296,7 +298,10 @@ const useTripsStore = create((set, get) => ({
   saveDraft: async (keepState = false) => {
     const { editingTripId, wizardData } = get()
     const now = new Date().toISOString().split('T')[0]
-    const payload = buildTripPayload(wizardData, 'draft')
+    // Editing an already-published trip must not silently unpublish it — the public
+    // /tours listing excludes DRAFT trips, so forcing status back to 'draft' on every
+    // save was making live trips disappear from the trips site as soon as they were edited.
+    const payload = buildTripPayload(wizardData, editingTripId ? (wizardData.status || 'draft') : 'draft')
 
     if (editingTripId) {
       tripsApi.update(editingTripId, payload)
@@ -304,7 +309,7 @@ const useTripsStore = create((set, get) => ({
         .catch(() => {})
       set(s => ({
         trips: s.trips.map(t => t.id === editingTripId
-          ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: 'draft' }
+          ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: payload.status }
           : t),
         ...(keepState ? {} : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
       }))
@@ -349,7 +354,7 @@ const useTripsStore = create((set, get) => ({
   ───────────────────────────────────────── */
   autoSaveDraft: async () => {
     const { editingTripId, wizardData } = get()
-    const payload = buildTripPayload(wizardData, 'draft')
+    const payload = buildTripPayload(wizardData, editingTripId ? (wizardData.status || 'draft') : 'draft')
     try {
       let trip
       if (editingTripId) {
