@@ -12,7 +12,7 @@ const MAIN_NAV = [
   { label: "Reports",     path: "/reports" },
   { label: "Destinations",path: "/create-destination" },
   { label: "Network",     path: "/network" },
-  { label: "Brevo",       path: "/brevo",    adminOnly: true },
+  { label: "Brevo",       path: "/brevo" },
   { label: "Content",     path: "/content",  adminOnly: true },
   { label: "Users",       path: "/users",    adminOnly: true },
 ]
