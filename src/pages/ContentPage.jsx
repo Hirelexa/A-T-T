@@ -1,17 +1,20 @@
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, isAdmin } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, siteReviewsApi, isAdmin } from "../lib/api"
 
 const TABS = [
   { id: "posts", label: "Blog Posts" },
   { id: "packages", label: "Tour Packages" },
+  { id: "reviews", label: "Reviews" },
   { id: "testimonials", label: "Testimonials" },
   { id: "event-categories", label: "Event Categories" },
   { id: "event-offers", label: "Event Offers" },
   { id: "event-steps", label: "Event Steps" },
   { id: "stats", label: "Company Stats" },
 ]
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 // ─── Design tokens (copied/adapted from AccountPage.jsx) ──
 const C = {
@@ -323,6 +326,117 @@ function PackagesContent() {
         </Field>
         <Field label="Body Description">
           <textarea style={{ ...s.textarea, minHeight: 100 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Package details displayed on page..." />
+        </Field>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  REVIEWS (Reviews section on the trips website)
+// ════════════════════════════════════════
+const CURRENT_YEAR = new Date().getFullYear()
+const EMPTY_REVIEW_FORM = { tripTitle: "", month: MONTHS[new Date().getMonth()], year: CURRENT_YEAR, content: "" }
+
+function ReviewsContent() {
+  const admin = isAdmin()
+  const [reviews, setReviews] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editReview, setEditReview] = useState(null)
+  const [form, setForm] = useState(EMPTY_REVIEW_FORM)
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    siteReviewsApi.list()
+      .then(res => setReviews(Array.isArray(res) ? res : res?.data || []))
+      .catch(() => setReviews([]))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => { setForm(EMPTY_REVIEW_FORM); setEditReview(null); setShowModal(true) }
+  const openEdit = (r) => {
+    if (!admin) return
+    setForm({ tripTitle: r.trip_title || "", month: r.month || MONTHS[0], year: r.year || CURRENT_YEAR, content: r.content || "" })
+    setEditReview(r)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.tripTitle.trim() || !form.content.trim()) {
+      showToast("Trip title and content are required", false)
+      return
+    }
+    setSaving(true)
+    const payload = { trip_title: form.tripTitle.trim(), month: form.month, year: Number(form.year), content: form.content.trim() }
+    const p = editReview ? siteReviewsApi.update(editReview.id, payload) : siteReviewsApi.create(payload)
+    p.then(() => { load(); setShowModal(false); showToast(editReview ? "Review updated" : "Review created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (r, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete review for "${r.trip_title}"? This cannot be undone.`)) return
+    siteReviewsApi.delete(r.id)
+      .then(() => { load(); showToast("Review deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Reviews"
+        subtitle="Manage client reviews shown in the Reviews section of the trips website."
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Review</button> : null}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 3 }}>TRIP TITLE</div>
+          <div style={{ flex: 2 }}>MONTH / YEAR</div>
+          <div style={{ flex: 6 }}>CONTENT</div>
+          <div style={{ flex: 1 }}></div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+        ) : reviews.length === 0 ? (
+          <EmptyState emoji="⭐" title="No reviews yet" subtitle={admin ? "Create your first review to get started." : "Check back later."} />
+        ) : reviews.map(r => (
+          <div key={r.id} onClick={() => openEdit(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.trip_title}</div>
+            <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.month} {r.year}</div>
+            <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.content}"</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDelete(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editReview ? "Edit Review" : "New Review"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editReview ? "Update Review" : "Create Review"}</button></>}
+      >
+        <Field label="Trip Title">
+          <input type="text" style={s.input} value={form.tripTitle} onChange={e => setForm(p => ({ ...p, tripTitle: e.target.value }))} placeholder="e.g. Japan" />
+        </Field>
+        <Field label="Month">
+          <select style={{ ...s.input, cursor: "pointer" }} value={form.month} onChange={e => setForm(p => ({ ...p, month: e.target.value }))}>
+            {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </Field>
+        <Field label="Year">
+          <input type="number" style={s.input} value={form.year} onChange={e => setForm(p => ({ ...p, year: e.target.value }))} placeholder={String(CURRENT_YEAR)} />
+        </Field>
+        <Field label="Content">
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} placeholder="Review text…" />
         </Field>
       </Modal>
     </div>
@@ -886,6 +1000,7 @@ export default function ContentPage() {
     switch (activeTab) {
       case "posts": return <PostsContent />
       case "packages": return <PackagesContent />
+      case "reviews": return <ReviewsContent />
       case "testimonials": return <TestimonialsContent />
       case "event-categories": return <EventCategoriesContent />
       case "event-offers": return <EventOffersContent />

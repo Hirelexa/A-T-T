@@ -186,6 +186,14 @@ export const siteStatsApi = {
   update: (data) => json("/site-stats", { method: "PUT", body: JSON.stringify(data) }),
 }
 
+// ── Site Reviews (Reviews section on the trips website) ──────────────
+export const siteReviewsApi = {
+  list:   ()          => json("/site-reviews"),
+  create: (data)       => json("/site-reviews",              { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)   => json(`/site-reviews/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)         => json(`/site-reviews/${id}`,         { method: "DELETE" }),
+}
+
 // ── Analytics ───────────────────────────────────────────
 export const analyticsApi = {
   dashboard: () => json("/analytics/dashboard"),
