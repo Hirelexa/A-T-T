@@ -10,6 +10,7 @@ import BrevoMessagesPage from "./brevo/BrevoMessagesPage"
 import BrevoAutomationLogsPage from "./brevo/BrevoAutomationLogsPage"
 import BrevoTransactionalEmailPage from "./brevo/BrevoTransactionalEmailPage"
 import BrevoTransactionalSmsPage from "./brevo/BrevoTransactionalSmsPage"
+import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 
 const SECTIONS = [
   { id: "dashboard", label: "Dashboard" },
@@ -18,6 +19,7 @@ const SECTIONS = [
     subTabs: [
       { id: "lists", label: "Contacts & Lists" },
       { id: "segments", label: "Segments" },
+      { id: "inquiries", label: "Inquiries" },
     ],
   },
   {
@@ -72,7 +74,9 @@ export default function BrevoPage() {
   const renderContent = () => {
     if (activeSection.id === "dashboard") return <BrevoDashboard />
     if (activeSection.id === "crm") {
-      return activeTab === "segments" ? <BrevoSegmentsPage /> : <BrevoContactsListsPage />
+      if (activeTab === "segments") return <BrevoSegmentsPage />
+      if (activeTab === "inquiries") return <BrevoInquiriesPage />
+      return <BrevoContactsListsPage />
     }
     if (activeSection.id === "marketing") {
       return activeTab === "templates" ? <BrevoTemplatesFormsPage /> : <BrevoCampaignsPage />
