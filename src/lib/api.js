@@ -186,6 +186,14 @@ export const siteStatsApi = {
   update: (data) => json("/site-stats", { method: "PUT", body: JSON.stringify(data) }),
 }
 
+// ── Site Reviews (Reviews section on the trips website) ──────────────
+export const siteReviewsApi = {
+  list:   ()          => json("/site-reviews"),
+  create: (data)       => json("/site-reviews",              { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data)   => json(`/site-reviews/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete: (id)         => json(`/site-reviews/${id}`,         { method: "DELETE" }),
+}
+
 // ── Analytics ───────────────────────────────────────────
 export const analyticsApi = {
   dashboard: () => json("/analytics/dashboard"),
@@ -518,6 +526,7 @@ function toWebsiteTrip(t) {
   return {
     id: t.id,
     slug: t.slug,
+    title: t.title || t.destination || "Untitled",
     destination: t.destination || t.title || "Untitled",
     status: t.status,
     dates: t.start_date
@@ -592,6 +601,121 @@ export const uploadsApi = {
     const res = await request("/upload", { method: "POST", body: formData })
     if (!res.ok) throw new Error("Upload failed")
     return res.json()
+  },
+}
+
+// ── Brevo (marketing/CRM clone) service ──────────────────
+const BREVO_BASE = import.meta.env.VITE_BREVO_API_BASE_URL || "http://localhost:8000/brevo/api/v1"
+
+async function brevoRequest(path, options = {}) {
+  const headers = { ...options.headers }
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  }
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+
+  return fetch(`${BREVO_BASE}${path}`, { ...options, headers })
+}
+
+async function brevoJson(path, options = {}) {
+  const res = await brevoRequest(path, options)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || "Request failed")
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+function toQuery(params = {}) {
+  const qs = new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+  ).toString()
+  return qs ? `?${qs}` : ""
+}
+
+export const brevoApi = {
+  contacts: {
+    list:   (params = {}) => brevoJson(`/contacts${toQuery(params)}`),
+    get:    (id)          => brevoJson(`/contacts/${id}`),
+    create: (data)        => brevoJson("/contacts",     { method: "POST", body: JSON.stringify(data) }),
+    update: (id, data)    => brevoJson(`/contacts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    delete: (id)          => brevoJson(`/contacts/${id}`, { method: "DELETE" }),
+  },
+  folders: {
+    list:   ()     => brevoJson("/lists/folders"),
+    create: (data) => brevoJson("/lists/folders", { method: "POST", body: JSON.stringify(data) }),
+  },
+  lists: {
+    list:         (folderId) => brevoJson(`/lists${toQuery({ folder_id: folderId })}`),
+    create:       (data)     => brevoJson("/lists",           { method: "POST", body: JSON.stringify(data) }),
+    update:       (id, data) => brevoJson(`/lists/${id}`,     { method: "PUT",  body: JSON.stringify(data) }),
+    delete:       (id)       => brevoJson(`/lists/${id}`,     { method: "DELETE" }),
+    getContacts:  (id)       => brevoJson(`/lists/${id}/contacts`),
+    addContact:   (id, contactId)    => brevoJson(`/lists/${id}/contacts`, { method: "POST", body: JSON.stringify({ contact_id: contactId }) }),
+    removeContact:(id, contactId)    => brevoJson(`/lists/${id}/contacts/${contactId}`, { method: "DELETE" }),
+  },
+  attributes: {
+    list:   ()     => brevoJson("/attributes"),
+    create: (data) => brevoJson("/attributes",     { method: "POST", body: JSON.stringify(data) }),
+    delete: (id)   => brevoJson(`/attributes/${id}`, { method: "DELETE" }),
+  },
+  segments: {
+    list:        ()                    => brevoJson("/segments"),
+    create:      (data)                => brevoJson("/segments", { method: "POST", body: JSON.stringify(data) }),
+    getContacts: (id, campaignId)      => brevoJson(`/segments/${id}/contacts${toQuery({ campaign_id: campaignId })}`),
+  },
+  campaigns: {
+    list:       ()        => brevoJson("/campaigns"),
+    get:        (id)      => brevoJson(`/campaigns/${id}`),
+    create:     (data)    => brevoJson("/campaigns",           { method: "POST", body: JSON.stringify(data) }),
+    update:     (id, data)=> brevoJson(`/campaigns/${id}`,     { method: "PUT",  body: JSON.stringify(data) }),
+    delete:     (id)      => brevoJson(`/campaigns/${id}`,     { method: "DELETE" }),
+    send:       (id)      => brevoJson(`/campaigns/${id}/send`,{ method: "POST" }),
+    report:     (id)      => brevoJson(`/campaigns/${id}/report`),
+    recipients: (id)      => brevoJson(`/campaigns/${id}/recipients`),
+  },
+  templates: {
+    list: ()     => brevoJson("/templates"),
+    get:  (id)   => brevoJson(`/templates/${id}`),
+  },
+  forms: {
+    list:   ()          => brevoJson("/forms"),
+    create: (data)      => brevoJson("/forms",       { method: "POST", body: JSON.stringify(data) }),
+    update: (id, data)  => brevoJson(`/forms/${id}`, { method: "PUT",  body: JSON.stringify(data) }),
+    delete: (id)        => brevoJson(`/forms/${id}`, { method: "DELETE" }),
+  },
+  uploads: {
+    upload: async (files) => {
+      const formData = new FormData()
+      for (const f of files) formData.append("files", f)
+      const res = await brevoRequest("/uploads", { method: "POST", body: formData })
+      if (!res.ok) throw new Error("Upload failed")
+      return res.json()
+    },
+  },
+  automations: {
+    list:         ()          => brevoJson("/automations"),
+    get:          (id)        => brevoJson(`/automations/${id}`),
+    create:       (data)      => brevoJson("/automations",       { method: "POST", body: JSON.stringify(data) }),
+    update:       (id, data)  => brevoJson(`/automations/${id}`, { method: "PUT",  body: JSON.stringify(data) }),
+    delete:       (id)        => brevoJson(`/automations/${id}`, { method: "DELETE" }),
+    logs:         (id)        => brevoJson(`/automations/${id}/logs`),
+    allMessages:  ()          => brevoJson("/automations/messages"),
+  },
+  transactional: {
+    email: {
+      send:      (data)         => brevoJson("/transactional/email/send", { method: "POST", body: JSON.stringify(data) }),
+      logs:      (sinceMinutes) => brevoJson(`/transactional/email/logs${toQuery({ since_minutes: sinceMinutes })}`),
+      stats:     ()             => brevoJson("/transactional/email/stats"),
+      templates: ()             => brevoJson("/transactional/email/templates"),
+    },
+    sms: {
+      send:  (data)         => brevoJson("/transactional/sms/send", { method: "POST", body: JSON.stringify(data) }),
+      logs:  (sinceMinutes) => brevoJson(`/transactional/sms/logs${toQuery({ since_minutes: sinceMinutes })}`),
+      stats: ()             => brevoJson("/transactional/sms/stats"),
+    },
   },
 }
 
