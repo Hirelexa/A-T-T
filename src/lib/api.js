@@ -578,6 +578,12 @@ export const statsApi = {
   update: (data) => toursJson("/stats", { method: "PUT", body: JSON.stringify(data) }),
 }
 
+export const pageGalleriesApi = {
+  list:   ()          => toursJson("/page-galleries"),
+  get:    (slug)      => toursJson(`/page-galleries/${slug}`),
+  update: (slug, data)=> toursJson(`/page-galleries/${slug}`, { method: "PUT", body: JSON.stringify(data) }),
+}
+
 // ── File upload ─────────────────────────────────────────
 export const uploadsApi = {
   upload: async (file) => {

@@ -165,27 +165,54 @@ export default function BrevoContactsListsPage() {
             {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </div>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th style={s.th}>Email</th><th style={s.th}>Name</th><th style={s.th}>Status</th><th style={s.th}></th></tr></thead>
-          <tbody>
-            {loading ? (
-              <tr><td style={s.td} colSpan={4}>Loading…</td></tr>
-            ) : contacts.length === 0 ? (
-              <tr><td style={s.td} colSpan={4}>No contacts found.</td></tr>
-            ) : contacts.map(c => (
-              <tr key={c.id}>
-                <td style={s.td}>{c.email}</td>
-                <td style={s.td}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}</td>
-                <td style={s.td}>
-                  <span style={{ padding: "2px 8px", borderRadius: 12, fontSize: "0.72rem", fontWeight: 600, background: c.status === "subscribed" ? "#DCFCE7" : "#FEE2E2", color: c.status === "subscribed" ? "#166534" : "#991B1B" }}>{c.status}</span>
-                </td>
-                <td style={s.td}>
-                  <button onClick={async () => { try { await brevoContactsApi.remove(c.id); showToast("Contact deleted"); loadContacts(); loadStatic() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
-                </td>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
+            <thead>
+              <tr>
+                <th style={s.th}><input type="checkbox" style={{ cursor: "pointer" }} /></th>
+                <th style={s.th}>Contact</th>
+                <th style={s.th}>Subscribed</th>
+                <th style={s.th}>Email</th>
+                <th style={s.th}>Creation Date</th>
+                <th style={s.th}>Description</th>
+                <th style={s.th}>Alta en Lista</th>
+                <th style={s.th}>Tipo de Cliente</th>
+                <th style={s.th}>BD Newsletter</th>
+                <th style={s.th}>Idioma</th>
+                <th style={s.th}></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td style={s.td} colSpan={11}>Loading…</td></tr>
+              ) : contacts.length === 0 ? (
+                <tr><td style={s.td} colSpan={11}>No contacts found.</td></tr>
+              ) : contacts.map(c => (
+                <tr key={c.id}>
+                  <td style={s.td}><input type="checkbox" style={{ cursor: "pointer" }} /></td>
+                  <td style={{ ...s.td, fontWeight: 600, color: "#111827" }}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}</td>
+                  <td style={s.td}>
+                    {c.status === "subscribed" ? (
+                      <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#DCFCE7", color: "#166534" }}>Email</span>
+                    ) : (
+                      <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#FEE2E2", color: "#991B1B" }}>Unsubscribed</span>
+                    )}
+                  </td>
+                  <td style={s.td}>{c.email}</td>
+                  <td style={s.td}>{c.created_at ? new Date(c.created_at).toLocaleDateString() : "—"}</td>
+                  <td style={s.td}>{c.attributes?.description || "Inquiry request submitted from web portal."}</td>
+                  <td style={s.td}>{c.attributes?.alta_en_lista || (c.status === "subscribed" ? "Quiero recibir e..." : "No quiero recib...")}</td>
+                  <td style={s.td}>{c.attributes?.tipo_de_cliente || "Tours"}</td>
+                  <td style={s.td}>{c.attributes?.bd_newsletter || "General Updates"}</td>
+                  <td style={s.td}>{c.attributes?.idioma || c.language || "English"}</td>
+                  <td style={s.td}>
+                    <button onClick={async () => { try { await brevoContactsApi.remove(c.id); showToast("Contact deleted"); loadContacts(); loadStatic() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
           <span style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280" }}>
             {contactsTotal === 0 ? "0 contacts" : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, contactsTotal)} of ${contactsTotal}`}

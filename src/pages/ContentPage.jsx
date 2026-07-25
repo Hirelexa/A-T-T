@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, isAdmin } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin } from "../lib/api"
 
 const TABS = [
   { id: "posts", label: "Blog Posts" },
@@ -11,6 +11,7 @@ const TABS = [
   { id: "event-offers", label: "Event Offers" },
   { id: "event-steps", label: "Event Steps" },
   { id: "stats", label: "Company Stats" },
+  { id: "page-galleries", label: "Page Galleries" },
 ]
 
 // ─── Design tokens (copied/adapted from AccountPage.jsx) ──
@@ -441,7 +442,7 @@ function TestimonialsContent() {
 // ════════════════════════════════════════
 //  EVENT CATEGORIES CONTENT
 // ════════════════════════════════════════
-const EMPTY_CATEGORY_FORM = { title: "", body: "", sort_order: 0 }
+const EMPTY_CATEGORY_FORM = { title: "", body: "", sort_order: 0, image_urls: "" }
 
 function EventCategoriesContent() {
   const admin = isAdmin()
@@ -465,7 +466,7 @@ function EventCategoriesContent() {
   const openCreate = () => { setForm(EMPTY_CATEGORY_FORM); setEditCategory(null); setShowModal(true) }
   const openEdit = (c) => {
     if (!admin) return
-    setForm({ title: c.title || "", body: c.body || "", sort_order: c.sort_order || 0 })
+    setForm({ title: c.title || "", body: c.body || "", sort_order: c.sort_order || 0, image_urls: c.image_urls || "" })
     setEditCategory(c)
     setShowModal(true)
   }
@@ -476,7 +477,7 @@ function EventCategoriesContent() {
       return
     }
     setSaving(true)
-    const payload = { title: form.title.trim(), body: form.body.trim(), sort_order: Number(form.sort_order || 0) }
+    const payload = { title: form.title.trim(), body: form.body.trim(), sort_order: Number(form.sort_order || 0), image_urls: form.image_urls.trim() }
     const p = editCategory ? eventCategoriesApi.update(editCategory.id, payload) : eventCategoriesApi.create(payload)
     p.then(() => { load(); setShowModal(false); showToast(editCategory ? "Category updated" : "Category created") })
       .catch(e => showToast(e.message, false))
@@ -537,6 +538,9 @@ function EventCategoriesContent() {
         </Field>
         <Field label="Description">
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
+        </Field>
+        <Field label="Image URLs (comma-separated)">
+          <textarea style={{ ...s.textarea, minHeight: 80 }} value={form.image_urls} onChange={e => setForm(p => ({ ...p, image_urls: e.target.value }))} placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg" />
         </Field>
       </Modal>
     </div>
@@ -874,6 +878,128 @@ function StatsContent() {
   )
 }
 
+function PageGalleriesContent() {
+  const admin = isAdmin()
+  const [galleries, setGalleries] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editGallery, setEditGallery] = useState(null)
+  const [form, setForm] = useState({ image_urls: "" })
+  const [saving, setSaving] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    pageGalleriesApi.list()
+      .then(res => setGalleries(res?.data || []))
+      .catch(() => setGalleries([]))
+      .finally(() => setLoading(false))
+  }, [])
+  
+  useEffect(() => { load() }, [load])
+
+  const openEdit = (g) => {
+    if (!admin) return
+    setForm({ image_urls: g.image_urls || "" })
+    setEditGallery(g)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    setSaving(true)
+    const payload = { image_urls: form.image_urls.trim() }
+    pageGalleriesApi.update(editGallery.page_slug, payload)
+      .then(() => {
+        showToast("Page gallery updated successfully!")
+        setShowModal(false)
+        load()
+      })
+      .catch(e => showToast(e.message || "Failed to save", false))
+      .finally(() => setSaving(false))
+  }
+
+  if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+
+  return (
+    <div>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title="Page Galleries"
+        subtitle="Manage multiple image URLs for different pages in the Tours portal."
+      />
+
+      <div style={s.cardFlat}>
+        <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+          <thead>
+            <tr style={{ borderBottom: `1px solid ${C.border}`, background: C.bg }}>
+              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>Page Slug</th>
+              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>Image Count</th>
+              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>URLs Preview</th>
+              {admin && <th style={{ width: 80, padding: "12px 16px" }}></th>}
+            </tr>
+          </thead>
+          <tbody>
+            {galleries.length === 0 ? (
+              <tr>
+                <td colSpan={4} style={{ padding: "32px 16px", textAlign: "center", color: C.muted, fontSize: "0.85rem" }}>
+                  No page galleries found. Run seed.py to initialize.
+                </td>
+              </tr>
+            ) : (
+              galleries.map(g => (
+                <tr key={g.id} style={{ borderBottom: `1px solid ${C.border}` }}>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", fontWeight: 600, color: C.dark }}>{g.page_slug}</td>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{g.images?.length || 0} images</td>
+                  <td style={{ padding: "16px", fontSize: "0.75rem", color: C.muted, maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {g.image_urls || "(No images)"}
+                  </td>
+                  {admin && (
+                    <td style={{ padding: "16px", textAlign: "right" }}>
+                      <button onClick={() => openEdit(g)} style={s.btnGhost}>Edit</button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {showModal && editGallery && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(17,24,39,0.4)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }}>
+          <div style={{ background: C.white, width: "100%", maxWidth: 600, borderRadius: 12, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <div style={{ padding: "20px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: C.dark, margin: 0 }}>
+                Edit Gallery: {editGallery.page_slug}
+              </h3>
+              <button onClick={() => setShowModal(false)} style={s.btnIcon}>{Ico.x()}</button>
+            </div>
+            
+            <div style={{ padding: 24 }}>
+              <Field label="Image URLs (comma-separated)">
+                <textarea
+                  style={{ ...s.textarea, height: 160 }}
+                  placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg"
+                  value={form.image_urls}
+                  onChange={e => setForm({ image_urls: e.target.value })}
+                  disabled={saving}
+                />
+              </Field>
+            </div>
+
+            <div style={{ padding: "16px 24px", background: C.bg, borderTop: `1px solid ${C.border}`, display: "flex", justifyContent: "flex-end", gap: 12 }}>
+              <button onClick={() => setShowModal(false)} disabled={saving} style={s.btnGhost}>Cancel</button>
+              <button onClick={handleSave} disabled={saving} style={s.btnPrimary}>
+                {saving ? "Saving…" : "Save Gallery"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ════════════════════════════════════════
 //  MAIN PAGE
 // ════════════════════════════════════════
@@ -891,6 +1017,7 @@ export default function ContentPage() {
       case "event-offers": return <EventOffersContent />
       case "event-steps": return <EventStepsContent />
       case "stats": return <StatsContent />
+      case "page-galleries": return <PageGalleriesContent />
       default: return null
     }
   }
