@@ -20,6 +20,7 @@ import CreateTourPage from "./pages/CreateTourPage"
 import NewsPage from "./pages/NewsPage"
 import ReviewsPage from "./pages/ReviewsPage"
 import BlogPostsPage from "./pages/BlogPostsPage"
+import BrevoPage from "./pages/BrevoPage"
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
         <Route path="/network" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
+        <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute><BrevoPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
