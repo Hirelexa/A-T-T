@@ -21,7 +21,6 @@ import CreateTourPage from "./pages/CreateTourPage"
 import NewsPage from "./pages/NewsPage"
 import ReviewsPage from "./pages/ReviewsPage"
 import BlogPostsPage from "./pages/BlogPostsPage"
-import BrevoPage from "./pages/BrevoPage"
 
 export default function App() {
   return (
