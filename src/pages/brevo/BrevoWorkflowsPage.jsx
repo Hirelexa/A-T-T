@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, X, Power } from "lucide-react"
+import { Plus, Trash2, X, Power, Play } from "lucide-react"
 import { brevoAutomationsApi, brevoContactsApi } from "../../lib/brevoApi"
 
 const s = {
@@ -43,6 +43,7 @@ export default function BrevoWorkflowsPage() {
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
   const [showModal, setShowModal] = useState(false)
+  const [testingWorkflow, setTestingWorkflow] = useState(null)
 
   const showToast = (message, type = "success") => { setToast({ message, type }); setTimeout(() => setToast(null), 3000) }
 
@@ -93,7 +94,12 @@ export default function BrevoWorkflowsPage() {
                   <span style={{ padding: "2px 10px", borderRadius: 12, fontSize: "0.72rem", fontWeight: 600, background: wf.status === "active" ? "#DCFCE7" : "#F3F4F6", color: wf.status === "active" ? "#166534" : "#6B7280" }}>{wf.status}</span>
                 </td>
                 <td style={s.td}>
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    {wf.status === "active" && (
+                      <button title="Run manual test" style={{ ...s.btnGhost, background: "#D1FAE5", color: "#065F46" }} onClick={() => setTestingWorkflow(wf)}>
+                        <Play size={11} /> Test
+                      </button>
+                    )}
                     <button title={wf.status === "active" ? "Deactivate" : "Activate"} style={s.btnGhost} onClick={() => toggleStatus(wf)}><Power size={13} /></button>
                     <button onClick={async () => { try { await brevoAutomationsApi.remove(wf.id); showToast("Workflow deleted"); load() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
                   </div>
@@ -106,6 +112,17 @@ export default function BrevoWorkflowsPage() {
 
       {showModal && (
         <WorkflowModal lists={lists} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); showToast("Workflow created"); load() }} onError={m => showToast(m, "error")} />
+      )}
+      {testingWorkflow && (
+        <TestWorkflowModal
+          workflow={testingWorkflow}
+          onClose={() => setTestingWorkflow(null)}
+          onTriggered={() => {
+            setTestingWorkflow(null)
+            showToast("Workflow manually triggered! Check Logs tab.")
+          }}
+          onError={m => showToast(m, "error")}
+        />
       )}
       <Toast toast={toast} />
     </div>
@@ -157,6 +174,73 @@ function WorkflowModal({ lists, onClose, onCreated, onError }) {
         </p>
 
         <button type="submit" disabled={saving} style={{ ...s.btn, marginTop: 8, width: "100%", justifyContent: "center" }}>{saving ? "Creating…" : "Create Workflow"}</button>
+      </form>
+    </Modal>
+  )
+}
+
+function TestWorkflowModal({ workflow, onClose, onTriggered, onError }) {
+  const [contacts, setContacts] = useState([])
+  const [selectedContactId, setSelectedContactId] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    brevoContactsApi.list({ skip: 0, limit: 100 })
+      .then(res => {
+        const items = res?.items || []
+        setContacts(items)
+        if (items.length > 0) {
+          setSelectedContactId(items[0].id)
+        }
+      })
+      .catch(e => onError(e.message || "Failed to load contacts"))
+      .finally(() => setLoading(false))
+  }, [onError])
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!selectedContactId) return
+    setSaving(true)
+    try {
+      await brevoAutomationsApi.trigger(workflow.id, selectedContactId)
+      onTriggered()
+    } catch (e) {
+      onError(e.message || "Failed to trigger workflow")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title={`Test Workflow: ${workflow.name}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <p style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280", margin: "0 0 16px", lineHeight: "1.4" }}>
+          Manually trigger this workflow's message steps for a specific contact profile. The system will send out the personalized sequence immediately.
+        </p>
+
+        <label style={s.label}>Choose Contact</label>
+        {loading ? (
+          <span style={{ fontSize: "0.8rem", color: "#6B7280" }}>Loading contacts...</span>
+        ) : contacts.length === 0 ? (
+          <span style={{ fontSize: "0.8rem", color: "#EF4444" }}>No contacts found. Create a contact first!</span>
+        ) : (
+          <select style={s.input} value={selectedContactId} onChange={e => setSelectedContactId(e.target.value)} required>
+            {contacts.map(c => (
+              <option key={c.id} value={c.id}>
+                {[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"} ({c.email})
+              </option>
+            ))}
+          </select>
+        )}
+
+        <button 
+          type="submit" 
+          disabled={saving || contacts.length === 0} 
+          style={{ ...s.btn, marginTop: 20, width: "100%", justifyContent: "center", background: "#10B981" }}
+        >
+          {saving ? "Triggering..." : "Run Test Run"}
+        </button>
       </form>
     </Modal>
   )

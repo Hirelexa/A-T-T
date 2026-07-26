@@ -70,7 +70,7 @@ export default function BrevoAutomationLogsPage() {
               <tr><td style={s.td} colSpan={4}>No log entries yet.</td></tr>
             ) : logs.map(l => (
               <tr key={l.id}>
-                <td style={s.td}>{l.contact_id}</td>
+                <td style={s.td}>{l.contact_email || l.contact_id}</td>
                 <td style={s.td}><Badge status={l.status} /></td>
                 <td style={s.td}>{l.detail || "—"}</td>
                 <td style={s.td}>{fmt(l.executed_at)}</td>

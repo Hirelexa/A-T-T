@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, X } from "lucide-react"
+import { Plus, Trash2, X, Eye, Edit } from "lucide-react"
 import { brevoSegmentsApi } from "../../lib/brevoApi"
 
 const CATEGORY_LABELS = {
@@ -14,11 +14,21 @@ const FIELD_OPTIONS = [
   { value: "status", label: "Status" },
   { value: "email", label: "Email" },
   { value: "created_at", label: "Signup date" },
+  { value: "attribute:idioma", label: "Language (Idioma)" },
+  { value: "attribute:tipo_de_cliente", label: "Client Type" },
+  { value: "attribute:bd_newsletter", label: "BD Newsletter" },
+  { value: "attribute:alta_en_lista", label: "Alta en Lista" },
+  { value: "attribute:description", label: "Description" },
 ]
 const OPERATORS_BY_FIELD = {
   status: [{ value: "equals", label: "is" }],
   email: [{ value: "contains", label: "contains" }],
   created_at: [{ value: "within_days", label: "within (days)" }],
+  "attribute:idioma": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
+  "attribute:tipo_de_cliente": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
+  "attribute:bd_newsletter": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
+  "attribute:alta_en_lista": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
+  "attribute:description": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
 }
 
 const s = {
@@ -62,6 +72,10 @@ export default function BrevoSegmentsPage() {
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
   const [showModal, setShowModal] = useState(false)
+  const [editingSegment, setEditingSegment] = useState(null)
+  const [viewingSegmentContacts, setViewingSegmentContacts] = useState(null)
+  const [segmentContactsList, setSegmentContactsList] = useState([])
+  const [loadingContacts, setLoadingContacts] = useState(false)
 
   const showToast = (message, type = "success") => { setToast({ message, type }); setTimeout(() => setToast(null), 3000) }
 
@@ -93,7 +107,21 @@ export default function BrevoSegmentsPage() {
             <div key={seg.key} style={s.card}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, color: "#0EA5B7", textTransform: "uppercase" }}>{CATEGORY_LABELS[seg.category] || seg.category}</span>
-                <span style={{ fontFamily: "inherit", fontSize: "1.2rem", fontWeight: 700, color: "#111" }}>{seg.contact_count}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontFamily: "inherit", fontSize: "1.2rem", fontWeight: 700, color: "#111" }}>{seg.contact_count}</span>
+                  <button onClick={async () => {
+                    setLoadingContacts(true)
+                    setViewingSegmentContacts(seg)
+                    try {
+                      const list = await brevoSegmentsApi.predefinedContacts(seg.key)
+                      setSegmentContactsList(list)
+                    } catch (err) {
+                      showToast(err.message, "error")
+                    } finally {
+                      setLoadingContacts(false)
+                    }
+                  }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
+                </div>
               </div>
               <h3 style={{ fontFamily: "inherit", fontSize: "0.92rem", fontWeight: 600, color: "#111", margin: 0 }}>{seg.name}</h3>
               <p style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280", margin: 0 }}>{seg.description}</p>
@@ -116,6 +144,19 @@ export default function BrevoSegmentsPage() {
                 <span style={{ fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, color: "#0EA5B7", textTransform: "uppercase" }}>{CATEGORY_LABELS[seg.category] || seg.category}</span>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ fontFamily: "inherit", fontSize: "1.2rem", fontWeight: 700, color: "#111" }}>{seg.contact_count}</span>
+                  <button onClick={async () => {
+                    setLoadingContacts(true)
+                    setViewingSegmentContacts(seg)
+                    try {
+                      const list = await brevoSegmentsApi.contacts(seg.id)
+                      setSegmentContactsList(list)
+                    } catch (err) {
+                      showToast(err.message, "error")
+                    } finally {
+                      setLoadingContacts(false)
+                    }
+                  }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
+                  <button onClick={() => { setEditingSegment(seg); setShowModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
                   <button onClick={async () => { try { await brevoSegmentsApi.remove(seg.id); showToast("Segment deleted"); load() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
                 </div>
               </div>
@@ -129,18 +170,21 @@ export default function BrevoSegmentsPage() {
       )}
 
       {showModal && (
-        <SegmentModal onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); showToast("Segment created"); load() }} onError={m => showToast(m, "error")} />
+        <SegmentModal editingSegment={editingSegment} onClose={() => { setShowModal(false); setEditingSegment(null) }} onCreated={() => { setShowModal(false); setEditingSegment(null); showToast(editingSegment ? "Segment updated" : "Segment created"); load() }} onError={m => showToast(m, "error")} />
+      )}
+      {viewingSegmentContacts && (
+        <SegmentContactsModal segment={viewingSegmentContacts} contacts={segmentContactsList} loading={loadingContacts} onClose={() => { setViewingSegmentContacts(null); setSegmentContactsList([]) }} />
       )}
       <Toast toast={toast} />
     </div>
   )
 }
 
-function SegmentModal({ onClose, onCreated, onError }) {
-  const [name, setName] = useState("")
-  const [category, setCategory] = useState("email_marketing")
-  const [match, setMatch] = useState("all")
-  const [conditions, setConditions] = useState([{ field: "status", operator: "equals", value: "subscribed" }])
+function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
+  const [name, setName] = useState(editingSegment?.name || "")
+  const [category, setCategory] = useState(editingSegment?.category || "email_marketing")
+  const [match, setMatch] = useState(editingSegment?.criteria?.match || "all")
+  const [conditions, setConditions] = useState(editingSegment?.criteria?.conditions || [{ field: "status", operator: "equals", value: "subscribed" }])
   const [saving, setSaving] = useState(false)
 
   const updateCondition = (idx, patch) => {
@@ -159,13 +203,18 @@ function SegmentModal({ onClose, onCreated, onError }) {
     if (!name.trim() || conditions.length === 0) return
     setSaving(true)
     try {
-      await brevoSegmentsApi.create({ name, category, criteria: { match, conditions } })
+      const payload = { name, category, criteria: { match, conditions } }
+      if (editingSegment) {
+        await brevoSegmentsApi.update(editingSegment.id, payload)
+      } else {
+        await brevoSegmentsApi.create(payload)
+      }
       onCreated()
     } catch (e) { onError(e.message) } finally { setSaving(false) }
   }
 
   return (
-    <Modal title="New Custom Segment" onClose={onClose}>
+    <Modal title={editingSegment ? "Edit Custom Segment" : "New Custom Segment"} onClose={onClose}>
       <form onSubmit={submit}>
         <label style={s.label}>Segment name</label>
         <input style={s.input} value={name} onChange={e => setName(e.target.value)} autoFocus required />
@@ -203,8 +252,42 @@ function SegmentModal({ onClose, onCreated, onError }) {
         ))}
         <button type="button" onClick={addCondition} style={{ ...s.btnGhost, marginBottom: 12 }}><Plus size={12} /> Add Condition</button>
 
-        <button type="submit" disabled={saving} style={{ ...s.btn, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : "Create Segment"}</button>
+        <button type="submit" disabled={saving} style={{ ...s.btn, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : (editingSegment ? "Update Segment" : "Create Segment")}</button>
       </form>
+    </Modal>
+  )
+}
+
+function SegmentContactsModal({ segment, contacts, loading, onClose }) {
+  return (
+    <Modal title={`Contacts in Segment: ${segment.name}`} onClose={onClose}>
+      <div style={{ maxHeight: 300, overflowY: "auto" }}>
+        {loading ? (
+          <p style={{ fontSize: "0.85rem", color: "#6B7280", textAlign: "center", padding: 20 }}>Loading contacts…</p>
+        ) : contacts.length === 0 ? (
+          <p style={{ fontSize: "0.85rem", color: "#6B7280", textAlign: "center", padding: 20 }}>No contacts match this segment's criteria.</p>
+        ) : (
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
+            <thead>
+              <tr>
+                <th style={{ ...s.th, padding: "8px 6px" }}>Name</th>
+                <th style={{ ...s.th, padding: "8px 6px" }}>Email</th>
+                <th style={{ ...s.th, padding: "8px 6px" }}>Language</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contacts.map(c => (
+                <tr key={c.id}>
+                  <td style={{ ...s.td, padding: "8px 6px" }}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}</td>
+                  <td style={{ ...s.td, padding: "8px 6px" }}>{c.email}</td>
+                  <td style={{ ...s.td, padding: "8px 6px" }}>{c.attributes?.idioma || c.language || "English"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <button onClick={onClose} style={{ ...s.btn, marginTop: 16, background: "#6B7280", width: "100%", justifyContent: "center" }}>Close</button>
     </Modal>
   )
 }

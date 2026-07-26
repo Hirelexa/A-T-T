@@ -8,25 +8,23 @@ import BrevoTemplatesFormsPage from "./brevo/BrevoTemplatesFormsPage"
 import BrevoWorkflowsPage from "./brevo/BrevoWorkflowsPage"
 import BrevoMessagesPage from "./brevo/BrevoMessagesPage"
 import BrevoAutomationLogsPage from "./brevo/BrevoAutomationLogsPage"
-import BrevoTransactionalEmailPage from "./brevo/BrevoTransactionalEmailPage"
-import BrevoTransactionalSmsPage from "./brevo/BrevoTransactionalSmsPage"
 import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 
 const SECTIONS = [
   { id: "dashboard", label: "Dashboard" },
+  { id: "inquiries", label: "Inquiries" },
   {
     id: "crm", label: "CRM",
     subTabs: [
       { id: "lists", label: "Contacts & Lists" },
       { id: "segments", label: "Segments" },
-      { id: "inquiries", label: "Inquiries" },
     ],
   },
   {
     id: "marketing", label: "Marketing",
     subTabs: [
       { id: "campaigns", label: "Campaigns" },
-      { id: "templates", label: "Forms & Templates" },
+      { id: "templates", label: "Templates" },
     ],
   },
   {
@@ -37,13 +35,7 @@ const SECTIONS = [
       { id: "logs", label: "Logs" },
     ],
   },
-  {
-    id: "transactional", label: "Transactional",
-    subTabs: [
-      { id: "email", label: "Email" },
-      { id: "sms", label: "SMS" },
-    ],
-  },
+
 ]
 
 const s = {
@@ -73,9 +65,9 @@ export default function BrevoPage() {
 
   const renderContent = () => {
     if (activeSection.id === "dashboard") return <BrevoDashboard />
+    if (activeSection.id === "inquiries") return <BrevoInquiriesPage />
     if (activeSection.id === "crm") {
       if (activeTab === "segments") return <BrevoSegmentsPage />
-      if (activeTab === "inquiries") return <BrevoInquiriesPage />
       return <BrevoContactsListsPage />
     }
     if (activeSection.id === "marketing") {
@@ -86,9 +78,7 @@ export default function BrevoPage() {
       if (activeTab === "logs") return <BrevoAutomationLogsPage />
       return <BrevoWorkflowsPage />
     }
-    if (activeSection.id === "transactional") {
-      return activeTab === "sms" ? <BrevoTransactionalSmsPage /> : <BrevoTransactionalEmailPage />
-    }
+
     return null
   }
 

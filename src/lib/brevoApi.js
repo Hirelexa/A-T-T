@@ -84,6 +84,7 @@ export const brevoContactsApi = {
 
   listFolders:  () => json("/contacts/folders"),
   createFolder: (data) => json("/contacts/folders", { method: "POST", body: JSON.stringify(data) }),
+  updateFolder: (id, data) => json(`/contacts/folders/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteFolder: (id) => json(`/contacts/folders/${id}`, { method: "DELETE" }),
 
   listAttributes:  () => json("/contacts/attributes"),
@@ -115,6 +116,7 @@ export const brevoCampaignsApi = {
   get:    (id) => json(`/campaigns/${id}`),
   create: (data) => json("/campaigns", { method: "POST", body: JSON.stringify(data) }),
   update: (id, data) => json(`/campaigns/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  duplicate: (id) => json(`/campaigns/${id}/duplicate`, { method: "POST" }),
   remove: (id) => json(`/campaigns/${id}`, { method: "DELETE" }),
   send:   (id) => json(`/campaigns/${id}/send`, { method: "POST" }),
   uploadAttachments: (id, files) => {
@@ -127,7 +129,14 @@ export const brevoCampaignsApi = {
 export const brevoTemplatesApi = {
   list:   () => json("/templates"),
   create: (data) => json("/templates", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, data) => json(`/templates/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  duplicate: (id) => json(`/templates/${id}/duplicate`, { method: "POST" }),
   remove: (id) => json(`/templates/${id}`, { method: "DELETE" }),
+  uploadFile: (file) => {
+    const fd = new FormData()
+    fd.append("file", file)
+    return upload("/templates/upload", fd)
+  },
 }
 
 export const brevoFormsApi = {
