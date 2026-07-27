@@ -58,7 +58,12 @@ export default function CreateTourPage() {
 
   useEffect(() => {
     fetchTours()
-    toursApi.listDestinations().then(data => setDestinations(data || [])).catch(() => setDestinations([]))
+    toursApi.listDestinations()
+      .then(data => {
+        const tourDestinations = (data || []).filter(dest => dest.destination_type === "tours" || dest.destination_type === "both")
+        setDestinations(tourDestinations)
+      })
+      .catch(() => setDestinations([]))
     tripsApi.listCategories().then(data => {
       const defaults = ["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"]
       const combined = Array.from(new Set([...defaults, ...(data || [])]))

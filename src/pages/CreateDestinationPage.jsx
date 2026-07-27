@@ -24,7 +24,7 @@ const linkBtn = { background: "none", border: "none", color: C.primary, fontFami
 const dangerLinkBtn = { ...linkBtn, color: C.red }
 
 function emptyForm() {
-  return { name: "", country: "", region: "", description: "", cover_image: "", is_featured: false }
+  return { name: "", country: "", region: "", description: "", cover_image: "", is_featured: false, destination_type: "tours" }
 }
 
 export default function CreateDestinationPage() {
@@ -110,6 +110,7 @@ export default function CreateDestinationPage() {
       description: dest.description || "",
       cover_image: imgUrl,
       is_featured: !!dest.is_featured,
+      destination_type: dest.destination_type || "tours",
     })
     setPhotoCandidates(imgUrl ? [imgUrl] : [])
     setError("")
@@ -128,6 +129,7 @@ export default function CreateDestinationPage() {
       description: form.description.trim() || undefined,
       cover_image: form.cover_image ? form.cover_image.trim() : undefined,
       is_featured: !!form.is_featured,
+      destination_type: form.destination_type || "tours",
     }
 
     setSubmitting(true)
@@ -187,6 +189,15 @@ export default function CreateDestinationPage() {
                 <select value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} style={{ ...input, cursor: "pointer" }}>
                   <option value="">Select a continent…</option>
                   {CONTINENTS.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={label}>Destination Type <span style={{ color: C.red }}>*</span></label>
+                <select value={form.destination_type} onChange={e => setForm(f => ({ ...f, destination_type: e.target.value }))} style={{ ...input, cursor: "pointer" }}>
+                  <option value="tours">Tours</option>
+                  <option value="trips">Trips (Clients)</option>
+                  <option value="both">Both</option>
                 </select>
               </div>
 
@@ -301,14 +312,15 @@ export default function CreateDestinationPage() {
                       <th style={th}>Name</th>
                       <th style={th}>Country</th>
                       <th style={th}>Continent</th>
+                      <th style={th}>Type</th>
                       <th style={th}></th>
                     </tr>
                   </thead>
                   <tbody>
                     {loading ? (
-                      <tr><td colSpan={5} style={emptyTd}>Loading destinations…</td></tr>
+                      <tr><td colSpan={6} style={emptyTd}>Loading destinations…</td></tr>
                     ) : destinations.length === 0 ? (
-                      <tr><td colSpan={5} style={emptyTd}>No destinations yet — create the first one.</td></tr>
+                      <tr><td colSpan={6} style={emptyTd}>No destinations yet — create the first one.</td></tr>
                     ) : destinations.map(d => (
                       <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}`, background: editingId === d.id ? C.bg : "transparent" }}>
                         <td style={{ ...td, width: 56 }}>
@@ -351,6 +363,13 @@ export default function CreateDestinationPage() {
                         </td>
                         <td style={td}>{d.country}</td>
                         <td style={td}>{d.region || "—"}</td>
+                        <td style={td}>
+                          {d.destination_type === "both"
+                            ? "Both"
+                            : d.destination_type === "trips"
+                            ? "Trips (Clients)"
+                            : "Tours"}
+                        </td>
                         <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                           <button onClick={() => startEdit(d)} style={linkBtn}>Edit</button>
                           <button onClick={() => handleDelete(d)} disabled={deletingId === d.id} style={dangerLinkBtn}>
