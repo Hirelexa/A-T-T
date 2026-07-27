@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute"
 import DashboardPage from "./pages/DashboardPage"
 import ItinerariesPage from "./pages/ItinerariesPage"
 import CRMPage from "./pages/CRMPage"
+import BrevoPage from "./pages/BrevoPage"
 import PaymentsPage from "./pages/PaymentsPage"
 import ReportsPage from "./pages/ReportsPage"
 import NetworkPage from "./pages/NetworkPage"
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
         <Route path="/network" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
+        <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute><BrevoPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />

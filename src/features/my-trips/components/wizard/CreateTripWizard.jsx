@@ -84,28 +84,6 @@ function Step1Basics() {
 
   function set(key, val) { updateWizardData({ [key]: val }) }
 
-  function handleDateChange(key, val) {
-    const updates = { [key]: val }
-    let start = key === 'startDate' ? val : d.startDate
-    let end = key === 'endDate' ? val : d.endDate
-
-    // Keep the date the user just picked; clear the other end if that would
-    // put the range in reverse (end before start).
-    if (start && end && new Date(end) < new Date(start)) {
-      if (key === 'startDate') { end = ''; updates.endDate = '' }
-      else { start = ''; updates.startDate = '' }
-    }
-
-    if (start && end) {
-      const s = new Date(start), e = new Date(end)
-      if (!isNaN(s) && !isNaN(e) && e >= s)
-        updates.duration = Math.ceil((e - s) / (1000 * 60 * 60 * 24)) + 1
-    } else {
-      updates.duration = ''
-    }
-    updateWizardData(updates)
-  }
-
   async function handleFileChange(e) {
     const files = Array.from(e.target.files)
     if (files.length === 0) return
@@ -157,7 +135,15 @@ function Step1Basics() {
         <div style={rowStyle}>
           <div style={labelStyle}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
           <div style={{ flex: 1, position: 'relative' }}>
-            <select style={{ ...baseSelect, width: '100%', paddingRight: 40 }} value={d.destination || ''} onChange={e => set('destination', e.target.value)}>
+            <select
+              style={{ ...baseSelect, width: '100%', paddingRight: 40 }}
+              value={d.destination || ''}
+              onChange={e => {
+                const name = e.target.value
+                const match = destinations.find(dest => dest.name === name)
+                updateWizardData({ destination: name, destinationId: match ? match.id : null })
+              }}
+            >
               <option value="">-- Select Destination --</option>
               {destinations.map(dest => (
                 <option key={dest.id} value={dest.name}>{dest.name} ({dest.country})</option>
@@ -178,39 +164,17 @@ function Step1Basics() {
             <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
           </div>
         </div>
-        {/* Trip Offered / Dates */}
+        {/* Trip Offered */}
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
           <div style={{ ...labelStyle, paddingTop: 11 }}>Trip is Offered</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <div style={{ position: 'relative', width: 130, flexShrink: 0 }}>
-                <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
-                  <option value="oneTime">One Time</option>
-                  <option value="recurring">Recurring</option>
-                </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
-              </div>
-              <input
-                type="date"
-                value={d.startDate || ''}
-                max={d.endDate || undefined}
-                onChange={e => handleDateChange('startDate', e.target.value)}
-                style={{ ...baseInput, flex: '1 1 140px', minWidth: 0 }}
-              />
-              <span style={{ color: '#9CA3AF', alignSelf: 'center' }}>→</span>
-              <input
-                type="date"
-                value={d.endDate || ''}
-                min={d.startDate || undefined}
-                onChange={e => handleDateChange('endDate', e.target.value)}
-                style={{ ...baseInput, flex: '1 1 140px', minWidth: 0 }}
-              />
+            <div style={{ position: 'relative', width: 130, flexShrink: 0 }}>
+              <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
+                <option value="oneTime">One Time</option>
+                <option value="recurring">Recurring</option>
+              </select>
+              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
             </div>
-            <p style={{ margin: '8px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
-              {d.startDate && d.endDate
-                ? `${d.duration || 1} day${(d.duration || 1) === 1 ? '' : 's'} — every date and deadline below must fall within this range.`
-                : 'Pick a start and end date — every date and deadline below will be limited to this range.'}
-            </p>
           </div>
         </div>
         {/* Photos */}
@@ -367,6 +331,12 @@ function HotelCard({ hotel, onChange, onDelete }) {
         <input value={hotel.title || ''} onChange={e => onChange({ ...hotel, title: e.target.value })} placeholder="Hotel name" style={{ ...baseInput, width: '100%' }} />
         <input value={hotel.location || ''} onChange={e => onChange({ ...hotel, location: e.target.value })} placeholder="Location (e.g. Alfama, Lisbon)" style={{ ...baseInput, width: '100%' }} />
         <input value={hotel.price || ''} onChange={e => onChange({ ...hotel, price: e.target.value })} placeholder="Price (e.g. € 180 / night)" style={{ ...baseInput, width: '100%' }} />
+        <select value={hotel.rating || ''} onChange={e => onChange({ ...hotel, rating: e.target.value })} style={{ ...baseInput, width: '100%' }}>
+          <option value="">Rating (select star tier)</option>
+          <option value="3*">3* — Comfort</option>
+          <option value="4*">4* — Superior</option>
+          <option value="5*">5* — Luxury</option>
+        </select>
       </div>
       <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', alignSelf: 'flex-start' }}><Trash2 size={15} /></button>
     </div>
@@ -384,9 +354,43 @@ function HotelList({ hotels, setHotels }) {
           onDelete={() => setHotels(hotels.filter((_, idx) => idx !== i))}
         />
       ))}
-      <button onClick={() => setHotels([...hotels, { id: `hotel-${Date.now()}`, image: '', title: '', location: '', price: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+      <button onClick={() => setHotels([...hotels, { id: `hotel-${Date.now()}`, image: '', title: '', location: '', price: '', rating: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
         <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
         <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add hotel</span>
+      </button>
+    </div>
+  )
+}
+
+const TRANSPORT_MODES = ['FLIGHTS', 'TRAIN', 'CAR']
+
+function TransportOptionRow({ option, onChange, onDelete }) {
+  return (
+    <div style={{ display: 'flex', gap: 10, padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 12, alignItems: 'center' }}>
+      <select value={option.mode || 'FLIGHTS'} onChange={e => onChange({ ...option, mode: e.target.value })} style={{ ...baseInput, width: 120, flexShrink: 0 }}>
+        {TRANSPORT_MODES.map(m => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <input value={option.departureCity || ''} onChange={e => onChange({ ...option, departureCity: e.target.value })} placeholder="Departure city (e.g. London)" style={{ ...baseInput, flex: 1 }} />
+      <input value={option.price || ''} onChange={e => onChange({ ...option, price: e.target.value })} placeholder="Price (e.g. € 220)" style={{ ...baseInput, width: 160 }} />
+      <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', flexShrink: 0 }}><Trash2 size={15} /></button>
+    </div>
+  )
+}
+
+function TransportList({ transport, setTransport }) {
+  return (
+    <div>
+      {transport.map((option, i) => (
+        <TransportOptionRow
+          key={option.id || i}
+          option={option}
+          onChange={o => setTransport(transport.map((x, idx) => idx === i ? o : x))}
+          onDelete={() => setTransport(transport.filter((_, idx) => idx !== i))}
+        />
+      ))}
+      <button onClick={() => setTransport([...transport, { id: `transport-${Date.now()}`, mode: 'FLIGHTS', departureCity: '', price: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add transport option</span>
       </button>
     </div>
   )
@@ -427,6 +431,7 @@ function Step2TripPage() {
   const notIncludedItems = d.notIncludedItems || []
   const highlights = d.highlights || []
   const hotels = d.hotels || []
+  const transport = d.transport || []
   const customParagraphs = d.customParagraphs || []
 
   return (
@@ -473,14 +478,19 @@ function Step2TripPage() {
           <ItemList items={highlights} setItems={items => set('highlights', items)} addLabel="Add highlight" />
         </div>
         {/* Hotels */}
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Hotels</label>
           <HotelList hotels={hotels} setHotels={items => set('hotels', items)} />
+        </div>
+        {/* Transport */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Transport</label>
+          <TransportList transport={transport} setTransport={items => set('transport', items)} />
         </div>
       </div>
       <SideCard title="Included Items">
         <p>Add any included items (e.g. Accommodation, Food, Drinks, Internal Flights, Classes, Attractions).</p>
-        <p style={{ marginTop: 12 }}>Highlights and hotels show up on the public trip page's Highlights and Hotels tabs.</p>
+        <p style={{ marginTop: 12 }}>Highlights, hotels and transport options show up on the public trip page's Highlights, Hotels and Transport tabs.</p>
       </SideCard>
     </div>
   )
