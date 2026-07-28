@@ -103,35 +103,43 @@ export default function BrevoContactsPage() {
           <table style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
             <thead>
               <tr>
-                <th style={s.th}><input type="checkbox" style={{ cursor: "pointer" }} /></th>
-                <th style={s.th}>First Name</th>
-                <th style={s.th}>Last Name</th>
-                <th style={s.th}>Email</th>
-                <th style={s.th}>Phone</th>
-                <th style={s.th}>City</th>
-                <th style={s.th}>Subscribed</th>
+                <th style={s.th}><input type="checkbox" style={{ cursor: "pointer" }} /> CONTACT</th>
+                <th style={s.th}>SUBSCRIBED</th>
+                <th style={s.th}>EMAIL</th>
+                <th style={s.th}>CREATION DATE</th>
+                <th style={s.th}>DESCRIPCION</th>
+                <th style={s.th}>ALTA_EN_LA_BD</th>
+                <th style={s.th}>TIPO_DE_CONTACTO</th>
+                <th style={s.th}>BD_NEWSLETTER</th>
+                <th style={s.th}>IDIOMA_OK</th>
+                <th style={s.th}>IDIOMA</th>
+                <th style={s.th}>LANDLINE_PHONE</th>
+                <th style={s.th}>NOMBRE</th>
+                <th style={s.th}>SURNAME</th>
                 <th style={s.th}></th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td style={s.td} colSpan={8}>Loading…</td></tr>
+                <tr><td style={s.td} colSpan={14}>Loading…</td></tr>
               ) : contacts.length === 0 ? (
-                <tr><td style={s.td} colSpan={8}>No contacts found.</td></tr>
+                <tr><td style={s.td} colSpan={14}>No contacts found.</td></tr>
               ) : contacts.map(c => {
-                const firstNameVal = c.first_name || "—";
-                const lastNameVal = c.last_name || "—";
-                const phoneVal = c.phone || "—";
-                const cityVal = c.attributes?.city || c.attributes?.destination || "—";
+                const emailVal = c.email || "—";
+                const creationDateVal = c.created_at ? new Date(c.created_at).toLocaleDateString() : "—";
+                const descripcionVal = c.attributes?.DESCRIPCION || c.attributes?.description || "—";
+                const altaEnBdVal = c.attributes?.ALTA_EN_LA_BD || c.attributes?.alta_en_lista || "—";
+                const tipoDeContactoVal = c.attributes?.TIPO_DE_CONTACTO || c.attributes?.tipo_de_cliente || "—";
+                const bdNewsletterVal = c.attributes?.BD_NEWSLETTER || c.attributes?.bd_newsletter || "—";
+                const idiomaOkVal = c.attributes?.IDIOMA_OK || "—";
+                const idiomaVal = c.attributes?.IDIOMA || c.attributes?.idioma || c.language || "—";
+                const landlinePhoneVal = c.attributes?.LANDLINE_PHONE || c.phone || "—";
+                const nombreVal = c.first_name || c.attributes?.NOMBRE || "—";
+                const surnameVal = c.last_name || c.attributes?.SURNAME || "—";
 
                 return (
                   <tr key={c.id}>
                     <td style={s.td}><input type="checkbox" style={{ cursor: "pointer" }} /></td>
-                    <td style={{ ...s.td, fontWeight: 600, color: "#111827" }}>{firstNameVal}</td>
-                    <td style={{ ...s.td, fontWeight: 600, color: "#111827" }}>{lastNameVal}</td>
-                    <td style={s.td}>{c.email}</td>
-                    <td style={s.td}>{phoneVal}</td>
-                    <td style={s.td}>{cityVal}</td>
                     <td style={s.td}>
                       {c.status === "subscribed" ? (
                         <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#DCFCE7", color: "#166534" }}>Email</span>
@@ -139,6 +147,17 @@ export default function BrevoContactsPage() {
                         <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#FEE2E2", color: "#991B1B" }}>Unsubscribed</span>
                       )}
                     </td>
+                    <td style={{ ...s.td, fontWeight: 600, color: "#111827" }}>{emailVal}</td>
+                    <td style={s.td}>{creationDateVal}</td>
+                    <td style={s.td}>{descripcionVal}</td>
+                    <td style={s.td}>{altaEnBdVal}</td>
+                    <td style={s.td}>{tipoDeContactoVal}</td>
+                    <td style={s.td}>{bdNewsletterVal}</td>
+                    <td style={s.td}>{idiomaOkVal}</td>
+                    <td style={s.td}>{idiomaVal}</td>
+                    <td style={s.td}>{landlinePhoneVal}</td>
+                    <td style={s.td}>{nombreVal}</td>
+                    <td style={s.td}>{surnameVal}</td>
                     <td style={s.td}>
                       <div style={{ display: "flex", gap: 10 }}>
                         <button onClick={() => setViewingContact(c)} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
@@ -307,23 +326,32 @@ function ContactViewModal({ contact, lists, onClose }) {
         <div style={{ borderTop: "1px solid #F3F4F6", marginTop: 8, paddingTop: 12 }}>
           <h4 style={{ margin: "0 0 8px", fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>Custom Attributes</h4>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: "8px 12px", fontSize: "0.82rem" }}>
-            <span style={{ color: "#6B7280" }}>City:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.city || contact.attributes?.destination || "—"}</span>
+            <span style={{ color: "#6B7280" }}>DESCRIPCION:</span>
+            <span style={{ color: "#111827", wordBreak: "break-word" }}>{contact.attributes?.DESCRIPCION || contact.attributes?.description || "—"}</span>
 
-            <span style={{ color: "#6B7280" }}>Description:</span>
-            <span style={{ color: "#111827", wordBreak: "break-word" }}>{contact.attributes?.description || "Inquiry request submitted from web portal."}</span>
+            <span style={{ color: "#6B7280" }}>ALTA_EN_LA_BD:</span>
+            <span style={{ color: "#111827" }}>{contact.attributes?.ALTA_EN_LA_BD || contact.attributes?.alta_en_lista || "—"}</span>
             
-            <span style={{ color: "#6B7280" }}>Alta en Lista:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.alta_en_lista || (contact.status === "subscribed" ? "Quiero recibir e..." : "No quiero recib...")}</span>
+            <span style={{ color: "#6B7280" }}>TIPO_DE_CONTACTO:</span>
+            <span style={{ color: "#111827" }}>{contact.attributes?.TIPO_DE_CONTACTO || contact.attributes?.tipo_de_cliente || "—"}</span>
             
-            <span style={{ color: "#6B7280" }}>Tipo de Cliente:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.tipo_de_cliente || "Tours"}</span>
+            <span style={{ color: "#6B7280" }}>BD_NEWSLETTER:</span>
+            <span style={{ color: "#111827" }}>{contact.attributes?.BD_NEWSLETTER || contact.attributes?.bd_newsletter || "—"}</span>
+
+            <span style={{ color: "#6B7280" }}>IDIOMA_OK:</span>
+            <span style={{ color: "#111827" }}>{contact.attributes?.IDIOMA_OK || "—"}</span>
             
-            <span style={{ color: "#6B7280" }}>BD Newsletter:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.bd_newsletter || "General Updates"}</span>
-            
-            <span style={{ color: "#6B7280" }}>Idioma:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.idioma || contact.language || "English"}</span>
+            <span style={{ color: "#6B7280" }}>IDIOMA:</span>
+            <span style={{ color: "#111827" }}>{contact.attributes?.IDIOMA || contact.attributes?.idioma || contact.language || "—"}</span>
+
+            <span style={{ color: "#6B7280" }}>LANDLINE_PHONE:</span>
+            <span style={{ color: "#111827" }}>{contact.attributes?.LANDLINE_PHONE || contact.phone || "—"}</span>
+
+            <span style={{ color: "#6B7280" }}>NOMBRE:</span>
+            <span style={{ color: "#111827" }}>{contact.first_name || contact.attributes?.NOMBRE || "—"}</span>
+
+            <span style={{ color: "#6B7280" }}>SURNAME:</span>
+            <span style={{ color: "#111827" }}>{contact.last_name || contact.attributes?.SURNAME || "—"}</span>
           </div>
         </div>
         <button onClick={onClose} style={{ ...s.btn, marginTop: 12, background: "#6B7280", justifyContent: "center" }}>Close</button>
