@@ -79,7 +79,18 @@ function Step1Basics() {
   const [destinations, setDestinations] = useState([])
 
   useEffect(() => {
-    toursApi.listDestinations().then(list => setDestinations(list || [])).catch(() => setDestinations([]))
+    toursApi.listDestinations()
+      .then(list => {
+        // filter destinations to keep only those related to trips (trips or both)
+        const tripList = (list || []).filter(dest => dest.destination_type === "trips" || dest.destination_type === "both")
+        setDestinations(tripList)
+      })
+      .catch(() => setDestinations([]))
+
+    // Default show on to 'trip'
+    if (d.tripType !== "trip") {
+      updateWizardData({ tripType: "trip" })
+    }
   }, [])
 
   function set(key, val) { updateWizardData({ [key]: val }) }
@@ -156,12 +167,9 @@ function Step1Basics() {
         <div style={rowStyle}>
           <div style={labelStyle}>Show on</div>
           <div style={{ position: 'relative', width: 200 }}>
-            <select value={d.tripType || 'both'} onChange={e => set('tripType', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
-              <option value="both">Both sites</option>
+            <select value="trip" disabled style={{ ...baseSelect, width: '100%', background: '#F3F4F6', color: '#4B5563', cursor: 'not-allowed' }}>
               <option value="trip">Trips site only</option>
-              <option value="tour">Tours site only</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
           </div>
         </div>
         {/* Trip Offered */}
@@ -1508,9 +1516,14 @@ export default function CreateTripWizard({ onRouteBack }) {
       >
         {/* Header */}
         <div style={{ height: 70, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 40px', marginBottom: 40, borderBottom: '1px solid #F3F4F6' }}>
-          <button onClick={handleClose} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-            <Logo height={40} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            <button onClick={handleClose} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+              <Logo height={40} />
+            </button>
+            <button onClick={handleClose} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600, color: '#0EA5B7', padding: '6px 12px', borderRadius: 6, border: '1px solid #E0F2FE', background: '#F0FDFA' }}>
+              ← Back to Trips
+            </button>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6B7280', letterSpacing: '0.05em' }}>ARTCHITECTOURS</span>
             <div style={{ width: 1, height: 32, background: '#E5E7EB' }} />

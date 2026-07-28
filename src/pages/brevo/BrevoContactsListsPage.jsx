@@ -148,89 +148,11 @@ export default function BrevoContactsListsPage() {
         </table>
       </div>
 
-      <div style={s.panel}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
-          <h2 style={s.h2}>Contacts</h2>
-          <select value={listFilter} onChange={e => { setListFilter(e.target.value); setPage(1) }} style={{ ...s.input, width: 220 }}>
-            <option value="">All lists</option>
-            {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
-            <thead>
-              <tr>
-                <th style={s.th}><input type="checkbox" style={{ cursor: "pointer" }} /></th>
-                <th style={s.th}>Contact</th>
-                <th style={s.th}>Subscribed</th>
-                <th style={s.th}>Email</th>
-                <th style={s.th}>Creation Date</th>
-                <th style={s.th}>Description</th>
-                <th style={s.th}>Alta en Lista</th>
-                <th style={s.th}>Tipo de Cliente</th>
-                <th style={s.th}>BD Newsletter</th>
-                <th style={s.th}>Idioma</th>
-                <th style={s.th}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td style={s.td} colSpan={11}>Loading…</td></tr>
-              ) : contacts.length === 0 ? (
-                <tr><td style={s.td} colSpan={11}>No contacts found.</td></tr>
-              ) : contacts.map(c => (
-                <tr key={c.id}>
-                  <td style={s.td}><input type="checkbox" style={{ cursor: "pointer" }} /></td>
-                  <td style={{ ...s.td, fontWeight: 600, color: "#111827" }}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}</td>
-                  <td style={s.td}>
-                    {c.status === "subscribed" ? (
-                      <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#DCFCE7", color: "#166534" }}>Email</span>
-                    ) : (
-                      <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#FEE2E2", color: "#991B1B" }}>Unsubscribed</span>
-                    )}
-                  </td>
-                  <td style={s.td}>{c.email}</td>
-                  <td style={s.td}>{c.created_at ? new Date(c.created_at).toLocaleDateString() : "—"}</td>
-                  <td style={s.td}>{c.attributes?.description || "Inquiry request submitted from web portal."}</td>
-                  <td style={s.td}>{c.attributes?.alta_en_lista || (c.status === "subscribed" ? "Quiero recibir e..." : "No quiero recib...")}</td>
-                  <td style={s.td}>{c.attributes?.tipo_de_cliente || "Tours"}</td>
-                  <td style={s.td}>{c.attributes?.bd_newsletter || "General Updates"}</td>
-                  <td style={s.td}>{c.attributes?.idioma || c.language || "English"}</td>
-                  <td style={s.td}>
-                    <div style={{ display: "flex", gap: 10 }}>
-                      <button onClick={() => setViewingContact(c)} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
-                      <button onClick={() => { setEditingContact(c); setShowContactModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
-                      <button onClick={async () => { try { await brevoContactsApi.remove(c.id); showToast("Contact deleted"); loadContacts(); loadStatic() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
-          <span style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280" }}>
-            {contactsTotal === 0 ? "0 contacts" : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, contactsTotal)} of ${contactsTotal}`}
-          </span>
-          <div style={{ display: "flex", gap: 6 }}>
-            <button style={s.btnGhost} disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Prev</button>
-            <span style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#4B5563", padding: "6px 4px" }}>{page} / {totalPages}</span>
-            <button style={s.btnGhost} disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
-          </div>
-        </div>
-      </div>
-
       {showFolderModal && (
         <FolderModal editingFolder={editingFolder} onClose={() => { setShowFolderModal(false); setEditingFolder(null) }} onCreated={() => { setShowFolderModal(false); setEditingFolder(null); showToast(editingFolder ? "Folder updated" : "Folder created"); loadStatic() }} onError={m => showToast(m, "error")} />
       )}
       {showListModal && (
         <ListModal folders={folders} editingList={editingList} onClose={() => { setShowListModal(false); setEditingList(null) }} onCreated={() => { setShowListModal(false); setEditingList(null); showToast(editingList ? "List updated" : "List created"); loadStatic() }} onError={m => showToast(m, "error")} />
-      )}
-      {showContactModal && (
-        <ContactModal lists={lists} editingContact={editingContact} onClose={() => { setShowContactModal(false); setEditingContact(null) }} onCreated={() => { setShowContactModal(false); setEditingContact(null); showToast(editingContact ? "Contact updated" : "Contact created"); loadContacts(); loadStatic() }} onError={m => showToast(m, "error")} />
-      )}
-      {viewingContact && (
-        <ContactViewModal contact={viewingContact} lists={lists} onClose={() => setViewingContact(null)} />
       )}
 
       <Toast toast={toast} />

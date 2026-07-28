@@ -14,7 +14,7 @@ export default function CreateOptionsPage() {
   const initial = displayName[0]?.toUpperCase() || "U"
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F9FAFB', fontFamily: "inherit", display: 'flex', flexDirection: 'column' }}>
+    <div style={{ height: '100vh', background: '#F9FAFB', fontFamily: "inherit", display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
       <header style={{ height: 64, background: "#fff", borderBottom: "2px solid #E5E7EB", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
         <button onClick={() => navigate("/dashboard")} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
           <Logo height={44} />

@@ -438,7 +438,7 @@ export const testimonialsApi = {
 }
 
 // ── Trip service (artchitectours-grid-journey / "trips" site backend) ───
-const TRIP_SERVICE_BASE = import.meta.env.VITE_TRIP_API_BASE_URL || "http://localhost:8007/api/v1/trip"
+const TRIP_SERVICE_BASE = import.meta.env.VITE_TRIP_API_BASE_URL || "http://localhost:8000/api/v1/trip"
 
 async function tripServiceRequest(path, options = {}) {
   const headers = { ...options.headers, "X-User-Roles": "admin" }
@@ -463,18 +463,43 @@ async function tripServiceJson(path, options = {}) {
 const isTripServiceId = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id))
 
 function tripInquiryToInquiry(i) {
+  let parsedDate = null
+  let parsedPackageType = null
+  let parsedDuration = null
+  let parsedInterests = null
+
+  if (i.message && i.message.includes("--- Inquiry Details ---")) {
+    const lines = i.message.split("\n")
+    for (const line of lines) {
+      if (line.includes("Preferred date/dates:")) {
+        parsedDate = line.split("Preferred date/dates:")[1].trim()
+      } else if (line.includes("Package:")) {
+        parsedPackageType = line.split("Package:")[1].trim()
+      } else if (line.includes("Duration:")) {
+        parsedDuration = line.split("Duration:")[1].trim()
+      } else if (line.includes("Interests:")) {
+        parsedInterests = line.split("Interests:")[1].trim()
+      }
+    }
+  }
+
   return {
     id: i.id,
     formType: i.inquiryType,
     status: i.status,
     name: `${i.firstName} ${i.lastName}`.trim(),
+    firstName: i.firstName,
+    lastName: i.lastName,
     email: i.email,
     city: i.destination || null,
-    date: null,
-    packageType: null,
+    phone: i.phone || null,
+    language: i.language || null,
+    subscribeNewsletter: i.subscribeNewsletter,
+    date: parsedDate,
+    packageType: parsedPackageType,
     groupSize: i.groupSize,
-    duration: null,
-    interests: null,
+    duration: parsedDuration,
+    interests: parsedInterests,
     message: i.message,
     source: "trip",
     createdAt: i.createdAt,
@@ -492,9 +517,9 @@ export const inquiriesApi = {
     merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     return { data: merged }
   },
-  update: (id, status) => isTripServiceId(id)
-    ? tripServiceJson(`/inquiries/${id}`, { method: "PUT", body: JSON.stringify({ status }) })
-    : toursJson(`/inquiries/${id}?status=${status}`, { method: "PUT" }),
+  update: (id, data) => isTripServiceId(id)
+    ? tripServiceJson(`/inquiries/${id}`, { method: "PUT", body: JSON.stringify(typeof data === "string" ? { status: data } : data) })
+    : toursJson(`/inquiries/${id}?status=${typeof data === "string" ? data : data.status}`, { method: "PUT" }),
   delete: (id) => isTripServiceId(id)
     ? tripServiceJson(`/inquiries/${id}`, { method: "DELETE" })
     : toursJson(`/inquiries/${id}`, { method: "DELETE" }),

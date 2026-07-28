@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi } from "../lib/api"
+import NewsPage from "./NewsPage"
 
 const TABS = [
   { id: "posts", label: "Blog Posts" },
@@ -13,6 +14,7 @@ const TABS = [
   { id: "event-steps", label: "Event Steps" },
   { id: "stats", label: "Company Stats" },
   { id: "page-galleries", label: "Page Galleries" },
+  { id: "news", label: "News Articles" },
 ]
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -126,45 +128,118 @@ function fmtDate(d) {
 // ════════════════════════════════════════
 //  BLOG POSTS
 // ════════════════════════════════════════
-const EMPTY_POST_FORM = { title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: false, tags: "" }
-
 function PostsContent() {
   const admin = isAdmin()
-  const [posts, setPosts] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [showModal, setShowModal] = useState(false)
-  const [editPost, setEditPost] = useState(null)
-  const [form, setForm] = useState(EMPTY_POST_FORM)
-  const [saving, setSaving] = useState(false)
+  const [subTab, setSubTab] = useState("tours") // "tours" | "trips"
+
+  // Tours posts states
+  const [toursPosts, setToursPosts] = useState([])
+  const [toursLoading, setToursLoading] = useState(true)
+  const [showToursModal, setShowToursModal] = useState(false)
+  const [editToursPost, setEditToursPost] = useState(null)
+  const [toursForm, setToursForm] = useState({ title: "", image_url: "", tag: "Guide", url: "#" })
+  const [savingTours, setSavingTours] = useState(false)
+
+  // Trips posts states
+  const [tripsPosts, setTripsPosts] = useState([])
+  const [tripsLoading, setTripsLoading] = useState(true)
+  const [showTripsModal, setShowTripsModal] = useState(false)
+  const [editTripsPost, setEditTripsPost] = useState(null)
+  const [tripsForm, setTripsForm] = useState({ title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: false, tags: "" })
+  const [savingTrips, setSavingTrips] = useState(false)
+
   const [toast, showToast, closeToast] = useToast()
 
-  const load = useCallback(() => {
-    setLoading(true)
-    contentApi.listPosts().then(setPosts).catch(() => setPosts([])).finally(() => setLoading(false))
+  // Load Tours posts
+  const loadTours = useCallback(() => {
+    setToursLoading(true)
+    blogPostsApi.list()
+      .then(res => setToursPosts(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => setToursPosts([]))
+      .finally(() => setToursLoading(false))
   }, [])
-  useEffect(() => { load() }, [load])
 
-  const openCreate = () => { setForm(EMPTY_POST_FORM); setEditPost(null); setShowModal(true) }
-  const openEdit = (p) => {
+  // Load Trips posts
+  const loadTrips = useCallback(() => {
+    setTripsLoading(true)
+    contentApi.listPosts()
+      .then(res => setTripsPosts(Array.isArray(res) ? res : res?.data || []))
+      .catch(() => setTripsPosts([]))
+      .finally(() => setTripsLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (subTab === "tours") {
+      loadTours()
+    } else {
+      loadTrips()
+    }
+  }, [subTab, loadTours, loadTrips])
+
+  // Handlers for Tours
+  const openCreateTours = () => {
+    setToursForm({ title: "", image_url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800&auto=format&fit=crop", tag: "Guide", url: "#" })
+    setEditToursPost(null)
+    setShowToursModal(true)
+  }
+  const openEditTours = (p) => {
     if (!admin) return
-    setForm({ title: p.title || "", slug: p.slug || "", body: p.body || "", excerpt: p.excerpt || "", cover_image: p.cover_image || "", is_published: !!p.is_published, tags: p.tags || "" })
-    setEditPost(p)
-    setShowModal(true)
+    setToursForm({ title: p.title || "", image_url: p.image_url || "", tag: p.tag || "Guide", url: p.url || "#" })
+    setEditToursPost(p)
+    setShowToursModal(true)
+  }
+  const handleSaveTours = () => {
+    if (!toursForm.title.trim() || !toursForm.image_url.trim()) {
+      showToast("Title and image URL are required", false)
+      return
+    }
+    setSavingTours(true)
+    const payload = { title: toursForm.title.trim(), image_url: toursForm.image_url.trim(), tag: toursForm.tag, url: toursForm.url }
+    const p = editToursPost ? blogPostsApi.update(editToursPost.id, payload) : blogPostsApi.create(payload)
+    p.then(() => { loadTours(); setShowToursModal(false); showToast(editToursPost ? "Tour post updated" : "Tour post created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingTours(false))
+  }
+  const handleDeleteTours = (p, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete blog post "${p.title}"? This cannot be undone.`)) return
+    blogPostsApi.delete(p.id)
+      .then(() => { loadTours(); showToast("Tour blog post deleted") })
+      .catch(e => showToast(e.message, false))
   }
 
-  const handleSave = () => {
-    if (!form.title.trim() || (!editPost && !form.slug.trim()) || !form.body.trim()) {
+  // Handlers for Trips
+  const openCreateTrips = () => {
+    setTripsForm({ title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: false, tags: "" })
+    setEditTripsPost(null)
+    setShowTripsModal(true)
+  }
+  const openEditTrips = (p) => {
+    if (!admin) return
+    setTripsForm({ title: p.title || "", slug: p.slug || "", body: p.body || "", excerpt: p.excerpt || "", cover_image: p.cover_image || "", is_published: !!p.is_published, tags: p.tags || "" })
+    setEditTripsPost(p)
+    setShowTripsModal(true)
+  }
+  const handleSaveTrips = () => {
+    if (!tripsForm.title.trim() || (!editTripsPost && !tripsForm.slug.trim()) || !tripsForm.body.trim()) {
       showToast("Title, slug and body are required", false)
       return
     }
-    setSaving(true)
-    const payload = editPost
-      ? { title: form.title, body: form.body, excerpt: form.excerpt, cover_image: form.cover_image, is_published: form.is_published, tags: form.tags }
-      : { title: form.title, slug: form.slug, body: form.body, excerpt: form.excerpt, cover_image: form.cover_image, is_published: form.is_published, tags: form.tags }
-    const p = editPost ? contentApi.updatePost(editPost.slug, payload) : contentApi.createPost(payload)
-    p.then(() => { load(); setShowModal(false); showToast(editPost ? "Post updated" : "Post created") })
+    setSavingTrips(true)
+    const payload = editTripsPost
+      ? { title: tripsForm.title, body: tripsForm.body, excerpt: tripsForm.excerpt, cover_image: tripsForm.cover_image, is_published: tripsForm.is_published, tags: tripsForm.tags }
+      : { title: tripsForm.title, slug: tripsForm.slug, body: tripsForm.body, excerpt: tripsForm.excerpt, cover_image: tripsForm.cover_image, is_published: tripsForm.is_published, tags: tripsForm.tags }
+    const p = editTripsPost ? contentApi.updatePost(editTripsPost.slug, payload) : contentApi.createPost(payload)
+    p.then(() => { loadTrips(); setShowTripsModal(false); showToast(editTripsPost ? "Trip post updated" : "Trip post created") })
       .catch(e => showToast(e.message, false))
-      .finally(() => setSaving(false))
+      .finally(() => setSavingTrips(false))
+  }
+  const handleDeleteTrips = (p, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete blog post "${p.title}"? This cannot be undone.`)) return
+    contentApi.deletePost(p.slug)
+      .then(() => { loadTrips(); showToast("Trip blog post deleted") })
+      .catch(e => showToast(e.message, false))
   }
 
   return (
@@ -172,55 +247,147 @@ function PostsContent() {
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
         title="Blog Posts"
-        subtitle="Manage blog articles published on the public site."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Post</button> : null}
+        subtitle="Manage blog articles published on the public Tours and Trips websites."
+        action={admin ? (
+          <button 
+            onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
+            style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
+          >
+            {Ico.plus()} New {subTab === "tours" ? "Tour Post" : "Trip Post"}
+          </button>
+        ) : null}
       />
 
-      <div style={s.cardFlat}>
-        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 2.5 }}>TITLE</div>
-          <div style={{ flex: 2 }}>SLUG</div>
-          <div style={{ flex: 1 }}>STATUS</div>
-          <div style={{ flex: 1.5 }}>PUBLISHED</div>
-        </div>
-
-        {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
-        ) : posts.length === 0 ? (
-          <EmptyState emoji="📝" title="No blog posts yet" subtitle={admin ? "Create your first post to get started." : "Check back later."} />
-        ) : posts.map(p => (
-          <div key={p.slug} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-            <div style={{ flex: 2.5, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
-            <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>/{p.slug}</div>
-            <div style={{ flex: 1 }}><Badge label={p.is_published ? "Published" : "Draft"} color={p.is_published ? "green" : "gray"} /></div>
-            <div style={{ flex: 1.5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{fmtDate(p.published_at)}</div>
-          </div>
-        ))}
+      {/* Sub-tab Selection */}
+      <div style={{ display: "flex", borderBottom: `1px solid ${C.border}`, marginBottom: 24, gap: 24 }}>
+        <button 
+          onClick={() => setSubTab("tours")} 
+          style={{
+            background: "none", border: "none", 
+            borderBottom: subTab === "tours" ? `2px solid ${C.primary}` : "2px solid transparent", 
+            color: subTab === "tours" ? C.primary : C.muted, 
+            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
+            cursor: "pointer", fontFamily: "inherit"
+          }}
+        >
+          Tours Website Blog Posts
+        </button>
+        <button 
+          onClick={() => setSubTab("trips")} 
+          style={{
+            background: "none", border: "none", 
+            borderBottom: subTab === "trips" ? `2px solid ${C.primary}` : "2px solid transparent", 
+            color: subTab === "trips" ? C.primary : C.muted, 
+            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
+            cursor: "pointer", fontFamily: "inherit"
+          }}
+        >
+          Trips Website Blog Posts
+        </button>
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editPost ? "Edit Post" : "New Post"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editPost ? "Update Post" : "Create Post"}</button></>}
+      {subTab === "tours" ? (
+        // Tours Blog Posts List
+        <div style={s.cardFlat}>
+          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+            <div style={{ flex: 1 }}>COVER</div>
+            <div style={{ flex: 3 }}>TITLE</div>
+            <div style={{ flex: 2 }}>TAG</div>
+            <div style={{ flex: 1.5 }}></div>
+          </div>
+
+          {toursLoading ? (
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          ) : toursPosts.length === 0 ? (
+            <EmptyState emoji="📝" title="No tour blog posts yet" subtitle={admin ? "Create your first tour blog post to get started." : "Check back later."} />
+          ) : toursPosts.map(p => (
+            <div key={p.id} onClick={() => openEditTours(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+              <div style={{ flex: 1 }}>
+                <img src={p.image_url} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
+              </div>
+              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
+              <div style={{ flex: 2 }}><Badge label={p.tag || "Guide"} color="blue" /></div>
+              <div style={{ flex: 1.5, textAlign: "right" }}>
+                {admin && (
+                  <button onClick={(e) => handleDeleteTours(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        // Trips Blog Posts List
+        <div style={s.cardFlat}>
+          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+            <div style={{ flex: 3 }}>TITLE</div>
+            <div style={{ flex: 2 }}>SLUG</div>
+            <div style={{ flex: 1.5 }}>STATUS</div>
+            <div style={{ flex: 2 }}>PUBLISHED</div>
+            <div style={{ flex: 1 }}></div>
+          </div>
+
+          {tripsLoading ? (
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          ) : tripsPosts.length === 0 ? (
+            <EmptyState emoji="📝" title="No trip blog posts yet" subtitle={admin ? "Create your first trip blog post to get started." : "Check back later."} />
+          ) : tripsPosts.map(p => (
+            <div key={p.slug} onClick={() => openEditTrips(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
+              <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>/{p.slug}</div>
+              <div style={{ flex: 1.5 }}><Badge label={p.is_published ? "Published" : "Draft"} color={p.is_published ? "green" : "gray"} /></div>
+              <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{fmtDate(p.published_at)}</div>
+              <div style={{ flex: 1, textAlign: "right" }}>
+                {admin && (
+                  <button onClick={(e) => handleDeleteTrips(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tours Blog Post Modal */}
+      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursPost ? "Edit Tour Post" : "New Tour Post"}
+        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? "Saving…" : editToursPost ? "Update Post" : "Create Post"}</button></>}
       >
         <Field label="Title">
-          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="10 Tips for Solo Travel" />
-        </Field>
-        <Field label="Slug">
-          <input type="text" style={{ ...s.input, background: editPost ? C.bg : C.white }} disabled={!!editPost} value={form.slug} onChange={e => setForm(p => ({ ...p, slug: e.target.value }))} placeholder="10-tips-for-solo-travel" />
-        </Field>
-        <Field label="Body">
-          <textarea style={{ ...s.textarea, minHeight: 140 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Post content…" />
-        </Field>
-        <Field label="Excerpt">
-          <textarea style={{ ...s.textarea, minHeight: 70 }} value={form.excerpt} onChange={e => setForm(p => ({ ...p, excerpt: e.target.value }))} placeholder="Short summary shown in listings" />
+          <input type="text" style={s.input} value={toursForm.title} onChange={e => setToursForm(p => ({ ...p, title: e.target.value }))} placeholder="Post Title" />
         </Field>
         <Field label="Cover Image URL">
-          <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://…" />
+          <input type="text" style={s.input} value={toursForm.image_url} onChange={e => setToursForm(p => ({ ...p, image_url: e.target.value }))} placeholder="https://…" />
+        </Field>
+        <Field label="Tag">
+          <input type="text" style={s.input} value={toursForm.tag} onChange={e => setToursForm(p => ({ ...p, tag: e.target.value }))} placeholder="Guide, News, Travel" />
+        </Field>
+        <Field label="Post URL">
+          <input type="text" style={s.input} value={toursForm.url} onChange={e => setToursForm(p => ({ ...p, url: e.target.value }))} placeholder="#" />
+        </Field>
+      </Modal>
+
+      {/* Trips Blog Post Modal */}
+      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsPost ? "Edit Trip Post" : "New Trip Post"}
+        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? "Saving…" : editTripsPost ? "Update Post" : "Create Post"}</button></>}
+      >
+        <Field label="Title">
+          <input type="text" style={s.input} value={tripsForm.title} onChange={e => setTripsForm(p => ({ ...p, title: e.target.value }))} placeholder="10 Tips for Solo Travel" />
+        </Field>
+        <Field label="Slug">
+          <input type="text" style={{ ...s.input, background: editTripsPost ? C.bg : C.white }} disabled={!!editTripsPost} value={tripsForm.slug} onChange={e => setTripsForm(p => ({ ...p, slug: e.target.value }))} placeholder="10-tips-for-solo-travel" />
+        </Field>
+        <Field label="Body">
+          <textarea style={{ ...s.textarea, minHeight: 140 }} value={tripsForm.body} onChange={e => setTripsForm(p => ({ ...p, body: e.target.value }))} placeholder="Post content…" />
+        </Field>
+        <Field label="Excerpt">
+          <textarea style={{ ...s.textarea, minHeight: 70 }} value={tripsForm.excerpt} onChange={e => setTripsForm(p => ({ ...p, excerpt: e.target.value }))} placeholder="Short summary shown in listings" />
+        </Field>
+        <Field label="Cover Image URL">
+          <input type="text" style={s.input} value={tripsForm.cover_image} onChange={e => setTripsForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://…" />
         </Field>
         <Field label="Tags">
-          <input type="text" style={s.input} value={form.tags} onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} placeholder="travel, tips, solo (comma separated)" />
+          <input type="text" style={s.input} value={tripsForm.tags} onChange={e => setTripsForm(p => ({ ...p, tags: e.target.value }))} placeholder="travel, tips, solo (comma separated)" />
         </Field>
         <div style={s.checkboxRow}>
-          <input type="checkbox" id="post-published" checked={form.is_published} onChange={e => setForm(p => ({ ...p, is_published: e.target.checked }))} />
+          <input type="checkbox" id="post-published" checked={tripsForm.is_published} onChange={e => setTripsForm(p => ({ ...p, is_published: e.target.checked }))} />
           <label htmlFor="post-published" style={{ fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Published</label>
         </div>
       </Modal>
@@ -336,54 +503,112 @@ function PackagesContent() {
 // ════════════════════════════════════════
 //  REVIEWS (Reviews section on the trips website)
 // ════════════════════════════════════════
-const CURRENT_YEAR = new Date().getFullYear()
-const EMPTY_REVIEW_FORM = { tripTitle: "", month: MONTHS[new Date().getMonth()], year: CURRENT_YEAR, content: "" }
-
 function ReviewsContent() {
   const admin = isAdmin()
-  const [reviews, setReviews] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [showModal, setShowModal] = useState(false)
-  const [editReview, setEditReview] = useState(null)
-  const [form, setForm] = useState(EMPTY_REVIEW_FORM)
-  const [saving, setSaving] = useState(false)
+  const [subTab, setSubTab] = useState("tours") // "tours" | "trips"
+
+  // Tours reviews states
+  const [toursReviews, setToursReviews] = useState([])
+  const [toursLoading, setToursLoading] = useState(true)
+  const [showToursModal, setShowToursModal] = useState(false)
+  const [editToursReview, setEditToursReview] = useState(null)
+  const [toursForm, setToursForm] = useState({ authorName: "", context: "Architectural Tour Barcelona", body: "" })
+  const [savingTours, setSavingTours] = useState(false)
+
+  // Trips reviews states
+  const [tripsReviews, setTripsReviews] = useState([])
+  const [tripsLoading, setTripsLoading] = useState(true)
+  const [showTripsModal, setShowTripsModal] = useState(false)
+  const [editTripsReview, setEditTripsReview] = useState(null)
+  const [tripsForm, setTripsForm] = useState({ tripTitle: "", month: MONTHS[new Date().getMonth()], year: new Date().getFullYear(), content: "" })
+  const [savingTrips, setSavingTrips] = useState(false)
+
   const [toast, showToast, closeToast] = useToast()
 
-  const load = useCallback(() => {
-    setLoading(true)
-    siteReviewsApi.list()
-      .then(res => setReviews(Array.isArray(res) ? res : res?.data || []))
-      .catch(() => setReviews([]))
-      .finally(() => setLoading(false))
+  // Load Tours reviews
+  const loadTours = useCallback(() => {
+    setToursLoading(true)
+    reviewsApi.list()
+      .then(res => setToursReviews(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => setToursReviews([]))
+      .finally(() => setToursLoading(false))
   }, [])
-  useEffect(() => { load() }, [load])
 
-  const openCreate = () => { setForm(EMPTY_REVIEW_FORM); setEditReview(null); setShowModal(true) }
-  const openEdit = (r) => {
+  // Load Trips reviews
+  const loadTrips = useCallback(() => {
+    setTripsLoading(true)
+    siteReviewsApi.list()
+      .then(res => setTripsReviews(Array.isArray(res) ? res : res?.data || []))
+      .catch(() => setTripsReviews([]))
+      .finally(() => setTripsLoading(false))
+  }, [])
+
+  useEffect(() => {
+    loadTours()
+    loadTrips()
+  }, [loadTours, loadTrips])
+
+  // Handlers for Tours
+  const openCreateTours = () => {
+    setToursForm({ authorName: "", context: "Architectural Tour Barcelona", body: "" })
+    setEditToursReview(null)
+    setShowToursModal(true)
+  }
+  const openEditTours = (r) => {
     if (!admin) return
-    setForm({ tripTitle: r.trip_title || "", month: r.month || MONTHS[0], year: r.year || CURRENT_YEAR, content: r.content || "" })
-    setEditReview(r)
-    setShowModal(true)
+    setToursForm({ authorName: r.authorName || "", context: r.context || "", body: r.body || "" })
+    setEditToursReview(r)
+    setShowToursModal(true)
+  }
+  const handleSaveTours = () => {
+    if (!toursForm.authorName.trim() || !toursForm.body.trim()) {
+      showToast("Author name and review content are required", false)
+      return
+    }
+    setSavingTours(true)
+    const payload = { authorName: toursForm.authorName.trim(), context: toursForm.context.trim(), body: toursForm.body.trim() }
+    const p = editToursReview ? reviewsApi.update(editToursReview.id, payload) : reviewsApi.create(payload)
+    p.then(() => { loadTours(); setShowToursModal(false); showToast(editToursReview ? "Tour review updated" : "Tour review created") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingTours(false))
+  }
+  const handleDeleteTours = (r, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete review by "${r.authorName}"? This cannot be undone.`)) return
+    reviewsApi.delete(r.id)
+      .then(() => { loadTours(); showToast("Tour review deleted") })
+      .catch(e => showToast(e.message, false))
   }
 
-  const handleSave = () => {
-    if (!form.tripTitle.trim() || !form.content.trim()) {
+  // Handlers for Trips
+  const openCreateTrips = () => {
+    setTripsForm({ tripTitle: "", month: MONTHS[new Date().getMonth()], year: new Date().getFullYear(), content: "" })
+    setEditTripsReview(null)
+    setShowTripsModal(true)
+  }
+  const openEditTrips = (r) => {
+    if (!admin) return
+    setTripsForm({ tripTitle: r.trip_title || "", month: r.month || MONTHS[0], year: r.year || new Date().getFullYear(), content: r.content || "" })
+    setEditTripsReview(r)
+    setShowTripsModal(true)
+  }
+  const handleSaveTrips = () => {
+    if (!tripsForm.tripTitle.trim() || !tripsForm.content.trim()) {
       showToast("Trip title and content are required", false)
       return
     }
-    setSaving(true)
-    const payload = { trip_title: form.tripTitle.trim(), month: form.month, year: Number(form.year), content: form.content.trim() }
-    const p = editReview ? siteReviewsApi.update(editReview.id, payload) : siteReviewsApi.create(payload)
-    p.then(() => { load(); setShowModal(false); showToast(editReview ? "Review updated" : "Review created") })
+    setSavingTrips(true)
+    const payload = { trip_title: tripsForm.tripTitle.trim(), month: tripsForm.month, year: Number(tripsForm.year), content: tripsForm.content.trim() }
+    const p = editTripsReview ? siteReviewsApi.update(editTripsReview.id, payload) : siteReviewsApi.create(payload)
+    p.then(() => { loadTrips(); setShowTripsModal(false); showToast(editTripsReview ? "Trip review updated" : "Trip review created") })
       .catch(e => showToast(e.message, false))
-      .finally(() => setSaving(false))
+      .finally(() => setSavingTrips(false))
   }
-
-  const handleDelete = (r, e) => {
+  const handleDeleteTrips = (r, e) => {
     e.stopPropagation()
     if (!window.confirm(`Delete review for "${r.trip_title}"? This cannot be undone.`)) return
     siteReviewsApi.delete(r.id)
-      .then(() => { load(); showToast("Review deleted") })
+      .then(() => { loadTrips(); showToast("Trip review deleted") })
       .catch(e => showToast(e.message, false))
   }
 
@@ -392,52 +617,133 @@ function ReviewsContent() {
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
         title="Reviews"
-        subtitle="Manage client reviews shown in the Reviews section of the trips website."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Review</button> : null}
+        subtitle="Manage client reviews shown on the public Tours and Trips websites."
+        action={admin ? (
+          <button 
+            onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
+            style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
+          >
+            {Ico.plus()} New {subTab === "tours" ? "Tour Review" : "Trip Review"}
+          </button>
+        ) : null}
       />
 
-      <div style={s.cardFlat}>
-        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 3 }}>TRIP TITLE</div>
-          <div style={{ flex: 2 }}>MONTH / YEAR</div>
-          <div style={{ flex: 6 }}>CONTENT</div>
-          <div style={{ flex: 1 }}></div>
-        </div>
-
-        {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
-        ) : reviews.length === 0 ? (
-          <EmptyState emoji="⭐" title="No reviews yet" subtitle={admin ? "Create your first review to get started." : "Check back later."} />
-        ) : reviews.map(r => (
-          <div key={r.id} onClick={() => openEdit(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.trip_title}</div>
-            <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.month} {r.year}</div>
-            <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.content}"</div>
-            <div style={{ flex: 1, textAlign: "right" }}>
-              {admin && (
-                <button onClick={(e) => handleDelete(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
-              )}
-            </div>
-          </div>
-        ))}
+      {/* Sub-tab Selection */}
+      <div style={{ display: "flex", borderBottom: `1px solid ${C.border}`, marginBottom: 24, gap: 24 }}>
+        <button 
+          onClick={() => setSubTab("tours")} 
+          style={{
+            background: "none", border: "none", 
+            borderBottom: subTab === "tours" ? `2px solid ${C.primary}` : "2px solid transparent", 
+            color: subTab === "tours" ? C.primary : C.muted, 
+            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
+            cursor: "pointer", fontFamily: "inherit"
+          }}
+        >
+          Tours Website Reviews
+        </button>
+        <button 
+          onClick={() => setSubTab("trips")} 
+          style={{
+            background: "none", border: "none", 
+            borderBottom: subTab === "trips" ? `2px solid ${C.primary}` : "2px solid transparent", 
+            color: subTab === "trips" ? C.primary : C.muted, 
+            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
+            cursor: "pointer", fontFamily: "inherit"
+          }}
+        >
+          Trips Website Reviews
+        </button>
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editReview ? "Edit Review" : "New Review"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editReview ? "Update Review" : "Create Review"}</button></>}
+      {subTab === "tours" ? (
+        // Tours Reviews list
+        <div style={s.cardFlat}>
+          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+            <div style={{ flex: 3 }}>AUTHOR</div>
+            <div style={{ flex: 3 }}>CONTEXT / TOUR</div>
+            <div style={{ flex: 5 }}>CONTENT</div>
+            <div style={{ flex: 1 }}></div>
+          </div>
+
+          {toursLoading ? (
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          ) : toursReviews.length === 0 ? (
+            <EmptyState emoji="⭐" title="No tour reviews yet" subtitle={admin ? "Create your first tour review to get started." : "Check back later."} />
+          ) : toursReviews.map(r => (
+            <div key={r.id} onClick={() => openEditTours(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.authorName}</div>
+              <div style={{ flex: 3, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.context}</div>
+              <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.body}"</div>
+              <div style={{ flex: 1, textAlign: "right" }}>
+                {admin && (
+                  <button onClick={(e) => handleDeleteTours(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        // Trips Reviews list
+        <div style={s.cardFlat}>
+          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+            <div style={{ flex: 3 }}>TRIP TITLE</div>
+            <div style={{ flex: 2 }}>MONTH / YEAR</div>
+            <div style={{ flex: 6 }}>CONTENT</div>
+            <div style={{ flex: 1 }}></div>
+          </div>
+
+          {tripsLoading ? (
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          ) : tripsReviews.length === 0 ? (
+            <EmptyState emoji="⭐" title="No trip reviews yet" subtitle={admin ? "Create your first trip review to get started." : "Check back later."} />
+          ) : tripsReviews.map(r => (
+            <div key={r.id} onClick={() => openEditTrips(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.trip_title}</div>
+              <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.month} {r.year}</div>
+              <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.content}"</div>
+              <div style={{ flex: 1, textAlign: "right" }}>
+                {admin && (
+                  <button onClick={(e) => handleDeleteTrips(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tours Review Modal */}
+      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursReview ? "Edit Tour Review" : "New Tour Review"}
+        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? "Saving…" : editToursReview ? "Update Review" : "Create Review"}</button></>}
+      >
+        <Field label="Author Name">
+          <input type="text" style={s.input} value={toursForm.authorName} onChange={e => setToursForm(p => ({ ...p, authorName: e.target.value }))} placeholder="e.g. John Doe" />
+        </Field>
+        <Field label="Context / Tour">
+          <input type="text" style={s.input} value={toursForm.context} onChange={e => setToursForm(p => ({ ...p, context: e.target.value }))} placeholder="e.g. Architectural Tour Barcelona" />
+        </Field>
+        <Field label="Review Content">
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={toursForm.body} onChange={e => setToursForm(p => ({ ...p, body: e.target.value }))} placeholder="Review text…" />
+        </Field>
+      </Modal>
+
+      {/* Trips Review Modal */}
+      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsReview ? "Edit Trip Review" : "New Trip Review"}
+        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? "Saving…" : editTripsReview ? "Update Review" : "Create Review"}</button></>}
       >
         <Field label="Trip Title">
-          <input type="text" style={s.input} value={form.tripTitle} onChange={e => setForm(p => ({ ...p, tripTitle: e.target.value }))} placeholder="e.g. Japan" />
+          <input type="text" style={s.input} value={tripsForm.tripTitle} onChange={e => setTripsForm(p => ({ ...p, tripTitle: e.target.value }))} placeholder="e.g. Japan" />
         </Field>
         <Field label="Month">
-          <select style={{ ...s.input, cursor: "pointer" }} value={form.month} onChange={e => setForm(p => ({ ...p, month: e.target.value }))}>
+          <select style={{ ...s.input, cursor: "pointer" }} value={tripsForm.month} onChange={e => setTripsForm(p => ({ ...p, month: e.target.value }))}>
             {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
         <Field label="Year">
-          <input type="number" style={s.input} value={form.year} onChange={e => setForm(p => ({ ...p, year: e.target.value }))} placeholder={String(CURRENT_YEAR)} />
+          <input type="number" style={s.input} value={tripsForm.year} onChange={e => setTripsForm(p => ({ ...p, year: e.target.value }))} placeholder={String(new Date().getFullYear())} />
         </Field>
         <Field label="Content">
-          <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} placeholder="Review text…" />
+          <textarea style={{ ...s.textarea, minHeight: 120 }} value={tripsForm.content} onChange={e => setTripsForm(p => ({ ...p, content: e.target.value }))} placeholder="Review text…" />
         </Field>
       </Modal>
     </div>
@@ -881,113 +1187,181 @@ function EventStepsContent() {
 // ════════════════════════════════════════
 function StatsContent() {
   const admin = isAdmin()
-  const [form, setForm] = useState({ collaborators: 0, cities: 0, countries: 0, personsPerYear: 0, clients: 0 })
+  const [toursForm, setToursForm] = useState({ collaborators: 0, cities: 0, countries: 0, personsPerYear: 0, clients: 0 })
+  const [tripsForm, setTripsForm] = useState({ countriesVisited: "", clientsPerYear: "" })
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const [savingTours, setSavingTours] = useState(false)
+  const [savingTrips, setSavingTrips] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
   useEffect(() => {
     setLoading(true)
-    statsApi.get()
-      .then(res => {
-        setForm({
-          collaborators: res.collaborators || 0,
-          cities: res.cities || 0,
-          countries: res.countries || 0,
-          personsPerYear: res.personsPerYear || 0,
-          clients: res.clients || 0,
-        })
+    Promise.all([
+      statsApi.get().catch(() => ({})),
+      siteStatsApi.get().catch(() => ({}))
+    ]).then(([toursRes, tripsRes]) => {
+      setToursForm({
+        collaborators: toursRes.collaborators || 0,
+        cities: toursRes.cities || 0,
+        countries: toursRes.countries || 0,
+        personsPerYear: toursRes.personsPerYear || 0,
+        clients: toursRes.clients || 0,
       })
-      .catch(() => showToast("Failed to load company stats", false))
-      .finally(() => setLoading(false))
+      setTripsForm({
+        countriesVisited: tripsRes.countries_visited || "",
+        clientsPerYear: tripsRes.clients_per_year || "",
+      })
+    }).catch(() => {
+      showToast("Failed to load statistics", false)
+    }).finally(() => {
+      setLoading(false)
+    })
   }, [showToast])
 
-  const handleSave = (e) => {
+  const handleSaveTours = (e) => {
     e.preventDefault()
     if (!admin) return
-    setSaving(true)
+    setSavingTours(true)
     statsApi.update({
-      collaborators: Number(form.collaborators || 0),
-      cities: Number(form.cities || 0),
-      countries: Number(form.countries || 0),
-      personsPerYear: Number(form.personsPerYear || 0),
-      clients: Number(form.clients || 0),
+      collaborators: Number(toursForm.collaborators || 0),
+      cities: Number(toursForm.cities || 0),
+      countries: Number(toursForm.countries || 0),
+      personsPerYear: Number(toursForm.personsPerYear || 0),
+      clients: Number(toursForm.clients || 0),
     })
-      .then(() => showToast("Company statistics updated successfully!"))
-      .catch(e => showToast(e.message || "Failed to update stats", false))
-      .finally(() => setSaving(false))
+      .then(() => showToast("Tours statistics updated successfully!"))
+      .catch(e => showToast(e.message || "Failed to update Tours stats", false))
+      .finally(() => setSavingTours(false))
+  }
+
+  const handleSaveTrips = (e) => {
+    e.preventDefault()
+    if (!admin) return
+    setSavingTrips(true)
+    siteStatsApi.update({
+      countries_visited: tripsForm.countriesVisited,
+      clients_per_year: tripsForm.clientsPerYear,
+    })
+      .then(() => showToast("Trips statistics updated successfully!"))
+      .catch(e => showToast(e.message || "Failed to update Trips stats", false))
+      .finally(() => setSavingTrips(false))
   }
 
   if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
 
   return (
-    <div style={{ maxWidth: 600 }}>
+    <div style={{ maxWidth: 800 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
         title="Company Statistics"
-        subtitle="Configure the statistics numbers displayed on the About page."
+        subtitle="Configure the statistics numbers displayed on the public Tours and Trips websites."
       />
 
-      <form onSubmit={handleSave} style={s.card}>
-        <Field label="Collaborators">
-          <input
-            type="number"
-            style={s.input}
-            disabled={!admin || saving}
-            value={form.collaborators}
-            onChange={e => setForm(p => ({ ...p, collaborators: e.target.value }))}
-            required
-          />
-        </Field>
-        <Field label="Cities">
-          <input
-            type="number"
-            style={s.input}
-            disabled={!admin || saving}
-            value={form.cities}
-            onChange={e => setForm(p => ({ ...p, cities: e.target.value }))}
-            required
-          />
-        </Field>
-        <Field label="Countries">
-          <input
-            type="number"
-            style={s.input}
-            disabled={!admin || saving}
-            value={form.countries}
-            onChange={e => setForm(p => ({ ...p, countries: e.target.value }))}
-            required
-          />
-        </Field>
-        <Field label="Persons Per Year">
-          <input
-            type="number"
-            style={s.input}
-            disabled={!admin || saving}
-            value={form.personsPerYear}
-            onChange={e => setForm(p => ({ ...p, personsPerYear: e.target.value }))}
-            required
-          />
-        </Field>
-        <Field label="Clients">
-          <input
-            type="number"
-            style={s.input}
-            disabled={!admin || saving}
-            value={form.clients}
-            onChange={e => setForm(p => ({ ...p, clients: e.target.value }))}
-            required
-          />
-        </Field>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(350px, 1fr))", gap: 24, alignItems: "start" }}>
+        
+        {/* Tours Stats Form */}
+        <form onSubmit={handleSaveTours} style={s.card}>
+          <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>Tours Website Stats</h3>
+          <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>Shown on the public tours website's About page.</p>
+          
+          <Field label="Collaborators">
+            <input
+              type="number"
+              style={s.input}
+              disabled={!admin || savingTours}
+              value={toursForm.collaborators}
+              onChange={e => setToursForm(p => ({ ...p, collaborators: e.target.value }))}
+              required
+            />
+          </Field>
+          <Field label="Cities">
+            <input
+              type="number"
+              style={s.input}
+              disabled={!admin || savingTours}
+              value={toursForm.cities}
+              onChange={e => setToursForm(p => ({ ...p, cities: e.target.value }))}
+              required
+            />
+          </Field>
+          <Field label="Countries">
+            <input
+              type="number"
+              style={s.input}
+              disabled={!admin || savingTours}
+              value={toursForm.countries}
+              onChange={e => setToursForm(p => ({ ...p, countries: e.target.value }))}
+              required
+            />
+          </Field>
+          <Field label="Persons Per Year">
+            <input
+              type="number"
+              style={s.input}
+              disabled={!admin || savingTours}
+              value={toursForm.personsPerYear}
+              onChange={e => setToursForm(p => ({ ...p, personsPerYear: e.target.value }))}
+              required
+            />
+          </Field>
+          <Field label="Clients">
+            <input
+              type="number"
+              style={s.input}
+              disabled={!admin || savingTours}
+              value={toursForm.clients}
+              onChange={e => setToursForm(p => ({ ...p, clients: e.target.value }))}
+              required
+            />
+          </Field>
 
-        {admin && (
-          <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
-            <button type="submit" disabled={saving} style={s.btnPrimary}>
-              {saving ? "Saving…" : "Save Stats"}
-            </button>
-          </div>
-        )}
-      </form>
+          {admin && (
+            <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
+              <button type="submit" disabled={savingTours} style={s.btnPrimary}>
+                {savingTours ? "Saving…" : "Save Tours Stats"}
+              </button>
+            </div>
+          )}
+        </form>
+
+        {/* Trips Stats Form */}
+        <form onSubmit={handleSaveTrips} style={s.card}>
+          <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>Trips Website Stats</h3>
+          <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>Shown on the trips website's About page. Entered manually.</p>
+          
+          <Field label="Countries Visited">
+            <input
+              type="text"
+              style={s.input}
+              disabled={!admin || savingTrips}
+              value={tripsForm.countriesVisited}
+              onChange={e => setTripsForm(p => ({ ...p, countriesVisited: e.target.value }))}
+              placeholder="e.g. 50"
+              required
+            />
+          </Field>
+          <Field label="Clients Per Year">
+            <input
+              type="text"
+              style={s.input}
+              disabled={!admin || savingTrips}
+              value={tripsForm.clientsPerYear}
+              onChange={e => setTripsForm(p => ({ ...p, clientsPerYear: e.target.value }))}
+              placeholder="e.g. 20,000"
+              required
+            />
+          </Field>
+
+          {admin && (
+            <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
+              <button type="submit" disabled={savingTrips} style={s.btnPrimary}>
+                {savingTrips ? "Saving…" : "Save Trips Stats"}
+              </button>
+            </div>
+          )}
+        </form>
+
+      </div>
     </div>
   )
 }
@@ -1133,39 +1507,46 @@ export default function ContentPage() {
       case "event-steps": return <EventStepsContent />
       case "stats": return <StatsContent />
       case "page-galleries": return <PageGalleriesContent />
+      case "news": return <NewsPage embed={true} />
       default: return null
     }
   }
 
   return (
     <DashboardShell>
-      <div style={{ width: "100%", height: "100%", overflowY: "auto", background: C.white }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto", padding: "40px 20px 80px" }}>
-          <div style={{ display: "flex", gap: 4, marginBottom: 28, borderBottom: `1px solid ${C.border}` }}>
+      <div style={{ display: "flex", width: "100%", minHeight: "calc(100vh - 64px)", background: "#F9FAFB" }}>
+        <aside style={{ width: 240, flexShrink: 0, background: C.white, borderRight: `1px solid ${C.border}`, padding: 24, boxSizing: "border-box" }}>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
             {TABS.map(tab => {
               const active = activeTab === tab.id
               return (
-                <button key={tab.id} onClick={() => navigate(`/content/${tab.id}`)} style={{
-                  padding: "10px 18px",
-                  background: "transparent",
-                  border: "none",
-                  borderBottom: active ? `2px solid ${C.primary}` : "2px solid transparent",
-                  marginBottom: -1,
-                  cursor: "pointer",
-                  color: active ? C.primary : C.mid,
-                  fontWeight: active ? 700 : 500,
-                  fontSize: "0.88rem",
-                  fontFamily: "inherit",
-                  transition: "all 0.12s",
-                }}>
-                  {tab.label}
-                </button>
+                <li key={tab.id}>
+                  <button onClick={() => navigate(`/content/${tab.id}`)} style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    fontFamily: "inherit",
+                    fontSize: "0.82rem",
+                    fontWeight: active ? 600 : 500,
+                    color: active ? C.primary : C.mid,
+                    background: active ? "#F3F4F6" : "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}>
+                    {tab.label}
+                  </button>
+                </li>
               )
             })}
-          </div>
+          </ul>
+        </aside>
 
+        <main style={{ flex: 1, minWidth: 0, padding: "32px 40px", overflow: "auto" }}>
           {renderContent()}
-        </div>
+        </main>
       </div>
     </DashboardShell>
   )
