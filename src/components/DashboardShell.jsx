@@ -7,7 +7,7 @@ import Footer from "./Footer"
 
 const MAIN_NAV = [
   { label: "Dashboard",   path: "/dashboard" },
-  { label: "Catalogue",   path: "/catalogue" },
+  { label: "Destinations",   path: "/catalogue" },
   { label: "Brevo",       path: "/brevo" },
   { label: "Payments",    path: "/payments" },
   { label: "Content",     path: "/content",  adminOnly: true },
