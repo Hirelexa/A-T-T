@@ -134,14 +134,6 @@ function Step1Basics() {
             <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>{(d.title || '').length}/70</span>
           </div>
         </div>
-        {/* Trip ID */}
-        <div style={rowStyle}>
-          <div style={labelStyle}>Trip ID</div>
-          <div style={{ flex: 1, position: 'relative' }}>
-            <input style={{ ...baseInput, width: '100%', paddingRight: 50 }} value={d.id || ''} onChange={e => set('id', e.target.value)} placeholder="e.g. ZXN-121" maxLength={140} />
-            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>140</span>
-          </div>
-        </div>
         {/* Destination */}
         <div style={rowStyle}>
           <div style={labelStyle}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
@@ -176,7 +168,7 @@ function Step1Basics() {
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
           <div style={{ ...labelStyle, paddingTop: 11 }}>Trip is Offered</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ position: 'relative', width: 130, flexShrink: 0 }}>
+            <div style={{ position: 'relative', width: 130, flexShrink: 0, marginBottom: 12 }}>
               <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
                 <option value="oneTime">One Time</option>
                 <option value="recurring">Recurring</option>
@@ -185,6 +177,74 @@ function Step1Basics() {
             </div>
           </div>
         </div>
+
+        {/* Dates / Duration */}
+        {(() => {
+          const handleDateChange = (key, val) => {
+            const nextData = { [key]: val }
+            const currentStart = key === 'startDate' ? val : d.startDate
+            const currentEnd = key === 'endDate' ? val : d.endDate
+            if (currentStart && currentEnd) {
+              const start = new Date(currentStart)
+              const end = new Date(currentEnd)
+              if (end >= start) {
+                const diffTime = Math.abs(end - start)
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
+                nextData.duration = diffDays
+              } else {
+                nextData.duration = 1
+              }
+            }
+            updateWizardData(nextData)
+          }
+
+          return d.tripOffered === 'oneTime' ? (
+            <div style={rowStyle}>
+              <div style={labelStyle}>Dates <span style={{ color: '#EF4444' }}>*</span></div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <input
+                    type="date"
+                    value={d.startDate || ''}
+                    max={d.endDate || undefined}
+                    onChange={e => handleDateChange('startDate', e.target.value)}
+                    style={{ ...baseInput, flex: 1, minWidth: 130 }}
+                  />
+                  <span style={{ color: '#9CA3AF' }}>→</span>
+                  <input
+                    type="date"
+                    value={d.endDate || ''}
+                    min={d.startDate || undefined}
+                    onChange={e => handleDateChange('endDate', e.target.value)}
+                    style={{ ...baseInput, flex: 1, minWidth: 130 }}
+                  />
+                </div>
+                <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
+                  {d.startDate && d.endDate
+                    ? `${d.duration || 1} Day${(d.duration || 1) === 1 ? '' : 's'} duration — Calculated automatically.`
+                    : 'Select start and end dates to calculate the trip duration.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div style={rowStyle}>
+              <div style={labelStyle}>Duration (Days) <span style={{ color: '#EF4444' }}>*</span></div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input
+                  type="number"
+                  min={1}
+                  value={d.duration || ''}
+                  onChange={e => set('duration', Number(e.target.value))}
+                  placeholder="e.g. 5"
+                  style={{ ...baseInput, width: 120 }}
+                />
+                <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
+                  Specify how many days this recurring itinerary spans.
+                </p>
+              </div>
+            </div>
+          )
+        })()}
         {/* Photos */}
         <div style={{ marginBottom: 32 }}>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit', marginBottom: 10 }}>Photos</label>
@@ -541,7 +601,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
           {/* Price */}
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Full price per person</label>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <input type="number" value={pkg.fullPrice || ''} onChange={e => up('fullPrice', e.target.value)} placeholder="0" style={{ ...baseInput, width: 140 }} min={0} />
               <div style={{ position: 'relative', width: 90 }}>
                 <select value={pkg.currency || 'USD'} onChange={e => up('currency', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
@@ -550,6 +610,30 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                   <option value="GBP">GBP</option>
                 </select>
                 <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+              </div>
+            </div>
+            {/* Package type & min/max pax */}
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', marginBottom: 6 }}>Room Type / Style</label>
+                <div style={{ position: 'relative', width: 140 }}>
+                  <select value={pkg.type || 'Shared'} onChange={e => up('type', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
+                    <option value="Shared">Shared</option>
+                    <option value="Private">Private</option>
+                  </select>
+                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', marginBottom: 6 }}>Min Pax</label>
+                <input type="number" min={1} value={pkg.min_pax || ''} onChange={e => {
+                  const val = e.target.value === '' ? '' : Number(e.target.value);
+                  onChange({ ...pkg, min_pax: val, participantsMin: val });
+                }} placeholder="e.g. 2" style={{ ...baseInput, width: 90 }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', marginBottom: 6 }}>Max Pax</label>
+                <input type="number" min={1} value={pkg.max_pax || ''} onChange={e => up('max_pax', e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g. 2" style={{ ...baseInput, width: 90 }} />
               </div>
             </div>
           </div>
@@ -646,7 +730,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
             </div>
           </div>
           {/* Booking deadline */}
-          <div>
+        <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Is there a booking deadline?</label>
             <YesNo value={pkg.hasBookingDeadline || false} onChange={v => up('hasBookingDeadline', v)} />
             {pkg.hasBookingDeadline && (
@@ -671,39 +755,6 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
   )
 }
 
-function Step3Packages() {
-  const { wizardData, updateWizardData, editingTripId } = useTripsStore()
-  const packages = wizardData.packages?.length ? wizardData.packages : [{ id: `pkg-${Date.now()}`, availability: 'Unlimited' }]
-  const setPkgs = pkgs => updateWizardData({ packages: pkgs })
-  const [resources, setResources] = useState([])
-
-  useEffect(() => {
-    if (!editingTripId) { setResources([]); return }
-    resourcesApi.list(editingTripId).then(list => setResources(Array.isArray(list) ? list : [])).catch(() => setResources([]))
-  }, [editingTripId])
-
-  return (
-    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
-      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
-        {packages.map((pkg, i) => (
-          <PackageForm key={pkg.id || i} pkg={pkg} onChange={p => setPkgs(packages.map((x, idx) => idx === i ? p : x))} onDelete={packages.length > 1 ? () => setPkgs(packages.filter((_, idx) => idx !== i)) : undefined} isLast={i === packages.length - 1} resources={resources} tripId={editingTripId} />
-        ))}
-        <button onClick={() => setPkgs([...packages, { id: `pkg-${Date.now()}`, availability: 'Unlimited' }])} style={{ marginTop: 24, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add another package</span>
-        </button>
-      </div>
-      <SideCard title="Packages">
-        <p style={{ marginBottom: 12 }}>Create one package if your trip has the same price for all participants.</p>
-        <p>Create multiple packages for different price points (e.g. room types, trip lengths).</p>
-      </SideCard>
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════
-// STEP 4 — ADD-ONS
-// ═══════════════════════════════════════════════════
 function AddonRow({ addon, onChange, onDelete }) {
   const { wizardData } = useTripsStore()
   const [expanded, setExpanded] = useState(true)
@@ -719,7 +770,7 @@ function AddonRow({ addon, onChange, onDelete }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', cursor: 'pointer', borderBottom: expanded ? '1px solid #E5E7EB' : 'none' }} onClick={() => setExpanded(v => !v)}>
         <GripVertical size={15} color="#9CA3AF" />
         <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#374151' }}>{addon.name || 'New Add-on'}</span>
-        <span style={{ color: '#9CA3AF' }}>{expanded ? '∧' : '∨'}</span>
+        <span style={{ color: '#9CA3AF' }}>{expanded ? '▲' : '▼'}</span>
         <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Trash2 size={14} /></button>
       </div>
       {expanded && (
@@ -740,13 +791,13 @@ function AddonRow({ addon, onChange, onDelete }) {
             </div>
             <textarea value={addon.description || ''} onChange={e => up('description', e.target.value)} placeholder="Description (optional)" rows={3} style={{ width: '100%', padding: 12, border: 'none', outline: 'none', fontFamily: 'inherit', fontSize: '0.8rem', resize: 'vertical', boxSizing: 'border-box' }} />
           </div>
-          {/* Price + Type */}
-          <div style={{ display: 'flex', gap: 14 }}>
-            <div style={{ flex: 1 }}>
+          {/* Price + Type + Policy */}
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 100 }}>
               <label style={{ display: 'block', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, marginBottom: 6 }}>Price</label>
               <input type="number" min="0" value={addon.price || ''} onChange={e => up('price', e.target.value)} placeholder="0" style={{ ...baseInput, width: '100%' }} />
             </div>
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: 1, minWidth: 140 }}>
               <label style={{ display: 'block', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, marginBottom: 6 }}>Add-on type</label>
               <div style={{ position: 'relative' }}>
                 <select value={addon.type || 'priced_per_booking'} onChange={e => up('type', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
@@ -755,6 +806,24 @@ function AddonRow({ addon, onChange, onDelete }) {
                 </select>
                 <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
               </div>
+            </div>
+            <div style={{ flex: 1, minWidth: 140 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, marginBottom: 6 }}>Policy</label>
+              <div style={{ position: 'relative' }}>
+                <select value={addon.requirement || 'optional'} onChange={e => up('requirement', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
+                  <option value="optional">Optional add-on</option>
+                  <option value="mandatory">Mandatory add-on</option>
+                </select>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+              </div>
+            </div>
+          </div>
+          {/* Quantity limit */}
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, marginBottom: 8 }}>Quantity limit per participant</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <input type="number" min="1" value={addon.limit || ''} onChange={e => up('limit', e.target.value === '' ? '' : Number(e.target.value))} placeholder="No limit" style={{ ...baseInput, width: 120 }} />
+              <span style={{ fontSize: '0.8rem', color: '#6B7280' }}>leave blank for unlimited</span>
             </div>
           </div>
           {/* Deposit */}
@@ -818,69 +887,6 @@ function AddonRow({ addon, onChange, onDelete }) {
   )
 }
 
-function Step4Addons() {
-  const { wizardData, updateWizardData } = useTripsStore()
-  const d = wizardData
-  const addons = d.addons || []
-  const set = (key, val) => updateWizardData({ [key]: val })
-  const setAddons = a => set('addons', a)
-  const offeringAddons = d.offeringAddons !== false
-
-  return (
-    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
-      <div style={{ flex: 1, minWidth: 0, padding: '32px 32px 48px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
-        {/* Add-ons section */}
-        <div style={{ marginBottom: 32 }}>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Are you offering add-ons?</label>
-          <YesNo value={offeringAddons} onChange={v => set('offeringAddons', v)} />
-          {offeringAddons && (
-            <div style={{ marginTop: 20 }}>
-              {addons.map((addon, i) => (
-                <AddonRow key={addon.id || i} addon={addon} onChange={a => setAddons(addons.map((x, idx) => idx === i ? a : x))} onDelete={() => setAddons(addons.filter((_, idx) => idx !== i))} />
-              ))}
-              <button onClick={() => setAddons([...addons, { id: `addon-${Date.now()}`, name: '', price: '', enabled: true }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-                <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add add-on</span>
-              </button>
-            </div>
-          )}
-        </div>
-        <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
-        {/* Carbon offset */}
-        <div>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Are you offering a carbon offset?</label>
-          <YesNo value={d.carbonOffset || false} onChange={v => set('carbonOffset', v)} />
-          {d.carbonOffset && (
-            <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <RadioOpt label="Contribution is paid by participant" checked={(d.carbonPayer || 'participant') === 'participant'} onClick={() => set('carbonPayer', 'participant')} />
-              <RadioOpt label="Contribution is paid by organizer" checked={d.carbonPayer === 'organizer'} onClick={() => set('carbonPayer', 'organizer')} info />
-              <div style={{ marginTop: 8 }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', color: '#4B5563', fontWeight: 600, marginBottom: 8 }}>Percentage of trip total</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ position: 'relative', width: 70 }}>
-                    <select value={d.carbonPercentage || 1} onChange={e => set('carbonPercentage', Number(e.target.value))} style={{ ...baseSelect, width: '100%' }}>
-                      {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
-                    </select>
-                    <span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
-                  </div>
-                  <span style={{ fontSize: '0.8rem', color: '#6B7280' }}>% of the trip total</span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-      <SideCard title="Offer a Carbon Offset">
-        <p style={{ marginBottom: 12 }}>Offering a carbon offset is a great way to help secure our planet's future.</p>
-        <p>We have partnered with Sustainable Travel International to purchase carbon offsets.</p>
-      </SideCard>
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════
-// STEP 5 — PARTICIPANT INFO
-// ═══════════════════════════════════════════════════
 function AddQuestionModal({ onSave, onClose }) {
   const [type, setType] = useState('text')
   const [text, setText] = useState('')
@@ -982,237 +988,18 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onUpdateTask, onDelete
   )
 }
 
-function Step5ParticipantInfo() {
-  const { wizardData, updateWizardData } = useTripsStore()
-  const d = wizardData
-
-  const defaultCheckoutQs = [
-    { id: 'cq1', label: 'First Name', required: true, editable: false },
-    { id: 'cq2', label: 'Last Name', required: true, editable: false },
-    { id: 'cq3', label: 'Email', required: true, editable: false },
-    { id: 'cq4', label: 'Passport / ID Number', required: true, editable: true },
-    { id: 'cq5', label: 'Phone Number', required: true, editable: true },
-    { id: 'cq6', label: 'Home Address', required: false, editable: true },
-    { id: 'cq7', label: 'Notes / Special Requests', required: false, editable: true },
-  ]
-  const checkoutQs = d.checkoutQuestions?.length > 0 ? d.checkoutQuestions : defaultCheckoutQs
-
-  const defaultTasks = [
-    {
-      id: 'task1',
-      title: 'Tell Us About You',
-      subtitle: 'Information collected after checkout',
-      dueText: 'Right after checkout',
-      remindersText: 'Auto-reminders inactive',
-      questions: [
-        { id: 't1q1', label: 'Do you have any mobility difficulties?', required: true, editable: true },
-        { id: 't1q2', label: 'Do you have any dietary restrictions?', required: true, editable: true },
-        { id: 't1q3', label: 'Do you have any medical conditions we should know about?', required: true, editable: true },
-        { id: 't1q4', label: 'Who will you be sharing a room with?', required: false, editable: true },
-      ]
-    },
-  ]
-  const tasks = d.tasks?.length > 0 ? d.tasks : defaultTasks
-
-  const [activeTask, setActiveTask] = useState(null)
-
-  const setCheckoutQs = qs => updateWizardData({ checkoutQuestions: qs })
-  const setTasks = t => updateWizardData({ tasks: t })
-
-  const handleAddQ = (q) => {
-    if (activeTask === 'checkout') setCheckoutQs([...checkoutQs, q])
-    else setTasks(tasks.map(t => t.id === activeTask ? { ...t, questions: [...t.questions, q] } : t))
-  }
-
-  return (
-    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <TaskBlock isCheckout questions={checkoutQs} onAddQ={() => setActiveTask('checkout')} onDeleteQ={id => setCheckoutQs(checkoutQs.filter(q => q.id !== id))} />
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 20 }}>
-          <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
-          <span style={{ padding: '0 12px' }}>After booking is confirmed</span>
-          <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
-        </div>
-        {tasks.map(task => (
-          <TaskBlock key={task.id} task={task} questions={task.questions} onUpdateTask={t => setTasks(tasks.map(x => x.id === t.id ? t : x))} onDeleteTask={() => setTasks(tasks.filter(t => t.id !== task.id))} onDeleteQ={id => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: t.questions.filter(q => q.id !== id) } : t))} onAddQ={() => setActiveTask(task.id)} />
-        ))}
-        <button onClick={() => setTasks([...tasks, { id: `task-${Date.now()}`, title: 'New Task', subtitle: 'Information collected after checkout', dueText: 'Specify date', remindersText: 'Auto-reminders inactive', questions: [] }])} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 20px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>
-          <span style={{ width: 22, height: 22, borderRadius: 4, background: '#E0F2FE', color: '#0EA5B7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={13} /></span>
-          <span style={{ fontSize: '0.85rem', color: '#0EA5B7', fontWeight: 600 }}>Add another task</span>
-        </button>
-      </div>
-      <SideCard title="Participant Info">
-        <p>Gather information from participants at checkout or afterwards. Set due dates and follow up with auto-reminders.</p>
-      </SideCard>
-      <AnimatePresence>
-        {activeTask && <AddQuestionModal onSave={handleAddQ} onClose={() => setActiveTask(null)} />}
-      </AnimatePresence>
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════
-// STEP 6 — eSIGNATURE
-// ═══════════════════════════════════════════════════
-function Step6ESignature() {
-  const { wizardData, updateWizardData } = useTripsStore()
-  const d = wizardData
-  const set = (key, val) => updateWizardData({ [key]: val })
-  const eSign = d.eSignature || {}
-  const setESig = updates => set('eSignature', { ...eSign, ...updates })
-  const enabled = eSign.enabled !== false
-
-  return (
-    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
-      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
-        {/* Enable toggle */}
-        <div style={{ marginBottom: 28 }}>
-          <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>
-            Would you like to collect an eSignature?
-          </span>
-          <p style={{ margin: '0 0 14px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
-            Require participants to confirm with their full name before or after checkout.
-          </p>
-          <YesNo value={enabled} onChange={v => setESig({ enabled: v })} />
-        </div>
-
-        {enabled && (
-          <>
-            {/* Organizer full name */}
-            <div style={{ marginBottom: 32 }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>
-                Your Full Name (as organizer)
-              </label>
-              <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
-                This name will appear on the eSignature agreement as the organizer signing off.
-              </p>
-              <input
-                value={eSign.signerName || ''}
-                onChange={e => setESig({ signerName: e.target.value })}
-                placeholder="Enter your full legal name"
-                style={{ ...baseInput, width: '100%', maxWidth: 400 }}
-              />
-            </div>
-
-            {/* Who should sign */}
-            <div style={{ marginBottom: 32 }}>
-              <InfoLabel text="Who should sign:" />
-              <div style={{ marginTop: 4 }}>
-                <RadioOpt label="Everyone (all participants)" checked={(eSign.whoSigns || 'everyone') === 'everyone'} onClick={() => setESig({ whoSigns: 'everyone' })} />
-                <RadioOpt label="Buyer only" checked={eSign.whoSigns === 'buyer_only'} onClick={() => setESig({ whoSigns: 'buyer_only' })} />
-              </div>
-            </div>
-
-            {/* When due */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>When the signature is due:</label>
-              <RadioOpt label="Mandatory before checkout" checked={eSign.timing === 'before_checkout'} onClick={() => setESig({ timing: 'before_checkout' })} />
-              <RadioOpt label="Right after checkout" checked={(eSign.timing || 'after_checkout') === 'after_checkout'} onClick={() => setESig({ timing: 'after_checkout' })} />
-              {(eSign.timing || 'after_checkout') === 'after_checkout' && (
-                <div style={{ marginTop: 12, padding: 16, background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12 }}>
-                  <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#4B5563', lineHeight: 1.6 }}>
-                    After checkout, the buyer receives a prompt to sign. All participants receive an email with a link to add their name.
-                  </p>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-      <SideCard title="eSignature">
-        <p style={{ marginBottom: 12 }}>Collect digital sign-offs from your participants. No document upload needed — participants simply type their full name.</p>
-        <p>This provides a legally-binding confirmation integrated into the booking process.</p>
-      </SideCard>
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════
-// STEP 7 — SETTINGS
-// ═══════════════════════════════════════════════════
-function Step7Settings() {
-  const { wizardData, updateWizardData } = useTripsStore()
-  const d = wizardData
-  const settings = d.settings || {}
-  const setSetting = (key, val) => updateWizardData({ settings: { ...settings, [key]: val } })
-
-  return (
-    <div style={{ maxWidth: 760, margin: '0 auto', width: '100%' }}>
-      <div style={{ padding: '32px 32px 48px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
-        {/* Welcome message */}
-        <div style={{ marginBottom: 32 }}>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Welcome Message</label>
-          <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
-            <RichToolbar />
-            <textarea value={settings.welcomeMessage || ''} onChange={e => setSetting('welcomeMessage', e.target.value)} placeholder='Add a custom "Welcome" message when people book this trip' rows={5} style={{ width: '100%', padding: 16, border: 'none', fontFamily: 'inherit', fontSize: '0.8rem', color: '#111', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
-          </div>
-        </div>
-        <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
-        {/* Who pays fees */}
-        <div style={{ marginBottom: 32 }}>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 16 }}>Who pays the fees?</label>
-          <div style={{ marginBottom: 20 }}>
-            <span style={{ display: 'block', fontSize: '0.8rem', color: '#6B7280', marginBottom: 10 }}>Payment fees are paid by:</span>
-            <div style={{ display: 'flex', gap: 24 }}>
-              <RadioOpt label="Organizer" checked={settings.whoPays === 'organizer'} onClick={() => setSetting('whoPays', 'organizer')} />
-              <RadioOpt label="Participant" checked={(settings.whoPays || 'participant') === 'participant'} onClick={() => setSetting('whoPays', 'participant')} info />
-            </div>
-          </div>
-          <div>
-            <span style={{ display: 'block', fontSize: '0.8rem', color: '#6B7280', marginBottom: 10 }}>Platform fee is paid by:</span>
-            <div style={{ display: 'flex', gap: 24 }}>
-              <RadioOpt label="Organizer" checked={settings.howFee === 'organizer'} onClick={() => setSetting('howFee', 'organizer')} />
-              <RadioOpt label="Participant" checked={(settings.howFee || 'participant') === 'participant'} onClick={() => setSetting('howFee', 'participant')} />
-            </div>
-          </div>
-        </div>
-        <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
-        {/* Contributions */}
-        <div style={{ marginBottom: 32 }}>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Allow participants to add contributions?</label>
-          <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
-            Lets participants voluntarily pay extra on top of the package price — useful for tips, a shared group gift, or topping up a partial payment.
-          </p>
-          <YesNo value={settings.allowContributions || false} onChange={v => setSetting('allowContributions', v)} />
-        </div>
-        <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
-        {/* Discount codes */}
-        <div>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Offer discount codes for this trip?</label>
-          <div style={{ marginBottom: 16 }}>
-            <YesNo value={settings.offerDiscounts || false} onChange={v => setSetting('offerDiscounts', v)} />
-          </div>
-          {settings.offerDiscounts && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Discount Code</label>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <input value={settings.discountCode || ''} onChange={e => setSetting('discountCode', e.target.value)} placeholder="e.g. EARLY20" style={{ ...baseInput, width: 180 }} />
-                <input type="number" value={settings.discountPercent || ''} onChange={e => setSetting('discountPercent', Number(e.target.value))} placeholder="% off" min={1} max={100} style={{ ...baseInput, width: 100 }} />
-              </div>
-            </div>
-          )}
-          <div style={{ padding: '14px 18px', background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12, marginTop: 20 }}>
-            <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: '#4B5563', lineHeight: 1.6 }}>
-              To create global discount codes that work across all your trips, go to <strong>Settings → Discounts</strong>.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════
-// STEP 8 — ITINERARY & RESOURCES (server-backed: packages, tasks, itinerary days)
-// ═══════════════════════════════════════════════════
 function TripPackagesSection({ tripId }) {
-  const { addTripPackage } = useTripsStore()
+  const { wizardData, addTripPackage } = useTripsStore()
   const [items, setItems] = useState([])
   const [draft, setDraft] = useState({ name: '', price: '', type: 'Shared', min_pax: '', max_pax: '', description: '' })
   const [saving, setSaving] = useState(false)
   const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
+
+  useEffect(() => {
+    if (wizardData.packages) {
+      setItems(wizardData.packages)
+    }
+  }, [wizardData.packages])
 
   const handleAdd = async () => {
     if (!draft.name.trim() || draft.price === '') return
@@ -1268,11 +1055,17 @@ function TripPackagesSection({ tripId }) {
 }
 
 function TripTasksSection({ tripId }) {
-  const { addTripTask } = useTripsStore()
+  const { wizardData, addTripTask } = useTripsStore()
   const [items, setItems] = useState([])
   const [draft, setDraft] = useState({ title: '', description: '', is_mandatory: false })
   const [saving, setSaving] = useState(false)
   const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
+
+  useEffect(() => {
+    if (wizardData.tasks) {
+      setItems(wizardData.tasks)
+    }
+  }, [wizardData.tasks])
 
   const handleAdd = async () => {
     if (!draft.title.trim()) return
@@ -1375,14 +1168,246 @@ function TripItinerarySection({ tripId }) {
   )
 }
 
-function Step8ItineraryResources() {
+function Step4AddonsContent() {
+  const { wizardData, updateWizardData } = useTripsStore()
+  const d = wizardData
+  const addons = d.addons || []
+  const set = (key, val) => updateWizardData({ [key]: val })
+  const setAddons = a => set('addons', a)
+  const offeringAddons = d.offeringAddons !== false
+
+  return (
+    <div>
+      {/* Add-ons section */}
+      <div style={{ marginBottom: 32 }}>
+        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Are you offering add-ons?</label>
+        <YesNo value={offeringAddons} onChange={v => set('offeringAddons', v)} />
+        {offeringAddons && (
+          <div style={{ marginTop: 20 }}>
+            {addons.map((addon, i) => (
+              <AddonRow key={addon.id || i} addon={addon} onChange={a => setAddons(addons.map((x, idx) => idx === i ? a : x))} onDelete={() => setAddons(addons.filter((_, idx) => idx !== i))} />
+            ))}
+            <button onClick={() => setAddons([...addons, { id: `addon-${Date.now()}`, name: '', price: '', enabled: true }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+              <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add add-on</span>
+            </button>
+          </div>
+        )}
+      </div>
+      <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
+      {/* Carbon offset */}
+      <div>
+        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Are you offering a carbon offset?</label>
+        <YesNo value={d.carbonOffset || false} onChange={v => set('carbonOffset', v)} />
+        {d.carbonOffset && (
+          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <RadioOpt label="Contribution is paid by participant" checked={(d.carbonPayer || 'participant') === 'participant'} onClick={() => set('carbonPayer', 'participant')} />
+            <RadioOpt label="Contribution is paid by organizer" checked={d.carbonPayer === 'organizer'} onClick={() => set('carbonPayer', 'organizer')} info />
+            <div style={{ marginTop: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: '#4B5563', fontWeight: 600, marginBottom: 8 }}>Percentage of trip total</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ position: 'relative', width: 70 }}>
+                  <select value={d.carbonPercentage || 1} onChange={e => set('carbonPercentage', Number(e.target.value))} style={{ ...baseSelect, width: '100%' }}>
+                    {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  <span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                </div>
+                <span style={{ fontSize: '0.8rem', color: '#6B7280' }}>% of the trip total</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Step5ParticipantInfoContent() {
+  const { wizardData, updateWizardData } = useTripsStore()
+  const d = wizardData
+
+  const checkoutQs = d.checkoutQuestions || []
+  const tasks = d.tasks || []
+
+  const [activeTask, setActiveTask] = useState(null)
+
+  const setCheckoutQs = qs => updateWizardData({ checkoutQuestions: qs })
+  const setTasks = t => updateWizardData({ tasks: t })
+
+  const handleAddQ = (q) => {
+    if (activeTask === 'checkout') setCheckoutQs([...checkoutQs, q])
+    else setTasks(tasks.map(t => t.id === activeTask ? { ...t, questions: [...t.questions, q] } : t))
+  }
+
+  return (
+    <div>
+      <TaskBlock isCheckout questions={checkoutQs} onAddQ={() => setActiveTask('checkout')} onDeleteQ={id => setCheckoutQs(checkoutQs.filter(q => q.id !== id))} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 20 }}>
+        <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
+        <span style={{ padding: '0 12px' }}>After booking is confirmed</span>
+        <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
+      </div>
+      {tasks.map(task => (
+        <TaskBlock key={task.id} task={task} questions={task.questions} onUpdateTask={t => setTasks(tasks.map(x => x.id === t.id ? t : x))} onDeleteTask={() => setTasks(tasks.filter(t => t.id !== task.id))} onDeleteQ={id => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: t.questions.filter(q => q.id !== id) } : t))} onAddQ={() => setActiveTask(task.id)} />
+      ))}
+      <button onClick={() => setTasks([...tasks, { id: `task-${Date.now()}`, title: 'New Task', subtitle: 'Information collected after checkout', dueText: 'Specify date', remindersText: 'Auto-reminders inactive', questions: [] }])} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 20px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>
+        <span style={{ width: 22, height: 22, borderRadius: 4, background: '#E0F2FE', color: '#0EA5B7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={13} /></span>
+        <span style={{ fontSize: '0.85rem', color: '#0EA5B7', fontWeight: 600 }}>Add another task</span>
+      </button>
+      <AnimatePresence>
+        {activeTask && <AddQuestionModal onSave={handleAddQ} onClose={() => setActiveTask(null)} />}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function Step6ESignatureContent() {
+  const { wizardData, updateWizardData } = useTripsStore()
+  const d = wizardData
+  const set = (key, val) => updateWizardData({ [key]: val })
+  const eSign = d.eSignature || {}
+  const setESig = updates => set('eSignature', { ...eSign, ...updates })
+  const enabled = eSign.enabled !== false
+
+  return (
+    <div>
+      {/* Enable toggle */}
+      <div style={{ marginBottom: 28 }}>
+        <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>
+          Would you like to collect an eSignature?
+        </span>
+        <p style={{ margin: '0 0 14px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
+          Require participants to confirm with their full name before or after checkout.
+        </p>
+        <YesNo value={enabled} onChange={v => setESig({ enabled: v })} />
+      </div>
+
+      {enabled && (
+        <>
+          {/* Organizer full name */}
+          <div style={{ marginBottom: 32 }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>
+              Your Full Name (as organizer)
+            </label>
+            <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
+              This name will appear on the eSignature agreement as the organizer signing off.
+            </p>
+            <input
+              value={eSign.signerName || ''}
+              onChange={e => setESig({ signerName: e.target.value })}
+              placeholder="Enter your full legal name"
+              style={{ ...baseInput, width: '100%', maxWidth: 400 }}
+            />
+          </div>
+
+          {/* Who should sign */}
+          <div style={{ marginBottom: 32 }}>
+            <InfoLabel text="Who should sign:" />
+            <div style={{ marginTop: 4 }}>
+              <RadioOpt label="Everyone (all participants)" checked={(eSign.whoSigns || 'everyone') === 'everyone'} onClick={() => setESig({ whoSigns: 'everyone' })} />
+              <RadioOpt label="Buyer only" checked={eSign.whoSigns === 'buyer_only'} onClick={() => setESig({ whoSigns: 'buyer_only' })} />
+            </div>
+          </div>
+
+          {/* When due */}
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>When the signature is due:</label>
+            <RadioOpt label="Mandatory before checkout" checked={eSign.timing === 'before_checkout'} onClick={() => setESig({ timing: 'before_checkout' })} />
+            <RadioOpt label="Right after checkout" checked={(eSign.timing || 'after_checkout') === 'after_checkout'} onClick={() => setESig({ timing: 'after_checkout' })} />
+            {(eSign.timing || 'after_checkout') === 'after_checkout' && (
+              <div style={{ marginTop: 12, padding: 16, background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12 }}>
+                <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
+                <p style={{ margin: 0, fontSize: '0.75rem', color: '#4B5563', lineHeight: 1.6 }}>
+                  After checkout, the buyer receives a prompt to sign. All participants receive an email with a link to add their name.
+                </p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Step7SettingsContent() {
+  const { wizardData, updateWizardData } = useTripsStore()
+  const d = wizardData
+  const settings = d.settings || {}
+  const setSetting = (key, val) => updateWizardData({ settings: { ...settings, [key]: val } })
+
+  return (
+    <div>
+      {/* Welcome message */}
+      <div style={{ marginBottom: 32 }}>
+        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Welcome Message</label>
+        <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
+          <RichToolbar />
+          <textarea value={settings.welcomeMessage || ''} onChange={e => setSetting('welcomeMessage', e.target.value)} placeholder='Add a custom "Welcome" message when people book this trip' rows={5} style={{ width: '100%', padding: 16, border: 'none', fontFamily: 'inherit', fontSize: '0.8rem', color: '#111', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+        </div>
+      </div>
+      <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
+      {/* Who pays fees */}
+      <div style={{ marginBottom: 32 }}>
+        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 16 }}>Who pays the fees?</label>
+        <div style={{ marginBottom: 20 }}>
+          <span style={{ display: 'block', fontSize: '0.8rem', color: '#6B7280', marginBottom: 10 }}>Payment fees are paid by:</span>
+          <div style={{ display: 'flex', gap: 24 }}>
+            <RadioOpt label="Organizer" checked={settings.whoPays === 'organizer'} onClick={() => setSetting('whoPays', 'organizer')} />
+            <RadioOpt label="Participant" checked={(settings.whoPays || 'participant') === 'participant'} onClick={() => setSetting('whoPays', 'participant')} info />
+          </div>
+        </div>
+        <div>
+          <span style={{ display: 'block', fontSize: '0.8rem', color: '#6B7280', marginBottom: 10 }}>Platform fee is paid by:</span>
+          <div style={{ display: 'flex', gap: 24 }}>
+            <RadioOpt label="Organizer" checked={settings.howFee === 'organizer'} onClick={() => setSetting('howFee', 'organizer')} />
+            <RadioOpt label="Participant" checked={(settings.howFee || 'participant') === 'participant'} onClick={() => setSetting('howFee', 'participant')} />
+          </div>
+        </div>
+      </div>
+      <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
+      {/* Contributions */}
+      <div style={{ marginBottom: 32 }}>
+        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Allow participants to add contributions?</label>
+        <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
+          Lets participants voluntarily pay extra on top of the package price — useful for tips, a shared group gift, or topping up a partial payment.
+        </p>
+        <YesNo value={settings.allowContributions || false} onChange={v => setSetting('allowContributions', v)} />
+      </div>
+      <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
+      {/* Discount codes */}
+      <div>
+        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Offer discount codes for this trip?</label>
+        <div style={{ marginBottom: 16 }}>
+          <YesNo value={settings.offerDiscounts || false} onChange={v => setSetting('offerDiscounts', v)} />
+        </div>
+        {settings.offerDiscounts && (
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Discount Code</label>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <input value={settings.discountCode || ''} onChange={e => setSetting('discountCode', e.target.value)} placeholder="e.g. EARLY20" style={{ ...baseInput, width: 180 }} />
+              <input type="number" value={settings.discountPercent || ''} onChange={e => setSetting('discountPercent', Number(e.target.value))} placeholder="% off" min={1} max={100} style={{ ...baseInput, width: 100 }} />
+            </div>
+          </div>
+        )}
+        <div style={{ padding: '14px 18px', background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12, marginTop: 20 }}>
+          <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
+          <p style={{ margin: 0, fontSize: '0.8rem', color: '#4B5563', lineHeight: 1.6 }}>
+            To create global discount codes that work across all your trips, go to <strong>Settings → Discounts</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Step3ItineraryTasks() {
   const { editingTripId } = useTripsStore()
 
   if (!editingTripId) {
     return (
       <div style={{ maxWidth: 940, margin: '0 auto', width: '100%' }}>
         <div style={{ padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', textAlign: 'center' }}>
-          <p style={{ margin: 0, fontSize: '0.8rem', color: '#6B7280' }}>Save this trip as a draft first to manage packages, tasks, and itinerary days.</p>
+          <p style={{ margin: 0, fontSize: '0.8rem', color: '#6B7280' }}>Save this trip as a draft first to manage itinerary days and participant tasks.</p>
         </div>
       </div>
     )
@@ -1391,30 +1416,81 @@ function Step8ItineraryResources() {
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
-        <TripPackagesSection tripId={editingTripId} />
-        <TripTasksSection tripId={editingTripId} />
         <TripItinerarySection tripId={editingTripId} />
+        <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
+        <TripTasksSection tripId={editingTripId} />
       </div>
-      <SideCard title="Itinerary & Resources">
-        <p style={{ marginBottom: 12 }}>Add bookable packages, participant tasks, and a day-by-day itinerary for this trip.</p>
+      <SideCard title="Itinerary & Tasks">
+        <p style={{ marginBottom: 12 }}>Build a day-by-day itinerary and add participant tasks for this trip.</p>
         <p>These are saved immediately when you click Add — no need to wait for Save Draft.</p>
       </SideCard>
     </div>
   )
 }
 
-// ═══════════════════════════════════════════════════
-// WIZARD SHELL
-// ═══════════════════════════════════════════════════
+function Step4PricingPackagesAddons() {
+  const { wizardData, updateWizardData, editingTripId } = useTripsStore()
+  const packages = wizardData.packages?.length ? wizardData.packages : [{ id: `pkg-${Date.now()}`, availability: 'Unlimited' }]
+  const setPkgs = pkgs => updateWizardData({ packages: pkgs })
+  const [resources, setResources] = useState([])
+
+  useEffect(() => {
+    if (!editingTripId) { setResources([]); return }
+    resourcesApi.list(editingTripId).then(list => setResources(Array.isArray(list) ? list : [])).catch(() => setResources([]))
+  }, [editingTripId])
+
+  return (
+    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+        <h4 style={{ margin: '0 0 20px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Trip Packages</h4>
+        {packages.map((pkg, i) => (
+          <PackageForm key={pkg.id || i} pkg={pkg} onChange={p => setPkgs(packages.map((x, idx) => idx === i ? p : x))} onDelete={packages.length > 1 ? () => setPkgs(packages.filter((_, idx) => idx !== i)) : undefined} isLast={i === packages.length - 1} resources={resources} tripId={editingTripId} />
+        ))}
+        <button onClick={() => setPkgs([...packages, { id: `pkg-${Date.now()}`, availability: 'Unlimited' }])} style={{ marginTop: 24, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add another package</span>
+        </button>
+        <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
+        <h4 style={{ margin: '0 0 20px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Add-ons & Carbon Offsets</h4>
+        <Step4AddonsContent />
+      </div>
+      <SideCard title="Pricing & Add-ons">
+        <p style={{ marginBottom: 12 }}>Configure bookable packages, optional add-ons, and carbon offset contributions for participants.</p>
+      </SideCard>
+    </div>
+  )
+}
+
+function Step5CheckoutSettings() {
+  return (
+    <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 32 }}>
+        <div style={{ padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+          <Step5ParticipantInfoContent />
+        </div>
+        <div style={{ padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+          <Step6ESignatureContent />
+        </div>
+        <div style={{ padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+          <Step7SettingsContent />
+        </div>
+      </div>
+      <SideCard title="Checkout & Settings">
+        <p style={{ marginBottom: 12 }}>Finalize the booking page: configure checkout questions, digital sign-offs, welcome messages, fee structures, and discount codes.</p>
+      </SideCard>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  WIZARD SHELL
+// ════════════════════════════════════════
 const WIZARD_STEPS = [
-  { label: 'Trip Basics',       component: Step1Basics },
-  { label: 'Trip Page',         component: Step2TripPage },
-  { label: 'Packages',          component: Step3Packages },
-  { label: 'Add-ons',           component: Step4Addons },
-  { label: 'Participant Info',  component: Step5ParticipantInfo },
-  { label: 'eSignature',        component: Step6ESignature },
-  { label: 'Settings',          component: Step7Settings },
-  { label: 'Itinerary & Resources', component: Step8ItineraryResources, requiresTripId: true },
+  { label: 'Trip Basics',         component: Step1Basics },
+  { label: 'Trip Page',           component: Step2TripPage },
+  { label: 'Itinerary & Tasks',   component: Step3ItineraryTasks, requiresTripId: true },
+  { label: 'Pricing & Add-ons',   component: Step4PricingPackagesAddons, requiresTripId: true },
+  { label: 'Checkout & Settings', component: Step5CheckoutSettings, requiresTripId: true },
 ]
 
 function StepCircle({ number, status }) {
@@ -1463,11 +1539,8 @@ export default function CreateTripWizard({ onRouteBack }) {
   }
 
   const handleClose = () => {
-    if (Object.keys(wizardData).length > 0) setConfirmClose(true)
-    else {
-      closeWizard()
-      if (onRouteBack) onRouteBack()
-    }
+    closeWizard()
+    if (onRouteBack) onRouteBack()
   }
 
   const handleSaveDraft = async () => {
@@ -1512,27 +1585,15 @@ export default function CreateTripWizard({ onRouteBack }) {
   return (
     <>
       <div
-        style={{ fontFamily: 'inherit', background: '#fff', paddingBottom: 80, minHeight: '100vh' }}
+        style={{ fontFamily: 'inherit', paddingBottom: 40 }}
       >
-        {/* Header */}
-        <div style={{ height: 70, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 40px', marginBottom: 40, borderBottom: '1px solid #F3F4F6' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-            <button onClick={handleClose} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-              <Logo height={40} />
-            </button>
-            <button onClick={handleClose} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600, color: '#0EA5B7', padding: '6px 12px', borderRadius: 6, border: '1px solid #E0F2FE', background: '#F0FDFA' }}>
-              ← Back to Trips
-            </button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6B7280', letterSpacing: '0.05em' }}>ARTCHITECTOURS</span>
-            <div style={{ width: 1, height: 32, background: '#E5E7EB' }} />
-            <button onClick={handleClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Bell size={18} /></button>
-            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#F3F4F6', border: '1px solid #E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9CA3AF', fontSize: '0.8rem', fontWeight: 600 }}>A</div>
-          </div>
+        <div style={{ marginBottom: 20 }}>
+          <button onClick={handleClose} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0 }}>
+            ← Back
+          </button>
         </div>
 
-        <div style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', gap: 40, alignItems: 'flex-start', padding: '0 20px' }}>
+        <div style={{ display: 'flex', gap: 40, alignItems: 'flex-start' }}>
           {/* Left sidebar */}
           <div style={{ width: 220, flexShrink: 0 }}>
             <nav style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 32 }}>

@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion'
 import useTripsStore from '../features/my-trips/store/useTripsStore'
 import CreateTripWizard from '../features/my-trips/components/wizard/CreateTripWizard'
 import TripPreview from '../features/my-trips/components/TripPreview'
+import { DashboardShell } from '../components/DashboardShell'
 
 export default function CreateTripPage() {
   const { id } = useParams()
@@ -16,11 +17,13 @@ export default function CreateTripPage() {
   }, [id, openWizard])
 
   return (
-    <div style={{ height: '100vh', overflowY: 'auto', background: '#fff', fontFamily: 'inherit' }}>
-      <CreateTripWizard onRouteBack={() => navigate('/dashboard')} />
-      <AnimatePresence>
-        <TripPreview />
-      </AnimatePresence>
-    </div>
+    <DashboardShell>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>
+        <CreateTripWizard onRouteBack={() => navigate(-1)} />
+        <AnimatePresence>
+          <TripPreview />
+        </AnimatePresence>
+      </div>
+    </DashboardShell>
   )
 }
