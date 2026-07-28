@@ -1,0 +1,692 @@
+import { useState, useEffect, useCallback, useRef } from "react"
+import { useNavigate, useParams } from "react-router-dom"
+import { DashboardShell } from "../components/DashboardShell"
+import { toursApi, tripsApi, uploadsApi, websiteTripsApi } from "../lib/api"
+import { 
+  Plus, 
+  Trash2, 
+  Edit3, 
+  Search, 
+  MapPin, 
+  Calendar, 
+  Clock, 
+  Users, 
+  CheckCircle,
+  Tag,
+  AlertCircle,
+  Upload,
+  Globe
+} from "lucide-react"
+
+const C = {
+  primary: "#0EA5B7", 
+  dark: "#1F2937", 
+  mid: "#4B5563", 
+  muted: "#6B7280", 
+  subtle: "#9CA3AF",
+  border: "#E5E7EB", 
+  bg: "#F9FAFB", 
+  white: "#fff",
+  green: "#10B981", 
+  red: "#EF4444",
+}
+
+const s = {
+  container: { display: "flex", gap: 32, minHeight: "calc(100vh - 120px)", fontFamily: "inherit" },
+  sidebar: { width: 240, flexShrink: 0, display: "flex", flexDirection: "column", gap: 6 },
+  sidebarBtn: (active) => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    width: "100%",
+    padding: "12px 18px",
+    border: "none",
+    background: active ? "#F0FDFA" : "transparent",
+    color: active ? C.primary : C.mid,
+    borderRadius: 8,
+    fontWeight: 600,
+    fontSize: "0.85rem",
+    cursor: "pointer",
+    textAlign: "left",
+    fontFamily: "inherit",
+    transition: "all 0.2s"
+  }),
+  contentArea: { flex: 1, minWidth: 0 },
+  cardFlat: { background: "#fff", border: `1px solid ${C.border}`, borderRadius: 12, overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.02)" },
+  btnPrimary: { display: "inline-flex", alignItems: "center", gap: 6, height: 40, padding: "0 18px", borderRadius: 8, background: C.primary, color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", transition: "background 0.2s" },
+  btnSecondary: { display: "inline-flex", alignItems: "center", gap: 6, height: 40, padding: "0 18px", borderRadius: 8, background: "#fff", color: C.mid, border: `1px solid ${C.border}`, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", transition: "all 0.2s" },
+  btnDanger: { display: "inline-flex", alignItems: "center", gap: 6, height: 40, padding: "0 18px", borderRadius: 8, background: C.red, color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" },
+  input: { width: "100%", height: 40, padding: "0 12px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box", background: "#fff" },
+  textarea: { width: "100%", padding: "10px 12px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box", background: "#fff", resize: "vertical" },
+  select: { width: "100%", height: 40, padding: "0 12px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box", background: "#fff", cursor: "pointer" },
+  fieldWrap: { marginBottom: 16 },
+  label: { display: "block", fontSize: "0.83rem", fontWeight: 600, color: C.mid, marginBottom: 6, fontFamily: "inherit" },
+  badge: (color) => {
+    const map = {
+      green: { bg: "#DEF7EC", text: "#03543F" },
+      red: { bg: "#FDE8E8", text: "#9B1C1C" },
+      blue: { bg: "#E1EFFE", text: "#1E429F" },
+      gray: { bg: "#F3F4F6", text: "#374151" }
+    }
+    const c = map[color] || map.gray
+    return { display: "inline-block", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600, background: c.bg, color: c.text }
+  }
+}
+
+// ════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════
+function PageHeader({ title, subtitle, action }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+      <div>
+        <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h1>
+        {subtitle && <p style={{ margin: "4px 0 0 0", fontSize: "0.82rem", color: C.muted, fontFamily: "inherit" }}>{subtitle}</p>}
+      </div>
+      {action && <div>{action}</div>}
+    </div>
+  )
+}
+
+function Modal({ show, onClose, title, children, footer }) {
+  if (!show) return null
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={e => e.target === e.currentTarget && onClose()}>
+      <div style={{ background: "#fff", borderRadius: 14, width: 580, maxWidth: "94vw", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.15)" }}>
+        <div style={{ padding: "18px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, background: "#fff", zIndex: 10 }}>
+          <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h2>
+          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: "1.2rem", color: C.muted, cursor: "pointer", padding: 0 }}>✕</button>
+        </div>
+        <div style={{ padding: 24 }}>{children}</div>
+        {footer && <div style={{ padding: "14px 24px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+function Toast({ message, type, onClose }) {
+  if (!message) return null
+  const isErr = type === "error"
+  return (
+    <div style={{ position: "fixed", bottom: 24, right: 24, background: isErr ? "#FDE8E8" : "#EAFDF4", border: `1px solid ${isErr ? C.red : C.green}`, borderRadius: 8, padding: "12px 18px", boxShadow: "0 4px 12px rgba(0,0,0,0.08)", zIndex: 300, display: "flex", alignItems: "center", gap: 10 }}>
+      <span style={{ color: isErr ? C.red : C.green, fontSize: "1.1rem" }}>{isErr ? "⚠️" : "✓"}</span>
+      <span style={{ fontSize: "0.82rem", fontWeight: 600, color: isErr ? "#9B1C1C" : "#03543F" }}>{message}</span>
+      <button onClick={onClose} style={{ background: "none", border: "none", color: C.muted, cursor: "pointer", fontSize: "0.8rem", marginLeft: 8 }}>✕</button>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  TAB 1 — DESTINATIONS
+// ════════════════════════════════════════
+function DestinationsTab({ showToast }) {
+  const [destinations, setDestinations] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editingDest, setEditingDest] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef(null)
+
+  const [form, setForm] = useState({
+    name: "", country: "", region: "", description: "", cover_image: "", is_featured: false, destination_type: "tours"
+  })
+
+  const load = useCallback(() => {
+    setLoading(true)
+    toursApi.listDestinations()
+      .then(setDestinations)
+      .catch(() => setDestinations([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const openCreate = () => {
+    setForm({ name: "", country: "", region: "", description: "", cover_image: "", is_featured: false, destination_type: "tours" })
+    setEditingDest(null)
+    setShowModal(true)
+  }
+
+  const openEdit = (d) => {
+    setForm({
+      name: d.name || "",
+      country: d.country || "",
+      region: d.region || "",
+      description: d.description || "",
+      cover_image: d.cover_image || "",
+      is_featured: !!d.is_featured,
+      destination_type: d.destination_type || "tours"
+    })
+    setEditingDest(d)
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.name.trim() || !form.country.trim()) {
+      showToast("Name and Country are required", "error")
+      return
+    }
+    setSaving(true)
+    const p = editingDest 
+      ? toursApi.updateDestination(editingDest.id, form)
+      : toursApi.createDestination(form)
+
+    p.then(() => {
+      load()
+      setShowModal(false)
+      showToast(editingDest ? "Destination updated" : "Destination created")
+    })
+    .catch(e => showToast(e.message, "error"))
+    .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (id, name, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete destination "${name}"? This cannot be undone.`)) return
+    toursApi.deleteDestination(id)
+      .then(() => {
+        load()
+        showToast("Destination deleted")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const res = await uploadsApi.upload(file)
+      setForm(prev => ({ ...prev, cover_image: res.url }))
+      showToast("Cover image uploaded")
+    } catch {
+      showToast("Photo upload failed", "error")
+    } finally {
+      setUploading(false)
+      e.target.value = ""
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader 
+        title="Destinations" 
+        subtitle="Manage public destinations and cities across sites."
+        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> Add Destination</button>}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
+          <div style={{ flex: 1 }}>COVER</div>
+          <div style={{ flex: 2.5 }}>NAME</div>
+          <div style={{ flex: 2 }}>COUNTRY</div>
+          <div style={{ flex: 2 }}>REGION</div>
+          <div style={{ flex: 1.5 }}>TYPE</div>
+          <div style={{ flex: 1 }}>FEATURED</div>
+          <div style={{ flex: 1.5, textAlign: "right" }}>ACTIONS</div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading destinations…</div>
+        ) : destinations.length === 0 ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No destinations found.</div>
+        ) : destinations.map(d => (
+          <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
+            <div style={{ flex: 1 }}>
+              <img src={d.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
+            </div>
+            <div style={{ flex: 2.5, fontWeight: 600, color: C.dark }}>{d.name}</div>
+            <div style={{ flex: 2, color: C.mid }}>{d.country}</div>
+            <div style={{ flex: 2, color: C.mid }}>{d.region || "—"}</div>
+            <div style={{ flex: 1.5 }}>
+              <span style={s.badge(d.destination_type === "both" ? "blue" : d.destination_type === "trips" ? "green" : "gray")}>
+                {d.destination_type || "tours"}
+              </span>
+            </div>
+            <div style={{ flex: 1 }}>
+              {d.is_featured ? <span style={{ color: C.green }}>★ Yes</span> : <span style={{ color: C.subtle }}>—</span>}
+            </div>
+            <div style={{ flex: 1.5, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button onClick={() => openEdit(d)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+              <button onClick={(e) => handleDelete(d.id, d.name, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingDest ? "Edit Destination" : "New Destination"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save"}</button></>}
+      >
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Destination Name *</label>
+          <input type="text" style={s.input} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Barcelona" />
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Country *</label>
+          <input type="text" style={s.input} value={form.country} onChange={e => setForm(p => ({ ...p, country: e.target.value }))} placeholder="e.g. Spain" />
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Region / Continent</label>
+          <input type="text" style={s.input} value={form.region} onChange={e => setForm(p => ({ ...p, region: e.target.value }))} placeholder="e.g. Europe" />
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Description</label>
+          <textarea style={s.textarea} rows={4} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Brief summary description..." />
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Destination Type</label>
+          <select style={s.select} value={form.destination_type} onChange={e => setForm(p => ({ ...p, destination_type: e.target.value }))}>
+            <option value="tours">Tours site only</option>
+            <option value="trips">Trips site only</option>
+            <option value="both">Both sites</option>
+          </select>
+        </div>
+        <div style={{ ...s.fieldWrap, display: "flex", gap: 12, alignItems: "center" }}>
+          <input type="checkbox" id="dest-featured" checked={form.is_featured} onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))} />
+          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>Featured Destination</label>
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Cover Image URL</label>
+          <div style={{ display: "flex", gap: 10 }}>
+            <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://..." />
+            <input type="file" ref={fileRef} onChange={handlePhotoUpload} accept="image/*" style={{ display: "none" }} />
+            <button onClick={() => fileRef.current?.click()} disabled={uploading} style={s.btnSecondary}>
+              <Upload size={14} /> {uploading ? "Uploading..." : "Upload"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  TAB 2 — TRIPS
+// ════════════════════════════════════════
+function TripsTab({ showToast }) {
+  const navigate = useNavigate()
+  const [trips, setTrips] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(() => {
+    setLoading(true)
+    websiteTripsApi.list()
+      .then(setTrips)
+      .catch(() => setTrips([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const handleDelete = (id, title, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete trip "${title}"? This cannot be undone.`)) return
+    websiteTripsApi.delete(id)
+      .then(() => {
+        load()
+        showToast("Trip deleted")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  const handleComplete = (id, title, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Mark trip "${title}" as completed?`)) return
+    websiteTripsApi.complete(id)
+      .then(() => {
+        load()
+        showToast("Trip status updated to completed")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  return (
+    <div>
+      <PageHeader 
+        title="Trips" 
+        subtitle="Manage website booking trips and itineraries."
+        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> Create Trip</button>}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
+          <div style={{ flex: 3 }}>TRIP TITLE</div>
+          <div style={{ flex: 1.5 }}>TRIP ID</div>
+          <div style={{ flex: 1.5 }}>STATUS</div>
+          <div style={{ flex: 2 }}>DESTINATION</div>
+          <div style={{ flex: 2, textAlign: "right" }}>ACTIONS</div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading trips…</div>
+        ) : trips.length === 0 ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No trips found.</div>
+        ) : trips.map(t => (
+          <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
+            <div style={{ flex: 1.5, color: C.muted }}>{t.id || "—"}</div>
+            <div style={{ flex: 1.5 }}>
+              <span style={s.badge(t.status === "active" ? "green" : t.status === "draft" ? "gray" : "blue")}>
+                {t.status}
+              </span>
+            </div>
+            <div style={{ flex: 2, color: C.mid }}>{t.destination || "—"}</div>
+            <div style={{ flex: 2, display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center" }}>
+              {t.status !== "past" && (
+                <button onClick={(e) => handleComplete(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem" }}>
+                  Complete
+                </button>
+              )}
+              <button onClick={() => navigate(`/edit-trip/${t.id}`)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+              <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  TAB 3 — TOURS
+// ════════════════════════════════════════
+function ToursTab({ showToast }) {
+  const [tours, setTours] = useState([])
+  const [destinations, setDestinations] = useState([])
+  const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
+  const [loading, setLoading] = useState(true)
+  
+  const [showModal, setShowModal] = useState(false)
+  const [editingTourId, setEditingTourId] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [uploadingHero, setUploadingHero] = useState(false)
+  const fileRef = useRef(null)
+
+  const [form, setForm] = useState({
+    title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: ""
+  })
+  const [galleryUrlInput, setGalleryUrlInput] = useState("")
+
+  const load = useCallback(() => {
+    setLoading(true)
+    tripsApi.list()
+      .then(data => setTours((data || []).filter(t => t.status !== "draft")))
+      .catch(() => setTours([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    load()
+    toursApi.listDestinations()
+      .then(data => {
+        const tourDestinations = (data || []).filter(dest => dest.destination_type === "tours" || dest.destination_type === "both")
+        setDestinations(tourDestinations)
+      })
+      .catch(() => setDestinations([]))
+
+    tripsApi.listCategories().then(data => {
+      const defaults = ["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"]
+      const combined = Array.from(new Set([...defaults, ...(data || [])]))
+      setCategories(combined)
+    }).catch(() => {})
+  }, [load])
+
+  const openCreate = () => {
+    setForm({ title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: "" })
+    setGalleryUrlInput("")
+    setEditingTourId(null)
+    setShowModal(true)
+  }
+
+  const openEdit = (tour) => {
+    let gallery = []
+    if (tour.trip_metadata) {
+      try {
+        const meta = JSON.parse(tour.trip_metadata)
+        gallery = meta.gallery || []
+      } catch (e) {
+        console.error("Failed to parse trip metadata", e)
+      }
+    }
+    setForm({
+      title: tour.title || "",
+      city: tour.destination || "",
+      duration_days: tour.duration_days || "",
+      min_pax: tour.min_pax || "",
+      max_pax: tour.max_pax || "",
+      description: tour.description || "",
+      cover_image: tour.cover_image || "",
+      gallery: gallery,
+      category: tour.category || "",
+    })
+    setEditingTourId(tour.id)
+    setGalleryUrlInput("")
+    setShowModal(true)
+  }
+
+  const handleSave = () => {
+    if (!form.title.trim()) { showToast("Please enter a tour title.", "error"); return }
+    if (!form.city.trim()) { showToast("Please select a destination.", "error"); return }
+    if (!form.cover_image) { showToast("Please provide a hero image.", "error"); return }
+    if (!form.description.trim()) { showToast("Please enter a description.", "error"); return }
+
+    setSaving(true)
+    const payload = {
+      title: form.title.trim(),
+      destination: form.city.trim(),
+      description: form.description.trim(),
+      cover_image: form.cover_image,
+      duration_days: form.duration_days ? Number(form.duration_days) : null,
+      min_pax: form.min_pax ? Number(form.min_pax) : null,
+      max_pax: form.max_pax ? Number(form.max_pax) : null,
+      category: form.category.trim() || null,
+      trip_metadata: form.gallery.length ? JSON.stringify({ gallery: form.gallery }) : null,
+      status: "upcoming",
+    }
+
+    const p = editingTourId ? tripsApi.update(editingTourId, payload) : tripsApi.create(payload)
+    p.then(() => {
+      load()
+      setShowModal(false)
+      showToast(editingTourId ? "Tour updated" : "Tour created successfully")
+    })
+    .catch(e => showToast(e.message, "error"))
+    .finally(() => setSaving(false))
+  }
+
+  const handleDelete = (id, title, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Delete tour "${title}"? This cannot be undone.`)) return
+    tripsApi.delete(id)
+      .then(() => {
+        load()
+        showToast("Tour deleted")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  const handleHeroUpload = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setUploadingHero(true)
+    try {
+      const res = await uploadsApi.upload(file)
+      setForm(prev => ({ ...prev, cover_image: res.url }))
+      showToast("Hero image uploaded")
+    } catch {
+      showToast("Hero upload failed", "error")
+    } finally {
+      setUploadingHero(false)
+      e.target.value = ""
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader 
+        title="Tours" 
+        subtitle="Manage public guided custom tours."
+        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> New Tour</button>}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
+          <div style={{ flex: 1 }}>HERO</div>
+          <div style={{ flex: 2.5 }}>TOUR TITLE</div>
+          <div style={{ flex: 2 }}>DESTINATION</div>
+          <div style={{ flex: 1.8 }}>CATEGORY</div>
+          <div style={{ flex: 1.5 }}>DURATION</div>
+          <div style={{ flex: 1.5 }}>MIN/MAX PAX</div>
+          <div style={{ flex: 1.5, textAlign: "right" }}>ACTIONS</div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading tours…</div>
+        ) : tours.length === 0 ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No tours found.</div>
+        ) : tours.map(t => (
+          <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
+            <div style={{ flex: 1 }}>
+              <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
+            </div>
+            <div style={{ flex: 2.5, fontWeight: 600, color: C.dark }}>{t.title}</div>
+            <div style={{ flex: 2, color: C.mid }}>{t.destination || "—"}</div>
+            <div style={{ flex: 1.8 }}>
+              {t.category ? <span style={s.badge("gray")}>{t.category}</span> : <span style={{ color: C.subtle }}>—</span>}
+            </div>
+            <div style={{ flex: 1.5 }}><span style={s.badge("blue")}>{t.duration_days ? `${t.duration_days} Days` : "—"}</span></div>
+            <div style={{ flex: 1.5, color: C.muted }}>{t.min_pax || "—"} / {t.max_pax || "—"} Pax</div>
+            <div style={{ flex: 1.5, display: "flex", gap: 12, justifyContent: "flex-end" }}>
+              <button onClick={() => openEdit(t)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+              <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? "Edit Tour" : "New Tour"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save"}</button></>}
+      >
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Tour Title *</label>
+          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Modern Architecture of Helsinki" />
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Destination *</label>
+          <select style={s.select} value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))}>
+            <option value="">-- Select Destination --</option>
+            {destinations.map(d => (
+              <option key={d.id} value={d.name}>{d.name} ({d.country})</option>
+            ))}
+          </select>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+          <div style={s.fieldWrap}>
+            <label style={s.label}>Duration (Days)</label>
+            <input type="number" style={s.input} value={form.duration_days} onChange={e => setForm(p => ({ ...p, duration_days: e.target.value }))} placeholder="e.g. 5" />
+          </div>
+          <div style={s.fieldWrap}>
+            <label style={s.label}>Min Pax</label>
+            <input type="number" style={s.input} value={form.min_pax} onChange={e => setForm(p => ({ ...p, min_pax: e.target.value }))} placeholder="e.g. 1" />
+          </div>
+          <div style={s.fieldWrap}>
+            <label style={s.label}>Max Pax</label>
+            <input type="number" style={s.input} value={form.max_pax} onChange={e => setForm(p => ({ ...p, max_pax: e.target.value }))} placeholder="e.g. 15" />
+          </div>
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Category</label>
+          <select style={s.select} value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
+            <option value="">-- Select Category --</option>
+            {categories.map(c => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Description</label>
+          <textarea style={s.textarea} rows={4} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Full tour description..." />
+        </div>
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Hero Image *</label>
+          <div style={{ display: "flex", gap: 10 }}>
+            <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://..." />
+            <input type="file" ref={fileRef} onChange={handleHeroUpload} accept="image/*" style={{ display: "none" }} />
+            <button onClick={() => fileRef.current?.click()} disabled={uploadingHero} style={s.btnSecondary}>
+              <Upload size={14} /> {uploadingHero ? "Uploading..." : "Upload"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  MAIN COMPONENT
+// ════════════════════════════════════════
+export default function CataloguePage() {
+  const navigate = useNavigate()
+  const { tab } = useParams()
+
+  const activeTab = tab === "destinations" || tab === "destinitions" ? "destinations" : tab || "destinations"
+  const [toast, setToast] = useState(null)
+
+  useEffect(() => {
+    if (!tab) {
+      navigate("/catalogue/destinitions", { replace: true })
+    }
+  }, [tab, navigate])
+
+  const showToast = useCallback((message, type = "success") => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000)
+  }, [])
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case "destinations": return <DestinationsTab showToast={showToast} />
+      case "trips": return <TripsTab showToast={showToast} />
+      case "tours": return <ToursTab showToast={showToast} />
+      default: return null
+    }
+  }
+
+  return (
+    <DashboardShell>
+      <div style={{ padding: "24px 32px", overflowY: "auto", flex: 1, minHeight: 0 }}>
+        <Toast {...toast} onClose={() => setToast(null)} />
+        
+        <div style={s.container}>
+          {/* Left Sidebar Menu */}
+          <aside style={s.sidebar}>
+            <button 
+              onClick={() => navigate("/catalogue/destinitions")} 
+              style={s.sidebarBtn(activeTab === "destinations")}
+            >
+              <MapPin size={16} /> Destinations
+            </button>
+            <button 
+              onClick={() => navigate("/catalogue/trips")} 
+              style={s.sidebarBtn(activeTab === "trips")}
+            >
+              <Globe size={16} /> Trips
+            </button>
+            <button 
+              onClick={() => navigate("/catalogue/tours")} 
+              style={s.sidebarBtn(activeTab === "tours")}
+            >
+              <Clock size={16} /> Tours
+            </button>
+          </aside>
+
+          {/* Right Main Content */}
+          <main style={s.contentArea}>
+            {renderContent()}
+          </main>
+        </div>
+      </div>
+    </DashboardShell>
+  )
+}

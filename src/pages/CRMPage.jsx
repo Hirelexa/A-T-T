@@ -10,7 +10,6 @@ import ReviewsPage from "./ReviewsPage"
 import BlogPostsPage from "./BlogPostsPage"
 
 const CATEGORIES = [
-  { id: "website-trips", label: "Website Trips" },
   { id: "itineraries",   label: "Itineraries" },
   { id: "library",       label: "Library" },
 ]
@@ -212,6 +211,13 @@ function TripCalendarModal({ trip, onClose }) {
 export default function CRMPage() {
   const navigate = useNavigate()
   const { tab } = useParams()
+  
+  useEffect(() => {
+    if (tab === "website-trips") {
+      navigate("/catalogue", { replace: true })
+    }
+  }, [tab, navigate])
+
   const activeCategory = tab || "contacts"
   const [view, setView] = useState("board")
   

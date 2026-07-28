@@ -25,6 +25,37 @@ const s = {
 export default function BrevoDashboard() {
   const navigate = useNavigate()
   const [data, setData] = useState(null)
+
+  const formatSentTime = (campaign) => {
+    if (campaign.status === "sent" && campaign.sent_at) {
+      return `Sent on ${new Date(campaign.sent_at).toLocaleString()}`
+    } else if (campaign.status === "scheduled" && campaign.scheduled_at) {
+      return `Scheduled for ${new Date(campaign.scheduled_at).toLocaleString()}`
+    } else {
+      return `Created on ${new Date(campaign.created_at).toLocaleString()}`
+    }
+  }
+
+  const getMetricsStr = (c) => {
+    if (c.status !== "sent") return "—"
+    const sent = c.sent_count || 0
+    if (sent === 0) return "Open: 0% | Click: 0%"
+    const openRate = ((c.open_count || 0) / sent) * 100
+    const clickRate = ((c.click_count || 0) / sent) * 100
+    return `Open: ${openRate.toFixed(1)}% | Click: ${clickRate.toFixed(1)}%`
+  }
+
+  const getStatusBadge = (status) => {
+    if (status === "sent") {
+      return <span style={{ background: "#DCFCE7", color: "#166534", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Sent</span>
+    } else if (status === "draft") {
+      return <span style={{ background: "#F3F4F6", color: "#4B5563", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Draft</span>
+    } else if (status === "scheduled") {
+      return <span style={{ background: "#E0F2FE", color: "#0369A1", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Scheduled</span>
+    } else {
+      return <span style={{ background: "#FEE2E2", color: "#991B1B", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>{status}</span>
+    }
+  }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
@@ -155,22 +186,24 @@ export default function BrevoDashboard() {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td style={{ padding: "10px 10px", color: "#374151", fontWeight: 600 }}>CAMP_2026_EN</td>
-                  <td style={{ padding: "10px 10px" }}><span style={{ background: "#DCFCE7", color: "#166534", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Sent</span></td>
-                  <td style={{ padding: "10px 10px", color: "#6B7280" }}>Sent on May 27, 2026 at 1:31 PM</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right", color: "#111827" }}>
-                    Open: <span style={{ fontWeight: 600 }}>29.4%</span> | Click: <span style={{ fontWeight: 600 }}>3.88%</span>
-                  </td>
-                </tr>
-                <tr style={{ borderTop: "1px solid #F3F4F6" }}>
-                  <td style={{ padding: "10px 10px", color: "#374151", fontWeight: 600 }}>CAMP_2026_FR</td>
-                  <td style={{ padding: "10px 10px" }}><span style={{ background: "#DCFCE7", color: "#166534", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Sent</span></td>
-                  <td style={{ padding: "10px 10px", color: "#6B7280" }}>Sent on May 25, 2026 at 9:15 AM</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right", color: "#111827" }}>
-                    Open: <span style={{ fontWeight: 600 }}>24.1%</span> | Click: <span style={{ fontWeight: 600 }}>2.90%</span>
-                  </td>
-                </tr>
+                {!data?.recent_campaigns || data.recent_campaigns.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: "20px 10px", textAlign: "center", color: "#6B7280" }}>
+                      No campaigns found.
+                    </td>
+                  </tr>
+                ) : (
+                  data.recent_campaigns.map((c, idx) => (
+                    <tr key={c.id} style={{ borderTop: idx > 0 ? "1px solid #F3F4F6" : "none" }}>
+                      <td style={{ padding: "10px 10px", color: "#374151", fontWeight: 600 }}>{c.name}</td>
+                      <td style={{ padding: "10px 10px" }}>{getStatusBadge(c.status)}</td>
+                      <td style={{ padding: "10px 10px", color: "#6B7280" }}>{formatSentTime(c)}</td>
+                      <td style={{ padding: "10px 10px", textAlign: "right", color: "#111827" }}>
+                        {getMetricsStr(c)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -227,23 +260,6 @@ export default function BrevoDashboard() {
                 <span style={{ fontSize: "0.74rem", fontWeight: 600, color: "#9CA3AF" }}>NEW (LAST 30 DAYS)</span>
                 <h3 style={{ margin: "2px 0 0 0", fontSize: "1.4rem", fontWeight: 700, color: "#10B981" }}>+{data.contacts_new_last_30_days}</h3>
               </div>
-            </div>
-          </div>
-
-          {/* Your Plan Usage */}
-          <div style={s.card}>
-            <div style={s.cardTitle}>
-              <span>Your Plan Usage</span>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem" }}>
-                <span style={{ color: "#6B7280" }}>Email Capacity</span>
-                <span style={{ fontWeight: 600 }}>60,000 / 60,000 Remaining</span>
-              </div>
-              <div style={s.progressContainer}>
-                <div style={{ ...s.progressBar, width: "100%" }}></div>
-              </div>
-              <span style={{ fontSize: "0.78rem", color: "#9CA3AF", marginTop: 4 }}>Prepaid email and SMS balances are active and validated.</span>
             </div>
           </div>
 

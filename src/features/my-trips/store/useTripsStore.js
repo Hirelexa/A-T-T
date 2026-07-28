@@ -5,6 +5,10 @@ let nextId = 36
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
 const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`
 
+const defaultCheckoutQs = []
+
+const defaultTasks = []
+
 function buildTripPayload(wizardData, status = 'draft') {
   const metadata = {
     about: wizardData.about,
@@ -125,8 +129,8 @@ function mapApiTrip(t) {
     carbonOffset: meta.carbonOffset || false,
     carbonPayer: meta.carbonPayer || 'participant',
     carbonPercentage: meta.carbonPercentage || 1,
-    checkoutQuestions: meta.checkoutQuestions || [],
-    tasks: meta.tasks || [],
+    checkoutQuestions: (meta.checkoutQuestions && meta.checkoutQuestions.length > 0) ? meta.checkoutQuestions : defaultCheckoutQs,
+    tasks: (meta.tasks && meta.tasks.length > 0) ? meta.tasks : defaultTasks,
     eSignature: meta.eSignature || { enabled: false },
     settings: meta.settings || {},
   }
@@ -262,13 +266,14 @@ const useTripsStore = create((set, get) => ({
      WIZARD
   ───────────────────────────────────────── */
   openWizard: async (tripId = null) => {
+
     const blankData = {
       title: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
       duration: 0, coverImage: '', gallery: [], visibility: 'public',
       groupSize: { min: 1, max: 20 }, owner: '',
       about: '', includedItems: [], notIncludedItems: [],
       customParagraphs: [], packages: [], addons: [], offeringAddons: true,
-      carbonOffset: false, checkoutQuestions: [], tasks: [],
+      carbonOffset: false, checkoutQuestions: defaultCheckoutQs, tasks: defaultTasks,
       eSignature: { enabled: false }, settings: {}, tags: [],
     }
     let trip = tripId ? get().trips.find(t => t.id === tripId) : null
