@@ -1,31 +1,46 @@
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, X, Edit, Eye } from "lucide-react"
+import { 
+  Plus, 
+  Trash2, 
+  X, 
+  Edit, 
+  Eye, 
+  Search, 
+  Mail, 
+  Phone, 
+  MapPin, 
+  Calendar, 
+  List, 
+  Info, 
+  Tag, 
+  Filter,
+  CheckCircle,
+  XCircle,
+  FileText
+} from "lucide-react"
 import { brevoContactsApi } from "../../lib/brevoApi"
 
 const PAGE_SIZE = 10
 
-const s = {
-  panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
-  h2: { fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, color: "#111", margin: "0 0 12px" },
-  btn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, background: "#0EA5B7", color: "#fff", border: "none", cursor: "pointer" },
-  btnGhost: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, background: "#F3F4F6", color: "#4B5563", border: "none", cursor: "pointer" },
-  input: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box" },
-  label: { fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, color: "#4B5563", display: "block", marginBottom: 4 },
-  th: { textAlign: "left", padding: "8px 10px", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", borderBottom: "1px solid #E5E7EB" },
-  td: { padding: "10px 10px", fontFamily: "inherit", fontSize: "0.82rem", color: "#374151", borderBottom: "1px solid #F3F4F6" },
-  modalOverlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 },
-  modalCard: { background: "#fff", borderRadius: 12, padding: 24, width: 420, maxWidth: "90vw", maxHeight: "85vh", overflow: "auto" },
-}
-
 function Modal({ title, onClose, children }) {
   return (
-    <div style={s.modalOverlay} onClick={onClose}>
-      <div style={s.modalCard} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <h3 style={{ fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, margin: 0 }}>{title}</h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
+    <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-300 ease-out scale-100" onClick={e => e.stopPropagation()}>
+        {/* Modal Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h3 className="text-base font-bold text-gray-900">{title}</h3>
+          <button 
+            onClick={onClose} 
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
-        {children}
+        
+        {/* Modal Content */}
+        <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -33,8 +48,14 @@ function Modal({ title, onClose, children }) {
 
 function Toast({ toast }) {
   if (!toast) return null
+  const isError = toast.type === "error"
   return (
-    <div style={{ position: "fixed", bottom: 24, right: 24, background: toast.type === "error" ? "#FEE2E2" : "#DCFCE7", color: toast.type === "error" ? "#991B1B" : "#166534", padding: "10px 16px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, zIndex: 200 }}>
+    <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold z-50 animate-slide-up ${
+      isError 
+        ? "bg-red-50 text-red-800 border-red-100" 
+        : "bg-green-50 text-green-800 border-green-100"
+    }`}>
+      {isError ? <XCircle size={18} className="text-red-500" /> : <CheckCircle size={18} className="text-green-500" />}
       {toast.message}
     </div>
   )
@@ -46,6 +67,8 @@ export default function BrevoContactsPage() {
   const [contactsTotal, setContactsTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [listFilter, setListFilter] = useState("")
+  const [searchInput, setSearchInput] = useState("")
+  const [searchQuery, setSearchQuery] = useState("")
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
 
@@ -53,7 +76,10 @@ export default function BrevoContactsPage() {
   const [editingContact, setEditingContact] = useState(null)
   const [viewingContact, setViewingContact] = useState(null)
 
-  const showToast = (message, type = "success") => { setToast({ message, type }); setTimeout(() => setToast(null), 3000) }
+  const showToast = (message, type = "success") => { 
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000) 
+  }
 
   const loadLists = useCallback(async () => {
     try {
@@ -70,64 +96,172 @@ export default function BrevoContactsPage() {
       const skip = (page - 1) * PAGE_SIZE
       const params = { skip, limit: PAGE_SIZE }
       if (listFilter) params.list_id = listFilter
+      if (searchQuery) params.search = searchQuery
       const res = await brevoContactsApi.list(params)
-      setContacts(res.items); setContactsTotal(res.total)
+      setContacts(res.items)
+      setContactsTotal(res.total)
     } catch (e) {
       showToast(e.message || "Failed to load contacts", "error")
     } finally {
       setLoading(false)
     }
-  }, [page, listFilter])
+  }, [page, listFilter, searchQuery])
 
   useEffect(() => { loadLists() }, [loadLists])
   useEffect(() => { loadContacts() }, [loadContacts])
 
+  const handleSearchSubmit = (e) => {
+    e.preventDefault()
+    setSearchQuery(searchInput)
+    setPage(1)
+  }
+
+  const handleClearFilters = () => {
+    setSearchInput("")
+    setSearchQuery("")
+    setListFilter("")
+    setPage(1)
+  }
+
+  const handleDelete = async (id, email) => {
+    if (!window.confirm(`Are you sure you want to delete contact ${email}?`)) return
+    try {
+      await brevoContactsApi.remove(id)
+      showToast("Contact deleted successfully")
+      loadContacts()
+    } catch (e) {
+      showToast(e.message || "Failed to delete contact", "error")
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(contactsTotal / PAGE_SIZE))
 
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#111", margin: 0 }}>Contacts</h1>
-        <button style={s.btn} onClick={() => setShowContactModal(true)}><Plus size={14} /> New Contact</button>
+    <div className="space-y-6">
+      {/* Upper Title Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Contacts</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Manage Brevo subscriber list, sync statuses, and custom client attributes.
+          </p>
+        </div>
+        <button 
+          onClick={() => setShowContactModal(true)}
+          className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
+        >
+          <Plus size={16} /> 
+          <span>New Contact</span>
+        </button>
       </div>
 
-      <div style={s.panel}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
-          <h2 style={s.h2}>Manage Contacts</h2>
-          <select value={listFilter} onChange={e => { setListFilter(e.target.value); setPage(1) }} style={{ ...s.input, width: 220 }}>
-            <option value="">All lists</option>
-            {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
+      {/* Filters Panel */}
+      <div className="bg-white rounded-xl border border-gray-200/80 p-5 shadow-sm space-y-4">
+        <form onSubmit={handleSearchSubmit} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Search bar */}
+          <div className="relative flex-1 max-w-md">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input 
+              type="text" 
+              placeholder="Search by name or email..." 
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-all bg-gray-50/50"
+            />
+            {searchInput && (
+              <button 
+                type="button" 
+                onClick={() => { setSearchInput(""); setSearchQuery(""); setPage(1); }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {/* List and Actions */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Filter size={14} className="text-gray-400" />
+              <select 
+                value={listFilter} 
+                onChange={e => { setListFilter(e.target.value); setPage(1); }} 
+                className="py-2 pl-3 pr-8 border border-gray-200 rounded-lg text-sm bg-white focus:border-[#0EA5B7] outline-none cursor-pointer"
+              >
+                <option value="">All lists</option>
+                {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+            </div>
+
+            {/* Clear Filters Button */}
+            {(searchQuery || listFilter) && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="text-xs font-semibold text-gray-500 hover:text-[#0EA5B7] px-3 py-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
+            
+            <button 
+              type="submit" 
+              className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-semibold hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              Search
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Main Table Card */}
+      <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto hide-scrollbar">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
-              <tr>
-                <th style={s.th}><input type="checkbox" style={{ cursor: "pointer" }} /> CONTACT</th>
-                <th style={s.th}>SUBSCRIBED</th>
-                <th style={s.th}>EMAIL</th>
-                <th style={s.th}>CREATION DATE</th>
-                <th style={s.th}>DESCRIPCION</th>
-                <th style={s.th}>ALTA_EN_LA_BD</th>
-                <th style={s.th}>TIPO_DE_CONTACTO</th>
-                <th style={s.th}>BD_NEWSLETTER</th>
-                <th style={s.th}>IDIOMA_OK</th>
-                <th style={s.th}>IDIOMA</th>
-                <th style={s.th}>LANDLINE_PHONE</th>
-                <th style={s.th}>NOMBRE</th>
-                <th style={s.th}>SURNAME</th>
-                <th style={s.th}></th>
+              <tr className="bg-gray-50 border-b border-gray-100 whitespace-nowrap">
+                <th className="py-4 px-4 w-10">
+                  <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                </th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Subscribed</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Email</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Creation Date</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Alta en la BD</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Tipo de Contacto</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">BD Newsletter</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Idioma OK</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Idioma</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Landline Phone</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Nombre</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Surname</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500 text-right pr-6 w-24">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-100 text-sm whitespace-nowrap">
               {loading ? (
-                <tr><td style={s.td} colSpan={14}>Loading…</td></tr>
+                <tr>
+                  <td colSpan={13} className="py-12 text-center text-gray-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
+                      <span>Loading contacts...</span>
+                    </div>
+                  </td>
+                </tr>
               ) : contacts.length === 0 ? (
-                <tr><td style={s.td} colSpan={14}>No contacts found.</td></tr>
+                <tr>
+                  <td colSpan={13} className="py-16 text-center">
+                    <div className="max-w-md mx-auto flex flex-col items-center">
+                      <span className="text-3xl mb-2">👤</span>
+                      <h4 className="font-semibold text-gray-900">No contacts found</h4>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Try modifying your search queries or list filters.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
               ) : contacts.map(c => {
                 const emailVal = c.email || "—";
                 const creationDateVal = c.created_at ? new Date(c.created_at).toLocaleDateString() : "—";
-                const descripcionVal = c.attributes?.DESCRIPCION || c.attributes?.description || "—";
                 const altaEnBdVal = c.attributes?.ALTA_EN_LA_BD || c.attributes?.alta_en_lista || "—";
                 const tipoDeContactoVal = c.attributes?.TIPO_DE_CONTACTO || c.attributes?.tipo_de_cliente || "—";
                 const bdNewsletterVal = c.attributes?.BD_NEWSLETTER || c.attributes?.bd_newsletter || "—";
@@ -138,53 +272,101 @@ export default function BrevoContactsPage() {
                 const surnameVal = c.last_name || c.attributes?.SURNAME || "—";
 
                 return (
-                  <tr key={c.id}>
-                    <td style={s.td}><input type="checkbox" style={{ cursor: "pointer" }} /></td>
-                    <td style={s.td}>
+                  <tr key={c.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="py-4 px-4">
+                      <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                    </td>
+                    <td className="py-4 px-4">
                       {c.status === "subscribed" ? (
-                        <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#DCFCE7", color: "#166534" }}>Email</span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-150">
+                          Subscribed
+                        </span>
                       ) : (
-                        <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, background: "#FEE2E2", color: "#991B1B" }}>Unsubscribed</span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-150">
+                          Unsubscribed
+                        </span>
                       )}
                     </td>
-                    <td style={{ ...s.td, fontWeight: 600, color: "#111827" }}>{emailVal}</td>
-                    <td style={s.td}>{creationDateVal}</td>
-                    <td style={s.td}>{descripcionVal}</td>
-                    <td style={s.td}>{altaEnBdVal}</td>
-                    <td style={s.td}>{tipoDeContactoVal}</td>
-                    <td style={s.td}>{bdNewsletterVal}</td>
-                    <td style={s.td}>{idiomaOkVal}</td>
-                    <td style={s.td}>{idiomaVal}</td>
-                    <td style={s.td}>{landlinePhoneVal}</td>
-                    <td style={s.td}>{nombreVal}</td>
-                    <td style={s.td}>{surnameVal}</td>
-                    <td style={s.td}>
-                      <div style={{ display: "flex", gap: 10 }}>
-                        <button onClick={() => setViewingContact(c)} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
-                        <button onClick={() => { setEditingContact(c); setShowContactModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
-                        <button onClick={async () => { try { await brevoContactsApi.remove(c.id); showToast("Contact deleted"); loadContacts(); } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
+                    <td className="py-4 px-4 font-semibold text-gray-900">{emailVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{creationDateVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{altaEnBdVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{tipoDeContactoVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{bdNewsletterVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{idiomaOkVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{idiomaVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{landlinePhoneVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{nombreVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{surnameVal}</td>
+                    <td className="py-4 px-4 text-right pr-6">
+                      <div className="flex justify-end gap-1.5">
+                        <button 
+                          onClick={() => setViewingContact(c)} 
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                          title="View Details (with Description)"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button 
+                          onClick={() => { setEditingContact(c); setShowContactModal(true); }} 
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
+                          title="Edit"
+                        >
+                          <Edit size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleDelete(c.id, c.email)} 
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     </td>
                   </tr>
-                );
+                )
               })}
             </tbody>
           </table>
         </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
-          <span style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280" }}>
+
+        {/* Pagination Footer */}
+        <div className="border-t border-gray-100 px-6 py-4 flex items-center justify-between flex-wrap gap-4 text-sm text-gray-500">
+          <span>
             {contactsTotal === 0 ? "0 contacts" : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, contactsTotal)} of ${contactsTotal}`}
           </span>
-          <div style={{ display: "flex", gap: 6 }}>
-            <button style={s.btnGhost} disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Prev</button>
-            <span style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#4B5563", padding: "6px 4px" }}>{page} / {totalPages}</span>
-            <button style={s.btnGhost} disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
+          <div className="flex items-center gap-2">
+            <button 
+              disabled={page <= 1} 
+              onClick={() => setPage(p => p - 1)}
+              className="px-3.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
+            >
+              Prev
+            </button>
+            <span className="text-gray-700 font-semibold px-2">{page} / {totalPages}</span>
+            <button 
+              disabled={page >= totalPages} 
+              onClick={() => setPage(p => p + 1)}
+              className="px-3.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
+            >
+              Next
+            </button>
           </div>
         </div>
       </div>
 
       {showContactModal && (
-        <ContactModal lists={lists} editingContact={editingContact} onClose={() => { setShowContactModal(false); setEditingContact(null) }} onCreated={() => { setShowContactModal(false); setEditingContact(null); showToast(editingContact ? "Contact updated" : "Contact created"); loadContacts() }} onError={m => showToast(m, "error")} />
+        <ContactModal 
+          lists={lists} 
+          editingContact={editingContact} 
+          onClose={() => { setShowContactModal(false); setEditingContact(null); }} 
+          onCreated={() => { 
+            setShowContactModal(false); 
+            setEditingContact(null); 
+            showToast(editingContact ? "Contact updated successfully" : "Contact created successfully"); 
+            loadContacts(); 
+          }} 
+          onError={m => showToast(m, "error")} 
+        />
       )}
       {viewingContact && (
         <ContactViewModal contact={viewingContact} lists={lists} onClose={() => setViewingContact(null)} />
@@ -197,9 +379,9 @@ export default function BrevoContactsPage() {
 
 function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
   const [email, setEmail] = useState(editingContact?.email || "")
-  const [firstName, setFirstName] = useState(editingContact?.first_name || "")
-  const [lastName, setLastName] = useState(editingContact?.last_name || "")
-  const [phone, setPhone] = useState(editingContact?.phone || "")
+  const [firstName, setFirstName] = useState(editingContact?.first_name || editingContact?.attributes?.NOMBRE || "")
+  const [lastName, setLastName] = useState(editingContact?.last_name || editingContact?.attributes?.SURNAME || "")
+  const [phone, setPhone] = useState(editingContact?.phone || editingContact?.attributes?.LANDLINE_PHONE || "")
   const [listIds, setListIds] = useState(editingContact?.list_ids || [])
   const [attrValues, setAttrValues] = useState(editingContact?.attributes || {})
   const [saving, setSaving] = useState(false)
@@ -212,8 +394,12 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
     setSaving(true)
     try {
       const payload = {
-        email, first_name: firstName || undefined, last_name: lastName || undefined, phone: phone || undefined,
-        list_ids: listIds, attributes: attrValues,
+        email, 
+        first_name: firstName || undefined, 
+        last_name: lastName || undefined, 
+        phone: phone || undefined,
+        list_ids: listIds, 
+        attributes: attrValues,
       }
       if (editingContact) {
         await brevoContactsApi.update(editingContact.id, payload)
@@ -221,64 +407,173 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
         await brevoContactsApi.create(payload)
       }
       onCreated()
-    } catch (e) { onError(e.message) } finally { setSaving(false) }
+    } catch (e) { 
+      onError(e.message) 
+    } finally { 
+      setSaving(false) 
+    }
   }
 
   return (
-    <Modal title={editingContact ? "Edit Contact" : "New Contact"} onClose={onClose}>
-      <form onSubmit={submit}>
-        <label style={s.label}>Email</label>
-        <input type="email" style={s.input} value={email} onChange={e => setEmail(e.target.value)} autoFocus required />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
-          <div><label style={s.label}>First name</label><input style={s.input} value={firstName} onChange={e => setFirstName(e.target.value)} /></div>
-          <div><label style={s.label}>Last name</label><input style={s.input} value={lastName} onChange={e => setLastName(e.target.value)} /></div>
-        </div>
-        <label style={{ ...s.label, marginTop: 12 }}>Phone</label>
-        <input style={s.input} value={phone} onChange={e => setPhone(e.target.value)} />
-
-        <label style={{ ...s.label, marginTop: 12, fontWeight: 600 }}>Custom attributes</label>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>City</label>
-            <input style={s.input} placeholder="City" value={attrValues.city || ""} onChange={e => setAttrValues(prev => ({ ...prev, city: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Description</label>
-            <input style={s.input} placeholder="Description" value={attrValues.description || ""} onChange={e => setAttrValues(prev => ({ ...prev, description: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Alta en Lista</label>
-            <input style={s.input} placeholder="Alta en Lista" value={attrValues.alta_en_lista || ""} onChange={e => setAttrValues(prev => ({ ...prev, alta_en_lista: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Tipo de Cliente</label>
-            <input style={s.input} placeholder="Tipo de Cliente" value={attrValues.tipo_de_cliente || ""} onChange={e => setAttrValues(prev => ({ ...prev, tipo_de_cliente: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>BD Newsletter</label>
-            <input style={s.input} placeholder="BD Newsletter" value={attrValues.bd_newsletter || ""} onChange={e => setAttrValues(prev => ({ ...prev, bd_newsletter: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Idioma</label>
-            <input style={s.input} placeholder="Idioma" value={attrValues.idioma || ""} onChange={e => setAttrValues(prev => ({ ...prev, idioma: e.target.value }))} />
-          </div>
+    <Modal title={editingContact ? "Edit Contact" : "Create Contact"} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        {/* Email Field */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Email address *</label>
+          <input 
+            type="email" 
+            value={email} 
+            onChange={e => setEmail(e.target.value)} 
+            placeholder="name@company.com"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            autoFocus 
+            required 
+          />
         </div>
 
+        {/* Name Fields */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">First name</label>
+            <input 
+              type="text"
+              value={firstName} 
+              onChange={e => setFirstName(e.target.value)} 
+              placeholder="John"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Last name</label>
+            <input 
+              type="text"
+              value={lastName} 
+              onChange={e => setLastName(e.target.value)} 
+              placeholder="Doe"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Phone Field */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Phone number</label>
+          <input 
+            type="tel"
+            value={phone} 
+            onChange={e => setPhone(e.target.value)} 
+            placeholder="+1 555 123 4567"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+          />
+        </div>
+
+        {/* Custom Attributes Divider */}
+        <div className="pt-2 border-t border-gray-150">
+          <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+            <Info size={14} className="text-gray-400" />
+            <span>Custom attributes</span>
+          </h4>
+          <div className="grid grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">City / Preference</label>
+              <input 
+                type="text"
+                placeholder="e.g. Barcelona"
+                value={attrValues.city || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, city: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Description (Message)</label>
+              <input 
+                type="text"
+                placeholder="Details"
+                value={attrValues.description || attrValues.DESCRIPCION || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, description: e.target.value, DESCRIPCION: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Alta en Lista (Source)</label>
+              <input 
+                type="text"
+                placeholder="Opt-in source"
+                value={attrValues.alta_en_lista || attrValues.ALTA_EN_LA_BD || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, alta_en_lista: e.target.value, ALTA_EN_LA_BD: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Tipo de Cliente (Type)</label>
+              <input 
+                type="text"
+                placeholder="Client Category"
+                value={attrValues.tipo_de_cliente || attrValues.TIPO_DE_CONTACTO || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, tipo_de_cliente: e.target.value, TIPO_DE_CONTACTO: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">BD Newsletter</label>
+              <input 
+                type="text"
+                placeholder="Updates List"
+                value={attrValues.bd_newsletter || attrValues.BD_NEWSLETTER || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, bd_newsletter: e.target.value, BD_NEWSLETTER: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Idioma (Language)</label>
+              <input 
+                type="text"
+                placeholder="Language"
+                value={attrValues.idioma || attrValues.IDIOMA || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, idioma: e.target.value, IDIOMA: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Lists Checkbox Checklist */}
         {lists.length > 0 && (
-          <>
-            <label style={{ ...s.label, marginTop: 12 }}>Lists</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div className="pt-2 border-t border-gray-150">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Subscribe to Lists</label>
+            <div className="flex flex-col gap-2 max-h-[120px] overflow-y-auto pr-1">
               {lists.map(l => (
-                <label key={l.id} style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#374151" }}>
-                  <input type="checkbox" checked={listIds.includes(l.id)} onChange={() => toggleList(l.id)} />
-                  {l.name}
+                <label key={l.id} className="flex items-center gap-2 px-3 py-2 border border-gray-150 rounded-lg hover:bg-gray-50 transition-colors text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={listIds.includes(l.id)} 
+                    onChange={() => toggleList(l.id)} 
+                    className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                  />
+                  <span>{l.name}</span>
                 </label>
               ))}
             </div>
-          </>
+          </div>
         )}
 
-        <button type="submit" disabled={saving} style={{ ...s.btn, marginTop: 16, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : (editingContact ? "Update Contact" : "Create Contact")}</button>
+        {/* Form Actions */}
+        <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button 
+            type="submit" 
+            disabled={saving} 
+            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? "Saving…" : (editingContact ? "Update" : "Create")}
+          </button>
+        </div>
       </form>
     </Modal>
   )
@@ -286,75 +581,122 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
 
 function ContactViewModal({ contact, lists, onClose }) {
   const contactLists = lists.filter(l => contact.list_ids?.includes(l.id))
+  
+  // Format Name safely
+  const firstName = contact.first_name || contact.attributes?.NOMBRE || ""
+  const lastName = contact.last_name || contact.attributes?.SURNAME || ""
+  const fullName = [firstName, lastName].filter(Boolean).join(" ") || "Unnamed Contact"
+
+  // Get single initials
+  const getInitials = () => {
+    if (firstName && lastName) return `${firstName[0]}${lastName[0]}`.toUpperCase()
+    if (firstName) return firstName[0].toUpperCase()
+    if (contact.email) return contact.email[0].toUpperCase()
+    return "C"
+  }
+
   return (
     <Modal title="Contact Details" onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Full Name</label>
-          <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#111827" }}>
-            {[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "—"}
+      <div className="space-y-5 text-sm">
+        {/* Contact profile block */}
+        <div className="flex items-center gap-3.5 bg-gray-50 border border-gray-150 rounded-xl p-4">
+          <div className="w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center font-bold text-teal-700 text-sm shadow-sm shrink-0">
+            {getInitials()}
+          </div>
+          <div className="min-w-0">
+            <div className="font-bold text-gray-900 text-base truncate">{fullName}</div>
+            <div className="text-gray-500 text-xs break-all mt-0.5">{contact.email}</div>
           </div>
         </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Email</label>
-          <div style={{ fontSize: "0.9rem", color: "#374151" }}>{contact.email}</div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Phone</label>
-          <div style={{ fontSize: "0.9rem", color: "#374151" }}>{contact.phone || "-"}</div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Subscription Status</label>
-          <div style={{ display: "inline-block", padding: "2px 8px", borderRadius: 12, fontSize: "0.72rem", fontWeight: 600, background: contact.status === "subscribed" ? "#DEF7EC" : "#FDE8E8", color: contact.status === "subscribed" ? "#03543F" : "#9B1C1C" }}>
-            {contact.status}
+
+        {/* Info Grid */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Status</span>
+            {contact.status === "subscribed" ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-150">
+                Subscribed
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-150">
+                Unsubscribed
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Phone</span>
+            <div className="font-medium text-gray-800">{contact.phone || contact.attributes?.LANDLINE_PHONE || "—"}</div>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Creation Date</span>
+            <div className="font-medium text-gray-800">{contact.created_at ? new Date(contact.created_at).toLocaleDateString() : "—"}</div>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Contact ID</span>
+            <div className="font-mono text-xs text-gray-800 break-all select-all">{contact.id}</div>
           </div>
         </div>
+
+        {/* Assigned Lists */}
         <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Creation Date</label>
-          <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>{contact.created_at ? new Date(contact.created_at).toLocaleDateString() : "—"}</div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Assigned Lists</label>
-          {contactLists.length === 0 ? <div style={{ fontSize: "0.82rem", color: "#9CA3AF" }}>No lists assigned</div> : (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-2">Assigned Lists</span>
+          {contactLists.length === 0 ? (
+            <div className="text-xs text-gray-400 italic">No lists assigned</div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
               {contactLists.map(l => (
-                <span key={l.id} style={{ background: "#F3F4F6", color: "#374151", padding: "3px 8px", borderRadius: 6, fontSize: "0.76rem", fontWeight: 500 }}>{l.name}</span>
+                <span key={l.id} className="bg-blue-50 text-blue-700 text-[11px] px-2 py-0.5 rounded font-semibold border border-blue-100 flex items-center gap-1">
+                  <Tag size={10} />
+                  <span>{l.name}</span>
+                </span>
               ))}
             </div>
           )}
         </div>
-        <div style={{ borderTop: "1px solid #F3F4F6", marginTop: 8, paddingTop: 12 }}>
-          <h4 style={{ margin: "0 0 8px", fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>Custom Attributes</h4>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: "8px 12px", fontSize: "0.82rem" }}>
-            <span style={{ color: "#6B7280" }}>DESCRIPCION:</span>
-            <span style={{ color: "#111827", wordBreak: "break-word" }}>{contact.attributes?.DESCRIPCION || contact.attributes?.description || "—"}</span>
 
-            <span style={{ color: "#6B7280" }}>ALTA_EN_LA_BD:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.ALTA_EN_LA_BD || contact.attributes?.alta_en_lista || "—"}</span>
-            
-            <span style={{ color: "#6B7280" }}>TIPO_DE_CONTACTO:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.TIPO_DE_CONTACTO || contact.attributes?.tipo_de_cliente || "—"}</span>
-            
-            <span style={{ color: "#6B7280" }}>BD_NEWSLETTER:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.BD_NEWSLETTER || contact.attributes?.bd_newsletter || "—"}</span>
-
-            <span style={{ color: "#6B7280" }}>IDIOMA_OK:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.IDIOMA_OK || "—"}</span>
-            
-            <span style={{ color: "#6B7280" }}>IDIOMA:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.IDIOMA || contact.attributes?.idioma || contact.language || "—"}</span>
-
-            <span style={{ color: "#6B7280" }}>LANDLINE_PHONE:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.LANDLINE_PHONE || contact.phone || "—"}</span>
-
-            <span style={{ color: "#6B7280" }}>NOMBRE:</span>
-            <span style={{ color: "#111827" }}>{contact.first_name || contact.attributes?.NOMBRE || "—"}</span>
-
-            <span style={{ color: "#6B7280" }}>SURNAME:</span>
-            <span style={{ color: "#111827" }}>{contact.last_name || contact.attributes?.SURNAME || "—"}</span>
+        {/* Custom Attributes definition grid */}
+        <div className="pt-4 border-t border-gray-100">
+          <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+            <FileText size={14} className="text-gray-400" />
+            <span>Custom attributes details</span>
+          </h4>
+          <div className="bg-gray-50/50 border border-gray-150 rounded-xl p-3 divide-y divide-gray-100 font-medium">
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">City Preference</span>
+              <span className="text-gray-800">{contact.attributes?.city || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Description (Message)</span>
+              <span className="text-gray-800 break-words max-w-[240px] whitespace-pre-wrap">{contact.attributes?.DESCRIPCION || contact.attributes?.description || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Opt-in Source</span>
+              <span className="text-gray-800">{contact.attributes?.ALTA_EN_LA_BD || contact.attributes?.alta_en_lista || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Client Type</span>
+              <span className="text-gray-800">{contact.attributes?.TIPO_DE_CONTACTO || contact.attributes?.tipo_de_cliente || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">BD Newsletter</span>
+              <span className="text-gray-800">{contact.attributes?.BD_NEWSLETTER || contact.attributes?.bd_newsletter || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Language Preference</span>
+              <span className="text-gray-800">{contact.attributes?.IDIOMA || contact.attributes?.idioma || contact.language || "—"}</span>
+            </div>
           </div>
         </div>
-        <button onClick={onClose} style={{ ...s.btn, marginTop: 12, background: "#6B7280", justifyContent: "center" }}>Close</button>
+
+        {/* Modal footer Close */}
+        <div className="pt-3 border-t border-gray-100 flex justify-end">
+          <button 
+            onClick={onClose} 
+            className="px-5 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg transition-colors cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
       </div>
     </Modal>
   )

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi } from "../lib/api"
@@ -41,6 +41,9 @@ export default function CreateTourPage() {
   const [error, setError] = useState("")
   const [uploadingHero, setUploadingHero] = useState(false)
   const [uploadingGallery, setUploadingGallery] = useState(false)
+  const [destSearch, setDestSearch] = useState("")
+  const [isOpenDest, setIsOpenDest] = useState(false)
+  const destDropdownRef = useRef(null)
 
   const [toast, setToast] = useState(null)
   const showToast = useCallback((message, type = "success") => {
@@ -70,6 +73,17 @@ export default function CreateTourPage() {
       setCategories(combined)
     }).catch(() => {})
   }, [fetchTours])
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (destDropdownRef.current && !destDropdownRef.current.contains(event.target)) {
+        setIsOpenDest(false)
+        setDestSearch(form.city || "")
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [form.city])
 
   async function handleHeroChange(e) {
     const file = e.target.files[0]
@@ -116,6 +130,8 @@ export default function CreateTourPage() {
     setEditingId(null)
     setForm(emptyForm())
     setGalleryUrlInput("")
+    setDestSearch("")
+    setIsOpenDest(false)
     setError("")
   }
 
@@ -141,6 +157,8 @@ export default function CreateTourPage() {
       gallery: gallery,
       category: tour.category || "",
     })
+    setDestSearch(tour.destination || "")
+    setIsOpenDest(false)
     setGalleryUrlInput("")
     setError("")
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -215,18 +233,74 @@ export default function CreateTourPage() {
 
               <div style={fieldWrap}>
                 <label style={label}>City <span style={{ color: C.red }}>*</span></label>
-                <select
-                  value={form.city}
-                  onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
-                  style={{ ...input, height: 40, background: C.white }}
-                >
-                  <option value="">-- Select Destination --</option>
-                  {destinations.map(d => (
-                    <option key={d.id} value={d.name}>
-                      {d.name} ({d.country})
-                    </option>
-                  ))}
-                </select>
+                <div style={{ position: "relative" }} ref={destDropdownRef}>
+                  <input
+                    type="text"
+                    style={input}
+                    placeholder="Search and select destination..."
+                    value={destSearch}
+                    onFocus={() => setIsOpenDest(true)}
+                    onChange={e => {
+                      setDestSearch(e.target.value);
+                      const match = destinations.find(d => d.name.toLowerCase() === e.target.value.toLowerCase());
+                      setForm(p => ({ ...p, city: match ? match.name : "" }));
+                    }}
+                  />
+                  {isOpenDest && (
+                    <div style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      right: 0,
+                      background: "#fff",
+                      border: `1px solid ${C.border}`,
+                      borderRadius: 6,
+                      maxHeight: 200,
+                      overflowY: "auto",
+                      zIndex: 1000,
+                      boxShadow: "0 4px 10px rgba(0,0,0,0.15)",
+                      marginTop: 4
+                    }}>
+                      {destinations.filter(d => {
+                        const term = destSearch.toLowerCase();
+                        return d.name.toLowerCase().includes(term) || d.country.toLowerCase().includes(term);
+                      }).length === 0 ? (
+                        <div style={{ padding: "10px 12px", color: C.subtle, fontSize: "0.85rem" }}>
+                          No destinations found
+                        </div>
+                      ) : (
+                        destinations
+                          .filter(d => {
+                            const term = destSearch.toLowerCase();
+                            return d.name.toLowerCase().includes(term) || d.country.toLowerCase().includes(term);
+                          })
+                          .map(d => (
+                            <div
+                              key={d.id}
+                              onClick={() => {
+                                setForm(p => ({ ...p, city: d.name }));
+                                setDestSearch(d.name);
+                                setIsOpenDest(false);
+                              }}
+                              style={{
+                                padding: "10px 12px",
+                                cursor: "pointer",
+                                fontSize: "0.85rem",
+                                color: C.dark,
+                                background: form.city === d.name ? "#F0FDFA" : "#fff",
+                                borderBottom: `1px solid ${C.border}`,
+                                transition: "background 0.15s"
+                              }}
+                              onMouseEnter={e => e.target.style.background = "#F3F4F6"}
+                              onMouseLeave={e => e.target.style.background = form.city === d.name ? "#F0FDFA" : "#fff"}
+                            >
+                              {d.name} ({d.country})
+                            </div>
+                          ))
+                      )}
+                    </div>
+                  )}
+                </div>
                 <p style={{ fontSize: "0.75rem", color: C.subtle, marginTop: 6 }}>
                   Select an existing destination to link this tour on the website.
                 </p>

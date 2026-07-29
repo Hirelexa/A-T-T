@@ -401,12 +401,17 @@ function ToursTab({ showToast }) {
   const [editingTourId, setEditingTourId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [uploadingHero, setUploadingHero] = useState(false)
+  const [uploadingGallery, setUploadingGallery] = useState(false)
   const fileRef = useRef(null)
+  const galleryFileRef = useRef(null)
+  const destDropdownRef = useRef(null)
 
   const [form, setForm] = useState({
     title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: ""
   })
   const [galleryUrlInput, setGalleryUrlInput] = useState("")
+  const [destSearch, setDestSearch] = useState("")
+  const [isOpenDest, setIsOpenDest] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -432,9 +437,22 @@ function ToursTab({ showToast }) {
     }).catch(() => {})
   }, [load])
 
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (destDropdownRef.current && !destDropdownRef.current.contains(event.target)) {
+        setIsOpenDest(false)
+        setDestSearch(form.city || "")
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [form.city])
+
   const openCreate = () => {
     setForm({ title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: "" })
     setGalleryUrlInput("")
+    setDestSearch("")
+    setIsOpenDest(false)
     setEditingTourId(null)
     setShowModal(true)
   }
@@ -460,6 +478,8 @@ function ToursTab({ showToast }) {
       gallery: gallery,
       category: tour.category || "",
     })
+    setDestSearch(tour.destination || "")
+    setIsOpenDest(false)
     setEditingTourId(tour.id)
     setGalleryUrlInput("")
     setShowModal(true)
@@ -522,6 +542,33 @@ function ToursTab({ showToast }) {
     }
   }
 
+  const handleGalleryUpload = async (e) => {
+    const files = Array.from(e.target.files)
+    if (files.length === 0) return
+    setUploadingGallery(true)
+    try {
+      const results = await Promise.all(files.map(file => uploadsApi.upload(file)))
+      setForm(prev => ({ ...prev, gallery: [...(prev.gallery || []), ...results.map(r => r.url)] }))
+      showToast("Gallery images uploaded successfully")
+    } catch {
+      showToast("Gallery upload failed", "error")
+    } finally {
+      setUploadingGallery(false)
+      e.target.value = ""
+    }
+  }
+
+  const handleAddGalleryUrl = () => {
+    if (!galleryUrlInput.trim()) return
+    const url = galleryUrlInput.trim()
+    setForm(prev => ({ ...prev, gallery: [...(prev.gallery || []), url] }))
+    setGalleryUrlInput("")
+  }
+
+  const removeGalleryImage = (idx) => {
+    setForm(prev => ({ ...prev, gallery: (prev.gallery || []).filter((_, i) => i !== idx) }))
+  }
+
   return (
     <div>
       <PageHeader 
@@ -574,12 +621,74 @@ function ToursTab({ showToast }) {
         </div>
         <div style={s.fieldWrap}>
           <label style={s.label}>Destination *</label>
-          <select style={s.select} value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))}>
-            <option value="">-- Select Destination --</option>
-            {destinations.map(d => (
-              <option key={d.id} value={d.name}>{d.name} ({d.country})</option>
-            ))}
-          </select>
+          <div style={{ position: "relative" }} ref={destDropdownRef}>
+            <input
+              type="text"
+              style={s.input}
+              placeholder="Search and select destination..."
+              value={destSearch}
+              onFocus={() => setIsOpenDest(true)}
+              onChange={e => {
+                setDestSearch(e.target.value);
+                const match = destinations.find(d => d.name.toLowerCase() === e.target.value.toLowerCase());
+                setForm(p => ({ ...p, city: match ? match.name : "" }));
+              }}
+            />
+            {isOpenDest && (
+              <div style={{
+                position: "absolute",
+                top: "100%",
+                left: 0,
+                right: 0,
+                background: "#fff",
+                border: `1px solid ${C.border}`,
+                borderRadius: 6,
+                maxHeight: 200,
+                overflowY: "auto",
+                zIndex: 1000,
+                boxShadow: "0 4px 10px rgba(0,0,0,0.15)",
+                marginTop: 4
+              }}>
+                {destinations.filter(d => {
+                  const term = destSearch.toLowerCase();
+                  return d.name.toLowerCase().includes(term) || d.country.toLowerCase().includes(term);
+                }).length === 0 ? (
+                  <div style={{ padding: "10px 12px", color: C.subtle, fontSize: "0.85rem" }}>
+                    No destinations found
+                  </div>
+                ) : (
+                  destinations
+                    .filter(d => {
+                      const term = destSearch.toLowerCase();
+                      return d.name.toLowerCase().includes(term) || d.country.toLowerCase().includes(term);
+                    })
+                    .map(d => (
+                      <div
+                        key={d.id}
+                        onClick={() => {
+                          setForm(p => ({ ...p, city: d.name }));
+                          setDestSearch(d.name);
+                          setIsOpenDest(false);
+                        }}
+                        style={{
+                          padding: "10px 12px",
+                          cursor: "pointer",
+                          fontSize: "0.85rem",
+                          color: C.dark,
+                          background: form.city === d.name ? "#F0FDFA" : "#fff",
+                          borderBottom: `1px solid ${C.border}`,
+                          transition: "background 0.15s"
+                        }}
+                        onMouseEnter={e => e.target.style.background = "#F3F4F6"}
+                        onMouseLeave={e => e.target.style.background = form.city === d.name ? "#F0FDFA" : "#fff"}
+                      >
+                        {d.name} ({d.country})
+                      </div>
+                    ))
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
           <div style={s.fieldWrap}>
@@ -617,6 +726,86 @@ function ToursTab({ showToast }) {
               <Upload size={14} /> {uploadingHero ? "Uploading..." : "Upload"}
             </button>
           </div>
+        </div>
+
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Gallery Images (optional)</label>
+          <p style={{ fontSize: "0.75rem", color: C.muted, margin: "0 0 10px" }}>
+            Upload multiple photos from device OR enter Image URLs with the + button.
+          </p>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+              Option A: Add Gallery Image URL
+            </label>
+            <div style={{ display: "flex", gap: 10 }}>
+              <input
+                type="text"
+                value={galleryUrlInput}
+                onChange={e => setGalleryUrlInput(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddGalleryUrl(); } }}
+                style={{ ...s.input, flex: 1 }}
+                placeholder="e.g. https://images.unsplash.com/photo-..."
+              />
+              <button
+                type="button"
+                onClick={handleAddGalleryUrl}
+                style={s.btnPrimary}
+              >
+                + Add URL
+              </button>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+              Option B: Upload Photos from Device
+            </label>
+            <input
+              type="file"
+              ref={galleryFileRef}
+              onChange={handleGalleryUpload}
+              accept="image/*"
+              multiple
+              style={{ display: "none" }}
+            />
+            <button
+              type="button"
+              onClick={() => galleryFileRef.current?.click()}
+              disabled={uploadingGallery}
+              style={s.btnSecondary}
+            >
+              <Upload size={14} /> {uploadingGallery ? "Uploading..." : "Upload Photos"}
+            </button>
+          </div>
+
+          {form.gallery && form.gallery.length > 0 && (
+            <div>
+              <label style={{ fontSize: "0.75rem", fontWeight: 600, color: C.subtle, display: "block", marginBottom: 6 }}>
+                Current Gallery ({form.gallery.length}):
+              </label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {form.gallery.map((url, i) => (
+                  <div key={url + i} style={{ position: "relative" }}>
+                    <img
+                      src={url}
+                      alt={`Gallery ${i + 1}`}
+                      style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 6, display: "block", border: `1px solid ${C.border}` }}
+                      onError={(e) => { e.target.src = "https://placehold.co/150x150?text=Image" }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeGalleryImage(i)}
+                      style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: C.red, color: "#fff", border: "none", fontSize: "0.7rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}
+                      title="Remove image"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </Modal>
     </div>
