@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
-import { toursApi } from "../lib/api"
+import { crmCalendarApi } from "../lib/api"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -13,17 +13,15 @@ const fmtDate = (dStr) => {
   }
 }
 
-// Month-by-month, year-by-year view of every scheduled departure (we_travel_service
-// Tour rows) across all website trips, so an admin can see at a glance what's
-// showing in Jan..Dec of any given year on the public site's "Scheduled Open
-// Travel Packages" calendar, and add/remove dates per month without having to
-// open each trip individually.
+// Month-by-month, year-by-year view of the CRM's own calendar entries. These
+// are stored independently of Manage Dates (we_travel_service Tour rows) —
+// adding/removing an entry here never touches a trip's Manage Dates, and
+// vice versa. The trip picker below is only used to label an entry with a
+// trip's name; it does not link the entry to that trip's Manage Dates data.
 export default function CalendarSection({ trips, tours, loading, onChange }) {
   const [year, setYear] = useState(new Date().getFullYear())
   const [addingMonth, setAddingMonth] = useState(null)
   const [formTripId, setFormTripId] = useState("")
-  const [formDeparture, setFormDeparture] = useState("")
-  const [formReturn, setFormReturn] = useState("")
   const [saving, setSaving] = useState(false)
 
   const now = new Date()
@@ -48,19 +46,18 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
   const openAdd = (i) => {
     setAddingMonth(i)
     setFormTripId(trips[0]?.id || "")
-    setFormDeparture("")
-    setFormReturn("")
   }
 
   const handleAdd = async () => {
     if (!formTripId) { alert("Select a trip"); return }
-    if (!formDeparture || !formReturn) { alert("Departure and return dates are required"); return }
     setSaving(true)
     try {
-      await toursApi.create({
+      const slot = monthSlots[addingMonth]
+      const monthStart = new Date(Date.UTC(slot.year, slot.month, 1)).toISOString()
+      await crmCalendarApi.create({
         trip_id: formTripId,
-        departure_date: new Date(formDeparture).toISOString(),
-        return_date: new Date(formReturn).toISOString(),
+        departure_date: monthStart,
+        return_date: monthStart,
         available_slots: 10,
         status: "scheduled",
       })
@@ -73,10 +70,10 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
     }
   }
 
-  const handleDelete = async (tourId) => {
+  const handleDelete = async (eventId) => {
     if (!window.confirm("Remove this scheduled date?")) return
     try {
-      await toursApi.delete(tourId)
+      await crmCalendarApi.delete(eventId)
       onChange()
     } catch (err) {
       alert(err.message || "Failed to remove date")
@@ -88,7 +85,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
       <div style={{ padding: "24px 24px 0", display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
         <div>
           <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>Calendar</h1>
-          <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: "#6B7280" }}>Which trip shows in each month on the trips website's "Scheduled Open Travel Packages" calendar. Add or remove dates per month, per year, here.</p>
+          <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: "#6B7280" }}>Internal CRM scheduling board, independent of Manage Dates. Entries added here are for your team's reference only and do not appear on the public trips website — to change what's bookable on the public site, use Manage Dates on the Trips page instead.</p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 16 }}>
           <button onClick={() => setYear(y => y - 1)} title="Previous year" style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, color: "#4B5563", cursor: "pointer" }}>
@@ -144,10 +141,6 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
                         <select value={formTripId} onChange={e => setFormTripId(e.target.value)} style={{ height: 34, border: "1px solid #E5E7EB", borderRadius: 4, fontFamily: "inherit", fontSize: "0.8rem", color: "#4B5563" }}>
                           {trips.map(t => <option key={t.id} value={t.id}>{t.destination}</option>)}
                         </select>
-                        <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Departure</label>
-                        <input type="date" value={formDeparture} onChange={e => setFormDeparture(e.target.value)} style={{ height: 34, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 4, fontFamily: "inherit", fontSize: "0.8rem", color: "#4B5563" }} />
-                        <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Return</label>
-                        <input type="date" value={formReturn} onChange={e => setFormReturn(e.target.value)} style={{ height: 34, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 4, fontFamily: "inherit", fontSize: "0.8rem", color: "#4B5563" }} />
                         <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                           <button onClick={() => setAddingMonth(null)} style={{ height: 28, padding: "0 10px", background: "#fff", border: "1px solid #E5E7EB", color: "#6B7280", borderRadius: 4, fontSize: "0.75rem", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
                           <button onClick={handleAdd} disabled={saving} style={{ height: 28, padding: "0 10px", background: "#0EA5B7", border: "none", color: "#fff", borderRadius: 4, fontSize: "0.75rem", cursor: saving ? "default" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>{saving ? "Saving…" : "Save"}</button>

@@ -134,6 +134,13 @@ export const crmApi = {
   sendInquiryReply:    (email, subject, body) => json("/inquiries/reply", { method: "POST", body: JSON.stringify({ email, subject, body }) }),
 }
 
+// ── CRM Calendar (independent of Manage Dates / toursApi) ─────────────
+export const crmCalendarApi = {
+  list:  (skip = 0, limit = 500) => json(`/calendar-events?skip=${skip}&limit=${limit}`),
+  create:(data) => json("/calendar-events",        { method: "POST",   body: JSON.stringify(data) }),
+  delete:(id)   => json(`/calendar-events/${id}`,  { method: "DELETE" }),
+}
+
 // ── Payments ────────────────────────────────────────────
 export const paymentsApi = {
   list:              (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
