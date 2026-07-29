@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, tripsApi, uploadsApi, websiteTripsApi } from "../lib/api"
+import TripCalendarModal from "../components/TripCalendarModal"
 import { 
   Plus, 
   Trash2, 
@@ -308,6 +309,7 @@ function TripsTab({ showToast }) {
   const navigate = useNavigate()
   const [trips, setTrips] = useState([])
   const [loading, setLoading] = useState(true)
+  const [calendarTrip, setCalendarTrip] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -378,12 +380,17 @@ function TripsTab({ showToast }) {
                   Complete
                 </button>
               )}
+              <button onClick={(e) => { e.stopPropagation(); setCalendarTrip(t) }} title="Manage dates" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Calendar size={15} /></button>
               <button onClick={() => navigate(`/edit-trip/${t.id}`)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
               <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
             </div>
           </div>
         ))}
       </div>
+
+      {calendarTrip && (
+        <TripCalendarModal trip={calendarTrip} onClose={() => setCalendarTrip(null)} />
+      )}
     </div>
   )
 }
@@ -416,7 +423,14 @@ function ToursTab({ showToast }) {
   const load = useCallback(() => {
     setLoading(true)
     tripsApi.list()
-      .then(data => setTours((data || []).filter(t => t.status !== "draft")))
+      .then(data => setTours((data || []).filter(t => {
+        if (t.status === "draft") return false
+        let tripType = ""
+        if (t.trip_metadata) {
+          try { tripType = (JSON.parse(t.trip_metadata).tripType || "").toLowerCase() } catch { /* ignore */ }
+        }
+        return !tripType || tripType === "tour" || tripType === "both"
+      })))
       .catch(() => setTours([]))
       .finally(() => setLoading(false))
   }, [])
@@ -501,7 +515,9 @@ function ToursTab({ showToast }) {
       min_pax: form.min_pax ? Number(form.min_pax) : null,
       max_pax: form.max_pax ? Number(form.max_pax) : null,
       category: form.category.trim() || null,
-      trip_metadata: form.gallery.length ? JSON.stringify({ gallery: form.gallery }) : null,
+      // tripType: "tour" keeps this out of the Trips tab / trips catalogue site —
+      // without it the trip defaults to "both" server-side and shows everywhere.
+      trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery }),
       status: "upcoming",
     }
 

@@ -488,6 +488,7 @@ const useTripsStore = create((set, get) => ({
         end_date: trip.endDate || null,
         cover_image: trip.coverImage || null,
         max_pax: trip.participants?.max || null,
+        trip_metadata: JSON.stringify({ tripType: 'trip' }),
         status: 'draft',
       })
       await get().fetchTripsFromAPI()
