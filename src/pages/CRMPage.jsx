@@ -4,12 +4,14 @@ import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
 import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, toursApi, siteStatsApi } from "../lib/api"
+import CalendarSection from "../components/CalendarSection"
 import ItinerariesPage from "./ItinerariesPage"
 import NewsPage from "./NewsPage"
 import ReviewsPage from "./ReviewsPage"
 import BlogPostsPage from "./BlogPostsPage"
 
 const CATEGORIES = [
+  { id: "calendar",      label: "Calendar" },
   { id: "itineraries",   label: "Itineraries" },
   { id: "library",       label: "Library" },
 ]
@@ -83,138 +85,13 @@ const fmtDate = (dStr) => {
   }
 }
 
-const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"]
-
-// Month-by-month view of every scheduled departure (we_travel_service Tour rows)
-// across all website trips, so an admin can see at a glance what's showing in
-// Jan..Dec on the public site's calendar and add/remove dates per month without
-// having to open each trip individually.
-// Trip duration is stored as a display string ("5 days") — pull the number back
-// out so an added departure gets a sensible return date without asking the admin.
-function parseDurationDays(trip) {
-  const match = /\d+/.exec(trip?.duration || "")
-  return match ? Number(match[0]) : 7
-}
-
-// Removed CalendarSection and SiteStatsPanel
-
-// Manage the real bookable departure dates (we_travel_service Tour rows) for one
-// website trip — this is what powers the "Scheduled Open Travel Packages" calendar
-// on the public trips site once a date is added here.
-function TripCalendarModal({ trip, onClose }) {
-  const [departures, setDepartures] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [departureDate, setDepartureDate] = useState("")
-  const [returnDate, setReturnDate] = useState("")
-  const [slots, setSlots] = useState(10)
-  const [saving, setSaving] = useState(false)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    toursApi.list(0, 200, trip.id)
-      .then(rows => setDepartures(Array.isArray(rows) ? rows : []))
-      .catch(() => setDepartures([]))
-      .finally(() => setLoading(false))
-  }, [trip.id])
-
-  useEffect(() => { load() }, [load])
-
-  const handleAdd = async () => {
-    if (!departureDate || !returnDate) { alert("Departure and return dates are required"); return }
-    setSaving(true)
-    try {
-      await toursApi.create({
-        trip_id: trip.id,
-        departure_date: new Date(departureDate).toISOString(),
-        return_date: new Date(returnDate).toISOString(),
-        available_slots: Number(slots) || 0,
-        status: "scheduled",
-      })
-      setDepartureDate("")
-      setReturnDate("")
-      setSlots(10)
-      load()
-    } catch (err) {
-      alert(err.message || "Failed to add departure date")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDelete = async (tourId) => {
-    if (!window.confirm("Remove this scheduled date?")) return
-    try {
-      await toursApi.delete(tourId)
-      load()
-    } catch (err) {
-      alert(err.message || "Failed to remove date")
-    }
-  }
-
-  return (
-    <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={onClose}>
-      <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 560, maxHeight: "82vh", display: "flex", flexDirection: "column", boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-          <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Manage Calendar — {trip.destination}</h2>
-          <button onClick={onClose} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer" }}><X size={18} /></button>
-        </div>
-        <p style={{ margin: "0 0 16px 0", fontSize: "0.8rem", color: "#6B7280" }}>
-          Scheduled dates added here appear on the trips website's calendar automatically.
-        </p>
-
-        <div style={{ display: "flex", gap: 10, alignItems: "flex-end", padding: 14, background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Departure</label>
-            <input type="date" value={departureDate} onChange={e => setDepartureDate(e.target.value)} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Return</label>
-            <input type="date" value={returnDate} onChange={e => setReturnDate(e.target.value)} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Slots</label>
-            <input type="number" min={0} value={slots} onChange={e => setSlots(e.target.value)} style={{ height: 36, width: 70, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
-          </div>
-          <button onClick={handleAdd} disabled={saving} style={{ height: 36, padding: "0 16px", background: "#0EA5B7", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.82rem", cursor: saving ? "default" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>
-            {saving ? "Adding…" : "Add date"}
-          </button>
-        </div>
-
-        <div style={{ flex: 1, overflowY: "auto" }}>
-          {loading ? (
-            <div style={{ padding: 24, textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>Loading…</div>
-          ) : departures.length === 0 ? (
-            <div style={{ padding: 24, textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>No scheduled dates yet.</div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {departures.map(d => (
-                <div key={d.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", border: "1px solid #E5E7EB", borderRadius: 8 }}>
-                  <div>
-                    <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>
-                      {fmtDate(d.departure_date)} → {fmtDate(d.return_date)}
-                    </div>
-                    <div style={{ fontSize: "0.76rem", color: "#6B7280" }}>
-                      {d.booked_slots || 0}/{d.available_slots ?? "—"} booked · {d.status || "scheduled"}
-                    </div>
-                  </div>
-                  <button onClick={() => handleDelete(d.id)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={16} /></button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function CRMPage() {
   const navigate = useNavigate()
   const { tab } = useParams()
   
   useEffect(() => {
     if (tab === "website-trips") {
-      navigate("/catalogue", { replace: true })
+      navigate("/catalogue/trips", { replace: true })
     }
   }, [tab, navigate])
 
@@ -510,10 +387,27 @@ export default function CRMPage() {
   }, [filteredWebsiteTrips, websiteTripsPage])
 
   useEffect(() => {
-    if (activeCategory === "website-trips") {
+    if (activeCategory === "website-trips" || activeCategory === "calendar") {
       fetchWebsiteTrips()
     }
   }, [activeCategory, fetchWebsiteTrips])
+
+  const [allTours, setAllTours] = useState([])
+  const [allToursLoading, setAllToursLoading] = useState(false)
+
+  const fetchAllTours = useCallback(() => {
+    setAllToursLoading(true)
+    toursApi.list(0, 500)
+      .then(rows => setAllTours(Array.isArray(rows) ? rows : []))
+      .catch(() => setAllTours([]))
+      .finally(() => setAllToursLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (activeCategory === "calendar") {
+      fetchAllTours()
+    }
+  }, [activeCategory, fetchAllTours])
 
   const openWebsiteTrip = (trip) => {
     setSelectedWebsiteTrip(trip)
@@ -538,8 +432,6 @@ export default function CRMPage() {
       .then(() => fetchWebsiteTrips())
       .catch(err => alert(err.message || "Failed to complete trip"))
   }
-
-  const [calendarTrip, setCalendarTrip] = useState(null)
 
   const handleUpdateInquiryStatus = (id, newStatus) => {
     inquiriesApi.update(id, newStatus)
@@ -2267,7 +2159,6 @@ export default function CRMPage() {
                           <td style={{ padding: "14px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
                             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                               <button onClick={() => openWebsiteTrip(t)} title="View" style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
-                              <button onClick={() => setCalendarTrip(t)} title="Manage calendar" style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><CalendarIcon size={16} /></button>
                               <button
                                 onClick={() => handleCompleteWebsiteTrip(t)}
                                 title={t.status === "past" || t.status === "archived" ? "Already completed" : "Mark as completed"}
@@ -2318,6 +2209,13 @@ export default function CRMPage() {
             )}
           </div>
 
+        ) : activeCategory === "calendar" ? (
+          <CalendarSection
+            trips={websiteTrips}
+            tours={allTours}
+            loading={websiteTripsLoading || allToursLoading}
+            onChange={fetchAllTours}
+          />
         ) : activeCategory === "itineraries" || activeCategory === "library" ? (
           <ItinerariesPage embed={true} embeddedTab={activeCategory} />
         ) : (
@@ -2373,13 +2271,6 @@ export default function CRMPage() {
                 </div>
              </div>
           </div>
-        )}
-      </AnimatePresence>
-
-      {/* Trip Calendar Modal — manage scheduled departure dates (we_travel_service Tours) for a website trip */}
-      <AnimatePresence>
-        {calendarTrip && (
-          <TripCalendarModal trip={calendarTrip} onClose={() => setCalendarTrip(null)} />
         )}
       </AnimatePresence>
 

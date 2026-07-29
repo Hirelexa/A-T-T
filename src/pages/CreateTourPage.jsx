@@ -164,7 +164,10 @@ export default function CreateTourPage() {
       min_pax: form.min_pax ? Number(form.min_pax) : null,
       max_pax: form.max_pax ? Number(form.max_pax) : null,
       category: form.category.trim() || null,
-      trip_metadata: form.gallery.length ? JSON.stringify({ gallery: form.gallery }) : null,
+      // tripType: "tour" keeps this off the artchitectours-grid-journey (site=trip)
+      // catalogue — without it, trip_metadata defaults to "both" server-side and
+      // the tour leaks into /catalogue/trips.
+      trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery }),
       status: "upcoming", // live on the tours website immediately
     }
 
