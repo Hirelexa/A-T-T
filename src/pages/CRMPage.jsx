@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
-import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, toursApi, siteStatsApi } from "../lib/api"
+import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, crmCalendarApi, siteStatsApi } from "../lib/api"
 import CalendarSection from "../components/CalendarSection"
 import ItinerariesPage from "./ItinerariesPage"
 import NewsPage from "./NewsPage"
@@ -397,7 +397,7 @@ export default function CRMPage() {
 
   const fetchAllTours = useCallback(() => {
     setAllToursLoading(true)
-    toursApi.list(0, 500)
+    crmCalendarApi.list(0, 500)
       .then(rows => setAllTours(Array.isArray(rows) ? rows : []))
       .catch(() => setAllTours([]))
       .finally(() => setAllToursLoading(false))

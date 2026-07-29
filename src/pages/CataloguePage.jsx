@@ -345,8 +345,8 @@ function TripsTab({ showToast }) {
 
   return (
     <div>
-      <PageHeader 
-        title="Trips" 
+      <PageHeader
+        title="Trips"
         subtitle="Manage website booking trips and itineraries."
         action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> Create Trip</button>}
       />
