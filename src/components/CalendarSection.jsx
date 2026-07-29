@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { crmCalendarApi } from "../lib/api"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -24,7 +24,6 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
   const [formTripId, setFormTripId] = useState("")
   const [saving, setSaving] = useState(false)
 
-  const now = new Date()
   const monthSlots = Array.from({ length: 12 }, (_, i) => ({ year, month: i }))
 
   const tripsById = new Map(trips.map(t => [t.id, t]))
@@ -86,20 +85,6 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
         <div>
           <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>Calendar</h1>
           <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: "#6B7280" }}>Internal CRM scheduling board, independent of Manage Dates. Entries added here are for your team's reference only and do not appear on the public trips website — to change what's bookable on the public site, use Manage Dates on the Trips page instead.</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 16 }}>
-          <button onClick={() => setYear(y => y - 1)} title="Previous year" style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, color: "#4B5563", cursor: "pointer" }}>
-            <ChevronLeft size={16} />
-          </button>
-          <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "#374151", width: 64, textAlign: "center" }}>{year}</span>
-          <button onClick={() => setYear(y => y + 1)} title="Next year" style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, color: "#4B5563", cursor: "pointer" }}>
-            <ChevronRight size={16} />
-          </button>
-          {year !== now.getFullYear() && (
-            <button onClick={() => setYear(now.getFullYear())} style={{ height: 32, padding: "0 10px", marginLeft: 4, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, color: "#0EA5B7", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-              Today
-            </button>
-          )}
         </div>
       </div>
 

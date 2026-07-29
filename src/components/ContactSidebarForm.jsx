@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
+import { inquiriesApi } from "../lib/api"
 
 const labelStyle = {
   display: "block", fontSize: "0.75rem", fontWeight: 600,
@@ -20,8 +21,35 @@ export default function ContactSidebarForm() {
     message: "", newsletter: "", language: "",
   })
   const [sent, setSent] = useState(false)
+  const [error, setError] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError(false)
+    setSubmitting(true)
+    try {
+      await inquiriesApi.create({
+        firstName: form.firstName,
+        lastName: form.lastName,
+        email: form.email,
+        phone: form.phone,
+        destination: form.destination || null,
+        groupSize: form.groupSize ? parseInt(form.groupSize, 10) || null : null,
+        inquiryType: form.inquiryType,
+        message: form.message,
+        language: form.language || "English",
+        subscribeNewsletter: form.newsletter === "I want to receive the newsletter",
+      })
+      setSent(true)
+    } catch {
+      setError(true)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const Field = ({ label, k, type = "text", required = true }) => (
     <div style={{ marginBottom: "14px" }}>
@@ -60,7 +88,7 @@ export default function ContactSidebarForm() {
   }
 
   return (
-    <form onSubmit={e => { e.preventDefault(); setSent(true) }}
+    <form onSubmit={handleSubmit}
       style={{ padding: "28px 24px", fontFamily: "inherit" }}>
       <Field label="First name" k="firstName" />
       <Field label="Last name" k="lastName" />
@@ -90,15 +118,21 @@ export default function ContactSidebarForm() {
         You are entitled to correct and update any personal information about you, and to request this information be deleted. More information in <a href="/legal" style={{ color: "#2346C8" }}>LEGAL NOTICE</a>.
       </div>
 
-      <button type="submit" style={{
+      {error && (
+        <div style={{ color: "#E8554A", fontSize: "0.75rem", fontFamily: "inherit", marginBottom: "12px" }}>
+          Something went wrong sending your message. Please try again.
+        </div>
+      )}
+      <button type="submit" disabled={submitting} style={{
         width: "100%", padding: "14px", background: "#E8554A", color: "#fff",
         border: "none", fontFamily: "inherit", fontSize: "0.88rem",
         fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase",
-        cursor: "pointer", borderRadius: "3px",
+        cursor: submitting ? "default" : "pointer", borderRadius: "3px",
+        opacity: submitting ? 0.6 : 1,
       }}
-        onMouseEnter={e => e.currentTarget.style.background = "#c0392b"}
-        onMouseLeave={e => e.currentTarget.style.background = "#E8554A"}
-      >Send</button>
+        onMouseEnter={e => { if (!submitting) e.currentTarget.style.background = "#c0392b" }}
+        onMouseLeave={e => { if (!submitting) e.currentTarget.style.background = "#E8554A" }}
+      >{submitting ? "Sending..." : "Send"}</button>
     </form>
   )
 }

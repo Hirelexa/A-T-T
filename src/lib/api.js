@@ -514,6 +514,7 @@ function tripInquiryToInquiry(i) {
 }
 
 export const inquiriesApi = {
+  create: (data) => tripServiceJson("/inquiries", { method: "POST", body: JSON.stringify(data) }),
   list: async (status) => {
     const [toursRes, tripRes] = await Promise.all([
       toursJson(`/inquiries${status ? `?status=${status}` : ""}`).catch(() => ({ data: [] })),
