@@ -110,10 +110,6 @@ export function DashboardShell({ children }) {
               </div>
             )}
           </div>
-          <span style={{ fontSize: "1.1rem", color: "#6B7280", cursor: "pointer" }}>🔔</span>
-          <button onClick={() => navigate("/create-options")} style={{ height: 36, padding: "0 20px", borderRadius: 4, background: "#F97316", color: "#fff", fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 700, border: "none", cursor: "pointer", transition: "background 0.2s" }}>
-            CREATE
-          </button>
         </div>
       </header>
 
