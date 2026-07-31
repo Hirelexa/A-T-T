@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Plus, Trash2, X, Edit, Eye } from "lucide-react"
 import { brevoContactsApi } from "../../lib/brevoApi"
+import { subscribeRealtime } from "../../lib/realtime"
 
 const PAGE_SIZE = 10
 
@@ -81,6 +82,17 @@ export default function BrevoContactsPage() {
 
   useEffect(() => { loadLists() }, [loadLists])
   useEffect(() => { loadContacts() }, [loadContacts])
+
+  // Live updates: a new "Get in Touch" submission upserts into brevo.contacts
+  // as part of the same request, so refresh this list the moment it happens.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "contact.created" || event_type === "contact.updated") {
+        loadContacts()
+      }
+    })
+    return unsubscribe
+  }, [loadContacts])
 
   const totalPages = Math.max(1, Math.ceil(contactsTotal / PAGE_SIZE))
 

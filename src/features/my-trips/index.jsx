@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import useTripsStore from './store/useTripsStore'
+import { subscribeRealtime } from '../../lib/realtime'
+
+const TRIP_LIVE_EVENTS = new Set(['trip.created', 'trip.updated', 'trip.deleted'])
 import TripsSidebar from './components/TripsSidebar'
 import UpcomingView from './components/views/UpcomingView'
 import PastView from './components/views/PastView'
@@ -44,6 +47,17 @@ function MainContent() {
 export default function MyTripsModule() {
   const initFromAPI = useTripsStore(s => s.initFromAPI)
   useEffect(() => { initFromAPI() }, [])
+
+  // Live updates: another admin creating/editing/deleting a trip refreshes
+  // this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (TRIP_LIVE_EVENTS.has(event_type)) {
+        useTripsStore.getState().fetchTripsFromAPI()
+      }
+    })
+    return unsubscribe
+  }, [])
 
   return (
     <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>

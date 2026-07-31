@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
 import { paymentsApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
@@ -58,7 +59,7 @@ export default function PaymentsPage() {
   const [payments, setPayments] = useState(RECENT_PAYMENTS)
   const [paymentsLoading, setPaymentsLoading] = useState(true)
 
-  useEffect(() => {
+  const fetchPayments = () => {
     paymentsApi.list().then(data => {
       if (Array.isArray(data) && data.length > 0) {
         const mapped = data.map(p => ({
@@ -74,6 +75,19 @@ export default function PaymentsPage() {
         setPayments(mapped)
       }
     }).catch(() => {}).finally(() => setPaymentsLoading(false))
+  }
+
+  useEffect(() => { fetchPayments() }, [])
+
+  // Live updates: a payment completing or an invoice being created (possibly from
+  // a booking made on the Trips site) refreshes this list instantly.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "payment.completed" || event_type === "invoice.created") {
+        fetchPayments()
+      }
+    })
+    return unsubscribe
   }, [])
 
   // Modals state

@@ -4,6 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
 import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, crmCalendarApi, siteStatsApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 import CalendarSection from "../components/CalendarSection"
 import ItinerariesPage from "./ItinerariesPage"
 import NewsPage from "./NewsPage"
@@ -408,6 +409,23 @@ export default function CRMPage() {
       fetchAllTours()
     }
   }, [activeCategory, fetchAllTours])
+
+  // Live updates: a new "Get in Touch" submission, booking, or calendar event
+  // (or a change made by another admin user) shows up here instantly, without
+  // a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "contact.created" || event_type === "contact.updated") {
+        fetchData()
+        if (activeCategory === "inquiries") fetchInquiries()
+      } else if (event_type === "booking.created" || event_type === "booking.updated") {
+        fetchData()
+      } else if (event_type === "calendar_event.created" || event_type === "calendar_event.deleted") {
+        if (activeCategory === "calendar") fetchAllTours()
+      }
+    })
+    return unsubscribe
+  }, [activeCategory, fetchInquiries, fetchAllTours])
 
   const openWebsiteTrip = (trip) => {
     setSelectedWebsiteTrip(trip)

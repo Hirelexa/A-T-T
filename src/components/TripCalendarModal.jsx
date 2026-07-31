@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { X, Trash2 } from "lucide-react"
 import { toursApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 
 const fmtDate = (dStr) => {
   if (!dStr) return "—"
@@ -31,6 +32,19 @@ export default function TripCalendarModal({ trip, onClose }) {
   }, [trip.id])
 
   useEffect(() => { load() }, [load])
+
+  // Live updates: a booking/cancellation changing available/booked slots, or
+  // another admin adding/removing a departure date, refreshes this instantly.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type, data }) => {
+      const isTourEvent = event_type === "tour.created" || event_type === "tour.updated" || event_type === "tour.deleted"
+      const isAvailabilityEvent = event_type === "availability.updated"
+      if ((isTourEvent || isAvailabilityEvent) && (!data?.trip_id || data.trip_id === trip.id)) {
+        load()
+      }
+    })
+    return unsubscribe
+  }, [load, trip.id])
 
   const handleAdd = async () => {
     if (!departureDate || !returnDate) { alert("Departure and return dates are required"); return }
