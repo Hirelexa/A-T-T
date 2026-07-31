@@ -4,7 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import SmartImportModal from "../features/itineraries/components/SmartImportModal"
 import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check } from "lucide-react"
-import { itineraryDocsApi, libraryBlocksApi, authApi } from "../lib/api"
+import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 
 const STATUSES = ["Draft", "Shared", "Confirmed"]
 
@@ -113,9 +113,13 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
   )
 }
 
-function ThreeDotsMenu({ options }) {
+function ThreeDotsMenu({ options, onOpenChange }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+
+  useEffect(() => {
+    if (onOpenChange) onOpenChange(open)
+  }, [open, onOpenChange])
 
   useEffect(() => {
     const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
@@ -193,11 +197,14 @@ function OwnerAvatar({ initial }) {
   )
 }
 
-function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive, onDelete }) {
+function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment }) {
   const [hovered, setHovered] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
   const dateLabel = dateRange || formatUpdated(row.created_at)
   const hasRange = !!row.start_date
+
+  const showActions = hovered || menuOpen
 
   return (
     <motion.tr
@@ -206,7 +213,7 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
       transition={{ duration: 0.2 }}
       style={{
         borderBottom: isLast ? "none" : "1px solid #E5E7EB",
-        transition: "all 0.2s ease", position: "relative", zIndex: hovered ? 10 : 1,
+        transition: "all 0.2s ease", position: "relative", zIndex: showActions ? 10 : 1,
         backgroundColor: hovered ? "#F9FAFB" : "transparent",
         boxShadow: hovered ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
       }}
@@ -223,31 +230,35 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
         </div>
       </td>
       <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer_name || ""}</td>
-      <td style={{ padding: "16px 24px", position: "relative", zIndex: hovered ? 10 : 1 }}>
+      <td style={{ padding: "16px 24px", position: "relative", zIndex: showActions ? 10 : 1 }}>
         <StatusDropdown currentStatus={row.status} onStatusChange={(st) => onStatusChange(row.id, st)} />
       </td>
       <td style={{ padding: "16px 24px" }}>
         <OwnerAvatar initial={row.owner_initial} />
       </td>
-      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", position: "relative", zIndex: hovered ? 20 : 1 }}>
+      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", position: "relative", zIndex: showActions ? 20 : 1 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 32 }}>
-          <span style={{ transition: "opacity 0.2s", opacity: hovered ? 0 : 1 }}>{formatUpdated(row.updated_at || row.created_at)}</span>
+          <span style={{ transition: "opacity 0.2s", opacity: showActions ? 0 : 1 }}>{formatUpdated(row.updated_at || row.created_at)}</span>
           <div style={{
             position: "absolute", right: 24, top: 0, bottom: 0, display: "flex", alignItems: "center", gap: 4,
-            opacity: hovered ? 1 : 0, pointerEvents: hovered ? "auto" : "none", transition: "opacity 0.2s",
+            opacity: showActions ? 1 : 0, pointerEvents: showActions ? "auto" : "none", transition: "opacity 0.2s",
           }}>
-            <button style={s.iconBtn} title="Edit"
+            <button onClick={() => onEdit(row)} style={s.iconBtn} title="Edit"
               onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
               onMouseLeave={e => e.currentTarget.style.background = "transparent"}
             ><Pencil size={18} strokeWidth={2} /></button>
-            <button style={s.iconBtn} title="View"
+            <button onClick={() => onView(row)} style={s.iconBtn} title="View"
               onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
               onMouseLeave={e => e.currentTarget.style.background = "transparent"}
             ><Eye size={18} strokeWidth={2} /></button>
-            <ThreeDotsMenu options={[
-              { label: "Duplicate", onClick: () => onDuplicate(row.id) },
-              { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
-            ]} />
+            <ThreeDotsMenu 
+              onOpenChange={setMenuOpen}
+              options={[
+                row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
+                { label: "Duplicate", onClick: () => onDuplicate(row.id) },
+                { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
+              ].filter(Boolean)} 
+            />
           </div>
         </div>
       </td>
@@ -641,7 +652,7 @@ function BlockPreviewModal({ block, onClose, onEdit }) {
 }
 
 function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
-  const [form, setForm] = useState({ name: "", customer_name: "", status: "Draft" })
+  const [form, setForm] = useState({ name: "", customer_name: "", customer_email: "", status: "Draft", description: "" })
   const [saving, setSaving] = useState(false)
   const [nameError, setNameError] = useState("")
   const nameRef = useRef(null)
@@ -663,7 +674,14 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
     if (!form.name.trim()) { setNameError("Name is required"); return }
     setSaving(true)
     try {
-      await onConfirm({ name: form.name.trim(), customer_name: form.customer_name.trim() || null, status: form.status, category: "itinerary" })
+      await onConfirm({ 
+        name: form.name.trim(), 
+        customer_name: form.customer_name.trim() || null, 
+        customer_email: form.customer_email.trim() || null,
+        status: form.status, 
+        description: form.description.trim() || null,
+        category: "itinerary" 
+      })
     } finally {
       setSaving(false)
     }
@@ -740,12 +758,28 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
             {/* Customer */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Customer
+                Customer Name
               </label>
               <input
                 value={form.customer_name}
                 onChange={e => set("customer_name", e.target.value)}
                 placeholder="Customer name (optional)"
+                style={inputStyle}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+
+            {/* Customer Email */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Customer Email
+              </label>
+              <input
+                type="email"
+                value={form.customer_email}
+                onChange={e => set("customer_email", e.target.value)}
+                placeholder="Customer email (optional - required for email notifications)"
                 style={inputStyle}
                 onFocus={e => e.target.style.borderColor = "#0EA5B7"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
@@ -785,6 +819,26 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
               </div>
             </div>
 
+            {/* Description / Content */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Itinerary Content / Description
+              </label>
+              <textarea
+                value={form.description}
+                onChange={e => set("description", e.target.value)}
+                placeholder="Paste your copied library blocks or write custom travel details here..."
+                style={{
+                  ...inputStyle,
+                  height: 120,
+                  padding: "10px 14px",
+                  resize: "vertical"
+                }}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+
           </div>
 
           {/* Footer */}
@@ -810,7 +864,494 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
   )
 }
 
-function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
+function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
+  const [form, setForm] = useState({ 
+    name: doc?.name || "", 
+    customer_name: doc?.customer_name || "", 
+    customer_email: doc?.customer_email || "",
+    status: doc?.status || "Draft",
+    description: doc?.description || ""
+  })
+  const [saving, setSaving] = useState(false)
+  const [nameError, setNameError] = useState("")
+  const nameRef = useRef(null)
+
+  useEffect(() => {
+    nameRef.current?.focus()
+    const fn = (e) => { if (e.key === "Escape") onClose() }
+    document.addEventListener("keydown", fn)
+    return () => document.removeEventListener("keydown", fn)
+  }, [onClose])
+
+  const ownerLabel = currentUser?.full_name || currentUser?.email || "You"
+  const ownerInitial = ownerLabel[0]?.toUpperCase() || "?"
+
+  const set = (key, val) => setForm(prev => ({ ...prev, [key]: val }))
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.name.trim()) { setNameError("Name is required"); return }
+    setSaving(true)
+    try {
+      await onConfirm(doc.id, { 
+        name: form.name.trim(), 
+        customer_name: form.customer_name.trim() || null, 
+        customer_email: form.customer_email.trim() || null,
+        status: form.status,
+        description: form.description.trim() || null
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inputStyle = {
+    width: "100%", height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB",
+    borderRadius: 8, fontFamily: "inherit", fontSize: "0.88rem", color: "#374151",
+    outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
+  }
+
+  let statusBg = "#E0F2FE", statusColor = "#0EA5B7"
+  if (form.status === "Shared")    { statusBg = "#FFF7ED"; statusColor = "#F97316" }
+  if (form.status === "Confirmed") { statusBg = "#DCFCE7"; statusColor = "#22C55E" }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      style={{
+        position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000,
+        display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }}
+        transition={{ duration: 0.18 }}
+        style={{
+          background: "#fff", borderRadius: 12, width: "100%", maxWidth: 520,
+          boxShadow: "0 24px 64px rgba(0,0,0,0.18)", overflow: "hidden", margin: "auto"
+        }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6" }}>
+          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
+            Edit Itinerary
+          </h2>
+          <button
+            onClick={onClose}
+            style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          >
+            <X size={18} strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <form onSubmit={handleSubmit} style={{ padding: "24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 20px" }}>
+            {/* Name */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Name <span style={{ color: "#EF4444" }}>*</span>
+              </label>
+              <input
+                ref={nameRef}
+                value={form.name}
+                onChange={e => { set("name", e.target.value); setNameError("") }}
+                placeholder="e.g. Paris - Summer 2026"
+                style={{ ...inputStyle, borderColor: nameError ? "#EF4444" : "#E5E7EB" }}
+                onFocus={e => { if (!nameError) e.target.style.borderColor = "#0EA5B7" }}
+                onBlur={e => { e.target.style.borderColor = nameError ? "#EF4444" : "#E5E7EB" }}
+              />
+              {nameError && <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#EF4444", fontFamily: "inherit" }}>{nameError}</p>}
+            </div>
+
+            {/* Customer */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Customer Name
+              </label>
+              <input
+                value={form.customer_name}
+                onChange={e => set("customer_name", e.target.value)}
+                placeholder="Customer name (optional)"
+                style={inputStyle}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+
+            {/* Customer Email */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Customer Email
+              </label>
+              <input
+                type="email"
+                value={form.customer_email}
+                onChange={e => set("customer_email", e.target.value)}
+                placeholder="Customer email (optional - required for email notifications)"
+                style={inputStyle}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+
+            {/* Status */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Status
+              </label>
+              <div style={{ position: "relative" }}>
+                <select
+                  value={form.status}
+                  onChange={e => set("status", e.target.value)}
+                  style={{ ...inputStyle, appearance: "none", paddingRight: 36, background: statusBg, color: statusColor, fontWeight: 600, borderColor: statusBg, cursor: "pointer" }}
+                >
+                  {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
+                </select>
+                <ChevronDown size={16} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: statusColor, pointerEvents: "none" }} />
+              </div>
+            </div>
+
+            {/* Owner */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Owner
+              </label>
+              <div style={{ height: 42, padding: "0 14px", border: "1.5px solid #F3F4F6", borderRadius: 8, background: "#F9FAFB", display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
+                  {ownerInitial}
+                </div>
+                <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {ownerLabel}
+                </span>
+                <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit", marginLeft: "auto", flexShrink: 0 }}>you</span>
+              </div>
+            </div>
+
+            {/* Description / Content */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Itinerary Content / Description
+              </label>
+              <textarea
+                value={form.description}
+                onChange={e => set("description", e.target.value)}
+                placeholder="Paste your copied library blocks or write custom travel details here..."
+                style={{
+                  ...inputStyle,
+                  height: 120,
+                  padding: "10px 14px",
+                  resize: "vertical"
+                }}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 28 }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
+            >
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function ViewItineraryModal({ doc, onClose }) {
+  useEffect(() => {
+    const fn = (e) => { if (e.key === "Escape") onClose() }
+    document.addEventListener("keydown", fn)
+    return () => document.removeEventListener("keydown", fn)
+  }, [onClose])
+
+  let statusBg = "#E0F2FE", statusColor = "#0EA5B7"
+  if (doc.status === "Shared")    { statusBg = "#FFF7ED"; statusColor = "#F97316" }
+  if (doc.status === "Confirmed") { statusBg = "#DCFCE7"; statusColor = "#22C55E" }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}
+        style={{ background: "#fff", borderRadius: 12, width: "100%", maxWidth: 500, boxShadow: "0 24px 64px rgba(0,0,0,0.18)", overflow: "hidden", margin: "auto" }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6", flexShrink: 0 }}>
+          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>Itinerary Details</h2>
+          <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          ><X size={18} strokeWidth={2} /></button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Trip Name</span>
+            <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#111827", marginTop: 4 }}>{doc.name}</div>
+          </div>
+
+          <div>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Customer</span>
+            <div style={{ fontSize: "0.9rem", color: "#4B5563", marginTop: 4 }}>
+              {doc.customer_name || "—"} {doc.customer_email ? `(${doc.customer_email})` : ""}
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <div>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Status</span>
+              <div style={{ marginTop: 6 }}>
+                <span style={{ padding: "4px 10px", borderRadius: 6, background: statusBg, color: statusColor, fontSize: "0.78rem", fontWeight: 600 }}>
+                  {doc.status}
+                </span>
+              </div>
+            </div>
+            <div>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Owner</span>
+              <div style={{ fontSize: "0.9rem", color: "#4B5563", marginTop: 4 }}>{doc.owner_name || "You"}</div>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, borderTop: "1px solid #F3F4F6", paddingTop: 16 }}>
+            <div>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Created At</span>
+              <div style={{ fontSize: "0.8rem", color: "#6B7280", marginTop: 4 }}>{formatUpdated(doc.created_at)}</div>
+            </div>
+            <div>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Last Updated</span>
+              <div style={{ fontSize: "0.8rem", color: "#6B7280", marginTop: 4 }}>{formatUpdated(doc.updated_at || doc.created_at)}</div>
+            </div>
+          </div>
+
+          <div style={{ borderTop: "1px solid #F3F4F6", paddingTop: 16 }}>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Itinerary Content</span>
+            <div style={{
+              fontSize: "0.9rem", color: "#4B5563", marginTop: 6, lineHeight: 1.5,
+              background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8,
+              padding: "12px 16px", maxHeight: 200, overflowY: "auto", whiteSpace: "pre-wrap"
+            }}>
+              {doc.description || <em style={{ color: "#D1D5DB" }}>No description added yet.</em>}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: "16px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6", display: "flex", justifyContent: "flex-end" }}>
+          <button onClick={onClose} style={{ height: 38, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}>
+            Close
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function RecordPaymentModal({ doc, onClose, onConfirm }) {
+  const [form, setForm] = useState({ 
+    amount: "1500", 
+    currency: "USD", 
+    method: "Credit Card",
+    provider_ref: "" 
+  })
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const fn = (e) => { if (e.key === "Escape") onClose() }
+    document.addEventListener("keydown", fn)
+    return () => document.removeEventListener("keydown", fn)
+  }, [onClose])
+
+  const set = (key, val) => setForm(prev => ({ ...prev, [key]: val }))
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    const amt = parseFloat(form.amount)
+    if (isNaN(amt) || amt <= 0) { alert("Please enter a valid amount"); return }
+    setSaving(true)
+    try {
+      await onConfirm({
+        amount: amt,
+        currency: form.currency,
+        method: form.method,
+        provider_ref: form.provider_ref.trim() || null,
+        customer_email: doc.customer_email || null
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inputStyle = {
+    width: "100%", height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB",
+    borderRadius: 8, fontFamily: "inherit", fontSize: "0.88rem", color: "#374151",
+    outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}
+        style={{ background: "#fff", borderRadius: 12, width: "100%", maxWidth: 500, boxShadow: "0 24px 64px rgba(0,0,0,0.18)", overflow: "hidden", margin: "auto" }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6" }}>
+          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
+            Record Customer Payment
+          </h2>
+          <button
+            onClick={onClose}
+            style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          >
+            <X size={18} strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <form onSubmit={handleSubmit} style={{ padding: "24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 20px" }}>
+            {/* Itinerary info (read only) */}
+            <div style={{ gridColumn: "1 / -1" }}>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Trip / Itinerary</span>
+              <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#111827", marginTop: 4 }}>{doc.name}</div>
+            </div>
+
+            <div>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Customer</span>
+              <div style={{ fontSize: "0.9rem", color: "#4B5563", marginTop: 4 }}>{doc.customer_name || "—"}</div>
+            </div>
+
+            <div>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>Customer Email</span>
+              <div style={{ fontSize: "0.9rem", color: "#4B5563", marginTop: 4 }}>{doc.customer_email || "—"}</div>
+            </div>
+
+            {/* Amount */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Amount Paid
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={form.amount}
+                onChange={e => set("amount", e.target.value)}
+                placeholder="0.00"
+                style={inputStyle}
+                required
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+
+            {/* Currency */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Currency
+              </label>
+              <select
+                value={form.currency}
+                onChange={e => set("currency", e.target.value)}
+                style={inputStyle}
+              >
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+              </select>
+            </div>
+
+            {/* Method */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Payment Method
+              </label>
+              <select
+                value={form.method}
+                onChange={e => set("method", e.target.value)}
+                style={inputStyle}
+              >
+                <option value="Credit Card">Credit Card</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="PayPal">PayPal</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </div>
+
+            {/* Provider Reference */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
+                Reference / Receipt #
+              </label>
+              <input
+                value={form.provider_ref}
+                onChange={e => set("provider_ref", e.target.value)}
+                placeholder="TXN-98213-NY"
+                style={inputStyle}
+                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onBlur={e => e.target.style.borderColor = "#E5E7EB"}
+              />
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 28 }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
+            >
+              {saving ? "Saving..." : "Record Payment"}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment }) {
   const [hovered, setHovered] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
   const dateLabel = dateRange || formatUpdated(row.created_at)
@@ -823,21 +1364,27 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete }) {
       transition={{ duration: 0.2 }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onClick={() => onView(row)}
       style={{ 
         background: "#fff", borderRadius: 8, border: "1px solid #E5E7EB", padding: 16, marginBottom: 12, 
         transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
         boxShadow: hovered ? "0 10px 25px rgba(0,0,0,0.1)" : "0 1px 2px rgba(0,0,0,0.05)",
-        transform: hovered ? "translateY(-4px)" : "translateY(0)"
+        transform: hovered ? "translateY(-4px)" : "translateY(0)",
+        cursor: "pointer"
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
         <div style={{ fontSize: "0.8rem", fontWeight: 500, color: "#4B5563", fontFamily: "inherit", letterSpacing: "0.01em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, marginRight: 8 }}>
           {row.name}
         </div>
-        <ThreeDotsMenu options={[
-          { label: "Duplicate", onClick: () => onDuplicate(row.id) },
-          { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
-        ]} />
+        <div onClick={e => e.stopPropagation()}>
+          <ThreeDotsMenu options={[
+            { label: "Edit",      onClick: () => onEdit(row) },
+            row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
+            { label: "Duplicate", onClick: () => onDuplicate(row.id) },
+            { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
+          ].filter(Boolean)} />
+        </div>
       </div>
       <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
         <span>{hasRange ? "📅" : "🗨"}</span> {dateLabel}
@@ -867,6 +1414,9 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const [view, setView] = useState("list")
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [editItinerary, setEditItinerary] = useState(null)
+  const [viewItinerary, setViewItinerary] = useState(null)
+  const [recordPaymentDoc, setRecordPaymentDoc] = useState(null)
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
@@ -939,6 +1489,26 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       setDocs(prev => [doc, ...prev])
       setIsCreateModalOpen(false)
     } catch (e) { console.error("Failed to create", e) }
+  }
+
+  const handleUpdate = async (id, formData) => {
+    try {
+      const updated = await itineraryDocsApi.update(id, formData)
+      setDocs(prev => prev.map(d => d.id === id ? updated : d))
+      setEditItinerary(null)
+    } catch (e) { console.error("Failed to update itinerary", e) }
+  }
+
+  const handleRecordPaymentConfirm = async (paymentData) => {
+    try {
+      await paymentsApi.createManual(paymentData)
+      setRecordPaymentDoc(null)
+      alert("Payment recorded successfully! Redirecting to Payments portal...")
+      navigate("/payments")
+    } catch (e) {
+      console.error("Failed to record manual payment:", e)
+      alert("Failed to record payment. Please try again.")
+    }
   }
 
   const fetchBlocks = useCallback(async () => {
@@ -1132,6 +1702,9 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                           onDuplicate={handleDuplicate}
                           onArchive={handleArchive}
                           onDelete={handleDelete}
+                          onEdit={setEditItinerary}
+                          onView={setViewItinerary}
+                          onRecordPayment={setRecordPaymentDoc}
                         />
                       ))}
                     </tbody>
@@ -1156,6 +1729,9 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                           onDuplicate={handleDuplicate}
                           onArchive={handleArchive}
                           onDelete={handleDelete}
+                          onEdit={setEditItinerary}
+                          onView={setViewItinerary}
+                          onRecordPayment={setRecordPaymentDoc}
                         />
                       ))}
                       {colDocs.length === 0 && (
@@ -1310,6 +1886,27 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
             currentUser={currentUser}
             onClose={() => setIsCreateModalOpen(false)}
             onConfirm={handleCreate}
+          />
+        )}
+        {editItinerary && (
+          <EditItineraryModal
+            doc={editItinerary}
+            currentUser={currentUser}
+            onClose={() => setEditItinerary(null)}
+            onConfirm={handleUpdate}
+          />
+        )}
+        {viewItinerary && (
+          <ViewItineraryModal
+            doc={viewItinerary}
+            onClose={() => setViewItinerary(null)}
+          />
+        )}
+        {recordPaymentDoc && (
+          <RecordPaymentModal
+            doc={recordPaymentDoc}
+            onClose={() => setRecordPaymentDoc(null)}
+            onConfirm={handleRecordPaymentConfirm}
           />
         )}
         {blockFormModal && (
