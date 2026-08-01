@@ -1,21 +1,38 @@
 import { useState, useEffect, useCallback } from "react"
-import { Eye, Trash2, X, Pencil } from "lucide-react"
+import { 
+  Eye, 
+  Trash2, 
+  X, 
+  Pencil, 
+  Search, 
+  Mail, 
+  Phone, 
+  MapPin, 
+  Calendar, 
+  User, 
+  MessageSquare,
+  Send,
+  CheckCircle,
+  XCircle,
+  Inbox,
+  AlertCircle
+} from "lucide-react"
 import { crmApi, inquiriesApi } from "../../lib/api"
 import { subscribeRealtime } from "../../lib/realtime"
 
 function Badge({ label, color = "gray" }) {
-  const map = {
-    gray: ["#F3F4F6", "#4B5563"],
-    green: ["#DCFCE7", "#166534"],
-    red: ["#FEE2E2", "#991B1B"],
-    yellow: ["#FEF9C3", "#78350F"],
-    blue: ["#E0F2FE", "#075985"],
-    purple: ["#EDE9FE", "#6D28D9"],
-    orange: ["#FFEDD5", "#9A3412"]
+  const colorClasses = {
+    gray: "bg-gray-150 text-gray-800 border-gray-200",
+    green: "bg-green-50 text-green-700 border-green-150",
+    red: "bg-red-50 text-red-700 border-red-155",
+    yellow: "bg-amber-50 text-amber-700 border-amber-150",
+    blue: "bg-sky-50 text-sky-700 border-sky-150",
+    purple: "bg-purple-50 text-purple-700 border-purple-150",
+    orange: "bg-orange-50 text-orange-700 border-orange-150"
   }
-  const [bg, col] = map[color] || map.gray
+  const cls = colorClasses[color] || colorClasses.gray
   return (
-    <span style={{ background: bg, color: col, padding: "3px 10px", borderRadius: 20, fontSize: "0.76rem", fontWeight: 600, fontFamily: "inherit", textTransform: "capitalize", whiteSpace: "nowrap" }}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize whitespace-nowrap ${cls}`}>
       {label}
     </span>
   )
@@ -24,7 +41,11 @@ function Badge({ label, color = "gray" }) {
 const fmtDate = (dStr) => {
   if (!dStr) return "—"
   try {
-    return new Date(dStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    return new Date(dStr).toLocaleDateString(undefined, { 
+      month: "short", 
+      day: "numeric", 
+      year: "numeric" 
+    })
   } catch (e) {
     return String(dStr)
   }
@@ -106,7 +127,6 @@ export default function BrevoInquiriesPage() {
     inquiriesApi.update(id, newStatus)
       .catch(err => {
         alert(err.message || "Failed to update status")
-        // Rollback state by fetching again
         fetchInquiries()
       })
   }
@@ -123,15 +143,14 @@ export default function BrevoInquiriesPage() {
     inquiriesApi.delete(id)
       .catch(err => {
         alert(err.message || "Failed to delete inquiry")
-        // Rollback state by fetching again
         fetchInquiries()
       })
   }
+
   const handleSaveEditInquiry = () => {
     if (!editingInquiry) return
     const id = editingInquiry.id
     
-    // Prepare API payload matching InquiryUpdateSchema
     const payload = {
       firstName: editingInquiry.firstName,
       lastName: editingInquiry.lastName,
@@ -164,178 +183,250 @@ export default function BrevoInquiriesPage() {
     return acc
   }, { received: 0, in_review: 0, responded: 0, closed: 0, all: 0 })
 
+  const filteredInquiries = inquiries.filter(i => {
+    const s = inquirySearch.toLowerCase()
+    const matchSearch =
+      i.name.toLowerCase().includes(s) ||
+      i.email.toLowerCase().includes(s) ||
+      (i.city || "").toLowerCase().includes(s) ||
+      (i.phone || "").toLowerCase().includes(s) ||
+      (i.language || "").toLowerCase().includes(s) ||
+      i.message.toLowerCase().includes(s)
+    const matchStatus = !inquiryStatusFilter || i.status === inquiryStatusFilter
+    return matchSearch && matchStatus
+  })
+
   return (
-    <div style={{ background: "#fff", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", flexDirection: "column", height: "100%", overflow: 'hidden' }}>
-      <div style={{ padding: "24px 24px 0" }}>
-        <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>Inquiries</h1>
-        <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>Manage booking requests and contact inquiries submitted by customers from the web portal.</p>
+    <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm flex flex-col h-full overflow-hidden space-y-6 p-6">
+      {/* Title block */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Inquiries</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          Manage booking requests and contact inquiries submitted by customers from the web portal.
+        </p>
       </div>
 
       {/* Stats Cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 12, padding: "24px 24px 12px 24px", borderBottom: "1px solid #E5E7EB" }}>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
         {[
-          { label: "All", value: counts.all, key: "", color: "gray" },
-          { label: "Received", value: counts.received, key: "received", color: "yellow" },
-          { label: "In Review", value: counts.in_review, key: "in_review", color: "purple" },
-          { label: "Responded", value: counts.responded, key: "responded", color: "green" },
-          { label: "Closed", value: counts.closed, key: "closed", color: "red" }
+          { label: "All", value: counts.all, key: "", color: "gray", border: "border-gray-200" },
+          { label: "Received", value: counts.received, key: "received", color: "yellow", border: "border-amber-200" },
+          { label: "In Review", value: counts.in_review, key: "in_review", color: "purple", border: "border-purple-200" },
+          { label: "Responded", value: counts.responded, key: "responded", color: "green", border: "border-green-200" },
+          { label: "Closed", value: counts.closed, key: "closed", color: "red", border: "border-red-200" }
         ].map(tab => {
           const isActive = inquiryStatusFilter === tab.key
           return (
             <button
               key={tab.label}
               onClick={() => setInquiryStatusFilter(tab.key)}
-              style={{
-                background: isActive ? "#F9FAFB" : "#fff",
-                border: isActive ? "2px solid #0EA5B7" : "1px solid #E5E7EB",
-                borderRadius: 8,
-                padding: "12px",
-                textAlign: "left",
-                cursor: "pointer",
-                transition: "all 0.2s",
-                outline: "none"
-              }}
+              className={`p-4 rounded-xl text-left transition-all outline-none border cursor-pointer ${
+                isActive 
+                  ? "bg-gray-50 border-[#0EA5B7] ring-2 ring-[#0EA5B7]/10" 
+                  : `bg-white hover:bg-gray-50/50 ${tab.border}`
+              }`}
             >
-              <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" }}>{tab.label}</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#374151", marginTop: 4 }}>{tab.value}</div>
+              <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{tab.label}</div>
+              <div className="text-xl sm:text-2xl font-bold text-gray-800 mt-1">{tab.value}</div>
             </button>
           )
         })}
       </div>
 
-      <div style={{ padding: "24px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", borderBottom: "1px solid #E5E7EB" }}>
-        <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
-          <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+      {/* Filter and Search Bar */}
+      <div className="flex items-center gap-3 bg-gray-50/50 border border-gray-200/80 rounded-xl p-3.5">
+        <div className="relative flex-1 max-w-md">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             placeholder="Search inquiries (name, email, city, message...)"
             value={inquirySearch}
             onChange={e => setInquirySearch(e.target.value)}
-            style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
+            className="w-full pl-9 pr-4 py-2 border border-gray-250 rounded-lg text-xs sm:text-sm bg-white outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-all text-gray-700"
           />
+          {inquirySearch && (
+            <button 
+              type="button" 
+              onClick={() => setInquirySearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 font-semibold"
+            >
+              Clear
+            </button>
+          )}
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowX: "auto", overflowY: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-          <thead>
-            <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Type</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>First Name</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Last Name</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Email</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Phone</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>City</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Group Size</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Language</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Newsletter</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Status</th>
-              <th style={{ padding: "12px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Created</th>
-              <th style={{ padding: "12px 16px" }}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {inquiriesLoading ? (
-              <tr><td colSpan={12} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>Loading inquiries…</td></tr>
-            ) : inquiries.length === 0 ? (
-              <tr><td colSpan={12} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>No inquiries yet.</td></tr>
-            ) : inquiries
-                .filter(i => {
-                  const s = inquirySearch.toLowerCase()
-                  const matchSearch =
-                    i.name.toLowerCase().includes(s) ||
-                    i.email.toLowerCase().includes(s) ||
-                    (i.city || "").toLowerCase().includes(s) ||
-                    (i.phone || "").toLowerCase().includes(s) ||
-                    (i.language || "").toLowerCase().includes(s) ||
-                    i.message.toLowerCase().includes(s)
-                  const matchStatus = !inquiryStatusFilter || i.status === inquiryStatusFilter
-                  return matchSearch && matchStatus
-                })
-                .map((i) => {
-                  let badgeColor = "gray"
-                  if (i.formType === "workshops") badgeColor = "purple"
-                  else if (i.formType === "talk") badgeColor = "blue"
-                  else if (i.formType === "tour-package") badgeColor = "green"
-                  else if (i.formType === "tailor-made") badgeColor = "orange"
- 
-                  const firstNameVal = i.firstName || i.name.split(" ")[0] || "—";
-                  const lastNameVal = i.lastName || i.name.split(" ").slice(1).join(" ") || "—";
- 
-                  return (
-                    <tr
-                      key={i.id}
-                      style={{ borderBottom: "1px solid #E5E7EB" }}
-                    >
-                      <td style={{ padding: "12px 16px" }}>
-                        <Badge label={i.formType} color={badgeColor} />
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563", fontWeight: 600 }}>{firstNameVal}</td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563", fontWeight: 600 }}>{lastNameVal}</td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563" }}>
-                        <a href={`mailto:${i.email}`} style={{ color: "#0EA5B7", textDecoration: "underline" }}>{i.email}</a>
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563" }}>{i.phone || "—"}</td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563" }}>{i.city || "—"}</td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563" }}>{i.groupSize || "—"}</td>
-                      <td style={{ padding: "12px 16px", color: "#4B5563" }}>{i.language || "—"}</td>
-                      <td style={{ padding: "12px 16px" }}>
-                        {i.subscribeNewsletter !== undefined ? (
-                          <Badge label={i.subscribeNewsletter ? "Yes" : "No"} color={i.subscribeNewsletter ? "green" : "gray"} />
-                        ) : "—"}
-                      </td>
-                      <td style={{ padding: "12px 16px" }}>
-                        <select
-                          value={i.status}
-                          onChange={e => handleUpdateInquiryStatus(i.id, e.target.value)}
-                          style={{ padding: "4px 8px", border: "1px solid #E5E7EB", borderRadius: 4, background: "#fff", fontSize: "0.8rem", color: "#4B5563", outline: "none", cursor: "pointer" }}
+      {/* Inquiries Table list */}
+      <div className="border border-gray-200/85 rounded-xl overflow-hidden shadow-sm flex-1 min-h-0 bg-white">
+        <div className="overflow-x-auto h-full hide-scrollbar">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-100 text-xs font-bold uppercase tracking-wider text-gray-500 whitespace-nowrap">
+                <th className="py-4 px-4">Type</th>
+                <th className="py-4 px-4">First Name</th>
+                <th className="py-4 px-4">Last Name</th>
+                <th className="py-4 px-4">Email</th>
+                <th className="py-4 px-4">Phone</th>
+                <th className="py-4 px-4">City</th>
+                <th className="py-4 px-4">Group Size</th>
+                <th className="py-4 px-4">Language</th>
+                <th className="py-4 px-4">Newsletter</th>
+                <th className="py-4 px-4">Status</th>
+                <th className="py-4 px-4">Created</th>
+                <th className="py-4 px-4 text-right pr-6 w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-sm whitespace-nowrap">
+              {inquiriesLoading ? (
+                <tr>
+                  <td colSpan={12} className="py-16 text-center text-gray-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
+                      <span>Loading inquiries...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredInquiries.length === 0 ? (
+                <tr>
+                  <td colSpan={12} className="py-16 text-center">
+                    <div className="max-w-md mx-auto flex flex-col items-center">
+                      <Inbox size={28} className="text-gray-300 mb-2" />
+                      <h4 className="font-semibold text-gray-900">No inquiries found</h4>
+                      <p className="text-xs text-gray-500 mt-1">
+                        We couldn't find any inquiries matching those filters.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredInquiries.map((i) => {
+                let badgeColor = "gray"
+                if (i.formType === "workshops") badgeColor = "purple"
+                else if (i.formType === "talk") badgeColor = "blue"
+                else if (i.formType === "tour-package") badgeColor = "green"
+                else if (i.formType === "tailor-made") badgeColor = "orange"
+
+                const firstNameVal = i.firstName || i.name.split(" ")[0] || "—";
+                const lastNameVal = i.lastName || i.name.split(" ").slice(1).join(" ") || "—";
+
+                return (
+                  <tr key={i.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="py-3.5 px-4">
+                      <Badge label={i.formType} color={badgeColor} />
+                    </td>
+                    <td className="py-3.5 px-4 font-semibold text-gray-900">{firstNameVal}</td>
+                    <td className="py-3.5 px-4 font-semibold text-gray-900">{lastNameVal}</td>
+                    <td className="py-3.5 px-4">
+                      <a href={`mailto:${i.email}`} className="text-[#0EA5B7] hover:underline font-medium">{i.email}</a>
+                    </td>
+                    <td className="py-3.5 px-4 text-gray-600">{i.phone || "—"}</td>
+                    <td className="py-3.5 px-4 text-gray-600">
+                      {i.city ? (
+                        <span className="inline-flex items-center gap-1 bg-gray-50 border border-gray-150 px-2 py-0.5 rounded text-xs text-gray-600">
+                          <MapPin size={11} className="text-gray-400" />
+                          <span>{i.city}</span>
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td className="py-3.5 px-4 text-gray-600">{i.groupSize || "—"}</td>
+                    <td className="py-3.5 px-4 text-gray-600">{i.language || "—"}</td>
+                    <td className="py-3.5 px-4">
+                      {i.subscribeNewsletter !== undefined ? (
+                        <Badge 
+                          label={i.subscribeNewsletter ? "Yes" : "No"} 
+                          color={i.subscribeNewsletter ? "green" : "gray"} 
+                        />
+                      ) : "—"}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <select
+                        value={i.status}
+                        onChange={e => handleUpdateInquiryStatus(i.id, e.target.value)}
+                        className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
+                      >
+                        <option value="received">Received</option>
+                        <option value="in_review">In Review</option>
+                        <option value="responded">Responded</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </td>
+                    <td className="py-3.5 px-4 text-gray-500 text-xs">
+                      <div className="flex items-center gap-1">
+                        <Calendar size={12} className="text-gray-400" />
+                        <span>{fmtDate(i.createdAt)}</span>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 text-right pr-6">
+                      <div className="flex justify-end gap-1.5">
+                        <button 
+                          onClick={() => handleOpenInquiry(i)} 
+                          className="p-1.5 rounded-lg text-gray-450 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                          title="View & Reply"
                         >
-                          <option value="received">Received</option>
-                          <option value="in_review">In Review</option>
-                          <option value="responded">Responded</option>
-                          <option value="closed">Closed</option>
-                        </select>
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "#6B7280" }}>{fmtDate(i.createdAt)}</td>
-                      <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                          <button onClick={() => handleOpenInquiry(i)} title="View" style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>
-                          <button onClick={() => setEditingInquiry({ ...i, firstName: firstNameVal, lastName: lastNameVal })} title="Edit" style={{ background: "none", border: "none", color: "#F59E0B", cursor: "pointer", padding: 0 }}><Pencil size={16} /></button>
-                          <button onClick={() => handleDeleteInquiry(i.id, i.name)} title="Delete" style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={16} /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-          </tbody>
-        </table>
+                          <Eye size={16} />
+                        </button>
+                        <button 
+                          onClick={() => setEditingInquiry({ ...i, firstName: firstNameVal, lastName: lastNameVal })} 
+                          className="p-1.5 rounded-lg text-gray-450 hover:text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
+                          title="Edit"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleDeleteInquiry(i.id, i.name)} 
+                          className="p-1.5 rounded-lg text-gray-450 hover:text-red-650 hover:bg-red-50 transition-all cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
+      {/* Inquiry Detail View Modal */}
       {selectedInquiry && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setSelectedInquiry(null)}>
-          <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 560, maxWidth: "90vw", boxSizing: "border-box", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", display: "flex", flexDirection: "column", maxHeight: "85vh" }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, borderBottom: "1px solid #E5E7EB", paddingBottom: 12 }}>
+        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={() => setSelectedInquiry(null)}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-350 scale-100" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
               <div>
-                <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Inquiry Details</h2>
-                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>Submitted on {fmtDate(selectedInquiry.createdAt)}</span>
+                <h2 className="text-base font-bold text-gray-900">Inquiry Details</h2>
+                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mt-0.5">Submitted on {fmtDate(selectedInquiry.createdAt)}</span>
               </div>
-              <button onClick={() => setSelectedInquiry(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+              <button 
+                onClick={() => setSelectedInquiry(null)} 
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16, fontSize: "0.88rem", color: "#4B5563" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            {/* Content body */}
+            <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600 space-y-5">
+              {/* Properties Grid */}
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Type</label>
-                  <span style={{ textTransform: "capitalize" }}>{selectedInquiry.formType}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Inquiry Type</span>
+                  <Badge label={selectedInquiry.formType} color={
+                    selectedInquiry.formType === "workshops" ? "purple" : 
+                    selectedInquiry.formType === "talk" ? "blue" : 
+                    selectedInquiry.formType === "tour-package" ? "green" : 
+                    selectedInquiry.formType === "tailor-made" ? "orange" : "gray"
+                  } />
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Status</label>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Status</span>
                   <select
                     value={selectedInquiry.status}
                     onChange={e => {
                       handleUpdateInquiryStatus(selectedInquiry.id, e.target.value)
                       setSelectedInquiry(prev => ({ ...prev, status: e.target.value }))
                     }}
-                    style={{ padding: "4px 8px", border: "1px solid #E5E7EB", borderRadius: 4, background: "#fff", fontSize: "0.8rem", color: "#4B5563", outline: "none", cursor: "pointer", marginTop: 4 }}
+                    className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
                   >
                     <option value="received">Received</option>
                     <option value="in_review">In Review</option>
@@ -343,95 +434,88 @@ export default function BrevoInquiriesPage() {
                     <option value="closed">Closed</option>
                   </select>
                 </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>First Name</label>
-                  <span>{selectedInquiry.firstName || selectedInquiry.name?.split(" ")[0] || "—"}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">First Name</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.firstName || selectedInquiry.name?.split(" ")[0] || "—"}</div>
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Last Name</label>
-                  <span>{selectedInquiry.lastName || selectedInquiry.name?.split(" ").slice(1).join(" ") || "—"}</span>
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Email</label>
-                  <a href={`mailto:${selectedInquiry.email}`} style={{ color: "#0EA5B7", textDecoration: "underline" }}>{selectedInquiry.email}</a>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Last Name</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.lastName || selectedInquiry.name?.split(" ").slice(1).join(" ") || "—"}</div>
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Phone</label>
-                  <span>{selectedInquiry.phone || "—"}</span>
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>City / Destination</label>
-                  <span>{selectedInquiry.city || "—"}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Email address</span>
+                  <a href={`mailto:${selectedInquiry.email}`} className="text-[#0EA5B7] hover:underline font-semibold block truncate">{selectedInquiry.email}</a>
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Preferred Date</label>
-                  <span>{selectedInquiry.date || "—"}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Phone</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.phone || "—"}</div>
                 </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Package / Duration</label>
-                  <span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">City / Destination</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.city || "—"}</div>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Preferred Date</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.date || "—"}</div>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Package / Duration</span>
+                  <div className="font-semibold text-gray-800">
                     {selectedInquiry.packageType && selectedInquiry.duration 
                       ? `${selectedInquiry.packageType} / ${selectedInquiry.duration}`
                       : (selectedInquiry.packageType || selectedInquiry.duration || "—")}
-                  </span>
+                  </div>
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Group Size</label>
-                  <span>{selectedInquiry.groupSize || "—"}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Group Size</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.groupSize || "—"}</div>
                 </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Newsletter</label>
-                  <span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Language</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.language || "—"}</div>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Newsletter</span>
+                  <div className="font-semibold text-gray-800">
                     {selectedInquiry.subscribeNewsletter !== undefined
                       ? (selectedInquiry.subscribeNewsletter ? "Yes (Subscribed)" : "No")
                       : "—"}
-                  </span>
-                </div>
-                <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Language</label>
-                  <span>{selectedInquiry.language || "—"}</span>
+                  </div>
                 </div>
               </div>
 
               {selectedInquiry.interests && (
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase" }}>Interests</label>
-                  <span>{selectedInquiry.interests}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Interests</span>
+                  <div className="font-semibold text-gray-800 bg-gray-50 border border-gray-150 rounded px-2 py-1">{selectedInquiry.interests}</div>
                 </div>
               )}
 
+              {/* Message text block */}
               <div>
-                <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Message</label>
-                <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 12, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">Customer Message</span>
+                <div className="bg-gray-50 border border-gray-150 rounded-xl p-3.5 text-gray-700 leading-relaxed whitespace-pre-wrap select-text font-medium text-xs sm:text-sm">
                   {selectedInquiry.message}
                 </div>
               </div>
 
-              <div style={{ marginTop: 12, borderTop: "1px solid #F3F4F6", paddingTop: 16 }}>
-                <label style={{ fontWeight: 700, display: "block", fontSize: "0.8rem", color: "#111827", textTransform: "uppercase", marginBottom: 10 }}>Send Email Reply</label>
+              {/* Send email reply Section */}
+              <div className="pt-4 border-t border-gray-100">
+                <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                  <MessageSquare size={14} className="text-[#0EA5B7]" />
+                  <span>Send Email Reply</span>
+                </h4>
                 
                 {replySuccess ? (
-                  <div style={{ background: "#ECFDF5", border: "1px solid #10B981", borderRadius: 8, padding: 12, color: "#065F46", fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontWeight: 600 }}>✓ Reply sent successfully!</span>
-                    <span>The inquiry status has been updated to "Responded".</span>
+                  <div className="bg-green-50 border border-green-150 rounded-xl p-4 text-green-800 text-xs sm:text-sm flex items-center gap-3">
+                    <CheckCircle className="text-green-500 shrink-0" size={18} />
+                    <div>
+                      <span className="font-bold block">Reply sent successfully!</span>
+                      <span className="text-green-600/90 mt-0.5 block">The inquiry status has been changed to "Responded".</span>
+                    </div>
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div className="space-y-3">
                     <div>
                       <input
                         type="text"
@@ -439,7 +523,7 @@ export default function BrevoInquiriesPage() {
                         value={replySubject}
                         onChange={e => setReplySubject(e.target.value)}
                         disabled={replySending}
-                        style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", outline: "none", color: "#374151" }}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors bg-white text-gray-800 font-semibold"
                       />
                     </div>
                     <div>
@@ -449,35 +533,25 @@ export default function BrevoInquiriesPage() {
                         value={replyBody}
                         onChange={e => setReplyBody(e.target.value)}
                         disabled={replySending}
-                        style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", resize: "vertical", minHeight: 80, outline: "none", color: "#374151", fontFamily: "inherit" }}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors bg-white text-gray-800 min-h-[80px] resize-y font-medium"
                       />
                     </div>
                     
                     {replyError && (
-                      <div style={{ color: "#EF4444", fontSize: "0.78rem", fontWeight: 600 }}>
-                        ⚠ {replyError}
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-red-600 bg-red-50/55 p-2 rounded-lg border border-red-100">
+                        <AlertCircle size={14} />
+                        <span>{replyError}</span>
                       </div>
                     )}
                     
-                    <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <div className="flex justify-end">
                       <button
                         onClick={handleSendInquiryReply}
                         disabled={replySending}
-                        style={{
-                          height: 36,
-                          padding: "0 16px",
-                          background: replySending ? "#9CA3AF" : "#0EA5B7",
-                          color: "#fff",
-                          border: "none",
-                          borderRadius: 6,
-                          fontWeight: 600,
-                          cursor: replySending ? "not-allowed" : "pointer",
-                          fontSize: "0.82rem",
-                          fontFamily: "inherit",
-                          transition: "background 0.2s"
-                        }}
+                        className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
                       >
-                        {replySending ? "Sending Reply..." : "Send Reply Email"}
+                        <Send size={12} />
+                        <span>{replySending ? "Sending Reply..." : "Send Reply Email"}</span>
                       </button>
                     </div>
                   </div>
@@ -485,103 +559,115 @@ export default function BrevoInquiriesPage() {
               </div>
             </div>
 
-            <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16, display: "flex", justifyContent: "flex-end" }}>
-              <button onClick={() => setSelectedInquiry(null)} style={{ height: 40, padding: "0 24px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
+            {/* Footer close */}
+            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/50 flex justify-end">
+              <button 
+                onClick={() => setSelectedInquiry(null)} 
+                className="px-5 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg text-sm transition-colors cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* Inquiry Edit Modal */}
       {editingInquiry && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setEditingInquiry(null)}>
-          <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 560, maxWidth: "90vw", boxSizing: "border-box", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", display: "flex", flexDirection: "column", maxHeight: "85vh" }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, borderBottom: "1px solid #E5E7EB", paddingBottom: 12 }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Edit Inquiry</h2>
-              </div>
-              <button onClick={() => setEditingInquiry(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={() => setEditingInquiry(null)}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-350 scale-100" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+              <h2 className="text-base font-bold text-gray-900">Edit Inquiry</h2>
+              <button 
+                onClick={() => setEditingInquiry(null)} 
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16, fontSize: "0.88rem", color: "#4B5563" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            {/* Fields list */}
+            <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>First Name</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">First Name</label>
                   <input
                     type="text"
                     value={editingInquiry.firstName || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, firstName: e.target.value })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Last Name</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Last Name</label>
                   <input
                     type="text"
                     value={editingInquiry.lastName || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, lastName: e.target.value })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Email</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Email</label>
                   <input
                     type="email"
                     value={editingInquiry.email || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, email: e.target.value })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Phone</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Phone</label>
                   <input
                     type="text"
                     value={editingInquiry.phone || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, phone: e.target.value })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>City / Destination</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">City / Destination</label>
                   <input
                     type="text"
                     value={editingInquiry.city || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, city: e.target.value })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Group Size</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Group Size</label>
                   <input
                     type="number"
                     value={editingInquiry.groupSize || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, groupSize: e.target.value ? Number(e.target.value) : "" })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Language</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Language</label>
                   <input
                     type="text"
                     value={editingInquiry.language || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, language: e.target.value })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
-                  <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Newsletter</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Newsletter</label>
                   <select
                     value={editingInquiry.subscribeNewsletter !== undefined ? String(editingInquiry.subscribeNewsletter) : "false"}
                     onChange={e => setEditingInquiry({ ...editingInquiry, subscribeNewsletter: e.target.value === "true" })}
-                    style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", background: "#fff", color: "#4B5563" }}
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
                   >
                     <option value="true">Yes (Subscribed)</option>
                     <option value="false">No</option>
@@ -590,19 +676,30 @@ export default function BrevoInquiriesPage() {
               </div>
 
               <div>
-                <label style={{ fontWeight: 600, display: "block", fontSize: "0.76rem", color: "#9CA3AF", textTransform: "uppercase", marginBottom: 4 }}>Message</label>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Message</label>
                 <textarea
                   value={editingInquiry.message || ""}
                   onChange={e => setEditingInquiry({ ...editingInquiry, message: e.target.value })}
                   rows={4}
-                  style={{ width: "100%", padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", background: "#fff", color: "#4B5563" }}
+                  className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 resize-y font-medium"
                 />
               </div>
             </div>
 
-            <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16, display: "flex", justifyContent: "flex-end", gap: 12 }}>
-              <button onClick={() => setEditingInquiry(null)} style={{ height: 40, padding: "0 20px", background: "#F3F4F6", border: "none", borderRadius: 8, fontWeight: 600, color: "#4B5563", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-              <button onClick={handleSaveEditInquiry} style={{ height: 40, padding: "0 24px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Save Changes</button>
+            {/* Actions footer */}
+            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
+              <button 
+                onClick={() => setEditingInquiry(null)} 
+                className="px-4 py-2 border border-gray-205 text-gray-700 font-semibold hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleSaveEditInquiry} 
+                className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
+              >
+                Save Changes
+              </button>
             </div>
           </div>
         </div>

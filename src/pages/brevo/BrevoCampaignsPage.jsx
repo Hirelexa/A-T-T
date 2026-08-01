@@ -204,6 +204,9 @@ export default function BrevoCampaignsPage() {
 
 function CampaignModal({ editingCampaign, lists, segments, templates, onClose, onCreated, onError }) {
   const [name, setName] = useState(editingCampaign?.name || "")
+  const [sender, setSender] = useState(editingCampaign?.sender || "")
+  const [subject, setSubject] = useState(editingCampaign?.subject || "")
+  const [previewText, setPreviewText] = useState(editingCampaign?.preview_text || "")
   const [targetKey, setTargetKey] = useState(
     editingCampaign?.segment_id 
       ? `segment:${editingCampaign.segment_id}` 
@@ -213,6 +216,16 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
   )
   const [templateId, setTemplateId] = useState(editingCampaign?.template_id || "")
   const [saving, setSaving] = useState(false)
+
+  // Auto-fill subject if a template is selected and subject is empty
+  useEffect(() => {
+    if (templateId && !subject) {
+      const template = templates.find(t => t.id === templateId)
+      if (template) {
+        setSubject(template.subject || "")
+      }
+    }
+  }, [templateId, templates, subject])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -234,8 +247,10 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
         list_id: list_id || null,
         segment_id: segment_id || null,
         template_id: templateId || undefined,
-        subject: editingCampaign?.subject || name,
-        content: editingCampaign?.content || "<p></p>"
+        subject: subject.trim() || name,
+        content: editingCampaign?.content || "<p></p>",
+        sender: sender.trim() || undefined,
+        preview_text: previewText.trim() || undefined
       }
       if (editingCampaign) {
         await brevoCampaignsApi.update(editingCampaign.id, payload)
@@ -247,12 +262,21 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
   }
 
   return (
-    <Modal title={editingCampaign ? "Edit Campaign" : "New Campaign"} onClose={onClose}>
+    <Modal title={editingCampaign ? "Edit Campaign Settings" : "New Campaign"} onClose={onClose}>
       <form onSubmit={submit}>
-        <label style={s.label}>Campaign name</label>
-        <input style={s.input} value={name} onChange={e => setName(e.target.value)} autoFocus required />
+        <label style={s.label}>Campaign name *</label>
+        <input style={s.input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. October Travel Announcement" autoFocus required />
 
-        <label style={{ ...s.label, marginTop: 12 }}>Target Audience (List or Segment)</label>
+        <label style={{ ...s.label, marginTop: 12 }}>Sender Email *</label>
+        <input style={s.input} type="email" value={sender} onChange={e => setSender(e.target.value)} placeholder="e.g. info@artchitectours.com" required />
+
+        <label style={{ ...s.label, marginTop: 12 }}>Email Subject *</label>
+        <input style={s.input} value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject line visible in client's inbox" required />
+
+        <label style={{ ...s.label, marginTop: 12 }}>Preview Text (Snippet) (optional)</label>
+        <input style={s.input} value={previewText} onChange={e => setPreviewText(e.target.value)} placeholder="Short email content snippet visible in inbox preview" />
+
+        <label style={{ ...s.label, marginTop: 12 }}>Target Audience * (List or Segment)</label>
         <select style={s.input} value={targetKey} onChange={e => setTargetKey(e.target.value)} required>
           <option value="">Select a list or segment…</option>
           <optgroup label="Mailing Lists">
@@ -313,10 +337,25 @@ function CampaignViewModal({ campaign, lists, segments, onClose }) {
             </div>
           </div>
 
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Sender Email:</span>
+              <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
+                {campaign.sender || "—"}
+              </div>
+            </div>
+            <div>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Subject Line:</span>
+              <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
+                {campaign.subject || "—"}
+              </div>
+            </div>
+          </div>
+
           <div>
-            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Subject Line:</span>
+            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Preview Text:</span>
             <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
-              {campaign.subject || "—"}
+              {campaign.preview_text || "—"}
             </div>
           </div>
 

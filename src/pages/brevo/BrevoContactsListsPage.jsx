@@ -1,31 +1,41 @@
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, X, Edit, Eye } from "lucide-react"
+import { 
+  Plus, 
+  Trash2, 
+  X, 
+  Edit, 
+  Eye, 
+  Folder, 
+  List, 
+  Users, 
+  Mail, 
+  Phone,
+  Info,
+  CheckCircle,
+  XCircle,
+  FolderOpen
+} from "lucide-react"
 import { brevoContactsApi } from "../../lib/brevoApi"
-
-const PAGE_SIZE = 10
-
-const s = {
-  panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
-  h2: { fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, color: "#111", margin: "0 0 12px" },
-  btn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, background: "#0EA5B7", color: "#fff", border: "none", cursor: "pointer" },
-  btnGhost: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, background: "#F3F4F6", color: "#4B5563", border: "none", cursor: "pointer" },
-  input: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box" },
-  label: { fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, color: "#4B5563", display: "block", marginBottom: 4 },
-  th: { textAlign: "left", padding: "8px 10px", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", borderBottom: "1px solid #E5E7EB" },
-  td: { padding: "10px 10px", fontFamily: "inherit", fontSize: "0.82rem", color: "#374151", borderBottom: "1px solid #F3F4F6" },
-  modalOverlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 },
-  modalCard: { background: "#fff", borderRadius: 12, padding: 24, width: 420, maxWidth: "90vw", maxHeight: "85vh", overflow: "auto" },
-}
 
 function Modal({ title, onClose, children }) {
   return (
-    <div style={s.modalOverlay} onClick={onClose}>
-      <div style={s.modalCard} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <h3 style={{ fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, margin: 0 }}>{title}</h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
+    <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-305 scale-100" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h3 className="text-base font-bold text-gray-900">{title}</h3>
+          <button 
+            onClick={onClose} 
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
-        {children}
+        
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -33,8 +43,14 @@ function Modal({ title, onClose, children }) {
 
 function Toast({ toast }) {
   if (!toast) return null
+  const isError = toast.type === "error"
   return (
-    <div style={{ position: "fixed", bottom: 24, right: 24, background: toast.type === "error" ? "#FEE2E2" : "#DCFCE7", color: toast.type === "error" ? "#991B1B" : "#166534", padding: "10px 16px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, zIndex: 200 }}>
+    <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold z-50 animate-slide-up ${
+      isError 
+        ? "bg-red-50 text-red-800 border-red-100" 
+        : "bg-green-50 text-green-800 border-green-100"
+    }`}>
+      {isError ? <XCircle size={18} className="text-red-500" /> : <CheckCircle size={18} className="text-green-500" />}
       {toast.message}
     </div>
   )
@@ -42,78 +58,223 @@ function Toast({ toast }) {
 
 export default function BrevoContactsListsPage() {
   const [folders, setFolders] = useState([])
-  const [attributes, setAttributes] = useState([])
   const [lists, setLists] = useState([])
-  const [contacts, setContacts] = useState([])
-  const [contactsTotal, setContactsTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [listFilter, setListFilter] = useState("")
-  const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
 
   const [showFolderModal, setShowFolderModal] = useState(false)
   const [showListModal, setShowListModal] = useState(false)
-  const [showContactModal, setShowContactModal] = useState(false)
   const [editingFolder, setEditingFolder] = useState(null)
   const [editingList, setEditingList] = useState(null)
-  const [editingContact, setEditingContact] = useState(null)
-  const [viewingContact, setViewingContact] = useState(null)
+  
+  // List contacts detail viewer state
+  const [viewingListContacts, setViewingListContacts] = useState(null)
+  const [listContacts, setListContacts] = useState([])
+  const [loadingListContacts, setLoadingListContacts] = useState(false)
 
-  const showToast = (message, type = "success") => { setToast({ message, type }); setTimeout(() => setToast(null), 3000) }
+  const showToast = (message, type = "success") => { 
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000) 
+  }
 
-  const loadStatic = useCallback(async () => {
+  const loadData = useCallback(async () => {
     try {
       const [f, l] = await Promise.all([
         brevoContactsApi.listFolders(),
         brevoContactsApi.listLists(),
       ])
-      setFolders(f); setLists(l)
+      setFolders(f)
+      setLists(l)
     } catch (e) {
-      showToast(e.message || "Failed to load", "error")
+      showToast(e.message || "Failed to load CRM data", "error")
     }
   }, [])
 
-  const loadContacts = useCallback(async () => {
-    setLoading(true)
+  useEffect(() => { loadData() }, [loadData])
+
+  const handleDeleteFolder = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete folder "${name}"?`)) return
     try {
-      const skip = (page - 1) * PAGE_SIZE
-      const params = { skip, limit: PAGE_SIZE }
-      if (listFilter) params.list_id = listFilter
-      const res = await brevoContactsApi.list(params)
-      setContacts(res.items); setContactsTotal(res.total)
+      await brevoContactsApi.deleteFolder(id)
+      showToast("Folder deleted successfully")
+      loadData()
     } catch (e) {
-      showToast(e.message || "Failed to load contacts", "error")
-    } finally {
-      setLoading(false)
+      showToast(e.message || "Failed to delete folder", "error")
     }
-  }, [page, listFilter])
+  }
 
-  useEffect(() => { loadStatic() }, [loadStatic])
-  useEffect(() => { loadContacts() }, [loadContacts])
+  const handleDeleteList = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete list "${name}"?`)) return
+    try {
+      await brevoContactsApi.deleteList(id)
+      showToast("List deleted successfully")
+      loadData()
+    } catch (e) {
+      showToast(e.message || "Failed to delete list", "error")
+    }
+  }
 
-  const totalPages = Math.max(1, Math.ceil(contactsTotal / PAGE_SIZE))
+  const handleOpenListContacts = async (list) => {
+    setViewingListContacts(list)
+    setLoadingListContacts(true)
+    try {
+      const res = await brevoContactsApi.list({ list_id: list.id, limit: 100 })
+      setListContacts(res.items || [])
+    } catch (err) {
+      showToast(err.message || "Failed to fetch list contacts", "error")
+      setListContacts([])
+    } finally {
+      setLoadingListContacts(false)
+    }
+  }
 
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#111", margin: 0 }}>Contacts & Lists</h1>
-        <button style={s.btn} onClick={() => setShowContactModal(true)}><Plus size={14} /> New Contact</button>
+    <div className="space-y-6">
+      {/* Title Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Contacts & Lists</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          Organize subscribers into Lists and group related lists under Folders.
+        </p>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 16, marginBottom: 16 }}>
-        <div style={s.panel}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <h2 style={s.h2}>Folders</h2>
-            <button style={s.btnGhost} onClick={() => setShowFolderModal(true)}><Plus size={12} /> New Folder</button>
-          </div>
-          {folders.length === 0 ? <p style={{ fontFamily: "inherit", fontSize: "0.8rem", color: "#9CA3AF" }}>No folders yet.</p> : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+      {/* Lists Table Card */}
+      <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+            <List size={16} className="text-teal-600" />
+            <span>Lists</span>
+          </h2>
+          <button 
+            onClick={() => setShowListModal(true)}
+            className="inline-flex items-center gap-1 text-[#0EA5B7] hover:text-[#0c8f9f] text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Add List</span>
+          </button>
+        </div>
+
+        <div className="overflow-hidden">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-gray-50/40 border-b border-gray-100 text-xs font-bold uppercase tracking-wider text-gray-400">
+                <th className="py-3 px-5">Name</th>
+                <th className="py-3 px-5">Folder</th>
+                <th className="py-3 px-5">Contacts</th>
+                <th className="py-3 px-5 text-right pr-6 w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-150/40 text-sm">
+              {lists.map(l => (
+                <tr key={l.id} className="hover:bg-gray-50/50 transition-colors">
+                  <td className="py-3.5 px-5">
+                    <button 
+                      onClick={() => handleOpenListContacts(l)} 
+                      className="text-[#0EA5B7] hover:underline font-bold text-left cursor-pointer"
+                      title="View list contacts"
+                    >
+                      {l.name}
+                    </button>
+                  </td>
+                  <td className="py-3.5 px-5 text-gray-600">
+                    {folders.find(f => f.id === l.folder_id)?.name ? (
+                      <span className="inline-flex items-center gap-1 bg-gray-50 border border-gray-150 px-2 py-0.5 rounded text-xs text-gray-500 font-semibold">
+                        <Folder size={11} className="text-gray-400" />
+                        <span>{folders.find(f => f.id === l.folder_id)?.name}</span>
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">—</span>
+                    )}
+                  </td>
+                  <td className="py-3.5 px-5 text-gray-600 font-medium">
+                    <span className="inline-flex items-center gap-1">
+                      <Users size={13} className="text-gray-400" />
+                      <span>{l.contact_count}</span>
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-5 text-right pr-6">
+                    <div className="flex justify-end gap-1.5">
+                      <button 
+                        onClick={() => handleOpenListContacts(l)} 
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                        title="View Members"
+                      >
+                        <Eye size={15} />
+                      </button>
+                      <button 
+                        onClick={() => { setEditingList(l); setShowListModal(true); }} 
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
+                        title="Edit List"
+                      >
+                        <Edit size={15} />
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteList(l.id, l.name)} 
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#EF4444] hover:bg-red-50 transition-all cursor-pointer"
+                        title="Delete List"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {lists.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="py-12 text-center text-gray-400 text-xs">
+                    No list segments created yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Folders Management Card */}
+      <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+            <Folder size={16} className="text-teal-600" />
+            <span>Folders</span>
+          </h2>
+          <button 
+            onClick={() => setShowFolderModal(true)}
+            className="inline-flex items-center gap-1 text-[#0EA5B7] hover:text-[#0c8f9f] text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Add Folder</span>
+          </button>
+        </div>
+
+        <div className="p-5">
+          {folders.length === 0 ? (
+            <div className="text-center py-8 text-gray-400">
+              <FolderOpen size={24} className="mx-auto text-gray-300 mb-1.5" />
+              <span className="text-xs">No folders created yet.</span>
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-50 -my-2.5">
               {folders.map(f => (
-                <li key={f.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "inherit", fontSize: "0.82rem", color: "#374151" }}>
-                  <span>{f.name}</span>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <button onClick={() => { setEditingFolder(f); setShowFolderModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
-                    <button onClick={async () => { try { await brevoContactsApi.deleteFolder(f.id); showToast("Folder deleted"); loadStatic() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
+                <li key={f.id} className="flex items-center justify-between py-3 group">
+                  <span className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+                    {f.name}
+                  </span>
+                  <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      onClick={() => { setEditingFolder(f); setShowFolderModal(true); }} 
+                      className="p-1 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors cursor-pointer"
+                      title="Edit Folder"
+                    >
+                      <Edit size={14} />
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteFolder(f.id, f.name)} 
+                      className="p-1 text-gray-400 hover:text-[#EF4444] hover:bg-red-50 rounded transition-colors cursor-pointer"
+                      title="Delete Folder"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </li>
               ))}
@@ -122,37 +283,92 @@ export default function BrevoContactsListsPage() {
         </div>
       </div>
 
-      <div style={{ ...s.panel, marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-          <h2 style={s.h2}>Lists</h2>
-          <button style={s.btnGhost} onClick={() => setShowListModal(true)}><Plus size={12} /> New List</button>
-        </div>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th style={s.th}>Name</th><th style={s.th}>Folder</th><th style={s.th}>Contacts</th><th style={s.th}></th></tr></thead>
-          <tbody>
-            {lists.map(l => (
-              <tr key={l.id}>
-                <td style={{ ...s.td, cursor: "pointer", color: "#0EA5B7", fontWeight: 600 }} onClick={() => { setListFilter(l.id); setPage(1) }}>{l.name}</td>
-                <td style={s.td}>{folders.find(f => f.id === l.folder_id)?.name || "—"}</td>
-                <td style={s.td}>{l.contact_count}</td>
-                <td style={s.td}>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <button onClick={() => { setEditingList(l); setShowListModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
-                    <button onClick={async () => { try { await brevoContactsApi.deleteList(l.id); showToast("List deleted"); loadStatic() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {lists.length === 0 && <tr><td style={s.td} colSpan={4}>No lists yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-
+      {/* Modals */}
       {showFolderModal && (
-        <FolderModal editingFolder={editingFolder} onClose={() => { setShowFolderModal(false); setEditingFolder(null) }} onCreated={() => { setShowFolderModal(false); setEditingFolder(null); showToast(editingFolder ? "Folder updated" : "Folder created"); loadStatic() }} onError={m => showToast(m, "error")} />
+        <FolderModal 
+          editingFolder={editingFolder} 
+          onClose={() => { setShowFolderModal(false); setEditingFolder(null); }} 
+          onCreated={() => { 
+            setShowFolderModal(false); 
+            setEditingFolder(null); 
+            showToast(editingFolder ? "Folder updated successfully" : "Folder created successfully"); 
+            loadData(); 
+          }} 
+          onError={m => showToast(m, "error")} 
+        />
       )}
       {showListModal && (
-        <ListModal folders={folders} editingList={editingList} onClose={() => { setShowListModal(false); setEditingList(null) }} onCreated={() => { setShowListModal(false); setEditingList(null); showToast(editingList ? "List updated" : "List created"); loadStatic() }} onError={m => showToast(m, "error")} />
+        <ListModal 
+          folders={folders} 
+          editingList={editingList} 
+          onClose={() => { setShowListModal(false); setEditingList(null); }} 
+          onCreated={() => { 
+            setShowListModal(false); 
+            setEditingList(null); 
+            showToast(editingList ? "List updated successfully" : "List created successfully"); 
+            loadData(); 
+          }} 
+          onError={m => showToast(m, "error")} 
+        />
+      )}
+
+      {/* List Contacts Viewer Modal */}
+      {viewingListContacts && (
+        <Modal title={`List Members: ${viewingListContacts.name}`} onClose={() => { setViewingListContacts(null); setListContacts([]); }}>
+          <div className="max-h-[350px] overflow-y-auto pr-1">
+            {loadingListContacts ? (
+              <div className="py-12 text-center text-xs text-gray-400">
+                <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+                <span>Loading list contacts...</span>
+              </div>
+            ) : listContacts.length === 0 ? (
+              <div className="py-12 text-center text-xs text-gray-400">
+                <span>No contacts are subscribed to this list.</span>
+              </div>
+            ) : (
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider whitespace-nowrap">
+                    <th className="py-2.5 px-3">Name</th>
+                    <th className="py-2.5 px-3">Email</th>
+                    <th className="py-2.5 px-3">Phone</th>
+                    <th className="py-2.5 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 font-medium text-gray-700 whitespace-nowrap">
+                  {listContacts.map(c => {
+                    const fullName = [c.first_name || c.attributes?.NOMBRE, c.last_name || c.attributes?.SURNAME].filter(Boolean).join(" ") || "Unnamed Contact"
+                    const phone = c.phone || c.attributes?.LANDLINE_PHONE || "—"
+                    return (
+                      <tr key={c.id} className="hover:bg-gray-50/40">
+                        <td className="py-2 px-3 font-semibold text-gray-800">{fullName}</td>
+                        <td className="py-2 px-3">{c.email}</td>
+                        <td className="py-2 px-3">{phone}</td>
+                        <td className="py-2 px-3">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            c.status === "subscribed" 
+                              ? "bg-green-50 text-green-700 border border-green-100" 
+                              : "bg-red-50 text-red-700 border border-red-100"
+                          }`}>
+                            {c.status}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+          <div className="pt-4 border-t border-gray-100 flex justify-end mt-4">
+            <button 
+              onClick={() => { setViewingListContacts(null); setListContacts([]); }} 
+              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </Modal>
       )}
 
       <Toast toast={toast} />
@@ -174,14 +390,43 @@ function FolderModal({ editingFolder, onClose, onCreated, onError }) {
         await brevoContactsApi.createFolder({ name })
       }
       onCreated()
-    } catch (e) { onError(e.message) } finally { setSaving(false) }
+    } catch (e) { 
+      onError(e.message) 
+    } finally { 
+      setSaving(false) 
+    }
   }
   return (
-    <Modal title={editingFolder ? "Edit Folder" : "New Folder"} onClose={onClose}>
-      <form onSubmit={submit}>
-        <label style={s.label}>Folder name</label>
-        <input style={s.input} value={name} onChange={e => setName(e.target.value)} autoFocus />
-        <button type="submit" disabled={saving} style={{ ...s.btn, marginTop: 16, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : (editingFolder ? "Update Folder" : "Create Folder")}</button>
+    <Modal title={editingFolder ? "Edit Folder" : "Create Folder"} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Folder name *</label>
+          <input 
+            type="text"
+            placeholder="e.g. Travel Promos"
+            value={name} 
+            onChange={e => setName(e.target.value)} 
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            autoFocus 
+            required
+          />
+        </div>
+        <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button 
+            type="submit" 
+            disabled={saving} 
+            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? "Saving…" : (editingFolder ? "Update" : "Create")}
+          </button>
+        </div>
       </form>
     </Modal>
   )
@@ -232,188 +477,104 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
         await brevoContactsApi.createList(payload)
       }
       onCreated()
-    } catch (e) { onError(e.message) } finally { setSaving(false) }
+    } catch (e) { 
+      onError(e.message) 
+    } finally { 
+      setSaving(false) 
+    }
   }
 
   return (
-    <Modal title={editingList ? "Edit List" : "New List"} onClose={onClose}>
-      <form onSubmit={submit}>
-        <label style={s.label}>List name</label>
-        <input style={s.input} value={name} onChange={e => setName(e.target.value)} autoFocus required />
-        <label style={{ ...s.label, marginTop: 12 }}>Folder</label>
-        <select style={s.input} value={folderId} onChange={e => setFolderId(e.target.value)}>
-          <option value="">No folder</option>
-          {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-        </select>
-        <label style={{ ...s.label, marginTop: 12 }}>Description</label>
-        <input style={s.input} value={description} onChange={e => setDescription(e.target.value)} />
+    <Modal title={editingList ? "Edit List" : "Create List"} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        {/* Name */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">List name *</label>
+          <input 
+            type="text"
+            placeholder="e.g. Autumn Departures"
+            value={name} 
+            onChange={e => setName(e.target.value)} 
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            autoFocus 
+            required 
+          />
+        </div>
 
-        <label style={{ ...s.label, marginTop: 12, fontWeight: 600 }}>Map to Inquiry Types</label>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 150, overflowY: "auto", border: "1px solid #E5E7EB", padding: 10, borderRadius: 6, background: "#F9FAFB", marginBottom: 12 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", fontWeight: 600, color: "#111827", cursor: "pointer" }}>
-            <input type="checkbox" checked={selectedInquiries.length === INQUIRY_TYPES.length} onChange={toggleSelectAll} />
-            Select All
+        {/* Folder */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Parent Folder</label>
+          <select 
+            value={folderId} 
+            onChange={e => setFolderId(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none focus:border-[#0EA5B7] cursor-pointer"
+          >
+            <option value="">No folder (Standalone)</option>
+            {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Description</label>
+          <input 
+            type="text"
+            placeholder="List purpose"
+            value={description} 
+            onChange={e => setDescription(e.target.value)} 
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+          />
+        </div>
+
+        {/* Inquiries Mapping */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5 flex items-center gap-1">
+            <Info size={14} className="text-gray-400" />
+            <span>Map to Inquiry Types</span>
           </label>
-          <div style={{ borderTop: "1px solid #E5E7EB", margin: "4px 0" }}></div>
-          {INQUIRY_TYPES.map(t => (
-            <label key={t} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "#374151", cursor: "pointer" }}>
-              <input type="checkbox" checked={selectedInquiries.includes(t)} onChange={() => toggleInquiry(t)} />
-              {t}
+          <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto border border-gray-200 p-3 rounded-lg bg-gray-50/50">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
+              <input 
+                type="checkbox" 
+                checked={selectedInquiries.length === INQUIRY_TYPES.length} 
+                onChange={toggleSelectAll} 
+                className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+              />
+              <span>Select All</span>
             </label>
-          ))}
+            <div className="border-t border-gray-200/80 my-1"></div>
+            {INQUIRY_TYPES.map(t => (
+              <label key={t} className="flex items-center gap-2 text-xs text-gray-600 font-semibold cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={selectedInquiries.includes(t)} 
+                  onChange={() => toggleInquiry(t)} 
+                  className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                />
+                <span>{t}</span>
+              </label>
+            ))}
+          </div>
         </div>
 
-        <button type="submit" disabled={saving} style={{ ...s.btn, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : (editingList ? "Update List" : "Create List")}</button>
+        {/* Submit */}
+        <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button 
+            type="submit" 
+            disabled={saving} 
+            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? "Saving…" : (editingList ? "Update" : "Create")}
+          </button>
+        </div>
       </form>
-    </Modal>
-  )
-}
-
-function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
-  const [email, setEmail] = useState(editingContact?.email || "")
-  const [firstName, setFirstName] = useState(editingContact?.first_name || "")
-  const [lastName, setLastName] = useState(editingContact?.last_name || "")
-  const [phone, setPhone] = useState(editingContact?.phone || "")
-  const [listIds, setListIds] = useState(editingContact?.list_ids || [])
-  const [attrValues, setAttrValues] = useState(editingContact?.attributes || {})
-  const [saving, setSaving] = useState(false)
-
-  const toggleList = (id) => setListIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (!email.trim()) return
-    setSaving(true)
-    try {
-      const payload = {
-        email, first_name: firstName || undefined, last_name: lastName || undefined, phone: phone || undefined,
-        list_ids: listIds, attributes: attrValues,
-      }
-      if (editingContact) {
-        await brevoContactsApi.update(editingContact.id, payload)
-      } else {
-        await brevoContactsApi.create(payload)
-      }
-      onCreated()
-    } catch (e) { onError(e.message) } finally { setSaving(false) }
-  }
-
-  return (
-    <Modal title={editingContact ? "Edit Contact" : "New Contact"} onClose={onClose}>
-      <form onSubmit={submit}>
-        <label style={s.label}>Email</label>
-        <input type="email" style={s.input} value={email} onChange={e => setEmail(e.target.value)} autoFocus required />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
-          <div><label style={s.label}>First name</label><input style={s.input} value={firstName} onChange={e => setFirstName(e.target.value)} /></div>
-          <div><label style={s.label}>Last name</label><input style={s.input} value={lastName} onChange={e => setLastName(e.target.value)} /></div>
-        </div>
-        <label style={{ ...s.label, marginTop: 12 }}>Phone</label>
-        <input style={s.input} value={phone} onChange={e => setPhone(e.target.value)} />
-
-        <label style={{ ...s.label, marginTop: 12, fontWeight: 600 }}>Custom attributes</label>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Description</label>
-            <input style={s.input} placeholder="Description" value={attrValues.description || ""} onChange={e => setAttrValues(prev => ({ ...prev, description: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Alta en Lista</label>
-            <input style={s.input} placeholder="Alta en Lista" value={attrValues.alta_en_lista || ""} onChange={e => setAttrValues(prev => ({ ...prev, alta_en_lista: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Tipo de Cliente</label>
-            <input style={s.input} placeholder="Tipo de Cliente" value={attrValues.tipo_de_cliente || ""} onChange={e => setAttrValues(prev => ({ ...prev, tipo_de_cliente: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>BD Newsletter</label>
-            <input style={s.input} placeholder="BD Newsletter" value={attrValues.bd_newsletter || ""} onChange={e => setAttrValues(prev => ({ ...prev, bd_newsletter: e.target.value }))} />
-          </div>
-          <div style={{ gridColumn: "span 2" }}>
-            <label style={{ ...s.label, fontSize: "0.7rem", color: "#6B7280" }}>Idioma</label>
-            <input style={s.input} placeholder="Idioma" value={attrValues.idioma || ""} onChange={e => setAttrValues(prev => ({ ...prev, idioma: e.target.value }))} />
-          </div>
-        </div>
-
-        {lists.length > 0 && (
-          <>
-            <label style={{ ...s.label, marginTop: 12 }}>Lists</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              {lists.map(l => (
-                <label key={l.id} style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#374151" }}>
-                  <input type="checkbox" checked={listIds.includes(l.id)} onChange={() => toggleList(l.id)} />
-                  {l.name}
-                </label>
-              ))}
-            </div>
-          </>
-        )}
-
-        <button type="submit" disabled={saving} style={{ ...s.btn, marginTop: 16, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : (editingContact ? "Update Contact" : "Create Contact")}</button>
-      </form>
-    </Modal>
-  )
-}
-
-function ContactViewModal({ contact, lists, onClose }) {
-  const contactLists = lists.filter(l => contact.list_ids?.includes(l.id))
-  return (
-    <Modal title="Contact Details" onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Full Name</label>
-          <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#111827" }}>
-            {[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "—"}
-          </div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Email</label>
-          <div style={{ fontSize: "0.9rem", color: "#374151" }}>{contact.email}</div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Phone</label>
-          <div style={{ fontSize: "0.9rem", color: "#374151" }}>{contact.phone || "-"}</div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Subscription Status</label>
-          <div style={{ display: "inline-block", padding: "2px 8px", borderRadius: 12, fontSize: "0.72rem", fontWeight: 600, background: contact.status === "subscribed" ? "#DEF7EC" : "#FDE8E8", color: contact.status === "subscribed" ? "#03543F" : "#9B1C1C" }}>
-            {contact.status}
-          </div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Creation Date</label>
-          <div style={{ fontSize: "0.85rem", color: "#4B5563" }}>{contact.created_at ? new Date(contact.created_at).toLocaleDateString() : "—"}</div>
-        </div>
-        <div>
-          <label style={{ ...s.label, marginBottom: 2 }}>Assigned Lists</label>
-          {contactLists.length === 0 ? <div style={{ fontSize: "0.82rem", color: "#9CA3AF" }}>No lists assigned</div> : (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-              {contactLists.map(l => (
-                <span key={l.id} style={{ background: "#F3F4F6", color: "#374151", padding: "3px 8px", borderRadius: 6, fontSize: "0.76rem", fontWeight: 500 }}>{l.name}</span>
-              ))}
-            </div>
-          )}
-        </div>
-        <div style={{ borderTop: "1px solid #F3F4F6", marginTop: 8, paddingTop: 12 }}>
-          <h4 style={{ margin: "0 0 8px", fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>Custom Attributes</h4>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: "8px 12px", fontSize: "0.82rem" }}>
-            <span style={{ color: "#6B7280" }}>Description:</span>
-            <span style={{ color: "#111827", wordBreak: "break-word" }}>{contact.attributes?.description || "Inquiry request submitted from web portal."}</span>
-            
-            <span style={{ color: "#6B7280" }}>Alta en Lista:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.alta_en_lista || (contact.status === "subscribed" ? "Quiero recibir e..." : "No quiero recib...")}</span>
-            
-            <span style={{ color: "#6B7280" }}>Tipo de Cliente:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.tipo_de_cliente || "Tours"}</span>
-            
-            <span style={{ color: "#6B7280" }}>BD Newsletter:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.bd_newsletter || "General Updates"}</span>
-            
-            <span style={{ color: "#6B7280" }}>Idioma:</span>
-            <span style={{ color: "#111827" }}>{contact.attributes?.idioma || contact.language || "English"}</span>
-          </div>
-        </div>
-        <button onClick={onClose} style={{ ...s.btn, marginTop: 12, background: "#6B7280", justifyContent: "center" }}>Close</button>
-      </div>
     </Modal>
   )
 }

@@ -145,6 +145,7 @@ export const crmCalendarApi = {
 export const paymentsApi = {
   list:              (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
   get:               (id)        => json(`/payments/${id}`),
+  createManual:      (data)      => json("/payments/manual", { method: "POST", body: JSON.stringify(data) }),
   refund:            (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
   downloadInvoice:   (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
   stripeCreateIntent:(data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),

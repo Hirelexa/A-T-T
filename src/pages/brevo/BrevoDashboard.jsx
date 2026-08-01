@@ -25,6 +25,25 @@ const s = {
 export default function BrevoDashboard() {
   const navigate = useNavigate()
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+
+  // Calendar & Selected Date State
+  const [currentDate, setCurrentDate] = useState(new Date())
+  const [selectedDate, setSelectedDate] = useState(new Date())
+
+  const activeDay = new Date().getDate()
+  const activeMonth = new Date().getMonth()
+  const activeYear = new Date().getFullYear()
+
+  useEffect(() => {
+    let cancelled = false
+    brevoDashboardApi.get()
+      .then(d => { if (!cancelled) setData(d) })
+      .catch(e => { if (!cancelled) setError(e.message || "Failed to load dashboard") })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [])
 
   const formatSentTime = (campaign) => {
     if (campaign.status === "sent" && campaign.sent_at) {
@@ -51,30 +70,24 @@ export default function BrevoDashboard() {
     } else if (status === "draft") {
       return <span style={{ background: "#F3F4F6", color: "#4B5563", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Draft</span>
     } else if (status === "scheduled") {
-      return <span style={{ background: "#E0F2FE", color: "#0369A1", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>Scheduled</span>
+      return <span style={{ background: "#E0F2FE", color: "#0369A1", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontweight: 600 }}>Scheduled</span>
     } else {
       return <span style={{ background: "#FEE2E2", color: "#991B1B", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>{status}</span>
     }
   }
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
 
-  // Calendar State
-  const [currentDate, setCurrentDate] = useState(new Date())
-  const activeDay = new Date().getDate()
-  const activeMonth = new Date().getMonth()
-  const activeYear = new Date().getFullYear()
+  // Get campaigns matching a specific day/month/year
+  const getCampaignsForDate = (day, month, year) => {
+    if (!data?.recent_campaigns) return []
+    return data.recent_campaigns.filter(c => {
+      const dateStr = c.sent_at || c.scheduled_at || c.created_at
+      if (!dateStr) return false
+      const d = new Date(dateStr)
+      return d.getDate() === day && d.getMonth() === month && d.getFullYear() === year
+    })
+  }
 
-  useEffect(() => {
-    let cancelled = false
-    brevoDashboardApi.get()
-      .then(d => { if (!cancelled) setData(d) })
-      .catch(e => { if (!cancelled) setError(e.message || "Failed to load dashboard") })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [])
-
-  // Calendar Generator
+  // Calendar Generator helper
   const getDaysInMonth = (date) => {
     const year = date.getFullYear()
     const month = date.getMonth()
@@ -93,6 +106,12 @@ export default function BrevoDashboard() {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))
   }
 
+  const handleDayClick = (day) => {
+    if (day) {
+      setSelectedDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day))
+    }
+  }
+
   if (loading) return <div style={{ padding: 24, color: "#6B7280" }}>Loading dashboard...</div>
   if (error) return <div style={{ padding: 24, color: "#991B1B" }}>Error: {error}</div>
 
@@ -103,6 +122,21 @@ export default function BrevoDashboard() {
 
   const monthName = currentDate.toLocaleString("en-US", { month: "long", year: "numeric" })
 
+  // Find campaigns for the currently selected date
+  const selectedCampaigns = getCampaignsForDate(
+    selectedDate.getDate(),
+    selectedDate.getMonth(),
+    selectedDate.getFullYear()
+  )
+
+  const isSelectedToday = selectedDate.getDate() === new Date().getDate() &&
+                          selectedDate.getMonth() === new Date().getMonth() &&
+                          selectedDate.getFullYear() === new Date().getFullYear()
+
+  const plannedHeader = isSelectedToday 
+    ? "Planned for Today" 
+    : `Planned for ${selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+
   return (
     <div style={s.container}>
       {/* Header */}
@@ -111,9 +145,6 @@ export default function BrevoDashboard() {
           <h1 style={s.welcome}>Hello Admin</h1>
           <span style={{ fontSize: "0.85rem", color: "#6B7280" }}>Welcome to your campaign and audience workspace.</span>
         </div>
-        <button style={s.btnCustomize}>
-          <SlidersHorizontal size={14} /> Customize page
-        </button>
       </div>
 
       {/* Grid Layout */}
@@ -144,22 +175,58 @@ export default function BrevoDashboard() {
               
               {daysArray.map((day, idx) => {
                 const isToday = day === activeDay && currentDate.getMonth() === activeMonth && currentDate.getFullYear() === activeYear
+                const isSelected = day === selectedDate.getDate() && 
+                                   currentDate.getMonth() === selectedDate.getMonth() && 
+                                   currentDate.getFullYear() === selectedDate.getFullYear()
+                
+                const dayCampaigns = day ? getCampaignsForDate(day, currentDate.getMonth(), currentDate.getFullYear()) : []
+
+                let bg = "transparent"
+                let color = day ? "#374151" : "transparent"
+                let border = "none"
+
+                if (isToday) {
+                  bg = "#0EA5B7"
+                  color = "#fff"
+                } else if (isSelected) {
+                  bg = "#e0f7fa"
+                  border = "1px solid #0EA5B7"
+                  color = "#006064"
+                }
+
                 return (
                   <div
                     key={idx}
+                    onClick={() => handleDayClick(day)}
                     style={{
-                      height: 32,
+                      height: 38,
                       display: "flex",
+                      flexDirection: "column",
                       alignItems: "center",
                       justifyContent: "center",
                       fontSize: "0.82rem",
                       borderRadius: 6,
-                      background: isToday ? "#0EA5B7" : "transparent",
-                      color: isToday ? "#fff" : day ? "#374151" : "transparent",
-                      fontWeight: isToday ? 700 : 500
+                      background: bg,
+                      color: color,
+                      border: border,
+                      fontWeight: (isToday || isSelected) ? 700 : 500,
+                      cursor: day ? "pointer" : "default",
+                      position: "relative"
                     }}
                   >
-                    {day}
+                    <span>{day}</span>
+                    {dayCampaigns.length > 0 && (
+                      <span 
+                        style={{ 
+                          width: 5, 
+                          height: 5, 
+                          borderRadius: "50%", 
+                          background: isToday ? "#fff" : "#0EA5B7", 
+                          position: "absolute", 
+                          bottom: 3 
+                        }} 
+                      />
+                    )}
                   </div>
                 )
               })}
@@ -171,7 +238,7 @@ export default function BrevoDashboard() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, borderBottom: "1px solid #F3F4F6", paddingBottom: 10 }}>
               <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", display: "flex", alignItems: "center", gap: 8 }}>
                 <Inbox size={16} color="#0EA5B7" />
-                Your Last Campaigns
+                Your Campaigns
               </span>
               <span onClick={() => navigate("/brevo/marketing/campaigns")} style={s.link}>Go to Campaigns</span>
             </div>
@@ -193,7 +260,8 @@ export default function BrevoDashboard() {
                     </td>
                   </tr>
                 ) : (
-                  data.recent_campaigns.map((c, idx) => (
+                  // Display only last 5 in the "recent list" table to keep layout clean, while the calendar gets access to all!
+                  data.recent_campaigns.slice(0, 5).map((c, idx) => (
                     <tr key={c.id} style={{ borderTop: idx > 0 ? "1px solid #F3F4F6" : "none" }}>
                       <td style={{ padding: "10px 10px", color: "#374151", fontWeight: 600 }}>{c.name}</td>
                       <td style={{ padding: "10px 10px" }}>{getStatusBadge(c.status)}</td>
@@ -223,21 +291,34 @@ export default function BrevoDashboard() {
         {/* Right Column (Tasks, Contacts Card, Plan Usage) */}
         <div style={s.rightCol}>
           
-          {/* Planned for Today */}
+          {/* Planned for Today / Selected Date */}
           <div style={s.card}>
             <div style={s.cardTitle}>
               <CheckSquare size={16} color="#0EA5B7" />
-              <span>Planned for Today</span>
+              <span>{plannedHeader}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <span style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>Nothing planned for today</span>
+              {selectedCampaigns.length === 0 ? (
+                <span style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>Nothing planned for this day</span>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {selectedCampaigns.map(c => (
+                    <div key={c.id} style={{ display: "flex", flexDirection: "column", gap: 4, padding: "10px", background: "#F9FAFB", borderRadius: 8, border: "1px solid #E5E7EB" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "160px" }} title={c.name}>{c.name}</span>
+                        {getStatusBadge(c.status)}
+                      </div>
+                      <span style={{ fontSize: "0.74rem", color: "#6B7280" }}>
+                        {c.status === "sent" ? "Sent at" : c.status === "scheduled" ? "Scheduled at" : "Created at"}: {new Date(c.sent_at || c.scheduled_at || c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               
               <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid #F3F4F6", paddingTop: 12 }}>
                 <span style={{ fontSize: "0.8rem", color: "#6B7280" }}>Do you have new contacts to organize?</span>
                 <span onClick={() => navigate("/brevo/crm/segments")} style={s.link}>→ Segment contacts</span>
-                
-                <span style={{ fontSize: "0.8rem", color: "#6B7280", marginTop: 6 }}>Expand your reach with sign-up forms</span>
-                <span onClick={() => navigate("/brevo/marketing/templates")} style={s.link}>→ Create sign-up form</span>
               </div>
             </div>
           </div>
