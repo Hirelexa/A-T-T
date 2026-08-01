@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, tripsApi, uploadsApi, websiteTripsApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
 import { 
   Plus, 
@@ -144,6 +145,17 @@ function DestinationsTab({ showToast }) {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // Live updates: a destination created/edited/deleted by another admin
+  // refreshes this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "destination.created" || event_type === "destination.updated" || event_type === "destination.deleted") {
+        load()
+      }
+    })
+    return unsubscribe
+  }, [load])
 
   const openCreate = () => {
     setForm({ name: "", country: "", region: "", description: "", cover_image: "", is_featured: false, destination_type: "tours" })
@@ -439,14 +451,32 @@ function ToursTab({ showToast }) {
       .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => {
-    load()
+  const loadDestinations = useCallback(() => {
     toursApi.listDestinations()
       .then(data => {
         const tourDestinations = (data || []).filter(dest => dest.destination_type === "tours" || dest.destination_type === "both")
         setDestinations(tourDestinations)
       })
       .catch(() => setDestinations([]))
+  }, [])
+
+  // Live updates: a trip/tour created/edited/deleted, or a destination change
+  // (since the destination filter above depends on it), refreshes this list
+  // instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "trip.created" || event_type === "trip.updated" || event_type === "trip.deleted") {
+        load()
+      } else if (event_type === "destination.created" || event_type === "destination.updated" || event_type === "destination.deleted") {
+        loadDestinations()
+      }
+    })
+    return unsubscribe
+  }, [load, loadDestinations])
+
+  useEffect(() => {
+    load()
+    loadDestinations()
 
     tripsApi.listCategories().then(data => {
       const defaults = ["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"]

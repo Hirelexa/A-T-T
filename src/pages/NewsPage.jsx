@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { newsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
+import { subscribeRealtime } from "../lib/realtime"
 import { 
   Newspaper, 
   Plus, 
@@ -48,6 +49,17 @@ export default function NewsPage({ embed = false }) {
 
   useEffect(() => {
     loadNews()
+  }, [])
+
+  // Live updates: a news article created/edited/deleted by another admin
+  // refreshes this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "news.created" || event_type === "news.updated" || event_type === "news.deleted") {
+        loadNews()
+      }
+    })
+    return unsubscribe
   }, [])
 
   const handleOpenAdd = () => {

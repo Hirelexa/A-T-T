@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 
 const TABS = [
@@ -177,6 +178,17 @@ function PostsContent() {
       loadTrips()
     }
   }, [subTab, loadTours, loadTrips])
+
+  // Live updates: a blog post created/edited/deleted by another admin
+  // refreshes the Tours Website blog list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "blog_post.created" || event_type === "blog_post.updated" || event_type === "blog_post.deleted") {
+        loadTours()
+      }
+    })
+    return unsubscribe
+  }, [loadTours])
 
   // Handlers for Tours
   const openCreateTours = () => {
@@ -422,6 +434,17 @@ function PackagesContent() {
   }, [])
   useEffect(() => { load() }, [load])
 
+  // Live updates: a tour package created/edited/deleted by another admin
+  // refreshes this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "tour_package.created" || event_type === "tour_package.updated" || event_type === "tour_package.deleted") {
+        load()
+      }
+    })
+    return unsubscribe
+  }, [load])
+
   const openCreate = () => { setForm(EMPTY_PACKAGE_FORM); setEditPackage(null); setShowModal(true) }
   const openEdit = (p) => {
     if (!admin) return
@@ -550,6 +573,18 @@ function ReviewsContent() {
   useEffect(() => {
     loadTours()
     loadTrips()
+  }, [loadTours, loadTrips])
+
+  // Live updates: a review created/edited/deleted by another admin refreshes
+  // both lists instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "review.created" || event_type === "review.updated" || event_type === "review.deleted") {
+        loadTours()
+        loadTrips()
+      }
+    })
+    return unsubscribe
   }, [loadTours, loadTrips])
 
   // Handlers for Tours
@@ -779,6 +814,17 @@ function TestimonialsContent() {
   }, [])
   useEffect(() => { load() }, [load])
 
+  // Live updates: a testimonial created/edited/deleted by another admin
+  // refreshes this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "testimonial.created" || event_type === "testimonial.updated" || event_type === "testimonial.deleted") {
+        load()
+      }
+    })
+    return unsubscribe
+  }, [load])
+
   const openCreate = () => { setForm(EMPTY_TESTIMONIAL_FORM); setEditTestimonial(null); setShowModal(true) }
   const openEdit = (t) => {
     if (!admin) return
@@ -998,6 +1044,17 @@ function EventOffersContent() {
   }, [])
   useEffect(() => { load() }, [load])
 
+  // Live updates: an event offer created/edited/deleted by another admin
+  // refreshes this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "event_offer.created" || event_type === "event_offer.updated" || event_type === "event_offer.deleted") {
+        load()
+      }
+    })
+    return unsubscribe
+  }, [load])
+
   const openCreate = () => { setForm(EMPTY_OFFER_FORM); setEditOffer(null); setShowModal(true) }
   const openEdit = (o) => {
     if (!admin) return
@@ -1203,7 +1260,7 @@ function StatsContent() {
   const [savingTrips, setSavingTrips] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
-  useEffect(() => {
+  const loadStats = useCallback(() => {
     setLoading(true)
     Promise.all([
       statsApi.get().catch(() => ({})),
@@ -1226,6 +1283,19 @@ function StatsContent() {
       setLoading(false)
     })
   }, [showToast])
+
+  useEffect(() => { loadStats() }, [loadStats])
+
+  // Live updates: Tours Website Stats or Trips Website Stats edited by another
+  // admin refreshes both instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "stats.updated") {
+        loadStats()
+      }
+    })
+    return unsubscribe
+  }, [loadStats])
 
   const handleSaveTours = (e) => {
     e.preventDefault()

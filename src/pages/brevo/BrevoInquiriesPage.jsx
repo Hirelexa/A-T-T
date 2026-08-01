@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { crmApi, inquiriesApi } from "../../lib/api"
+import { subscribeRealtime } from "../../lib/realtime"
 
 function Badge({ label, color = "gray" }) {
   const colorClasses = {
@@ -75,6 +76,17 @@ export default function BrevoInquiriesPage() {
 
   useEffect(() => {
     fetchInquiries()
+  }, [fetchInquiries])
+
+  // Live updates: a new "Get in Touch" submission on the Trips/Tours site shows
+  // up here instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "contact.created" || event_type === "contact.updated") {
+        fetchInquiries()
+      }
+    })
+    return unsubscribe
   }, [fetchInquiries])
 
   const handleOpenInquiry = (inquiry) => {
