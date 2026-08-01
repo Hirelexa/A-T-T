@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from "react"
+import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { analyticsApi, tripsApi, bookingsApi, paymentsApi, toursApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 
 // ─── Constants ───────────────────────────────────────────
 const PERF_CATEGORIES = [
@@ -667,7 +668,7 @@ export default function ReportsPage() {
   const [data, setData] = useState({ trips: [], tours: [], bookings: [], payments: [], analytics: null, revenue: null })
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const fetchReportData = useCallback(() => {
     setLoading(true)
     Promise.allSettled([
       tripsApi.list(),
@@ -688,6 +689,26 @@ export default function ReportsPage() {
       setLoading(false)
     })
   }, [])
+
+  useEffect(() => { fetchReportData() }, [fetchReportData])
+
+  // Live updates: new/changed bookings, payments, invoices, trips, or tours
+  // refresh this dashboard instantly, without a manual refresh.
+  const REPORT_RELATED_EVENTS = useMemo(() => new Set([
+    "booking.created", "booking.updated",
+    "payment.completed", "invoice.created",
+    "trip.created", "trip.updated", "trip.deleted",
+    "tour.created", "tour.updated", "tour.deleted",
+  ]), [])
+
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (REPORT_RELATED_EVENTS.has(event_type)) {
+        fetchReportData()
+      }
+    })
+    return unsubscribe
+  }, [fetchReportData, REPORT_RELATED_EVENTS])
 
   const sidebarBtn = (active) => ({
     width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#0EA5B7" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",

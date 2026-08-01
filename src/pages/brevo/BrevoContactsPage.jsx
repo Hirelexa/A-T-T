@@ -19,6 +19,7 @@ import {
   FileText
 } from "lucide-react"
 import { brevoContactsApi } from "../../lib/brevoApi"
+import { subscribeRealtime } from "../../lib/realtime"
 
 const PAGE_SIZE = 10
 
@@ -110,29 +111,16 @@ export default function BrevoContactsPage() {
   useEffect(() => { loadLists() }, [loadLists])
   useEffect(() => { loadContacts() }, [loadContacts])
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault()
-    setSearchQuery(searchInput)
-    setPage(1)
-  }
-
-  const handleClearFilters = () => {
-    setSearchInput("")
-    setSearchQuery("")
-    setListFilter("")
-    setPage(1)
-  }
-
-  const handleDelete = async (id, email) => {
-    if (!window.confirm(`Are you sure you want to delete contact ${email}?`)) return
-    try {
-      await brevoContactsApi.remove(id)
-      showToast("Contact deleted successfully")
-      loadContacts()
-    } catch (e) {
-      showToast(e.message || "Failed to delete contact", "error")
-    }
-  }
+  // Live updates: a new "Get in Touch" submission upserts into brevo.contacts
+  // as part of the same request, so refresh this list the moment it happens.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "contact.created" || event_type === "contact.updated") {
+        loadContacts()
+      }
+    })
+    return unsubscribe
+  }, [loadContacts])
 
   const totalPages = Math.max(1, Math.ceil(contactsTotal / PAGE_SIZE))
 

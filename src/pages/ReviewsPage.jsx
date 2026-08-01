@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { reviewsApi } from "../lib/api"
+import { subscribeRealtime } from "../lib/realtime"
 import { 
   MessageSquareQuote, 
   Plus, 
@@ -46,6 +47,17 @@ export default function ReviewsPage({ embed = false }) {
 
   useEffect(() => {
     loadReviews()
+  }, [])
+
+  // Live updates: a review created/edited/deleted by another admin refreshes
+  // this list instantly, without a manual refresh.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "review.created" || event_type === "review.updated" || event_type === "review.deleted") {
+        loadReviews()
+      }
+    })
+    return unsubscribe
   }, [])
 
   const handleOpenAdd = () => {
