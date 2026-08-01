@@ -27,7 +27,9 @@ async function request(path, options = {}) {
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
-  let res = await fetch(`${BASE}${path}`, { ...options, headers })
+  let urlPath = path
+
+  let res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
 
   if (res.status === 401 && storage.getRefresh()) {
     if (!refreshPromise) {
@@ -46,7 +48,7 @@ async function request(path, options = {}) {
     }
     await refreshPromise
     headers["Authorization"] = `Bearer ${storage.getAccess()}`
-    res = await fetch(`${BASE}${path}`, { ...options, headers })
+    res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
   }
 
   return res

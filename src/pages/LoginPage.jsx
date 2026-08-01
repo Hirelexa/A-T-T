@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import Logo from "../components/Logo"
 import { authApi } from "../lib/api"
+import { useLanguage } from "../i18n"
 
 const labelStyle = {
   display: "block", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.12em",
@@ -15,6 +16,7 @@ const inputStyle = {
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -72,7 +74,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} style={{ width: "100%", display: "flex", flexDirection: "column", gap: "16px" }}>
           <div>
-            <label style={labelStyle}>EMAIL</label>
+            <label style={labelStyle}>{t("login.email", "EMAIL")}</label>
             <input
               type="email"
               required
@@ -84,7 +86,7 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <label style={labelStyle}>PASSWORD</label>
+            <label style={labelStyle}>{t("login.password", "PASSWORD")}</label>
             <input
               type="password"
               required
@@ -97,7 +99,7 @@ export default function LoginPage() {
 
           {error && (
             <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
-              {error}
+              {t("login.error", "Invalid email or password.")}
             </div>
           )}
 
@@ -107,7 +109,7 @@ export default function LoginPage() {
             className="pill-btn"
             style={{ padding: "12px 0", fontSize: "0.72rem", marginTop: "6px", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
           >
-            {loading ? "SIGNING IN..." : "LOG IN"}
+            {loading ? t("actions.loading", "SIGNING IN...") : t("nav.login", "LOG IN")}
           </button>
         </form>
       </div>

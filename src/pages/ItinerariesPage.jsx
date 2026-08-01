@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import SmartImportModal from "../features/itineraries/components/SmartImportModal"
 import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check } from "lucide-react"
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
+import { useLanguage } from "../i18n"
 
 const STATUSES = ["Draft", "Shared", "Confirmed"]
 
@@ -408,6 +409,7 @@ function blockTypeMeta(value) {
 }
 
 function TypeBadge({ type, small }) {
+  const { t } = useLanguage()
   const m = blockTypeMeta(type)
   return (
     <span style={{
@@ -415,12 +417,13 @@ function TypeBadge({ type, small }) {
       borderRadius: 4, background: m.bg, color: m.color,
       fontSize: small ? "0.7rem" : "0.75rem", fontWeight: 600, fontFamily: "inherit",
     }}>
-      {m.label}
+      {t("crm.block_type_" + m.value, m.label)}
     </span>
   )
 }
 
 function CopyButton({ content }) {
+  const { t } = useLanguage()
   const [copied, setCopied] = useState(false)
   const handleCopy = () => {
     navigator.clipboard.writeText(content || "").then(() => {
@@ -431,7 +434,7 @@ function CopyButton({ content }) {
   return (
     <button
       onClick={handleCopy}
-      title="Copy content"
+      title={t("crm.copy_content", "Copy content")}
       style={{
         display: "inline-flex", alignItems: "center", gap: 5, height: 32, padding: "0 12px",
         border: "1.5px solid #E5E7EB", borderRadius: 6, background: copied ? "#ECFDF5" : "#fff",
@@ -440,12 +443,13 @@ function CopyButton({ content }) {
       }}
     >
       {copied ? <Check size={13} strokeWidth={2.5} /> : <Copy size={13} strokeWidth={2} />}
-      {copied ? "Copied!" : "Copy"}
+      {copied ? t("crm.copied", "Copied!") : t("crm.copy", "Copy")}
     </button>
   )
 }
 
 function BlockFormModal({ block, onClose, onSave }) {
+  const { t } = useLanguage()
   const isEdit = !!block
   const [form, setForm] = useState({
     name: block?.name || "",
@@ -468,7 +472,7 @@ function BlockFormModal({ block, onClose, onSave }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.name.trim()) { setNameError("Name is required"); return }
+    if (!form.name.trim()) { setNameError(t("crm.name_required_error", "Name is required")); return }
     setSaving(true)
     try {
       await onSave({ name: form.name.trim(), block_type: form.block_type, content: form.content })
@@ -495,7 +499,7 @@ function BlockFormModal({ block, onClose, onSave }) {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6", flexShrink: 0 }}>
           <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
-            {isEdit ? "Edit Block" : "New Library Block"}
+            {isEdit ? t("crm.edit_block", "Edit Block") : t("crm.new_library_block", "New Library Block")}
           </h2>
           <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}
             onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"}
@@ -508,7 +512,7 @@ function BlockFormModal({ block, onClose, onSave }) {
           {/* Name */}
           <div>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-              Name <span style={{ color: "#EF4444" }}>*</span>
+              {t("crm.itinerary_name", "Name")} <span style={{ color: "#EF4444" }}>*</span>
             </label>
             <input
               ref={nameRef}
@@ -525,23 +529,23 @@ function BlockFormModal({ block, onClose, onSave }) {
           {/* Type */}
           <div>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 8 }}>
-              Block Type
+              {t("crm.block_type", "Block Type")}
             </label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {BLOCK_TYPES.map(t => (
+              {BLOCK_TYPES.map(bt => (
                 <button
-                  key={t.value}
+                  key={bt.value}
                   type="button"
-                  onClick={() => set("block_type", t.value)}
+                  onClick={() => set("block_type", bt.value)}
                   style={{
                     padding: "6px 14px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600,
-                    border: `1.5px solid ${form.block_type === t.value ? t.color : "#E5E7EB"}`,
-                    background: form.block_type === t.value ? t.bg : "#fff",
-                    color: form.block_type === t.value ? t.color : "#6B7280",
+                    border: `1.5px solid ${form.block_type === bt.value ? bt.color : "#E5E7EB"}`,
+                    background: form.block_type === bt.value ? bt.bg : "#fff",
+                    color: form.block_type === bt.value ? bt.color : "#6B7280",
                     cursor: "pointer", transition: "all 0.15s",
                   }}
                 >
-                  {t.label}
+                  {t("crm.block_type_" + bt.value, bt.label)}
                 </button>
               ))}
             </div>
@@ -550,18 +554,18 @@ function BlockFormModal({ block, onClose, onSave }) {
           {/* Content */}
           <div style={{ flex: 1 }}>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-              Content
+              {t("crm.content", "Content")}
             </label>
             <textarea
               value={form.content}
               onChange={e => set("content", e.target.value)}
-              placeholder={`Write the reusable content for this ${meta.label.toLowerCase()} block…\n\nThis text will be available to copy and paste into any itinerary document.`}
+              placeholder={t("crm.block_desc_placeholder", "Write the reusable content for this block...") + "\n\n" + t("crm.block_desc_hint", "This text will be available to copy and paste into any itinerary document.")}
               style={{ ...inputStyle, resize: "vertical", minHeight: 180, lineHeight: 1.6 }}
               onFocus={e => e.target.style.borderColor = "#0EA5B7"}
               onBlur={e => e.target.style.borderColor = "#E5E7EB"}
             />
             <p style={{ margin: "6px 0 0", fontSize: "0.75rem", color: "#9CA3AF", fontFamily: "inherit" }}>
-              This content will be available to copy into any itinerary document.
+              {t("crm.copy_to_itinerary_info", "This content will be available to copy into any itinerary document.")}
             </p>
           </div>
 
@@ -570,12 +574,12 @@ function BlockFormModal({ block, onClose, onSave }) {
             <button type="button" onClick={onClose}
               style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
             >
-              Cancel
+              {t("actions.cancel", "Cancel")}
             </button>
             <button type="submit" disabled={saving}
               style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
             >
-              {saving ? "Saving..." : isEdit ? "Save Changes" : "Create Block"}
+              {saving ? t("crm.saving", "Saving...") : isEdit ? t("crm.save_changes", "Save Changes") : t("crm.create_block", "Create Block")}
             </button>
           </div>
         </form>
@@ -585,6 +589,7 @@ function BlockFormModal({ block, onClose, onSave }) {
 }
 
 function BlockPreviewModal({ block, onClose, onEdit }) {
+  const { t } = useLanguage()
   useEffect(() => {
     const fn = (e) => { if (e.key === "Escape") onClose() }
     document.addEventListener("keydown", fn)
@@ -608,7 +613,7 @@ function BlockPreviewModal({ block, onClose, onEdit }) {
             <div style={{ marginBottom: 6 }}><TypeBadge type={block.block_type} /></div>
             <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>{block.name}</h2>
             <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#9CA3AF", fontFamily: "inherit" }}>
-              Last updated {formatUpdated(block.updated_at || block.created_at)}
+              {t("crm.last_updated", "Last Updated")} {formatUpdated(block.updated_at || block.created_at)}
             </p>
           </div>
           <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF", flexShrink: 0 }}
@@ -625,7 +630,7 @@ function BlockPreviewModal({ block, onClose, onEdit }) {
             </pre>
           ) : (
             <div style={{ textAlign: "center", color: "#D1D5DB", paddingTop: 40, fontFamily: "inherit", fontSize: "0.88rem" }}>
-              No content yet. Click Edit to add content.
+              {t("crm.no_content_click_edit", "No content yet. Click Edit to add content.")}
             </div>
           )}
         </div>
@@ -637,12 +642,12 @@ function BlockPreviewModal({ block, onClose, onEdit }) {
             <button onClick={onClose}
               style={{ height: 38, padding: "0 18px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
             >
-              Close
+              {t("actions.close", "Close")}
             </button>
             <button onClick={() => { onClose(); onEdit(block) }}
               style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
             >
-              Edit
+              {t("actions.edit", "Edit")}
             </button>
           </div>
         </div>
@@ -652,6 +657,7 @@ function BlockPreviewModal({ block, onClose, onEdit }) {
 }
 
 function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
+  const { t } = useLanguage()
   const [form, setForm] = useState({ name: "", customer_name: "", customer_email: "", status: "Draft", description: "" })
   const [saving, setSaving] = useState(false)
   const [nameError, setNameError] = useState("")
@@ -664,14 +670,14 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
     return () => document.removeEventListener("keydown", fn)
   }, [onClose])
 
-  const ownerLabel = currentUser?.full_name || currentUser?.email || "You"
+  const ownerLabel = currentUser?.full_name || currentUser?.email || t("crm.owner_you", "You")
   const ownerInitial = ownerLabel[0]?.toUpperCase() || "?"
 
   const set = (key, val) => setForm(prev => ({ ...prev, [key]: val }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.name.trim()) { setNameError("Name is required"); return }
+    if (!form.name.trim()) { setNameError(t("crm.name_required_error", "Name is required")); return }
     setSaving(true)
     try {
       await onConfirm({ 
@@ -722,7 +728,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6" }}>
           <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
-            Create New Itinerary
+            {t("crm.create_new_itinerary", "Create New Itinerary")}
           </h2>
           <button
             onClick={onClose}
@@ -741,7 +747,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
             {/* Name */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Name <span style={{ color: "#EF4444" }}>*</span>
+                {t("crm.itinerary_name", "Name")} <span style={{ color: "#EF4444" }}>*</span>
               </label>
               <input
                 ref={nameRef}
@@ -758,12 +764,12 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
             {/* Customer */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Customer Name
+                {t("crm.customer_name", "Customer Name")}
               </label>
               <input
                 value={form.customer_name}
                 onChange={e => set("customer_name", e.target.value)}
-                placeholder="Customer name (optional)"
+                placeholder={t("crm.customer_name_placeholder", "Customer name (optional)")}
                 style={inputStyle}
                 onFocus={e => e.target.style.borderColor = "#0EA5B7"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
@@ -773,13 +779,13 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
             {/* Customer Email */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Customer Email
+                {t("crm.customer_email", "Customer Email")}
               </label>
               <input
                 type="email"
                 value={form.customer_email}
                 onChange={e => set("customer_email", e.target.value)}
-                placeholder="Customer email (optional - required for email notifications)"
+                placeholder={t("crm.customer_email_placeholder", "Customer email (optional - required for email notifications)")}
                 style={inputStyle}
                 onFocus={e => e.target.style.borderColor = "#0EA5B7"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
@@ -789,7 +795,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
             {/* Status */}
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Status
+                {t("crm.status", "Status")}
               </label>
               <div style={{ position: "relative" }}>
                 <select
@@ -797,7 +803,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                   onChange={e => set("status", e.target.value)}
                   style={{ ...inputStyle, appearance: "none", paddingRight: 36, background: statusBg, color: statusColor, fontWeight: 600, borderColor: statusBg, cursor: "pointer" }}
                 >
-                  {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
+                  {STATUSES.map(st => <option key={st} value={st}>{t(`crm.itinerary_status_${st.toLowerCase()}`, st)}</option>)}
                 </select>
                 <ChevronDown size={16} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: statusColor, pointerEvents: "none" }} />
               </div>
@@ -806,7 +812,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
             {/* Owner */}
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Owner
+                {t("crm.owner", "Owner")}
               </label>
               <div style={{ height: 42, padding: "0 14px", border: "1.5px solid #F3F4F6", borderRadius: 8, background: "#F9FAFB", display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
@@ -815,19 +821,19 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                 <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {ownerLabel}
                 </span>
-                <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit", marginLeft: "auto", flexShrink: 0 }}>you</span>
+                <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit", marginLeft: "auto", flexShrink: 0 }}>{t("crm.owner_you", "you")}</span>
               </div>
             </div>
 
             {/* Description / Content */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Itinerary Content / Description
+                {t("crm.itinerary_desc", "Itinerary Content / Description")}
               </label>
               <textarea
                 value={form.description}
                 onChange={e => set("description", e.target.value)}
-                placeholder="Paste your copied library blocks or write custom travel details here..."
+                placeholder={t("crm.itinerary_desc_placeholder", "Paste your copied library blocks or write custom travel details here...")}
                 style={{
                   ...inputStyle,
                   height: 120,
@@ -848,14 +854,14 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
               onClick={onClose}
               style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
             >
-              Cancel
+              {t("actions.cancel", "Cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
             >
-              {saving ? "Creating..." : "+ Create Itinerary"}
+              {saving ? t("crm.creating", "Creating...") : `+ ${t("crm.create_itinerary", "Create Itinerary")}`}
             </button>
           </div>
         </form>
@@ -865,6 +871,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
 }
 
 function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
+  const { t } = useLanguage()
   const [form, setForm] = useState({ 
     name: doc?.name || "", 
     customer_name: doc?.customer_name || "", 
@@ -883,14 +890,14 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
     return () => document.removeEventListener("keydown", fn)
   }, [onClose])
 
-  const ownerLabel = currentUser?.full_name || currentUser?.email || "You"
+  const ownerLabel = currentUser?.full_name || currentUser?.email || t("crm.owner_you", "You")
   const ownerInitial = ownerLabel[0]?.toUpperCase() || "?"
 
   const set = (key, val) => setForm(prev => ({ ...prev, [key]: val }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.name.trim()) { setNameError("Name is required"); return }
+    if (!form.name.trim()) { setNameError(t("crm.name_required_error", "Name is required")); return }
     setSaving(true)
     try {
       await onConfirm(doc.id, { 
@@ -940,7 +947,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid #F3F4F6" }}>
           <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>
-            Edit Itinerary
+            {t("crm.edit_itinerary", "Edit Itinerary")}
           </h2>
           <button
             onClick={onClose}
@@ -958,7 +965,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
             {/* Name */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Name <span style={{ color: "#EF4444" }}>*</span>
+                {t("crm.itinerary_name", "Name")} <span style={{ color: "#EF4444" }}>*</span>
               </label>
               <input
                 ref={nameRef}
@@ -975,12 +982,12 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
             {/* Customer */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Customer Name
+                {t("crm.customer_name", "Customer Name")}
               </label>
               <input
                 value={form.customer_name}
                 onChange={e => set("customer_name", e.target.value)}
-                placeholder="Customer name (optional)"
+                placeholder={t("crm.customer_name_placeholder", "Customer name (optional)")}
                 style={inputStyle}
                 onFocus={e => e.target.style.borderColor = "#0EA5B7"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
@@ -990,13 +997,13 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
             {/* Customer Email */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Customer Email
+                {t("crm.customer_email", "Customer Email")}
               </label>
               <input
                 type="email"
                 value={form.customer_email}
                 onChange={e => set("customer_email", e.target.value)}
-                placeholder="Customer email (optional - required for email notifications)"
+                placeholder={t("crm.customer_email_placeholder", "Customer email (optional - required for email notifications)")}
                 style={inputStyle}
                 onFocus={e => e.target.style.borderColor = "#0EA5B7"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
@@ -1006,7 +1013,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
             {/* Status */}
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Status
+                {t("crm.status", "Status")}
               </label>
               <div style={{ position: "relative" }}>
                 <select
@@ -1014,7 +1021,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                   onChange={e => set("status", e.target.value)}
                   style={{ ...inputStyle, appearance: "none", paddingRight: 36, background: statusBg, color: statusColor, fontWeight: 600, borderColor: statusBg, cursor: "pointer" }}
                 >
-                  {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
+                  {STATUSES.map(st => <option key={st} value={st}>{t(`crm.itinerary_status_${st.toLowerCase()}`, st)}</option>)}
                 </select>
                 <ChevronDown size={16} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: statusColor, pointerEvents: "none" }} />
               </div>
@@ -1023,7 +1030,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
             {/* Owner */}
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Owner
+                {t("crm.owner", "Owner")}
               </label>
               <div style={{ height: 42, padding: "0 14px", border: "1.5px solid #F3F4F6", borderRadius: 8, background: "#F9FAFB", display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
@@ -1032,19 +1039,19 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                 <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {ownerLabel}
                 </span>
-                <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit", marginLeft: "auto", flexShrink: 0 }}>you</span>
+                <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit", marginLeft: "auto", flexShrink: 0 }}>{t("crm.owner_you", "you")}</span>
               </div>
             </div>
 
             {/* Description / Content */}
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", fontFamily: "inherit", marginBottom: 6 }}>
-                Itinerary Content / Description
+                {t("crm.itinerary_desc", "Itinerary Content / Description")}
               </label>
               <textarea
                 value={form.description}
                 onChange={e => set("description", e.target.value)}
-                placeholder="Paste your copied library blocks or write custom travel details here..."
+                placeholder={t("crm.itinerary_desc_placeholder", "Paste your copied library blocks or write custom travel details here...")}
                 style={{
                   ...inputStyle,
                   height: 120,
@@ -1064,14 +1071,14 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
               onClick={onClose}
               style={{ height: 42, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280", cursor: "pointer" }}
             >
-              Cancel
+              {t("actions.cancel", "Cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
             >
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? t("crm.saving", "Saving...") : t("crm.save_changes", "Save Changes")}
             </button>
           </div>
         </form>
@@ -1402,6 +1409,7 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
 }
 
 export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const [activeCategory, setActiveCategory] = useState("itineraries")
 
@@ -1627,19 +1635,19 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         {activeCategory === "itineraries" && (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Itineraries</h1>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.itineraries", "Itineraries")}</h1>
               <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
                 <button
                   onClick={() => setView("list")}
                   style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "list" ? "#0EA5B7" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <span>☷</span> List view
+                  <span>☷</span> {t("crm.list_view", "List view")}
                 </button>
                 <button
                   onClick={() => setView("card")}
                   style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "card" ? "#0EA5B7" : "#fff", color: view === "card" ? "#fff" : "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <span>◫</span> Card view
+                  <span>◫</span> {t("crm.card_view", "Card view")}
                 </button>
               </div>
             </div>
@@ -1648,7 +1656,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
               <div style={{ position: "relative", flex: 1, maxWidth: 360 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
                 <input
-                  placeholder="Search for itineraries and customers"
+                  placeholder={t("crm.search_itineraries_placeholder", "Search for itineraries and customers")}
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                   style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
@@ -1662,34 +1670,43 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                   onClick={() => setIsImportModalOpen(true)}
                   style={{ height: 42, padding: "0 20px", border: "1.5px solid #D946EF", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#D946EF", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <span>✨</span> Smart Import
+                  <span>✨</span> {t("crm.smart_import", "Smart Import")}
                 </button>
                 <button
                   onClick={() => setIsCreateModalOpen(true)}
                   style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  + Create New Itinerary
+                  + {t("crm.create_new_itinerary", "Create New Itinerary")}
                 </button>
               </div>
             </div>
 
             {loading ? (
               <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "40vh", color: "#9CA3AF", fontFamily: "inherit" }}>
-                Loading itineraries...
+                {t("crm.loading_itineraries", "Loading itineraries...")}
               </div>
             ) : view === "list" ? (
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "visible" }}>
                 {visibleItineraries.length === 0 ? (
                   <div style={{ padding: "60px 24px", textAlign: "center", color: "#9CA3AF", fontFamily: "inherit" }}>
-                    {searchTerm || filters.statuses.length > 0 ? "No itineraries match your filters." : "No itineraries yet. Create your first one!"}
+                    {searchTerm || filters.statuses.length > 0 ? t("crm.no_itineraries_match", "No itineraries match your filters.") : t("crm.no_itineraries_yet", "No itineraries yet. Create your first one!")}
                   </div>
                 ) : (
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
                     <thead>
                       <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
-                        {["Name","Customer","Status","Owner","Last Updated"].map(h => (
-                          <th key={h} style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem" }}>{h}</th>
-                        ))}
+                        {["Name","Customer","Status","Owner","Last Updated"].map(h => {
+                          const headerTranslations = {
+                            "Name": t("crm.itinerary_name", "Name"),
+                            "Customer": t("crm.customer", "Customer"),
+                            "Status": t("crm.status", "Status"),
+                            "Owner": t("crm.owner", "Owner"),
+                            "Last Updated": t("crm.last_updated", "Last Updated")
+                          }
+                          return (
+                            <th key={h} style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem" }}>{headerTranslations[h]}</th>
+                          )
+                        })}
                       </tr>
                     </thead>
                     <tbody>
@@ -1751,16 +1768,16 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
             {/* Header */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
               <div>
-                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Library</h1>
+                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.library", "Library")}</h1>
                 <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "#9CA3AF", fontFamily: "inherit" }}>
-                  Reusable content blocks — write once, insert into any itinerary
+                  {t("crm.library_subtitle", "Reusable content blocks — write once, insert into any itinerary")}
                 </p>
               </div>
               <button
                 onClick={() => setBlockFormModal("new")}
                 style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
               >
-                + New Block
+                + {t("crm.new_block", "New Block")}
               </button>
             </div>
 
@@ -1771,7 +1788,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                 <input
                   value={libSearch}
                   onChange={e => setLibSearch(e.target.value)}
-                  placeholder="Search blocks…"
+                  placeholder={t("crm.search_blocks_placeholder", "Search blocks...")}
                   style={{ width: "100%", height: 40, paddingLeft: 38, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
                 />
               </div>
@@ -1780,37 +1797,37 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                   onClick={() => setLibTypeFilter("")}
                   style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${!libTypeFilter ? "#0EA5B7" : "#E5E7EB"}`, background: !libTypeFilter ? "#E0F2FE" : "#fff", color: !libTypeFilter ? "#0EA5B7" : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
                 >
-                  All
+                  {t("crm.all", "All")}
                 </button>
-                {BLOCK_TYPES.map(t => (
+                {BLOCK_TYPES.map(bt => (
                   <button
-                    key={t.value}
-                    onClick={() => setLibTypeFilter(libTypeFilter === t.value ? "" : t.value)}
-                    style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${libTypeFilter === t.value ? t.color : "#E5E7EB"}`, background: libTypeFilter === t.value ? t.bg : "#fff", color: libTypeFilter === t.value ? t.color : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", transition: "all 0.15s" }}
+                    key={bt.value}
+                    onClick={() => setLibTypeFilter(libTypeFilter === bt.value ? "" : bt.value)}
+                    style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${libTypeFilter === bt.value ? bt.color : "#E5E7EB"}`, background: libTypeFilter === bt.value ? bt.bg : "#fff", color: libTypeFilter === bt.value ? bt.color : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", transition: "all 0.15s" }}
                   >
-                    {t.label}
+                    {t("crm.block_type_" + bt.value, bt.label)}
                   </button>
                 ))}
               </div>
             </div>
 
             {blocksLoading ? (
-              <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, fontFamily: "inherit" }}>Loading…</div>
+              <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, fontFamily: "inherit" }}>{t("crm.loading", "Loading...")}</div>
             ) : filteredBlocks.length === 0 ? (
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: "2rem", marginBottom: 12 }}>📚</div>
                 <p style={{ fontFamily: "inherit", fontWeight: 600, color: "#4B5563", margin: "0 0 6px" }}>
-                  {libSearch || libTypeFilter ? "No blocks match your search." : "Your library is empty."}
+                  {libSearch || libTypeFilter ? t("crm.no_blocks_match", "No blocks match your search.") : t("crm.library_empty", "Your library is empty.")}
                 </p>
                 <p style={{ fontFamily: "inherit", fontSize: "0.85rem", color: "#9CA3AF", margin: 0 }}>
-                  {!libSearch && !libTypeFilter && "Create your first reusable block to get started."}
+                  {!libSearch && !libTypeFilter && t("crm.create_first_block_info", "Create your first reusable block to get started.")}
                 </p>
                 {!libSearch && !libTypeFilter && (
                   <button
                     onClick={() => setBlockFormModal("new")}
                     style={{ marginTop: 20, height: 40, padding: "0 20px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
                   >
-                    + New Block
+                    + {t("crm.new_block", "New Block")}
                   </button>
                 )}
               </div>
@@ -1843,9 +1860,9 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                           <TypeBadge type={block.block_type} small />
                           <div onClick={e => e.stopPropagation()}>
                             <ThreeDotsMenu options={[
-                              { label: "Edit",      onClick: () => setBlockFormModal(block) },
-                              { label: "Duplicate", onClick: () => handleBlockDuplicate(block.id) },
-                              { label: "Delete",    onClick: () => handleBlockDelete(block.id), danger: true },
+                              { label: t("actions.edit", "Edit"),      onClick: () => setBlockFormModal(block) },
+                              { label: t("crm.duplicate", "Duplicate"), onClick: () => handleBlockDuplicate(block.id) },
+                              { label: t("crm.delete", "Delete"),    onClick: () => handleBlockDelete(block.id), danger: true },
                             ]} />
                           </div>
                         </div>
@@ -1855,7 +1872,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                         </h3>
 
                         <p style={{ margin: 0, fontSize: "0.8rem", color: "#6B7280", fontFamily: "inherit", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                          {block.content || <em style={{ color: "#D1D5DB" }}>No content yet</em>}
+                          {block.content || <em style={{ color: "#D1D5DB" }}>{t("crm.no_content_yet", "No content yet")}</em>}
                         </p>
                       </div>
 
@@ -1864,7 +1881,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                         onClick={e => e.stopPropagation()}
                       >
                         <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit" }}>
-                          Updated {formatUpdated(block.updated_at || block.created_at)}
+                          {t("crm.updated", "Updated")} {formatUpdated(block.updated_at || block.created_at)}
                         </span>
                         <CopyButton content={block.content} />
                       </div>

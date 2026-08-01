@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, tripsApi, uploadsApi, websiteTripsApi } from "../lib/api"
 import TripCalendarModal from "../components/TripCalendarModal"
@@ -121,6 +122,7 @@ function Toast({ message, type, onClose }) {
 //  TAB 1 — DESTINATIONS
 // ════════════════════════════════════════
 function DestinationsTab({ showToast }) {
+  const { t } = useLanguage()
   const [destinations, setDestinations] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -212,26 +214,26 @@ function DestinationsTab({ showToast }) {
   return (
     <div>
       <PageHeader 
-        title="Destinations" 
-        subtitle="Manage public destinations and cities across sites."
-        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> Add Destination</button>}
+        title={t("nav.destinations", "Destinations")} 
+        subtitle={t("destinations.subtitle", "Manage public destinations and cities across sites.")}
+        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.add_destination", "Add Destination")}</button>}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 1 }}>COVER</div>
-          <div style={{ flex: 2.5 }}>NAME</div>
-          <div style={{ flex: 2 }}>COUNTRY</div>
-          <div style={{ flex: 2 }}>REGION</div>
-          <div style={{ flex: 1.5 }}>TYPE</div>
-          <div style={{ flex: 1 }}>FEATURED</div>
-          <div style={{ flex: 1.5, textAlign: "right" }}>ACTIONS</div>
+          <div style={{ flex: 1 }}>{t("table.cover", "COVER")}</div>
+          <div style={{ flex: 2.5 }}>{t("table.name", "NAME")}</div>
+          <div style={{ flex: 2 }}>{t("table.country", "COUNTRY")}</div>
+          <div style={{ flex: 2 }}>{t("table.region", "REGION")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.type", "TYPE")}</div>
+          <div style={{ flex: 1 }}>{t("table.featured", "FEATURED")}</div>
+          <div style={{ flex: 1.5, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading destinations…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading destinations…")}</div>
         ) : destinations.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No destinations found.</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("destinations.no_found", "No destinations found.")}</div>
         ) : destinations.map(d => (
           <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 1 }}>
@@ -256,44 +258,44 @@ function DestinationsTab({ showToast }) {
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingDest ? "Edit Destination" : "New Destination"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingDest ? t("actions.edit_destination", "Edit Destination") : t("actions.new_destination", "New Destination")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.loading", "Saving…") : t("actions.save", "Save")}</button></>}
       >
         <div style={s.fieldWrap}>
-          <label style={s.label}>Destination Name *</label>
+          <label style={s.label}>{t("form.destination_name", "Destination Name *")}</label>
           <input type="text" style={s.input} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Barcelona" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Country *</label>
+          <label style={s.label}>{t("form.country", "Country *")}</label>
           <input type="text" style={s.input} value={form.country} onChange={e => setForm(p => ({ ...p, country: e.target.value }))} placeholder="e.g. Spain" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Region / Continent</label>
+          <label style={s.label}>{t("form.region", "Region / Continent")}</label>
           <input type="text" style={s.input} value={form.region} onChange={e => setForm(p => ({ ...p, region: e.target.value }))} placeholder="e.g. Europe" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Description</label>
+          <label style={s.label}>{t("form.description", "Description")}</label>
           <textarea style={s.textarea} rows={4} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Brief summary description..." />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Destination Type</label>
+          <label style={s.label}>{t("form.destination_type", "Destination Type")}</label>
           <select style={s.select} value={form.destination_type} onChange={e => setForm(p => ({ ...p, destination_type: e.target.value }))}>
-            <option value="tours">Tours site only</option>
-            <option value="trips">Trips site only</option>
-            <option value="both">Both sites</option>
+            <option value="tours">{t("nav.tours", "Tours")}</option>
+            <option value="trips">{t("nav.trips", "Trips")}</option>
+            <option value="both">{t("table.both", "Both")}</option>
           </select>
         </div>
         <div style={{ ...s.fieldWrap, display: "flex", gap: 12, alignItems: "center" }}>
           <input type="checkbox" id="dest-featured" checked={form.is_featured} onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))} />
-          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>Featured Destination</label>
+          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>{t("form.featured_destination", "Featured Destination")}</label>
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Cover Image URL</label>
+          <label style={s.label}>{t("form.cover_image_url", "Cover Image URL")}</label>
           <div style={{ display: "flex", gap: 10 }}>
             <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://..." />
             <input type="file" ref={fileRef} onChange={handlePhotoUpload} accept="image/*" style={{ display: "none" }} />
             <button onClick={() => fileRef.current?.click()} disabled={uploading} style={s.btnSecondary}>
-              <Upload size={14} /> {uploading ? "Uploading..." : "Upload"}
+              <Upload size={14} /> {uploading ? t("actions.loading", "Uploading...") : t("actions.upload", "Upload")}
             </button>
           </div>
         </div>
@@ -306,6 +308,7 @@ function DestinationsTab({ showToast }) {
 //  TAB 2 — TRIPS
 // ════════════════════════════════════════
 function TripsTab({ showToast }) {
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const [trips, setTrips] = useState([])
   const [loading, setLoading] = useState(true)
@@ -346,24 +349,24 @@ function TripsTab({ showToast }) {
   return (
     <div>
       <PageHeader
-        title="Trips"
-        subtitle="Manage website booking trips and itineraries."
-        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> Create Trip</button>}
+        title={t("nav.trips", "Trips")}
+        subtitle={t("trips.subtitle", "Manage website booking trips and itineraries.")}
+        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> {t("actions.create_trip", "Create Trip")}</button>}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 3 }}>TRIP TITLE</div>
-          <div style={{ flex: 1.5 }}>TRIP ID</div>
-          <div style={{ flex: 1.5 }}>STATUS</div>
-          <div style={{ flex: 2 }}>DESTINATION</div>
-          <div style={{ flex: 2, textAlign: "right" }}>ACTIONS</div>
+          <div style={{ flex: 3 }}>{t("table.trip_title", "TRIP TITLE")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.trip_id", "TRIP ID")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.status", "STATUS")}</div>
+          <div style={{ flex: 2 }}>{t("table.destination", "DESTINATION")}</div>
+          <div style={{ flex: 2, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading trips…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading trips…")}</div>
         ) : trips.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No trips found.</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("trips.no_found", "No trips found.")}</div>
         ) : trips.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
@@ -399,6 +402,7 @@ function TripsTab({ showToast }) {
 //  TAB 3 — TOURS
 // ════════════════════════════════════════
 function ToursTab({ showToast }) {
+  const { t } = useLanguage()
   const [tours, setTours] = useState([])
   const [destinations, setDestinations] = useState([])
   const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
@@ -588,26 +592,26 @@ function ToursTab({ showToast }) {
   return (
     <div>
       <PageHeader 
-        title="Tours" 
-        subtitle="Manage public guided custom tours."
-        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> New Tour</button>}
+        title={t("nav.tours", "Tours")} 
+        subtitle={t("tours.subtitle", "Manage public guided custom tours.")}
+        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.new_tour", "New Tour")}</button>}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 1 }}>HERO</div>
-          <div style={{ flex: 2.5 }}>TOUR TITLE</div>
-          <div style={{ flex: 2 }}>DESTINATION</div>
-          <div style={{ flex: 1.8 }}>CATEGORY</div>
-          <div style={{ flex: 1.5 }}>DURATION</div>
-          <div style={{ flex: 1.5 }}>MIN/MAX PAX</div>
-          <div style={{ flex: 1.5, textAlign: "right" }}>ACTIONS</div>
+          <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
+          <div style={{ flex: 2.5 }}>{t("table.tour_title", "TOUR TITLE")}</div>
+          <div style={{ flex: 2 }}>{t("table.destination", "DESTINATION")}</div>
+          <div style={{ flex: 1.8 }}>{t("table.category", "CATEGORY")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.duration", "DURATION")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.min_max_pax", "MIN/MAX PAX")}</div>
+          <div style={{ flex: 1.5, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading tours…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading tours…")}</div>
         ) : tours.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No tours found.</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("tours.no_found", "No tours found.")}</div>
         ) : tours.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 1 }}>
@@ -628,15 +632,15 @@ function ToursTab({ showToast }) {
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? "Edit Tour" : "New Tour"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? t("actions.edit_tour", "Edit Tour") : t("actions.new_tour", "New Tour")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.loading", "Saving…") : t("actions.save", "Save")}</button></>}
       >
         <div style={s.fieldWrap}>
-          <label style={s.label}>Tour Title *</label>
+          <label style={s.label}>{t("form.tour_title", "Tour Title *")}</label>
           <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Modern Architecture of Helsinki" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Destination *</label>
+          <label style={s.label}>{t("form.destination", "Destination *")}</label>
           <div style={{ position: "relative" }} ref={destDropdownRef}>
             <input
               type="text"
@@ -708,44 +712,44 @@ function ToursTab({ showToast }) {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
           <div style={s.fieldWrap}>
-            <label style={s.label}>Duration (Days)</label>
+            <label style={s.label}>{t("form.duration_days", "Duration (Days)")}</label>
             <input type="number" style={s.input} value={form.duration_days} onChange={e => setForm(p => ({ ...p, duration_days: e.target.value }))} placeholder="e.g. 5" />
           </div>
           <div style={s.fieldWrap}>
-            <label style={s.label}>Min Pax</label>
+            <label style={s.label}>{t("form.min_pax", "Min Pax")}</label>
             <input type="number" style={s.input} value={form.min_pax} onChange={e => setForm(p => ({ ...p, min_pax: e.target.value }))} placeholder="e.g. 1" />
           </div>
           <div style={s.fieldWrap}>
-            <label style={s.label}>Max Pax</label>
+            <label style={s.label}>{t("form.max_pax", "Max Pax")}</label>
             <input type="number" style={s.input} value={form.max_pax} onChange={e => setForm(p => ({ ...p, max_pax: e.target.value }))} placeholder="e.g. 15" />
           </div>
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Category</label>
+          <label style={s.label}>{t("form.category", "Category")}</label>
           <select style={s.select} value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
-            <option value="">-- Select Category --</option>
+            <option value="">{t("form.select_category", "-- Select Category --")}</option>
             {categories.map(c => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Description</label>
+          <label style={s.label}>{t("form.description", "Description")}</label>
           <textarea style={s.textarea} rows={4} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Full tour description..." />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Hero Image *</label>
+          <label style={s.label}>{t("form.hero_image", "Hero Image *")}</label>
           <div style={{ display: "flex", gap: 10 }}>
             <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://..." />
             <input type="file" ref={fileRef} onChange={handleHeroUpload} accept="image/*" style={{ display: "none" }} />
             <button onClick={() => fileRef.current?.click()} disabled={uploadingHero} style={s.btnSecondary}>
-              <Upload size={14} /> {uploadingHero ? "Uploading..." : "Upload"}
+              <Upload size={14} /> {uploadingHero ? t("actions.loading", "Uploading...") : t("actions.upload", "Upload")}
             </button>
           </div>
         </div>
 
         <div style={s.fieldWrap}>
-          <label style={s.label}>Gallery Images (optional)</label>
+          <label style={s.label}>{t("form.gallery_images", "Gallery Images (optional)")}</label>
           <p style={{ fontSize: "0.75rem", color: C.muted, margin: "0 0 10px" }}>
             Upload multiple photos from device OR enter Image URLs with the + button.
           </p>
@@ -834,6 +838,7 @@ function ToursTab({ showToast }) {
 export default function CataloguePage() {
   const navigate = useNavigate()
   const { tab } = useParams()
+  const { t } = useLanguage()
 
   const activeTab = tab === "destinations" || tab === "destinitions" ? "destinations" : tab || "destinations"
   const [toast, setToast] = useState(null)
@@ -870,19 +875,19 @@ export default function CataloguePage() {
               onClick={() => navigate("/catalogue/destinitions")} 
               style={s.sidebarBtn(activeTab === "destinations")}
             >
-              <MapPin size={16} /> Destinations
+              <MapPin size={16} /> {t("nav.destinations", "Destinations")}
             </button>
             <button 
               onClick={() => navigate("/catalogue/trips")} 
               style={s.sidebarBtn(activeTab === "trips")}
             >
-              <Globe size={16} /> Trips
+              <Globe size={16} /> {t("nav.trips", "Trips")}
             </button>
             <button 
               onClick={() => navigate("/catalogue/tours")} 
               style={s.sidebarBtn(activeTab === "tours")}
             >
-              <Clock size={16} /> Tours
+              <Clock size={16} /> {t("nav.tours", "Tours")}
             </button>
           </aside>
 

@@ -17,6 +17,7 @@ import {
   Inbox,
   AlertCircle
 } from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { crmApi, inquiriesApi } from "../../lib/api"
 
 function Badge({ label, color = "gray" }) {
@@ -51,6 +52,7 @@ const fmtDate = (dStr) => {
 }
 
 export default function BrevoInquiriesPage() {
+  const { t } = useLanguage()
   const [inquiries, setInquiries] = useState([])
   const [inquiriesLoading, setInquiriesLoading] = useState(false)
   const [inquirySearch, setInquirySearch] = useState("")
@@ -188,20 +190,20 @@ export default function BrevoInquiriesPage() {
     <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm flex flex-col h-full overflow-hidden space-y-6 p-6">
       {/* Title block */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Inquiries</h1>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.inquiries", "Inquiries")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Manage booking requests and contact inquiries submitted by customers from the web portal.
+          {t("inquiries.subtitle", "Manage booking requests and contact inquiries submitted by customers from the web portal.")}
         </p>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
         {[
-          { label: "All", value: counts.all, key: "", color: "gray", border: "border-gray-200" },
-          { label: "Received", value: counts.received, key: "received", color: "yellow", border: "border-amber-200" },
-          { label: "In Review", value: counts.in_review, key: "in_review", color: "purple", border: "border-purple-200" },
-          { label: "Responded", value: counts.responded, key: "responded", color: "green", border: "border-green-200" },
-          { label: "Closed", value: counts.closed, key: "closed", color: "red", border: "border-red-200" }
+          { label: t("status.all", "All"), value: counts.all, key: "", color: "gray", border: "border-gray-200" },
+          { label: t("status.received", "Received"), value: counts.received, key: "received", color: "yellow", border: "border-amber-200" },
+          { label: t("status.in_review", "In Review"), value: counts.in_review, key: "in_review", color: "purple", border: "border-purple-200" },
+          { label: t("status.responded", "Responded"), value: counts.responded, key: "responded", color: "green", border: "border-green-200" },
+          { label: t("status.closed", "Closed"), value: counts.closed, key: "closed", color: "red", border: "border-red-200" }
         ].map(tab => {
           const isActive = inquiryStatusFilter === tab.key
           return (
@@ -226,7 +228,7 @@ export default function BrevoInquiriesPage() {
         <div className="relative flex-1 max-w-md">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
-            placeholder="Search inquiries (name, email, city, message...)"
+            placeholder={t("inquiries.search_placeholder", "Search inquiries (name, email, city, message...)")}
             value={inquirySearch}
             onChange={e => setInquirySearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 border border-gray-250 rounded-lg text-xs sm:text-sm bg-white outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-all text-gray-700"
@@ -237,7 +239,7 @@ export default function BrevoInquiriesPage() {
               onClick={() => setInquirySearch("")}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 font-semibold"
             >
-              Clear
+              {t("actions.clear", "Clear")}
             </button>
           )}
         </div>
@@ -249,18 +251,18 @@ export default function BrevoInquiriesPage() {
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100 text-xs font-bold uppercase tracking-wider text-gray-500 whitespace-nowrap">
-                <th className="py-4 px-4">Type</th>
-                <th className="py-4 px-4">First Name</th>
-                <th className="py-4 px-4">Last Name</th>
-                <th className="py-4 px-4">Email</th>
-                <th className="py-4 px-4">Phone</th>
-                <th className="py-4 px-4">City</th>
-                <th className="py-4 px-4">Group Size</th>
-                <th className="py-4 px-4">Language</th>
-                <th className="py-4 px-4">Newsletter</th>
-                <th className="py-4 px-4">Status</th>
-                <th className="py-4 px-4">Created</th>
-                <th className="py-4 px-4 text-right pr-6 w-24">Actions</th>
+                <th className="py-4 px-4">{t("table.type", "Type")}</th>
+                <th className="py-4 px-4">{t("form.first_name", "First Name")}</th>
+                <th className="py-4 px-4">{t("form.last_name", "Last Name")}</th>
+                <th className="py-4 px-4">{t("form.email", "Email")}</th>
+                <th className="py-4 px-4">{t("form.phone", "Phone")}</th>
+                <th className="py-4 px-4">{t("form.city", "City")}</th>
+                <th className="py-4 px-4">{t("form.group_size", "Group Size")}</th>
+                <th className="py-4 px-4">{t("form.language", "Language")}</th>
+                <th className="py-4 px-4">{t("form.newsletter", "Newsletter")}</th>
+                <th className="py-4 px-4">{t("form.status", "Status")}</th>
+                <th className="py-4 px-4">{t("crm.col.date", "Created")}</th>
+                <th className="py-4 px-4 text-right pr-6 w-24">{t("table.actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm whitespace-nowrap">
@@ -269,7 +271,7 @@ export default function BrevoInquiriesPage() {
                   <td colSpan={12} className="py-16 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
-                      <span>Loading inquiries...</span>
+                      <span>{t("actions.loading", "Loading inquiries...")}</span>
                     </div>
                   </td>
                 </tr>
@@ -278,9 +280,9 @@ export default function BrevoInquiriesPage() {
                   <td colSpan={12} className="py-16 text-center">
                     <div className="max-w-md mx-auto flex flex-col items-center">
                       <Inbox size={28} className="text-gray-300 mb-2" />
-                      <h4 className="font-semibold text-gray-900">No inquiries found</h4>
+                      <h4 className="font-semibold text-gray-900">{t("inquiries.no_found", "No inquiries found")}</h4>
                       <p className="text-xs text-gray-500 mt-1">
-                        We couldn't find any inquiries matching those filters.
+                        {t("inquiries.no_found_desc", "We couldn't find any inquiries matching those filters.")}
                       </p>
                     </div>
                   </td>
@@ -382,8 +384,8 @@ export default function BrevoInquiriesPage() {
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
               <div>
-                <h2 className="text-base font-bold text-gray-900">Inquiry Details</h2>
-                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mt-0.5">Submitted on {fmtDate(selectedInquiry.createdAt)}</span>
+                <h2 className="text-base font-bold text-gray-900">{t("inquiries.details_title", "Inquiry Details")}</h2>
+                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mt-0.5">{t("inquiries.submitted_on", "Submitted on")} {fmtDate(selectedInquiry.createdAt)}</span>
               </div>
               <button 
                 onClick={() => setSelectedInquiry(null)} 
@@ -398,7 +400,7 @@ export default function BrevoInquiriesPage() {
               {/* Properties Grid */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Inquiry Type</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.type_label", "Inquiry Type")}</span>
                   <Badge label={selectedInquiry.formType} color={
                     selectedInquiry.formType === "workshops" ? "purple" : 
                     selectedInquiry.formType === "talk" ? "blue" : 
@@ -407,47 +409,47 @@ export default function BrevoInquiriesPage() {
                   } />
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Status</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.status", "Status")}</span>
                   <select
-                    value={selectedInquiry.status}
-                    onChange={e => {
-                      handleUpdateInquiryStatus(selectedInquiry.id, e.target.value)
-                      setSelectedInquiry(prev => ({ ...prev, status: e.target.value }))
-                    }}
-                    className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
+                     value={selectedInquiry.status}
+                     onChange={e => {
+                       handleUpdateInquiryStatus(selectedInquiry.id, e.target.value)
+                       setSelectedInquiry(prev => ({ ...prev, status: e.target.value }))
+                     }}
+                     className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
                   >
-                    <option value="received">Received</option>
-                    <option value="in_review">In Review</option>
-                    <option value="responded">Responded</option>
-                    <option value="closed">Closed</option>
+                    <option value="received">{t("status.received", "Received")}</option>
+                    <option value="in_review">{t("status.in_review", "In Review")}</option>
+                    <option value="responded">{t("status.responded", "Responded")}</option>
+                    <option value="closed">{t("status.closed", "Closed")}</option>
                   </select>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">First Name</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.first_name", "First Name")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.firstName || selectedInquiry.name?.split(" ")[0] || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Last Name</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.last_name", "Last Name")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.lastName || selectedInquiry.name?.split(" ").slice(1).join(" ") || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Email address</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.email_address", "Email address")}</span>
                   <a href={`mailto:${selectedInquiry.email}`} className="text-[#0EA5B7] hover:underline font-semibold block truncate">{selectedInquiry.email}</a>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Phone</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.phone", "Phone")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.phone || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">City / Destination</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.city_destination", "City / Destination")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.city || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Preferred Date</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.preferred_date", "Preferred Date")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.date || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Package / Duration</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.package_duration", "Package / Duration")}</span>
                   <div className="font-semibold text-gray-800">
                     {selectedInquiry.packageType && selectedInquiry.duration 
                       ? `${selectedInquiry.packageType} / ${selectedInquiry.duration}`
@@ -455,18 +457,18 @@ export default function BrevoInquiriesPage() {
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Group Size</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.group_size", "Group Size")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.groupSize || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Language</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.language", "Language")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.language || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Newsletter</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.newsletter", "Newsletter")}</span>
                   <div className="font-semibold text-gray-800">
                     {selectedInquiry.subscribeNewsletter !== undefined
-                      ? (selectedInquiry.subscribeNewsletter ? "Yes (Subscribed)" : "No")
+                      ? (selectedInquiry.subscribeNewsletter ? t("form.yes_subscribed", "Yes (Subscribed)") : t("form.no", "No"))
                       : "—"}
                   </div>
                 </div>
@@ -474,14 +476,14 @@ export default function BrevoInquiriesPage() {
 
               {selectedInquiry.interests && (
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Interests</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.interests", "Interests")}</span>
                   <div className="font-semibold text-gray-800 bg-gray-50 border border-gray-150 rounded px-2 py-1">{selectedInquiry.interests}</div>
                 </div>
               )}
 
               {/* Message text block */}
               <div>
-                <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">Customer Message</span>
+                <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">{t("inquiries.customer_message", "Customer Message")}</span>
                 <div className="bg-gray-50 border border-gray-150 rounded-xl p-3.5 text-gray-700 leading-relaxed whitespace-pre-wrap select-text font-medium text-xs sm:text-sm">
                   {selectedInquiry.message}
                 </div>
@@ -491,15 +493,15 @@ export default function BrevoInquiriesPage() {
               <div className="pt-4 border-t border-gray-100">
                 <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                   <MessageSquare size={14} className="text-[#0EA5B7]" />
-                  <span>Send Email Reply</span>
+                  <span>{t("inquiries.send_email_reply", "Send Email Reply")}</span>
                 </h4>
                 
                 {replySuccess ? (
                   <div className="bg-green-50 border border-green-150 rounded-xl p-4 text-green-800 text-xs sm:text-sm flex items-center gap-3">
                     <CheckCircle className="text-green-500 shrink-0" size={18} />
                     <div>
-                      <span className="font-bold block">Reply sent successfully!</span>
-                      <span className="text-green-600/90 mt-0.5 block">The inquiry status has been changed to "Responded".</span>
+                      <span className="font-bold block">{t("inquiries.reply_success", "Reply sent successfully!")}</span>
+                      <span className="text-green-600/90 mt-0.5 block">{t("inquiries.reply_success_desc", "The inquiry status has been changed to \"Responded\".")}</span>
                     </div>
                   </div>
                 ) : (
@@ -507,7 +509,7 @@ export default function BrevoInquiriesPage() {
                     <div>
                       <input
                         type="text"
-                        placeholder="Subject"
+                        placeholder={t("inquiries.subject_placeholder", "Subject")}
                         value={replySubject}
                         onChange={e => setReplySubject(e.target.value)}
                         disabled={replySending}
@@ -516,7 +518,7 @@ export default function BrevoInquiriesPage() {
                     </div>
                     <div>
                       <textarea
-                        placeholder="Compose your reply here..."
+                        placeholder={t("inquiries.compose_placeholder", "Compose your reply here...")}
                         rows={4}
                         value={replyBody}
                         onChange={e => setReplyBody(e.target.value)}
@@ -539,7 +541,7 @@ export default function BrevoInquiriesPage() {
                         className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
                       >
                         <Send size={12} />
-                        <span>{replySending ? "Sending Reply..." : "Send Reply Email"}</span>
+                        <span>{replySending ? t("actions.sending", "Sending Reply...") : t("inquiries.send_reply_btn", "Send Reply Email")}</span>
                       </button>
                     </div>
                   </div>
@@ -553,7 +555,7 @@ export default function BrevoInquiriesPage() {
                 onClick={() => setSelectedInquiry(null)} 
                 className="px-5 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg text-sm transition-colors cursor-pointer"
               >
-                Close
+                {t("actions.close", "Close")}
               </button>
             </div>
           </div>
@@ -566,7 +568,7 @@ export default function BrevoInquiriesPage() {
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-350 scale-100" onClick={e => e.stopPropagation()}>
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-              <h2 className="text-base font-bold text-gray-900">Edit Inquiry</h2>
+              <h2 className="text-base font-bold text-gray-900">{t("actions.edit_inquiry", "Edit Inquiry")}</h2>
               <button 
                 onClick={() => setEditingInquiry(null)} 
                 className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
@@ -579,7 +581,7 @@ export default function BrevoInquiriesPage() {
             <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">First Name</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.first_name", "First Name")}</label>
                   <input
                     type="text"
                     value={editingInquiry.firstName || ""}
@@ -588,7 +590,7 @@ export default function BrevoInquiriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Last Name</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.last_name", "Last Name")}</label>
                   <input
                     type="text"
                     value={editingInquiry.lastName || ""}
@@ -600,7 +602,7 @@ export default function BrevoInquiriesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Email</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.email", "Email")}</label>
                   <input
                     type="email"
                     value={editingInquiry.email || ""}
@@ -609,7 +611,7 @@ export default function BrevoInquiriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Phone</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.phone", "Phone")}</label>
                   <input
                     type="text"
                     value={editingInquiry.phone || ""}
@@ -621,7 +623,7 @@ export default function BrevoInquiriesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">City / Destination</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("inquiries.city_destination", "City / Destination")}</label>
                   <input
                     type="text"
                     value={editingInquiry.city || ""}
@@ -630,7 +632,7 @@ export default function BrevoInquiriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Group Size</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.group_size", "Group Size")}</label>
                   <input
                     type="number"
                     value={editingInquiry.groupSize || ""}
@@ -642,7 +644,7 @@ export default function BrevoInquiriesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Language</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.language", "Language")}</label>
                   <input
                     type="text"
                     value={editingInquiry.language || ""}
@@ -651,20 +653,20 @@ export default function BrevoInquiriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Newsletter</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.newsletter", "Newsletter")}</label>
                   <select
                     value={editingInquiry.subscribeNewsletter !== undefined ? String(editingInquiry.subscribeNewsletter) : "false"}
                     onChange={e => setEditingInquiry({ ...editingInquiry, subscribeNewsletter: e.target.value === "true" })}
                     className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
                   >
-                    <option value="true">Yes (Subscribed)</option>
-                    <option value="false">No</option>
+                    <option value="true">{t("form.yes_subscribed", "Yes (Subscribed)")}</option>
+                    <option value="false">{t("form.no", "No")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Message</label>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.message", "Message")}</label>
                 <textarea
                   value={editingInquiry.message || ""}
                   onChange={e => setEditingInquiry({ ...editingInquiry, message: e.target.value })}
@@ -680,13 +682,13 @@ export default function BrevoInquiriesPage() {
                 onClick={() => setEditingInquiry(null)} 
                 className="px-4 py-2 border border-gray-205 text-gray-700 font-semibold hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
               >
-                Cancel
+                {t("actions.cancel", "Cancel")}
               </button>
               <button 
                 onClick={handleSaveEditInquiry} 
                 className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
               >
-                Save Changes
+                {t("actions.save_changes", "Save Changes")}
               </button>
             </div>
           </div>

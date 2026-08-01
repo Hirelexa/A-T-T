@@ -15,6 +15,7 @@ import {
   XCircle,
   FolderOpen
 } from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
 
 function Modal({ title, onClose, children }) {
@@ -57,6 +58,7 @@ function Toast({ toast }) {
 }
 
 export default function BrevoContactsListsPage() {
+  const { t } = useLanguage()
   const [folders, setFolders] = useState([])
   const [lists, setLists] = useState([])
   const [toast, setToast] = useState(null)
@@ -131,9 +133,9 @@ export default function BrevoContactsListsPage() {
     <div className="space-y-6">
       {/* Title Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Contacts & Lists</h1>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("contacts_lists.title", "Contacts & Lists")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Organize subscribers into Lists and group related lists under Folders.
+          {t("contacts_lists.subtitle", "Organize subscribers into Lists and group related lists under Folders.")}
         </p>
       </div>
 
@@ -142,14 +144,14 @@ export default function BrevoContactsListsPage() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/50">
           <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
             <List size={16} className="text-teal-600" />
-            <span>Lists</span>
+            <span>{t("nav.lists", "Lists")}</span>
           </h2>
           <button 
             onClick={() => setShowListModal(true)}
             className="inline-flex items-center gap-1 text-[#0EA5B7] hover:text-[#0c8f9f] text-xs font-bold transition-colors cursor-pointer"
           >
             <Plus size={14} />
-            <span>Add List</span>
+            <span>{t("contacts_lists.add_list", "Add List")}</span>
           </button>
         </div>
 
@@ -157,10 +159,10 @@ export default function BrevoContactsListsPage() {
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="bg-gray-50/40 border-b border-gray-100 text-xs font-bold uppercase tracking-wider text-gray-400">
-                <th className="py-3 px-5">Name</th>
-                <th className="py-3 px-5">Folder</th>
-                <th className="py-3 px-5">Contacts</th>
-                <th className="py-3 px-5 text-right pr-6 w-24">Actions</th>
+                <th className="py-3 px-5">{t("form.name", "Name")}</th>
+                <th className="py-3 px-5">{t("contacts_lists.folder", "Folder")}</th>
+                <th className="py-3 px-5">{t("nav.contacts", "Contacts")}</th>
+                <th className="py-3 px-5 text-right pr-6 w-24">{t("table.actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-150/40 text-sm">
@@ -221,7 +223,7 @@ export default function BrevoContactsListsPage() {
               {lists.length === 0 && (
                 <tr>
                   <td colSpan={4} className="py-12 text-center text-gray-400 text-xs">
-                    No list segments created yet.
+                    {t("contacts_lists.no_lists", "No list segments created yet.")}
                   </td>
                 </tr>
               )}
@@ -235,14 +237,14 @@ export default function BrevoContactsListsPage() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/50">
           <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
             <Folder size={16} className="text-teal-600" />
-            <span>Folders</span>
+            <span>{t("contacts_lists.folders", "Folders")}</span>
           </h2>
           <button 
             onClick={() => setShowFolderModal(true)}
             className="inline-flex items-center gap-1 text-[#0EA5B7] hover:text-[#0c8f9f] text-xs font-bold transition-colors cursor-pointer"
           >
             <Plus size={14} />
-            <span>Add Folder</span>
+            <span>{t("contacts_lists.add_folder", "Add Folder")}</span>
           </button>
         </div>
 
@@ -250,7 +252,7 @@ export default function BrevoContactsListsPage() {
           {folders.length === 0 ? (
             <div className="text-center py-8 text-gray-400">
               <FolderOpen size={24} className="mx-auto text-gray-300 mb-1.5" />
-              <span className="text-xs">No folders created yet.</span>
+              <span className="text-xs">{t("contacts_lists.no_folders", "No folders created yet.")}</span>
             </div>
           ) : (
             <ul className="divide-y divide-gray-50 -my-2.5">
@@ -314,25 +316,25 @@ export default function BrevoContactsListsPage() {
 
       {/* List Contacts Viewer Modal */}
       {viewingListContacts && (
-        <Modal title={`List Members: ${viewingListContacts.name}`} onClose={() => { setViewingListContacts(null); setListContacts([]); }}>
+        <Modal title={`${t("contacts_lists.list_members", "List Members:")} ${viewingListContacts.name}`} onClose={() => { setViewingListContacts(null); setListContacts([]); }}>
           <div className="max-h-[350px] overflow-y-auto pr-1">
             {loadingListContacts ? (
               <div className="py-12 text-center text-xs text-gray-400">
                 <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
-                <span>Loading list contacts...</span>
+                <span>{t("contacts_lists.loading_members", "Loading list contacts...")}</span>
               </div>
             ) : listContacts.length === 0 ? (
               <div className="py-12 text-center text-xs text-gray-400">
-                <span>No contacts are subscribed to this list.</span>
+                <span>{t("contacts_lists.no_members", "No contacts are subscribed to this list.")}</span>
               </div>
             ) : (
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-2.5 px-3">Name</th>
-                    <th className="py-2.5 px-3">Email</th>
-                    <th className="py-2.5 px-3">Phone</th>
-                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">{t("form.name", "Name")}</th>
+                    <th className="py-2.5 px-3">{t("form.email", "Email")}</th>
+                    <th className="py-2.5 px-3">{t("form.phone", "Phone")}</th>
+                    <th className="py-2.5 px-3">{t("form.status", "Status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 font-medium text-gray-700 whitespace-nowrap">
@@ -365,7 +367,7 @@ export default function BrevoContactsListsPage() {
               onClick={() => { setViewingListContacts(null); setListContacts([]); }} 
               className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer"
             >
-              Close
+              {t("actions.close", "Close")}
             </button>
           </div>
         </Modal>
@@ -377,6 +379,7 @@ export default function BrevoContactsListsPage() {
 }
 
 function FolderModal({ editingFolder, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingFolder?.name || "")
   const [saving, setSaving] = useState(false)
   const submit = async (e) => {
@@ -397,10 +400,10 @@ function FolderModal({ editingFolder, onClose, onCreated, onError }) {
     }
   }
   return (
-    <Modal title={editingFolder ? "Edit Folder" : "Create Folder"} onClose={onClose}>
+    <Modal title={editingFolder ? t("actions.edit_folder", "Edit Folder") : t("actions.create_folder", "Create Folder")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Folder name *</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("contacts_lists.folder_name_label", "Folder name *")}</label>
           <input 
             type="text"
             placeholder="e.g. Travel Promos"
@@ -417,14 +420,14 @@ function FolderModal({ editingFolder, onClose, onCreated, onError }) {
             onClick={onClose} 
             className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
           >
-            Cancel
+            {t("actions.cancel", "Cancel")}
           </button>
           <button 
             type="submit" 
             disabled={saving} 
             className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
           >
-            {saving ? "Saving…" : (editingFolder ? "Update" : "Create")}
+            {saving ? t("actions.saving", "Saving…") : (editingFolder ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
         </div>
       </form>
@@ -442,6 +445,7 @@ const INQUIRY_TYPES = [
 ]
 
 function ListModal({ folders, editingList, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingList?.name || "")
   const [description, setDescription] = useState(editingList?.description || "")
   const [folderId, setFolderId] = useState(editingList?.folder_id || "")
@@ -485,11 +489,11 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
   }
 
   return (
-    <Modal title={editingList ? "Edit List" : "Create List"} onClose={onClose}>
+    <Modal title={editingList ? t("actions.edit_list", "Edit List") : t("actions.create_list", "Create List")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {/* Name */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">List name *</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("contacts_lists.list_name_label", "List name *")}</label>
           <input 
             type="text"
             placeholder="e.g. Autumn Departures"
@@ -503,20 +507,20 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
 
         {/* Folder */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Parent Folder</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("contacts_lists.parent_folder", "Parent Folder")}</label>
           <select 
             value={folderId} 
             onChange={e => setFolderId(e.target.value)}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none focus:border-[#0EA5B7] cursor-pointer"
           >
-            <option value="">No folder (Standalone)</option>
+            <option value="">{t("contacts_lists.standalone", "No folder (Standalone)")}</option>
             {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </div>
 
         {/* Description */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Description</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.description", "Description")}</label>
           <input 
             type="text"
             placeholder="List purpose"
@@ -530,7 +534,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5 flex items-center gap-1">
             <Info size={14} className="text-gray-400" />
-            <span>Map to Inquiry Types</span>
+            <span>{t("contacts_lists.map_inquiry_types", "Map to Inquiry Types")}</span>
           </label>
           <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto border border-gray-200 p-3 rounded-lg bg-gray-50/50">
             <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
@@ -540,18 +544,18 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
                 onChange={toggleSelectAll} 
                 className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
               />
-              <span>Select All</span>
+              <span>{t("actions.select_all", "Select All")}</span>
             </label>
             <div className="border-t border-gray-200/80 my-1"></div>
-            {INQUIRY_TYPES.map(t => (
-              <label key={t} className="flex items-center gap-2 text-xs text-gray-600 font-semibold cursor-pointer">
+            {INQUIRY_TYPES.map(tOption => (
+              <label key={tOption} className="flex items-center gap-2 text-xs text-gray-600 font-semibold cursor-pointer">
                 <input 
                   type="checkbox" 
-                  checked={selectedInquiries.includes(t)} 
-                  onChange={() => toggleInquiry(t)} 
+                  checked={selectedInquiries.includes(tOption)} 
+                  onChange={() => toggleInquiry(tOption)} 
                   className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
                 />
-                <span>{t}</span>
+                <span>{tOption}</span>
               </label>
             ))}
           </div>
@@ -564,14 +568,14 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
             onClick={onClose} 
             className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
           >
-            Cancel
+            {t("actions.cancel", "Cancel")}
           </button>
           <button 
             type="submit" 
             disabled={saving} 
             className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
           >
-            {saving ? "Saving…" : (editingList ? "Update" : "Create")}
+            {saving ? t("actions.saving", "Saving…") : (editingList ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
         </div>
       </form>

@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
+import { useLanguage } from "../i18n"
 import BrevoDashboard from "./brevo/BrevoDashboard"
 import BrevoContactsListsPage from "./brevo/BrevoContactsListsPage"
 import BrevoSegmentsPage from "./brevo/BrevoSegmentsPage"
@@ -57,6 +58,7 @@ const s = {
 export default function BrevoPage() {
   const navigate = useNavigate()
   const { section: sectionParam, tab: tabParam } = useParams()
+  const { t } = useLanguage()
   const activeSection = SECTIONS.find(sec => sec.id === sectionParam) || SECTIONS[0]
   const activeTab = tabParam || activeSection.subTabs?.[0]?.id
 
@@ -94,7 +96,7 @@ export default function BrevoPage() {
             return (
               <li key={sec.id}>
                 <button onClick={() => goToSection(sec)} style={s.sidebarBtn(active)}>
-                  {sec.label}
+                  {t("nav." + sec.id, sec.label)}
                 </button>
               </li>
             )
@@ -105,13 +107,13 @@ export default function BrevoPage() {
       <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflow: "auto", background: "#F9FAFB" }}>
         {activeSection.subTabs && (
           <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-            {activeSection.subTabs.map(t => (
+            {activeSection.subTabs.map(tOption => (
               <button
-                key={t.id}
-                onClick={() => navigate(`/brevo/${activeSection.id}/${t.id}`)}
-                style={s.subTab(t.id === activeTab)}
+                key={tOption.id}
+                onClick={() => navigate(`/brevo/${activeSection.id}/${tOption.id}`)}
+                style={s.subTab(tOption.id === activeTab)}
               >
-                {t.label}
+                {t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
               </button>
             ))}
           </div>

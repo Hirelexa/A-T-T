@@ -4,6 +4,8 @@ import Ticker from "./Ticker"
 import Footer from "./Footer"
 import { NavRail } from "./NavRail"
 import { motion, AnimatePresence } from "framer-motion"
+import LanguageSelector from "./LanguageSelector"
+import { useLanguage } from "../i18n"
 
 const SIDEBAR_KEY = "artch.sidebarWidth"
 const MIN_WIDTH = 220
@@ -47,6 +49,16 @@ const SUB_PATHS = {
 function HamburgerDrawer({ onClose }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = useLanguage()
+  const translateLabel = (lbl) => {
+    if (!lbl) return ""
+    const key = "nav." + lbl.toLowerCase()
+      .replace(/ – /g, "_")
+      .replace(/ - /g, "_")
+      .replace(/ & /g, "_")
+      .replace(/ /g, "_")
+    return t(key, lbl)
+  }
   const [expanded, setExpanded] = useState(null)
 
   const go = (path) => { navigate(path); onClose() }
@@ -88,7 +100,9 @@ function HamburgerDrawer({ onClose }) {
           <span style={{
             fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700,
             letterSpacing: "0.18em", color: "#fff", textTransform: "uppercase",
-          }}>Menu</span>
+          }}>
+            {t("nav.menu", "Menu")}
+          </span>
           <button onClick={onClose} style={{
             background: "none", border: "none", cursor: "pointer",
             color: "#fff", fontSize: "1.4rem", lineHeight: 1, padding: "2px 6px",
@@ -125,7 +139,7 @@ function HamburgerDrawer({ onClose }) {
                     fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 700,
                     letterSpacing: "0.1em", color: isActive ? "#E8554A" : "#111",
                     textTransform: "uppercase",
-                  }}>{item.label}</span>
+                  }}>{translateLabel(item.label)}</span>
                   {item.sub.length > 0 && (
                     <span style={{
                       fontSize: "0.75rem", color: "#888",
@@ -164,7 +178,7 @@ function HamburgerDrawer({ onClose }) {
                             onMouseEnter={e => e.currentTarget.style.color = "#E8554A"}
                             onMouseLeave={e => e.currentTarget.style.color = subActive ? "#E8554A" : "#444"}
                           >
-                            {sub}
+                            {translateLabel(sub)}
                           </div>
                         )
                       })}
@@ -307,6 +321,10 @@ export default function PageLayout({
       <AnimatePresence>
         {drawerOpen && <HamburgerDrawer onClose={() => setDrawerOpen(false)} />}
       </AnimatePresence>
+
+      <div style={{ position: "fixed", top: 12, right: 20, zIndex: 1000 }}>
+        <LanguageSelector />
+      </div>
 
       <Ticker />
 
