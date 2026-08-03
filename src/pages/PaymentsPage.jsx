@@ -48,22 +48,40 @@ export default function PaymentsPage() {
   const [suppliers, setSuppliers] = useState([])
   const [suppliersLoading, setSuppliersLoading] = useState(true)
 
-  const fetchPayments = () => {
-    paymentsApi.list().then(data => {
-      if (Array.isArray(data) && data.length > 0) {
-        const mapped = data.map(p => ({
-          icon: "💳",
-          amount: `€${Number(p.amount || 0).toFixed(2)}`,
-          currency: p.currency || "EUR",
-          customer: p.customer_email || p.customer_id || "",
-          trip: p.booking_id || "",
-          date: p.created_at ? p.created_at.slice(0, 10) : "",
-          status: p.status || "",
-          id: p.id,
-        }))
-        setPayments(mapped)
-      }
-    }).catch(() => {}).finally(() => setPaymentsLoading(false))
+  // "Show All" fetches every payment in one shot (no real pagination UI exists,
+  // so there's no reason to guess an incrementally bigger page size).
+  const ALL_PAYMENTS_LIMIT = 100000
+  const [paymentsShowingAll, setPaymentsShowingAll] = useState(false)
+  const [paymentsShowAllLoading, setPaymentsShowAllLoading] = useState(false)
+
+  // Keyed by payment id so the details modal can show everything the list
+  // endpoint already returns (method, provider ref, refund info, etc.) without
+  // a second network request — there's no GET /payments/{id} route on the
+  // backend to call anyway.
+  const [paymentsById, setPaymentsById] = useState({})
+
+  const fetchPayments = (limit = 200) => {
+    paymentsApi.list(0, limit).then(data => {
+      const raw = Array.isArray(data) ? data : []
+      const mapped = raw.map(p => ({
+        icon: "💳",
+        amount: `€${Number(p.amount || 0).toFixed(2)}`,
+        currency: p.currency || "EUR",
+        customer: p.customer_email || p.customer_id || "",
+        trip: p.booking_id || "",
+        date: p.created_at ? p.created_at.slice(0, 10) : "",
+        status: p.status || "",
+        id: p.id,
+      }))
+      setPayments(mapped)
+      setPaymentsById(Object.fromEntries(raw.filter(p => p.id).map(p => [p.id, p])))
+    }).catch(() => {}).finally(() => { setPaymentsLoading(false); setPaymentsShowAllLoading(false) })
+  }
+
+  const showAllPayments = () => {
+    setPaymentsShowAllLoading(true)
+    fetchPayments(ALL_PAYMENTS_LIMIT)
+    setPaymentsShowingAll(true)
   }
 
   useEffect(() => { fetchPayments() }, [])
@@ -193,6 +211,14 @@ export default function PaymentsPage() {
       })
       .catch(err => showToast(err.message || "Failed to capture PayPal order", "error"))
       .finally(() => setRequestSubmitting(false))
+  }
+
+  // Payment details modal
+  const [selectedPaymentId, setSelectedPaymentId] = useState(null)
+  const openPaymentDetails = (payment) => {
+    if (!payment.id) { showToast("No payment ID available for this row", "error"); return }
+    setSelectedPaymentId(payment.id)
+    setActiveModal("payment_details")
   }
 
   // Refund modal
@@ -334,7 +360,11 @@ export default function PaymentsPage() {
                     </tr>
                   ) : (
                     payments.map((p, i) => (
-                      <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                      <tr
+                        key={i}
+                        onClick={() => openPaymentDetails(p)}
+                        style={{ borderBottom: "1px solid #E5E7EB", cursor: "pointer" }}
+                      >
                         <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
                           <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
                           {p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span>
@@ -342,12 +372,18 @@ export default function PaymentsPage() {
                         <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer}</td>
                         <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.trip}</td>
                         <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.date}</td>
-                        <td style={{ padding: "16px 24px", textAlign: "right", position: "relative" }}>
+                        <td style={{ padding: "16px 24px", textAlign: "right", position: "relative" }} onClick={(e) => e.stopPropagation()}>
                           <button onClick={(e) => toggleDropdown(`payment-${i}`, e)} style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
                           <Dropdown isOpen={activeDropdown === `payment-${i}`} onClose={() => setActiveDropdown(null)} style={{ right: 0, left: "auto", width: 180, padding: 8 }}>
                             <button
+                              onClick={() => { setActiveDropdown(null); openPaymentDetails(p) }}
+                              style={{ width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderRadius: 6, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", fontFamily: "inherit" }}
+                            >
+                              View details
+                            </button>
+                            <button
                               disabled={!p.id}
-                              onClick={() => p.id ? openRefundModal(p) : showToast("No payment ID available for this row", "error")}
+                              onClick={() => { setActiveDropdown(null); p.id ? openRefundModal(p) : showToast("No payment ID available for this row", "error") }}
                               style={{ width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderRadius: 6, fontSize: "0.85rem", color: p.id ? "#4B5563" : "#D1D5DB", cursor: p.id ? "pointer" : "not-allowed", fontFamily: "inherit" }}
                             >
                               Refund payment
@@ -361,9 +397,15 @@ export default function PaymentsPage() {
               </table>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", fontSize: "0.85rem" }}>
                  <span style={{ color: "#4B5563", fontWeight: 600 }}>{payments.length} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Payments</span></span>
-                 <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>
-                   Show All <span>→</span>
-                 </button>
+                 {!paymentsShowingAll && (
+                   <button
+                     onClick={showAllPayments}
+                     disabled={paymentsShowAllLoading}
+                     style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: paymentsShowAllLoading ? "default" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4, opacity: paymentsShowAllLoading ? 0.6 : 1 }}
+                   >
+                     {paymentsShowAllLoading ? "Loading…" : <>Show All <span>→</span></>}
+                   </button>
+                 )}
               </div>
             </div>
 
@@ -1102,6 +1144,55 @@ export default function PaymentsPage() {
              </div>
           </div>
         )}
+
+        {activeModal === 'payment_details' && (() => {
+          const detail = paymentsById[selectedPaymentId]
+          const row = [
+            ["Amount", detail ? `${Number(detail.amount || 0).toFixed(2)} ${detail.currency || "EUR"}` : "—"],
+            ["Status", detail?.status || "—"],
+            ["Method", detail?.method || "—"],
+            ["Provider ref", detail?.provider_ref || "—"],
+            ["Stripe payment intent", detail?.stripe_payment_intent_id || "—"],
+            ["Stripe checkout session", detail?.stripe_checkout_session_id || "—"],
+            ["Refund status", detail?.refund_status || "none"],
+            ["Refunded amount", detail?.refunded_amount ? `${Number(detail.refunded_amount).toFixed(2)} ${detail?.currency || "EUR"}` : "—"],
+            ["Customer name", detail?.customer_name || "—"],
+            ["Customer email", detail?.customer_email || "—"],
+            ["Booking ID", detail?.booking_id || "—"],
+            ["Created", detail?.created_at ? new Date(detail.created_at).toLocaleString() : "—"],
+            ["Payment ID", detail?.id || selectedPaymentId],
+          ]
+          return (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(17,24,39,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+              <div style={{ background: "#fff", width: 460, maxHeight: "80vh", overflowY: "auto", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.15)", border: "1px solid #E5E7EB" }}>
+                <div style={{ padding: "20px 24px", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, background: "#fff" }}>
+                  <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>Payment Details</div>
+                  <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                </div>
+                <div style={{ padding: "8px 24px 24px" }}>
+                  {!detail ? (
+                    <div style={{ padding: "24px 0", textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>Payment data not found.</div>
+                  ) : (
+                    row.map(([label, value]) => (
+                      <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid #F3F4F6" }}>
+                        <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontWeight: 600, flexShrink: 0 }}>{label}</span>
+                        <span style={{ fontSize: "0.85rem", color: "#4B5563", fontWeight: 500, textAlign: "right", wordBreak: "break-all" }}>{value}</span>
+                      </div>
+                    ))
+                  )}
+                  {detail?.id && (
+                    <button
+                      onClick={() => { setActiveModal(null); openRefundModal({ id: detail.id }) }}
+                      style={{ width: "100%", marginTop: 20, height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}
+                    >
+                      Refund this payment
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })()}
 
         {activeModal === 'refund' && (
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
