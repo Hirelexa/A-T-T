@@ -18,6 +18,7 @@ import {
   PlusCircle,
   Calendar
 } from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { brevoSegmentsApi } from "../../lib/brevoApi"
 
 const CATEGORY_LABELS = {
@@ -89,6 +90,7 @@ function Toast({ toast }) {
 }
 
 export default function BrevoSegmentsPage() {
+  const { t } = useLanguage()
   const [predefined, setPredefined] = useState([])
   const [custom, setCustom] = useState([])
   const [loading, setLoading] = useState(true)
@@ -165,9 +167,9 @@ export default function BrevoSegmentsPage() {
     <div className="space-y-6">
       {/* Title Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Segments</h1>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.segments", "Segments")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Target the right contacts across Email Marketing, SMS Marketing, Demographics, and Sales.
+          {t("segments.subtitle", "Target the right contacts across Email Marketing, SMS Marketing, Demographics, and Sales.")}
         </p>
       </div>
 
@@ -175,12 +177,12 @@ export default function BrevoSegmentsPage() {
       <div className="space-y-4">
         <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
           <Globe size={16} className="text-teal-600" />
-          <span>Predefined Segments</span>
+          <span>{t("segments.predefined", "Predefined Segments")}</span>
         </h2>
         {loading ? (
           <div className="py-8 text-center text-xs text-gray-400">
             <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
-            <span>Loading predefined segments...</span>
+            <span>{t("segments.loading_predefined", "Loading predefined segments...")}</span>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -188,7 +190,7 @@ export default function BrevoSegmentsPage() {
               <div key={seg.key} className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between h-36">
                 <div className="flex items-center justify-between">
                   <span className="bg-teal-50 border border-teal-100 text-teal-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    {CATEGORY_LABELS[seg.category] || seg.category}
+                    {t("segments.category." + seg.category, CATEGORY_LABELS[seg.category] || seg.category)}
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-bold text-gray-800">{seg.contact_count}</span>
@@ -216,21 +218,21 @@ export default function BrevoSegmentsPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
             <Sliders size={16} className="text-teal-600" />
-            <span>Custom Segments</span>
+            <span>{t("segments.custom", "Custom Segments")}</span>
           </h2>
           <button 
             onClick={() => setShowModal(true)}
             className="inline-flex items-center justify-center gap-1 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
           >
             <Plus size={13} />
-            <span>New Segment</span>
+            <span>{t("actions.new_segment", "New Segment")}</span>
           </button>
         </div>
 
         {custom.length === 0 ? (
           <div className="bg-white rounded-xl border border-gray-200/80 p-8 text-center text-gray-400 shadow-sm">
             <Inbox size={28} className="mx-auto text-gray-300 mb-2" />
-            <span className="text-xs">No custom segments created yet. Click "New Segment" to start.</span>
+            <span className="text-xs">{t("segments.no_custom", "No custom segments created yet. Click \"New Segment\" to start.")}</span>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -238,7 +240,7 @@ export default function BrevoSegmentsPage() {
               <div key={seg.id} className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between h-36">
                 <div className="flex items-center justify-between">
                   <span className="bg-blue-50 border border-blue-100 text-blue-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    {CATEGORY_LABELS[seg.category] || seg.category}
+                    {t("segments.category." + seg.category, CATEGORY_LABELS[seg.category] || seg.category)}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-lg font-bold text-gray-800 mr-1">{seg.contact_count}</span>
@@ -268,7 +270,7 @@ export default function BrevoSegmentsPage() {
                 <div className="mt-3">
                   <h3 className="text-sm font-bold text-gray-950 truncate">{seg.name}</h3>
                   <p className="text-xs text-gray-500 mt-1">
-                    Matches <strong className="text-gray-700 font-bold">{seg.criteria?.match === "any" ? "any" : "all"}</strong> of {seg.criteria?.conditions?.length || 0} conditions.
+                    {t("segments.matches", "Matches")} <strong className="text-gray-700 font-bold">{seg.criteria?.match === "any" ? t("segments.any", "any") : t("segments.all", "all")}</strong> {t("segments.of_conditions", "of")} {seg.criteria?.conditions?.length || 0} {t("segments.conditions", "conditions")}.
                   </p>
                 </div>
               </div>
@@ -308,6 +310,7 @@ export default function BrevoSegmentsPage() {
 }
 
 function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingSegment?.name || "")
   const [category, setCategory] = useState(editingSegment?.category || "email_marketing")
   const [match, setMatch] = useState(editingSegment?.criteria?.match || "all")
@@ -345,11 +348,11 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
   }
 
   return (
-    <Modal title={editingSegment ? "Edit Custom Segment" : "Create Custom Segment"} onClose={onClose}>
+    <Modal title={editingSegment ? t("actions.edit_segment", "Edit Custom Segment") : t("actions.create_segment", "Create Custom Segment")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {/* Name */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Segment name *</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("segments.segment_name_label", "Segment name *")}</label>
           <input 
             type="text"
             placeholder="e.g. English Speakers"
@@ -364,31 +367,31 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
         {/* Category */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Category</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.category", "Category")}</label>
             <select 
               value={category} 
               onChange={e => setCategory(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7]"
             >
-              {CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {CATEGORY_OPTIONS.map(([value, labelOption]) => <option key={value} value={value}>{t("segments.category." + value, labelOption)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Match logic</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("segments.match_logic", "Match logic")}</label>
             <select 
               value={match} 
               onChange={e => setMatch(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7]"
             >
-              <option value="all">All conditions (AND)</option>
-              <option value="any">Any condition (OR)</option>
+              <option value="all">{t("segments.match_all", "All conditions (AND)")}</option>
+              <option value="any">{t("segments.match_any", "Any condition (OR)")}</option>
             </select>
           </div>
         </div>
 
         {/* Conditions Builder */}
         <div className="pt-2 border-t border-gray-100">
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Conditions checklist</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">{t("segments.conditions_checklist", "Conditions checklist")}</label>
           <div className="space-y-3">
             {conditions.map((c, idx) => (
               <div key={idx} className="flex gap-2 items-center bg-gray-50/50 border border-gray-150 p-2.5 rounded-lg">
@@ -417,8 +420,8 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                     onChange={e => updateCondition(idx, { value: e.target.value })}
                     className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
                   >
-                    <option value="subscribed">Subscribed</option>
-                    <option value="unsubscribed">Unsubscribed</option>
+                    <option value="subscribed">{t("form.status.subscribed", "Subscribed")}</option>
+                    <option value="unsubscribed">{t("form.status.unsubscribed", "Unsubscribed")}</option>
                   </select>
                 ) : (
                   <input 
@@ -448,7 +451,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
             className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#0EA5B7] hover:text-[#0c8f9f] font-bold p-1 rounded transition-colors cursor-pointer"
           >
             <PlusCircle size={14} />
-            <span>Add Condition</span>
+            <span>{t("actions.add_condition", "Add Condition")}</span>
           </button>
         </div>
 
@@ -459,14 +462,14 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
             onClick={onClose} 
             className="px-4 py-2 border border-gray-205 text-gray-700 font-semibold hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
           >
-            Cancel
+            {t("actions.cancel", "Cancel")}
           </button>
           <button 
             type="submit" 
             disabled={saving} 
             className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
           >
-            {saving ? "Saving…" : (editingSegment ? "Update" : "Create")}
+            {saving ? t("actions.saving", "Saving…") : (editingSegment ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
         </div>
       </form>
@@ -475,26 +478,27 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
 }
 
 function SegmentContactsModal({ segment, contacts, loading, onClose }) {
+  const { t } = useLanguage()
   return (
-    <Modal title={`Contacts in Segment: ${segment.name}`} onClose={onClose}>
+    <Modal title={`${t("segments.contacts_in_segment", "Contacts in Segment:")} ${segment.name}`} onClose={onClose}>
       <div className="max-h-[300px] overflow-y-auto pr-1">
         {loading ? (
           <div className="py-12 text-center text-xs text-gray-400">
             <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
-            <span>Loading contacts...</span>
+            <span>{t("actions.loading", "Loading contacts...")}</span>
           </div>
         ) : contacts.length === 0 ? (
           <div className="py-12 text-center text-xs text-gray-400">
             <Inbox size={24} className="mx-auto text-gray-300 mb-1.5" />
-            <span>No contacts match this segment's criteria.</span>
+            <span>{t("segments.no_contacts_matched", "No contacts match this segment's criteria.")}</span>
           </div>
         ) : (
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider whitespace-nowrap">
-                <th className="py-2.5 px-3">Name</th>
-                <th className="py-2.5 px-3">Email</th>
-                <th className="py-2.5 px-3">Language</th>
+                <th className="py-2.5 px-3">{t("form.name", "Name")}</th>
+                <th className="py-2.5 px-3">{t("form.email", "Email")}</th>
+                <th className="py-2.5 px-3">{t("form.language", "Language")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 font-medium text-gray-700 whitespace-nowrap">
@@ -522,7 +526,7 @@ function SegmentContactsModal({ segment, contacts, loading, onClose }) {
           onClick={onClose} 
           className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer"
         >
-          Close
+          {t("actions.close", "Close")}
         </button>
       </div>
     </Modal>

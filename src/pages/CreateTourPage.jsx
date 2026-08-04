@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi } from "../lib/api"
 
@@ -27,6 +28,7 @@ function emptyForm() {
 
 export default function CreateTourPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const [destinations, setDestinations] = useState([])
   const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
@@ -222,7 +224,7 @@ export default function CreateTourPage() {
             <button onClick={() => navigate("/create-options")} style={{ background: "none", border: "none", color: C.primary, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 12 }}>
               ← Back
             </button>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? "Edit Tour" : "Create Tour"}</h1>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? `${t("actions.edit", "Edit")} ${t("nav.tours", "Tour")}` : `${t("actions.create", "Create")} ${t("nav.tours", "Tour")}`}</h1>
             <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Guided tours shown on the tours website's Tours pages.</p>
           </div>
 
@@ -230,12 +232,12 @@ export default function CreateTourPage() {
             {/* Form */}
             <div style={{ flex: "1 1 380px", background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 28, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
               <div style={fieldWrap}>
-                <label style={label}>Title <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.title", "Title")} <span style={{ color: C.red }}>*</span></label>
                 <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} style={input} placeholder="e.g. Barcelona Modernism Walk" />
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>City <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.destination", "City")} <span style={{ color: C.red }}>*</span></label>
                 <div style={{ position: "relative" }} ref={destDropdownRef}>
                   <input
                     type="text"
@@ -456,7 +458,7 @@ export default function CreateTourPage() {
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Description <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.description", "Description")} <span style={{ color: C.red }}>*</span></label>
                 <textarea rows={4} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} style={textarea} placeholder="What guests experience on this tour…" />
               </div>
 
@@ -464,10 +466,10 @@ export default function CreateTourPage() {
 
               <div style={{ display: "flex", gap: 12 }}>
                 <button onClick={handleSubmit} disabled={submitting} style={submitBtn(submitting)}>
-                  {submitting ? "Saving…" : editingId ? "Save Changes" : "Create Tour"}
+                  {submitting ? t("actions.loading", "Saving…") : editingId ? t("actions.save", "Save Changes") : `${t("actions.create", "Create")} ${t("nav.tours", "Tour")}`}
                 </button>
                 {editingId && (
-                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>Cancel</button>
+                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>{t("actions.cancel", "Cancel")}</button>
                 )}
               </div>
             </div>

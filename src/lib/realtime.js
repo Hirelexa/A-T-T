@@ -17,11 +17,18 @@ export function subscribeRealtime(onEvent) {
   let source = null
   let closed = false
   let reconnectTimer = null
+  let currentDelay = RECONNECT_DELAY_MS
 
   function connect() {
     if (closed) return
     source = new EventSource(STREAM_URL)
+    
+    source.onopen = () => {
+      currentDelay = RECONNECT_DELAY_MS
+    }
+
     source.onmessage = (e) => {
+      currentDelay = RECONNECT_DELAY_MS
       try {
         const parsed = JSON.parse(e.data)
         onEvent(parsed)
@@ -29,10 +36,12 @@ export function subscribeRealtime(onEvent) {
         // Ignore malformed/keepalive frames.
       }
     }
+
     source.onerror = () => {
       source?.close()
       if (!closed) {
-        reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
+        reconnectTimer = setTimeout(connect, currentDelay)
+        currentDelay = Math.min(currentDelay * 2, 60000)
       }
     }
   }

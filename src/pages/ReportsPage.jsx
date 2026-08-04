@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
+import { useParams, useNavigate } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { analyticsApi, tripsApi, bookingsApi, paymentsApi, toursApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
@@ -44,27 +46,32 @@ function SummaryCard({ label, value, color }) {
   )
 }
 function InfoBanner() {
+  const { t } = useLanguage()
   return (
     <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 28 }}>
       <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, flexShrink: 0 }}>!</div>
-      <span style={{ fontSize: "0.82rem", color: "#6B7280" }}>This report updates periodically. Recent activity may not be visible yet.</span>
+      <span style={{ fontSize: "0.82rem", color: "#6B7280" }}>{t("reports.info_banner", "This report updates periodically. Recent activity may not be visible yet.")}</span>
     </div>
   )
 }
 function ExportBtn({ onClick }) {
+  const { t } = useLanguage()
   return (
     <button onClick={onClick} style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-      Export ↗
+      {t("actions.export", "Export")} ↗
     </button>
   )
 }
-function EmptyRow({ cols, msg = "No data available" }) {
+function EmptyRow({ cols, msg }) {
+  const { t } = useLanguage()
+  const fallback = msg || t("common.no_data", "No data available")
   return (
-    <tr><td colSpan={cols} style={{ padding: "40px 24px", textAlign: "center", color: "#9CA3AF", fontSize: "0.82rem" }}>{msg}</td></tr>
+    <tr><td colSpan={cols} style={{ padding: "40px 24px", textAlign: "center", color: "#9CA3AF", fontSize: "0.82rem" }}>{fallback}</td></tr>
   )
 }
 function Loading() {
-  return <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF", fontSize: "0.85rem" }}>Loading...</div>
+  const { t } = useLanguage()
+  return <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF", fontSize: "0.85rem" }}>{t("common.loading", "Loading...")}</div>
 }
 function Th({ children, style }) {
   return <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", ...style }}>{children} <span style={{ fontSize: "0.55rem" }}>▼</span></th>
@@ -138,6 +145,7 @@ function PaginatedTable({ headers, rows, pageSize = 25, onExport }) {
 
 // ─── TRIPS REPORT ─────────────────────────────────────────
 function TripsReport({ trips, tours, loading }) {
+  const { t } = useLanguage()
   const [search, setSearch] = useState("")
 
   const toursByTrip = useMemo(() => {
@@ -193,31 +201,31 @@ function TripsReport({ trips, tours, loading }) {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Trips Report</h1>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.trips_report", "Trips Report")}</h1>
         <ExportBtn onClick={() => downloadCSV(csvRows, ["Title","ID","Status","Destination","Start","End","Duration","Max Pax","Bookings"], "trips-report.csv")} />
       </div>
       <InfoBanner />
       <div style={{ marginBottom: 28 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by title, destination or ID…" style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_placeholder", "Search by title, destination or ID…")} style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label="All Trips"        value={summary.all} />
-        <SummaryCard label="No Bookings"      value={summary.noBookings} />
-        <SummaryCard label="Partially Booked" value={summary.partial} color="#0EA5B7" />
-        <SummaryCard label="Sold Out"         value={summary.soldOut}  color="#22C55E" />
+        <SummaryCard label={t("reports.all_trips", "All Trips")}        value={summary.all} />
+        <SummaryCard label={t("reports.no_bookings", "No Bookings")}      value={summary.noBookings} />
+        <SummaryCard label={t("reports.partially_booked", "Partially Booked")} value={summary.partial} color="#0EA5B7" />
+        <SummaryCard label={t("reports.sold_out", "Sold Out")}         value={summary.soldOut}  color="#22C55E" />
       </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Data</h3>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
       <PaginatedTable
         headers={<>
-          <Th>Trip Title</Th>
-          <Th>Trip ID</Th>
-          <Th>Status</Th>
-          <Th>Destination</Th>
-          <Th>Departure Date</Th>
-          <Th>End Date</Th>
-          <Th>Duration (days)</Th>
-          <Th>Max Capacity</Th>
-          <Th>Bookings</Th>
+          <Th>{t("reports.trip_title", "Trip Title")}</Th>
+          <Th>{t("reports.trip_id", "Trip ID")}</Th>
+          <Th>{t("form.status", "Status")}</Th>
+          <Th>{t("form.destination", "Destination")}</Th>
+          <Th>{t("reports.departure_date", "Departure Date")}</Th>
+          <Th>{t("reports.end_date", "End Date")}</Th>
+          <Th>{t("reports.duration_days", "Duration (days)")}</Th>
+          <Th>{t("reports.max_capacity", "Max Capacity")}</Th>
+          <Th>{t("reports.bookings", "Bookings")}</Th>
         </>}
         rows={filtered.map((t, i) => {
           const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
@@ -250,6 +258,7 @@ function TripsReport({ trips, tours, loading }) {
 
 // ─── BOOKINGS REPORT ──────────────────────────────────────
 function BookingsReport({ bookings, analytics, loading }) {
+  const { t } = useLanguage()
   const [search, setSearch] = useState("")
 
   const filtered = useMemo(() => {
@@ -260,13 +269,25 @@ function BookingsReport({ bookings, analytics, loading }) {
   }, [bookings, search])
 
   const summary = useMemo(() => {
-    const total = filtered.length
-    const revenue = filtered.reduce((s, b) => s + (b.total_price || 0), 0)
-    const paid = filtered.reduce((s, b) => s + (b.deposit_paid || 0), 0)
-    const due = filtered.reduce((s, b) => s + (b.balance_due || 0), 0)
-    const confirmed = filtered.filter(b => b.status === "confirmed").length
-    return { total, revenue, paid, due, confirmed }
-  }, [filtered])
+    if (analytics) {
+      return {
+        total:     analytics.total_bookings ?? 0,
+        confirmed: analytics.confirmed_bookings ?? 0,
+        revenue:   analytics.total_revenue ?? 0,
+        paid:      analytics.total_paid ?? 0,
+        due:       analytics.total_due ?? 0,
+      }
+    }
+    if (!Array.isArray(bookings)) return { total: 0, confirmed: 0, revenue: 0, paid: 0, due: 0 }
+    let confirmed = 0, revenue = 0, paid = 0, due = 0
+    bookings.forEach(b => {
+      if (b.status?.toLowerCase() === "confirmed") confirmed++
+      revenue += b.total_price || 0
+      paid += b.deposit_paid || 0
+      due += b.balance_due || 0
+    })
+    return { total: bookings.length, confirmed, revenue, paid, due }
+  }, [bookings, analytics])
 
   const csvRows = filtered.map(b => [b.id, b.status, fmt(b.total_price), fmt(b.deposit_paid), fmt(b.balance_due), fmtDate(b.created_at)])
 
@@ -284,30 +305,30 @@ function BookingsReport({ bookings, analytics, loading }) {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Bookings Report</h1>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.bookings_report", "Bookings Report")}</h1>
         <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Status","Total","Paid","Balance Due","Created At"], "bookings-report.csv")} />
       </div>
       <InfoBanner />
       <div style={{ marginBottom: 28 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by ID or status…" style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_bookings_placeholder", "Search by ID or status…")} style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label="Total Bookings"   value={summary.total} />
-        <SummaryCard label="Confirmed"        value={summary.confirmed} color="#22C55E" />
-        <SummaryCard label="Total Revenue"    value={fmt(summary.revenue)} />
-        <SummaryCard label="Paid Amount"      value={fmt(summary.paid)} color="#0EA5B7" />
-        <SummaryCard label="Balance Due"      value={fmt(summary.due)} color="#F97316" />
+        <SummaryCard label={t("reports.total_bookings", "Total Bookings")}   value={summary.total} />
+        <SummaryCard label={t("status.confirmed", "Confirmed")}        value={summary.confirmed} color="#22C55E" />
+        <SummaryCard label={t("dashboard.total_revenue", "Total Revenue")}    value={fmt(summary.revenue)} />
+        <SummaryCard label={t("reports.paid_amount", "Paid Amount")}      value={fmt(summary.paid)} color="#0EA5B7" />
+        <SummaryCard label={t("reports.balance_due", "Balance Due")}      value={fmt(summary.due)} color="#F97316" />
       </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Data</h3>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
       <PaginatedTable
         headers={<>
-          <Th>Booking ID</Th>
-          <Th>Status</Th>
-          <Th>Total Price</Th>
-          <Th>Deposit Paid</Th>
-          <Th>Balance Due</Th>
-          <Th>Notes</Th>
-          <Th>Created At</Th>
+          <Th>{t("reports.booking_id", "Booking ID")}</Th>
+          <Th>{t("form.status", "Status")}</Th>
+          <Th>{t("reports.total_price", "Total Price")}</Th>
+          <Th>{t("reports.deposit_paid", "Deposit Paid")}</Th>
+          <Th>{t("reports.balance_due", "Balance Due")}</Th>
+          <Th>{t("reports.notes", "Notes")}</Th>
+          <Th>{t("reports.created_at", "Created At")}</Th>
         </>}
         rows={filtered.map((b, i) => (
           <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
@@ -323,7 +344,7 @@ function BookingsReport({ bookings, analytics, loading }) {
       />
       {chartData.length > 0 && (
         <div style={{ marginTop: 32 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Bookings by Month</h3>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.bookings_by_month", "Bookings by Month")}</h3>
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "20px 20px 32px" }}>
             <SimpleBarChart data={chartData} color="#22C55E" height={220} />
           </div>
@@ -335,6 +356,7 @@ function BookingsReport({ bookings, analytics, loading }) {
 
 // ─── TRAVELERS REPORT ─────────────────────────────────────
 function TravelersReport({ bookings, loading }) {
+  const { t } = useLanguage()
   const travelers = useMemo(() => {
     if (!Array.isArray(bookings)) return []
     return bookings.flatMap(b =>
@@ -350,24 +372,24 @@ function TravelersReport({ bookings, loading }) {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Travelers Report</h1>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.travelers_report", "Travelers Report")}</h1>
         <ExportBtn onClick={() => downloadCSV(csvRows, ["First Name","Last Name","Passport","Booking ID","Status","Created At"], "travelers-report.csv")} />
       </div>
       <InfoBanner />
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label="Total Travelers" value={travelers.length} />
-        <SummaryCard label="Active Bookings" value={travelers.filter(t => t.status === "confirmed").length} color="#22C55E" />
-        <SummaryCard label="Cancelled"       value={travelers.filter(t => t.status === "cancelled").length} color="#EF4444" />
+        <SummaryCard label={t("reports.total_travelers", "Total Travelers")} value={travelers.length} />
+        <SummaryCard label={t("reports.active_bookings", "Active Bookings")} value={travelers.filter(t => t.status === "confirmed").length} color="#22C55E" />
+        <SummaryCard label={t("status.cancelled", "Cancelled")}       value={travelers.filter(t => t.status === "cancelled").length} color="#EF4444" />
       </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Data</h3>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
       <PaginatedTable
         headers={<>
-          <Th>First Name</Th>
-          <Th>Last Name</Th>
-          <Th>Passport / ID</Th>
-          <Th>Booking ID</Th>
-          <Th>Status</Th>
-          <Th>Created At</Th>
+          <Th>{t("reports.first_name", "First Name")}</Th>
+          <Th>{t("reports.last_name", "Last Name")}</Th>
+          <Th>{t("reports.passport_id", "Passport / ID")}</Th>
+          <Th>{t("reports.booking_id", "Booking ID")}</Th>
+          <Th>{t("form.status", "Status")}</Th>
+          <Th>{t("reports.created_at", "Created At")}</Th>
         </>}
         rows={travelers.map((t, i) => (
           <tr key={t.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
@@ -386,6 +408,7 @@ function TravelersReport({ bookings, loading }) {
 
 // ─── PACKAGES & ADD-ONS REPORT ────────────────────────────
 function PackagesAddonsReport({ trips, loading }) {
+  const { t } = useLanguage()
   const { packages, addons } = useMemo(() => {
     const pkgMap = {}, addonMap = {}
     if (!Array.isArray(trips)) return { packages: [], addons: [] }
@@ -426,34 +449,34 @@ function PackagesAddonsReport({ trips, loading }) {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Packages & Add-Ons Report</h1>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.packages_addons_report", "Packages & Add-Ons Report")}</h1>
       </div>
       <InfoBanner />
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label="Trips with Packages/Add-ons" value={new Set(tripsWithMeta.map(r => r.tripId)).size} />
-        <SummaryCard label="Total Packages" value={packages.length} color="#0EA5B7" />
-        <SummaryCard label="Total Add-Ons"  value={addons.length}   color="#22C55E" />
+        <SummaryCard label={t("reports.trips_with_packages", "Trips with Packages/Add-ons")} value={new Set(tripsWithMeta.map(r => r.tripId)).size} />
+        <SummaryCard label={t("reports.total_packages", "Total Packages")} value={packages.length} color="#0EA5B7" />
+        <SummaryCard label={t("reports.total_addons", "Total Add-Ons")}  value={addons.length}   color="#22C55E" />
         <div style={{ flex: 2 }} />
       </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Packages & Add-Ons by Trip</h3>
+      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.packages_addons_by_trip", "Packages & Add-Ons by Trip")}</h3>
       <PaginatedTable
         headers={<>
-          <Th>Trip Title</Th><Th>Trip ID</Th><Th>Departure</Th><Th>Type</Th><Th>Item</Th>
-          <Th>Currency</Th><Th>Booked Amount</Th><Th>Max</Th><Th>Booked</Th>
+          <Th>{t("reports.trip_title", "Trip Title")}</Th><Th>{t("reports.trip_id", "Trip ID")}</Th><Th>{t("reports.departure", "Departure")}</Th><Th>{t("reports.type", "Type")}</Th><Th>{t("reports.item", "Item")}</Th>
+          <Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.booked_amount", "Booked Amount")}</Th><Th>{t("reports.max", "Max")}</Th><Th>{t("reports.booked", "Booked")}</Th>
         </>}
         rows={tripsWithMeta.map((r, i) => (
           <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <Td link>{r.tripTitle}</Td><Td>{r.tripId?.slice(0, 16)}</Td><Td>{r.start}</Td>
-            <td style={{ padding: "12px 16px" }}><span style={{ background: r.type === "Package" ? "#DBEAFE" : "#DCFCE7", color: r.type === "Package" ? "#1E40AF" : "#166534", padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700 }}>{r.type}</span></td>
+            <td style={{ padding: "12px 16px" }}><span style={{ background: r.type === "Package" ? "#DBEAFE" : "#DCFCE7", color: r.type === "Package" ? "#1E40AF" : "#166534", padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700 }}>{r.type === "Package" ? t("reports.type_package", "Package") : t("reports.type_addon", "Add-on")}</span></td>
             <Td>{r.item}</Td><Td>{r.currency}</Td><Td>{fmt(r.amount, r.currency)}</Td><Td>{r.max}</Td><Td>{r.booked}</Td>
           </tr>
         ))}
       />
       {packages.length > 0 && (
         <div style={{ marginTop: 32 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Packages Summary</h3>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.packages_summary", "Packages Summary")}</h3>
           <PaginatedTable
-            headers={<><Th>Package Title</Th><Th>Trips</Th><Th>Booked</Th><Th>Currency</Th><Th>Booked Amount</Th></>}
+            headers={<><Th>{t("reports.package_title", "Package Title")}</Th><Th>{t("reports.trips", "Trips")}</Th><Th>{t("reports.booked", "Booked")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.booked_amount", "Booked Amount")}</Th></>}
             rows={packages.map((p, i) => (
               <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
                 <Td>{p.title}</Td><Td>{p.trips}</Td><Td>{p.booked}</Td><Td>{p.currency}</Td><Td>{fmt(p.amount, p.currency)}</Td>
@@ -464,9 +487,9 @@ function PackagesAddonsReport({ trips, loading }) {
       )}
       {addons.length > 0 && (
         <div style={{ marginTop: 32 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Add-Ons Summary</h3>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.addons_summary", "Add-Ons Summary")}</h3>
           <PaginatedTable
-            headers={<><Th>Add-On Title</Th><Th>Trips</Th><Th>Booked</Th><Th>Currency</Th><Th>Booked Amount</Th></>}
+            headers={<><Th>{t("reports.addon_title", "Add-On Title")}</Th><Th>{t("reports.trips", "Trips")}</Th><Th>{t("reports.booked", "Booked")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.booked_amount", "Booked Amount")}</Th></>}
             rows={addons.map((a, i) => (
               <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
                 <Td>{a.title}</Td><Td>{a.trips}</Td><Td>{a.booked}</Td><Td>{a.currency}</Td><Td>{fmt(a.amount, a.currency)}</Td>
@@ -481,6 +504,7 @@ function PackagesAddonsReport({ trips, loading }) {
 
 // ─── PAYMENTS REPORT ──────────────────────────────────────
 function PaymentsReport({ payments, loading }) {
+  const { t } = useLanguage()
   const [search, setSearch] = useState("")
 
   const filtered = useMemo(() => {
@@ -503,20 +527,20 @@ function PaymentsReport({ payments, loading }) {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Payments</h1>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.payments", "Payments")}</h1>
         <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Currency","Method","Status","Date"], "payments.csv")} />
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
-        <SummaryCard label="Total Payments" value={summary.count} />
-        <SummaryCard label="Total Amount"   value={fmt(summary.total)} color="#0EA5B7" />
+        <SummaryCard label={t("reports.total_payments", "Total Payments")} value={summary.count} />
+        <SummaryCard label={t("reports.total_amount", "Total Amount")}   value={fmt(summary.total)} color="#0EA5B7" />
         <SummaryCard label="Stripe"         value={fmt(summary.stripe)} />
         <SummaryCard label="PayPal"         value={fmt(summary.paypal)} />
       </div>
       <div style={{ marginBottom: 20 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by method, status…" style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 300, outline: "none", fontFamily: "inherit" }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_payments_placeholder", "Search by method, status…")} style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 300, outline: "none", fontFamily: "inherit" }} />
       </div>
       <PaginatedTable
-        headers={<><Th>Payment ID</Th><Th>Amount</Th><Th>Currency</Th><Th>Method</Th><Th>Status</Th><Th>Date</Th></>}
+        headers={<><Th>{t("reports.payment_id", "Payment ID")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.method", "Method")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.date", "Date")}</Th></>}
         rows={filtered.map((p, i) => (
           <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <Td link>{(p.id || "").slice(0, 16)}</Td>
@@ -534,19 +558,20 @@ function PaymentsReport({ payments, loading }) {
 
 // ─── TRANSACTIONS REPORT ──────────────────────────────────
 function TransactionsReport({ payments, loading }) {
+  const { t } = useLanguage()
   const csvRows = (payments || []).map(p => [p.id, p.amount, p.amount, "—", p.method, fmtDate(p.created_at)])
   if (loading) return <Loading />
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>Transactions</h1>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.transactions", "Transactions")}</h1>
         <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Net","Fee","Method","Date"], "transactions.csv")} />
       </div>
       <PaginatedTable
-        headers={<><Th>Type</Th><Th>Currency</Th><Th>Amount</Th><Th>Net</Th><Th>Fee</Th><Th>Method</Th><Th>Date</Th></>}
+        headers={<><Th>{t("reports.type", "Type")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.net", "Net")}</Th><Th>{t("reports.fee", "Fee")}</Th><Th>{t("reports.method", "Method")}</Th><Th>{t("reports.date", "Date")}</Th></>}
         rows={(payments || []).map((p, i) => (
           <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td>Payment</Td>
+            <Td>{t("reports.type_payment", "Payment")}</Td>
             <Td>{p.currency || "USD"}</Td>
             <Td color="#0EA5B7">{fmt(p.amount, p.currency || "USD")}</Td>
             <Td>{fmt(p.amount, p.currency || "USD")}</Td>
@@ -562,13 +587,14 @@ function TransactionsReport({ payments, loading }) {
 
 // ─── SIMPLE "COMING SOON" PANEL ───────────────────────────
 function ComingSoon({ label }) {
+  const { t } = useLanguage()
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{label}</h1>
       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 32px", textAlign: "center" }}>
         <div style={{ fontSize: "2rem", marginBottom: 16 }}>📊</div>
-        <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#374151", marginBottom: 8 }}>No data yet</h3>
-        <p style={{ color: "#9CA3AF", fontSize: "0.82rem" }}>This section will populate once payment processor data is available from Stripe or PayPal.</p>
+        <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#374151", marginBottom: 8 }}>{t("reports.no_data_yet", "No data yet")}</h3>
+        <p style={{ color: "#9CA3AF", fontSize: "0.82rem" }}>{t("reports.coming_soon_desc", "This section will populate once payment processor data is available from Stripe or PayPal.")}</p>
       </div>
     </div>
   )
@@ -576,6 +602,7 @@ function ComingSoon({ label }) {
 
 // ─── CASH FLOW ────────────────────────────────────────────
 function CashFlowReport({ payments, bookings, loading }) {
+  const { t } = useLanguage()
   const stats = useMemo(() => {
     const collected = (payments || []).reduce((s, p) => s + (p.amount || 0), 0)
     const paid = (bookings || []).reduce((s, b) => s + (b.deposit_paid || 0), 0)
@@ -587,31 +614,31 @@ function CashFlowReport({ payments, bookings, loading }) {
   if (loading) return <Loading />
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>Cash Flow</h1>
+      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{t("reports.cash_flow", "Cash Flow")}</h1>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 28 }}>
         <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>PAYMENTS COLLECTED</div>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.payments_collected_upper", "PAYMENTS COLLECTED")}</div>
           <div style={{ fontSize: "2rem", fontWeight: 700, color: "#0EA5B7" }}>{fmt(stats.collected)}</div>
         </div>
         <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>TOTAL PAID (DEPOSITS)</div>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.total_paid_deposits_upper", "TOTAL PAID (DEPOSITS)")}</div>
           <div style={{ fontSize: "2rem", fontWeight: 700, color: "#22C55E" }}>{fmt(stats.paid)}</div>
         </div>
         <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>BALANCE DUE</div>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.balance_due_upper", "BALANCE DUE")}</div>
           <div style={{ fontSize: "2rem", fontWeight: 700, color: "#F97316" }}>{fmt(stats.due)}</div>
         </div>
         <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>CANCELLED BOOKINGS</div>
+          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.cancelled_bookings_upper", "CANCELLED BOOKINGS")}</div>
           <div style={{ fontSize: "2rem", fontWeight: 700, color: "#EF4444" }}>{stats.cancelled}</div>
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14 }}>
         {[
-          { label: "Total Bookings",   val: stats.bookingsCount },
-          { label: "Payments Made",    val: (payments || []).length },
-          { label: "Avg Booking Value",val: stats.bookingsCount ? fmt(stats.collected / stats.bookingsCount) : "—" },
-          { label: "Collection Rate",  val: stats.due + stats.paid > 0 ? `${Math.round((stats.paid / (stats.due + stats.paid)) * 100)}%` : "—" },
+          { label: t("reports.total_bookings", "Total Bookings"),   val: stats.bookingsCount },
+          { label: t("reports.payments_made", "Payments Made"),    val: (payments || []).length },
+          { label: t("reports.avg_booking_value", "Avg Booking Value"),val: stats.bookingsCount ? fmt(stats.collected / stats.bookingsCount) : "—" },
+          { label: t("reports.collection_rate", "Collection Rate"),  val: stats.due + stats.paid > 0 ? `${Math.round((stats.paid / (stats.due + stats.paid)) * 100)}%` : "—" },
         ].map((s, i) => (
           <div key={i} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16 }}>
             <div style={{ fontSize: "0.72rem", color: "#6B7280", marginBottom: 6 }}>{s.label}</div>
@@ -625,6 +652,7 @@ function CashFlowReport({ payments, bookings, loading }) {
 
 // ─── UPCOMING PAYMENTS ────────────────────────────────────
 function UpcomingPaymentsReport({ bookings, loading }) {
+  const { t } = useLanguage()
   const upcoming = useMemo(() => {
     if (!Array.isArray(bookings)) return []
     const today = new Date()
@@ -639,14 +667,14 @@ function UpcomingPaymentsReport({ bookings, loading }) {
   if (loading) return <Loading />
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>Upcoming Payments</h1>
+      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{t("reports.upcoming_payments", "Upcoming Payments")}</h1>
       <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
-        <SummaryCard label="Total Balance Due" value={fmt(totals.total)} color="#F97316" />
-        <SummaryCard label="Pending Bookings"  value={upcoming.filter(b => b.status === "pending").length} color="#EF4444" />
-        <SummaryCard label="Confirmed w/ Balance" value={upcoming.filter(b => b.status === "confirmed").length} color="#0EA5B7" />
+        <SummaryCard label={t("reports.total_balance_due", "Total Balance Due")} value={fmt(totals.total)} color="#F97316" />
+        <SummaryCard label={t("reports.pending_bookings", "Pending Bookings")}  value={upcoming.filter(b => b.status === "pending").length} color="#EF4444" />
+        <SummaryCard label={t("reports.confirmed_with_balance", "Confirmed w/ Balance")} value={upcoming.filter(b => b.status === "confirmed").length} color="#0EA5B7" />
       </div>
       <PaginatedTable
-        headers={<><Th>Booking ID</Th><Th>Status</Th><Th>Balance Due</Th><Th>Total Price</Th><Th>Deposit Paid</Th><Th>Created</Th></>}
+        headers={<><Th>{t("reports.booking_id", "Booking ID")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.balance_due", "Balance Due")}</Th><Th>{t("reports.total_price", "Total Price")}</Th><Th>{t("reports.deposit_paid", "Deposit Paid")}</Th><Th>{t("reports.created", "Created")}</Th></>}
         rows={upcoming.map((b, i) => (
           <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <Td link>{(b.id || "").slice(0, 16)}</Td>
@@ -664,7 +692,12 @@ function UpcomingPaymentsReport({ bookings, loading }) {
 
 // ─── MAIN PAGE ────────────────────────────────────────────
 export default function ReportsPage() {
-  const [activeCategory, setActiveCategory] = useState("trips")
+  const { t } = useLanguage()
+  const { tab } = useParams()
+  const navigate = useNavigate()
+  const activeCategory = tab || "trips"
+  const setActiveCategory = (category) => navigate(`/reports/${category}`)
+
   const [data, setData] = useState({ trips: [], tours: [], bookings: [], payments: [], analytics: null, revenue: null })
   const [loading, setLoading] = useState(true)
 
@@ -736,10 +769,10 @@ export default function ReportsPage() {
           <div style={{ background: "#F0FDFA", borderRadius: 8, padding: "12px 14px", marginBottom: 20, fontSize: "0.72rem" }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               {[
-                { label: "Trips",    val: data.analytics.total_trips    ?? "—" },
-                { label: "Bookings", val: data.analytics.total_bookings ?? "—" },
-                { label: "Revenue",  val: data.analytics.total_revenue != null ? `$${Number(data.analytics.total_revenue).toLocaleString()}` : "—" },
-                { label: "Contacts", val: data.analytics.total_contacts ?? "—" },
+                { label: t("nav.trips", "Trips"),    val: data.analytics.total_trips    ?? "—" },
+                { label: t("nav.bookings", "Bookings"), val: data.analytics.total_bookings ?? "—" },
+                { label: t("dashboard.revenue", "Revenue"),  val: data.analytics.total_revenue != null ? `$${Number(data.analytics.total_revenue).toLocaleString()}` : "—" },
+                { label: t("nav.contacts", "Contacts"), val: data.analytics.total_contacts ?? "—" },
               ].map(s => (
                 <div key={s.label}>
                   <div style={{ color: "#6B7280" }}>{s.label}</div>
@@ -749,14 +782,14 @@ export default function ReportsPage() {
             </div>
           </div>
         )}
-        <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>Performance Reports</p>
+        <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>{t("reports.performance_reports", "Performance Reports")}</p>
         <ul style={{ listStyle: "none", margin: "0 0 20px", padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
           {PERF_CATEGORIES.map(cat => {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
                 <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
-                  <span>{cat.label}</span>
+                  <span>{t(`reports.cat_${cat.id.replace("-", "_")}`, cat.label)}</span>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     {cat.badge && <span style={{ color: "#0EA5B7", fontSize: "0.6rem", fontWeight: 700 }}>{cat.badge}</span>}
                     {active && <span style={{ color: "#0EA5B7" }}>›</span>}
@@ -766,14 +799,14 @@ export default function ReportsPage() {
             )
           })}
         </ul>
-        <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>Payment Reports</p>
+        <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>{t("reports.payment_reports", "Payment Reports")}</p>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
           {PAY_CATEGORIES.map(cat => {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
                 <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
-                  <span>{cat.label}</span>
+                  <span>{t(`reports.cat_${cat.id.replace("-", "_")}`, cat.label)}</span>
                   {active && <span style={{ color: "#0EA5B7" }}>›</span>}
                 </button>
               </li>

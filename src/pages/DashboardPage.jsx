@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
@@ -23,6 +24,7 @@ import { analyticsApi, toursApi, tripsApi, paymentsApi, authApi, crmApi, inquiri
 
 export default function DashboardPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState({
     total_bookings: 0,
@@ -172,10 +174,10 @@ export default function DashboardPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
           <div>
             <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 700, color: "#1F2937" }}>
-              We Travel Dashboard
+              {t("dashboard.title", "We Travel Dashboard")}
             </h1>
             <p style={{ margin: "4px 0 0 0", fontSize: "0.88rem", color: "#6B7280" }}>
-              Real-time analytics and management console.
+              {t("dashboard.subtitle", "Real-time analytics and management console.")}
             </p>
           </div>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
@@ -192,7 +194,7 @@ export default function DashboardPage() {
                   boxShadow: "0 1px 2px rgba(0,0,0,0.05)", transition: "all 0.15s"
                 }}
               >
-                <Plus size={14} /> Create Trip
+                <Plus size={14} /> {t("actions.create", "Create")} {t("nav.trips", "Trip")}
               </motion.button>
               
               <motion.button
@@ -207,7 +209,7 @@ export default function DashboardPage() {
                   boxShadow: "0 1px 2px rgba(0,0,0,0.05)", transition: "all 0.15s"
                 }}
               >
-                <Plus size={14} /> Create Tour
+                <Plus size={14} /> {t("actions.create", "Create")} {t("nav.tours", "Tour")}
               </motion.button>
 
               <motion.button
@@ -222,7 +224,7 @@ export default function DashboardPage() {
                   boxShadow: "0 1px 2px rgba(0,0,0,0.05)", transition: "all 0.15s"
                 }}
               >
-                <Plus size={14} /> Create Destination
+                <Plus size={14} /> {t("actions.create", "Create")} {t("nav.destinations", "Destination")}
               </motion.button>
             </div>
           </div>
@@ -249,10 +251,10 @@ export default function DashboardPage() {
               style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", justifyContent: "space-between", position: "relative", overflow: "hidden", transition: "all 0.2s" }}
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>Total Revenue</span>
+                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.revenue", "Total Revenue")}</span>
                 <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{formatCurrency(stats.total_revenue)}</span>
                 <span style={{ fontSize: "0.75rem", color: "#10B981", display: "flex", alignItems: "center", gap: 4, fontWeight: 500 }}>
-                  <TrendingUp size={14} /> +12.4% vs last month
+                  <TrendingUp size={14} /> +12.4% {t("dashboard.vs_last_month", "vs last month")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#ECFDF5", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
@@ -266,10 +268,10 @@ export default function DashboardPage() {
               style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", justifyContent: "space-between", position: "relative", overflow: "hidden", transition: "all 0.2s" }}
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>Active Bookings</span>
+                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.bookings", "Active Bookings")}</span>
                 <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{stats.total_bookings}</span>
                 <span style={{ fontSize: "0.75rem", color: "#4B5563" }}>
-                  {stats.confirmed_bookings} confirmed · {stats.pending_bookings} pending
+                  {stats.confirmed_bookings} {t("dashboard.confirmed_lower", "confirmed")} · {stats.pending_bookings} {t("dashboard.pending_lower", "pending")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center", color: "#3B82F6" }}>
@@ -283,10 +285,10 @@ export default function DashboardPage() {
               style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", justifyContent: "space-between", position: "relative", overflow: "hidden", transition: "all 0.2s" }}
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>Destinations</span>
+                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("nav.destinations", "Destinations")}</span>
                 <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{destinations.length}</span>
                 <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
-                  Active travel cities in catalog
+                  {t("dashboard.active_cities", "Active travel cities in catalog")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#FDF2F8", display: "flex", alignItems: "center", justifyContent: "center", color: "#EC4899" }}>
@@ -300,10 +302,10 @@ export default function DashboardPage() {
               style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", justifyContent: "space-between", position: "relative", overflow: "hidden", transition: "all 0.2s" }}
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>Active Departures</span>
+                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.active_trips", "Active Departures")}</span>
                 <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{(tours.length + trips.length)}</span>
                 <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
-                  {tours.length} custom tours · {trips.length} itineraries
+                  {tours.length} {t("dashboard.custom_tours", "custom tours")} · {trips.length} {t("dashboard.itineraries_lower", "itineraries")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#F5F3FF", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
@@ -321,11 +323,11 @@ export default function DashboardPage() {
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Revenue Analytics</h3>
-                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>Gross sales trend (historical targets vs actuals)</span>
+                <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.revenue_analytics", "Revenue Analytics")}</h3>
+                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.revenue_desc", "Gross sales trend (historical targets vs actuals)")}</span>
               </div>
               <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}>
-                Monthly projection <ArrowUpRight size={16} />
+                {t("dashboard.monthly_projection", "Monthly projection")} <ArrowUpRight size={16} />
               </span>
             </div>
 
@@ -395,8 +397,8 @@ export default function DashboardPage() {
 
           {/* Bookings Donut Chart */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", flexDirection: "column" }}>
-            <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Booking Distribution</h3>
-            <span style={{ fontSize: "0.78rem", color: "#9CA3AF", marginBottom: 24 }}>Breakdown of client tour confirmations</span>
+            <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>{t("dashboard.booking_distribution", "Booking Distribution")}</h3>
+            <span style={{ fontSize: "0.78rem", color: "#9CA3AF", marginBottom: 24 }}>{t("dashboard.booking_desc", "Breakdown of client tour confirmations")}</span>
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 32, flex: 1 }}>
               
@@ -439,7 +441,7 @@ export default function DashboardPage() {
                   <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>
                     {stats.total_bookings}
                   </span>
-                  <span style={{ fontSize: "0.62rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Bookings</span>
+                  <span style={{ fontSize: "0.62rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>{t("dashboard.bookings_label", "Bookings")}</span>
                 </div>
               </div>
 
@@ -448,22 +450,22 @@ export default function DashboardPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#10B981" }} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>Confirmed</span>
-                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.confirmed_bookings} bookings ({confirmedPct.toFixed(0)}%)</span>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>{t("dashboard.confirmed_status", "Confirmed")}</span>
+                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.confirmed_bookings} {t("dashboard.bookings_status_label", "bookings")} ({confirmedPct.toFixed(0)}%)</span>
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#F59E0B" }} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>Pending</span>
-                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.pending_bookings} bookings ({pendingPct.toFixed(0)}%)</span>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>{t("dashboard.pending_status", "Pending")}</span>
+                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.pending_bookings} {t("dashboard.bookings_status_label", "bookings")} ({pendingPct.toFixed(0)}%)</span>
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#EF4444" }} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>Cancelled</span>
-                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.cancelled_bookings} bookings ({cancelledPct.toFixed(0)}%)</span>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>{t("dashboard.cancelled_status", "Cancelled")}</span>
+                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.cancelled_bookings} {t("dashboard.bookings_status_label", "bookings")} ({cancelledPct.toFixed(0)}%)</span>
                   </div>
                 </div>
               </div>
@@ -478,39 +480,39 @@ export default function DashboardPage() {
           
           {/* Section: Departures & trips */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
-            <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Scheduled Departures</h3>
-            <p style={{ margin: "0 0 20px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Active custom tours and published scheduled trips in rotation</p>
+            <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>{t("dashboard.scheduled_departures", "Scheduled Departures")}</h3>
+            <p style={{ margin: "0 0 20px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.scheduled_desc", "Active custom tours and published scheduled trips in rotation")}</p>
             
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {tours.length === 0 && trips.length === 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 0", color: "#9CA3AF" }}>
                   <Inbox size={32} strokeWidth={1.5} style={{ marginBottom: 8 }} />
-                  <span style={{ fontSize: "0.85rem" }}>No tours or itineraries found.</span>
+                  <span style={{ fontSize: "0.85rem" }}>{t("dashboard.no_tours", "No tours or itineraries found.")}</span>
                 </div>
               ) : (
-                [...tours, ...trips].slice(0, 4).map((t, idx) => (
+                [...tours, ...trips].slice(0, 4).map((item, idx) => (
                   <div 
                     key={idx} 
                     style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", border: "1px solid #E5E7EB", borderRadius: 10, background: "#fff" }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                       <div style={{ width: 44, height: 44, borderRadius: 8, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
-                        {t.cover_image ? (
-                          <img src={t.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        {item.cover_image ? (
+                          <img src={item.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                         ) : (
                           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem", background: "#F3F4F6", color: "#9CA3AF" }}>✈</div>
                         )}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>{t.title || "Custom Outbound Trip"}</span>
+                        <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>{item.title || t("dashboard.custom_outbound", "Custom Outbound Trip")}</span>
                         <span style={{ fontSize: "0.75rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 4 }}>
-                          📍 {t.destination || "Hyderabad"} · {t.duration_days || 5} Days
+                          📍 {item.destination || "Hyderabad"} · {item.duration_days || 5} {t("dashboard.days_label", "Days")}
                         </span>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ fontSize: "0.7rem", fontWeight: 600, background: t.status === "Published" || t.status === "Active" ? "#DCFCE7" : "#F3F4F6", color: t.status === "Published" || t.status === "Active" ? "#16A34A" : "#4B5563", padding: "4px 8px", borderRadius: 6 }}>
-                        {t.status || "Draft"}
+                      <span style={{ fontSize: "0.7rem", fontWeight: 600, background: item.status === "Published" || item.status === "Active" ? "#DCFCE7" : "#F3F4F6", color: item.status === "Published" || item.status === "Active" ? "#16A34A" : "#4B5563", padding: "4px 8px", borderRadius: 6 }}>
+                        {item.status || t("dashboard.draft_status", "Draft")}
                       </span>
                     </div>
                   </div>
@@ -521,14 +523,14 @@ export default function DashboardPage() {
 
           {/* Section: Payments & transactions */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
-            <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Recent Transactions</h3>
-            <p style={{ margin: "0 0 20px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Payments processed from travelers</p>
+            <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>{t("dashboard.recent_transactions", "Recent Transactions")}</h3>
+            <p style={{ margin: "0 0 20px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.payments_processed", "Payments processed from travelers")}</p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {payments.length === 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 0", color: "#9CA3AF" }}>
                   <CreditCard size={32} strokeWidth={1.5} style={{ marginBottom: 8 }} />
-                  <span style={{ fontSize: "0.85rem" }}>No recent payments recorded.</span>
+                  <span style={{ fontSize: "0.85rem" }}>{t("dashboard.no_recent_payments", "No recent payments recorded.")}</span>
                 </div>
               ) : (
                 payments.slice(0, 4).map((p, idx) => (
@@ -538,13 +540,13 @@ export default function DashboardPage() {
                         {p.customer_name ? p.customer_name[0].toUpperCase() : "P"}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{p.customer_name || "Traveler Client"}</span>
-                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{p.created_at ? new Date(p.created_at).toLocaleDateString() : "Just now"} · {p.method?.toUpperCase() || "STRIPE"}</span>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{p.customer_name || t("dashboard.traveler_client", "Traveler Client")}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{p.created_at ? new Date(p.created_at).toLocaleDateString() : t("dashboard.just_now", "Just now")} · {p.method?.toUpperCase() || "STRIPE"}</span>
                       </div>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
                       <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#10B981" }}>+{formatCurrency(p.amount)}</span>
-                      <span style={{ fontSize: "0.62rem", color: p.status === "completed" ? "#16A34A" : "#F59E0B", fontWeight: 600, textTransform: "uppercase" }}>{p.status || "Pending"}</span>
+                      <span style={{ fontSize: "0.62rem", color: p.status === "completed" ? "#16A34A" : "#F59E0B", fontWeight: 600, textTransform: "uppercase" }}>{p.status || t("dashboard.pending_status", "Pending")}</span>
                     </div>
                   </div>
                 ))
@@ -558,16 +560,16 @@ export default function DashboardPage() {
           {/* Card 1: Contacts */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Recent Contacts</h3>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.recent_contacts", "Recent Contacts")}</h3>
               <span onClick={() => navigate("/crm/contacts")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
-                View All <ArrowUpRight size={12} />
+                {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
-            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Customer profiles and active lead communication channels</p>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.contacts_desc", "Customer profiles and active lead communication channels")}</p>
             
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {contacts.length === 0 ? (
-                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No contacts registered.</span>
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>{t("dashboard.no_contacts", "No contacts registered.")}</span>
               ) : (
                 contacts.slice(0, 3).map((c, idx) => (
                   <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === contacts.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
@@ -589,16 +591,16 @@ export default function DashboardPage() {
           {/* Card 2: Inquiries */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Recent Inquiries</h3>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.recent_inquiries", "Recent Inquiries")}</h3>
               <span onClick={() => navigate("/crm/inquiries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
-                View All <ArrowUpRight size={12} />
+                {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
-            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Traveler inquiries from web-portal forms</p>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.inquiries_desc", "Traveler inquiries from web-portal forms")}</p>
             
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {inquiries.length === 0 ? (
-                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No active inquiries.</span>
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>{t("dashboard.no_inquiries", "No active inquiries.")}</span>
               ) : (
                 inquiries.slice(0, 3).map((i, idx) => (
                   <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === inquiries.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
@@ -623,16 +625,16 @@ export default function DashboardPage() {
           {/* Card 3: Itineraries */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Itinerary Documents</h3>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.itinerary_documents", "Itinerary Documents")}</h3>
               <span onClick={() => navigate("/crm/itineraries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
-                View All <ArrowUpRight size={12} />
+                {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
-            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Custom proposal and itinerary document templates</p>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.itineraries_desc", "Custom proposal and itinerary document templates")}</p>
             
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {itineraries.length === 0 ? (
-                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No itinerary documents created.</span>
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>{t("dashboard.no_itineraries", "No itinerary documents created.")}</span>
               ) : (
                 itineraries.slice(0, 3).map((it, idx) => (
                   <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === itineraries.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
@@ -641,12 +643,12 @@ export default function DashboardPage() {
                         <FileText size={14} />
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{it.title || "Untitled Itinerary"}</span>
-                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>Updated {new Date(it.updated_at || it.created_at).toLocaleDateString()}</span>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{it.title || t("dashboard.untitled_itinerary", "Untitled Itinerary")}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{t("dashboard.updated", "Updated")} {new Date(it.updated_at || it.created_at).toLocaleDateString()}</span>
                       </div>
                     </div>
                     <span style={{ fontSize: "0.65rem", fontWeight: 600, padding: "2px 6px", borderRadius: 4, background: it.status === "Confirmed" ? "#DCFCE7" : "#F3F4F6", color: it.status === "Confirmed" ? "#16A34A" : "#4B5563" }}>
-                      {it.status || "Draft"}
+                      {it.status || t("dashboard.draft_status", "Draft")}
                     </span>
                   </div>
                 ))
@@ -657,16 +659,16 @@ export default function DashboardPage() {
           {/* Card 4: Library */}
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>Library Content</h3>
+              <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.library_content", "Library Content")}</h3>
               <span onClick={() => navigate("/crm/library")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
-                View All <ArrowUpRight size={12} />
+                {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
-            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>Modular itinerary day and info blocks database</p>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.library_desc", "Modular itinerary day and info blocks database")}</p>
             
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {library.length === 0 ? (
-                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>No library blocks seeded.</span>
+                <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontStyle: "italic" }}>{t("dashboard.no_library", "No library blocks seeded.")}</span>
               ) : (
                 library.slice(0, 3).map((l, idx) => (
                   <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === library.slice(0,3).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 8 }}>
@@ -676,7 +678,7 @@ export default function DashboardPage() {
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
                         <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{l.title}</span>
-                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>Type: {l.type || "block"}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{t("dashboard.type", "Type")}: {l.type || t("dashboard.block_label", "block")}</span>
                       </div>
                     </div>
                   </div>

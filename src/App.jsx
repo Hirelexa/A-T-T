@@ -36,8 +36,8 @@ export default function App() {
         <Route path="/crm/blog-posts" element={<ProtectedRoute><BlogPostsPage /></ProtectedRoute>} />
         <Route path="/crm/:tab?" element={<ProtectedRoute><CRMPage /></ProtectedRoute>} />
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
-        <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
-        <Route path="/network" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
+        <Route path="/reports/:tab?" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+        <Route path="/network/:tab?" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
         <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute><BrevoPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />

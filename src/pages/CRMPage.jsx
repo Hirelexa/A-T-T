@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
@@ -12,6 +13,9 @@ import ReviewsPage from "./ReviewsPage"
 import BlogPostsPage from "./BlogPostsPage"
 
 const CATEGORIES = [
+  { id: "contacts",      label: "Contacts" },
+  { id: "opportunities", label: "Opportunities" },
+  { id: "inquiries",     label: "Inquiries" },
   { id: "calendar",      label: "Calendar" },
   { id: "itineraries",   label: "Itineraries" },
   { id: "library",       label: "Library" },
@@ -89,6 +93,7 @@ const fmtDate = (dStr) => {
 export default function CRMPage() {
   const navigate = useNavigate()
   const { tab } = useParams()
+  const { t } = useLanguage()
   
   useEffect(() => {
     if (tab === "website-trips") {
@@ -314,10 +319,10 @@ export default function CRMPage() {
   const activeFilterCount = (selectedTripIds.length > 0 ? 1 : 0) + (selectedAssignees.length > 0 ? 1 : 0) + (moreFilters.opportunityStatus ? 1 : 0) + (moreFilters.createdAt ? 1 : 0) + (moreFilters.lastActivity ? 1 : 0) + (moreFilters.tags ? 1 : 0) + (moreFilters.sources ? 1 : 0)
 
   const sortLabels = {
-     'date-created-latest': 'Date created: Latest',
-     'date-created-earliest': 'Date created: Earliest',
-     'last-activity-latest': 'Last activity: Latest',
-     'last-activity-earliest': 'Last activity: Earliest'
+     'date-created-latest': t("crm.sort_date_latest", "Date created: Latest"),
+     'date-created-earliest': t("crm.sort_date_earliest", "Date created: Earliest"),
+     'last-activity-latest': t("crm.sort_activity_latest", "Last activity: Latest"),
+     'last-activity-earliest': t("crm.sort_activity_earliest", "Last activity: Earliest")
   }
 
   // Fetch Data from Backend
@@ -1317,7 +1322,7 @@ export default function CRMPage() {
             return (
               <li key={cat.id}>
                 <button onClick={() => navigate(`/crm/${cat.id}`)} style={s.sidebarBtn(active)}>
-                  {cat.label}
+                  {t("nav." + cat.id.replace(/-/g, "_"), cat.label)}
                 </button>
               </li>
             )
@@ -1333,10 +1338,10 @@ export default function CRMPage() {
             {/* Header */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Opportunities</h1>
+                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.opportunities", "Opportunities")}</h1>
               </div>
               <button onClick={() => setIsCreateModalOpen(true)} style={{ height: 40, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
-                Create Opportunity
+                {t("actions.create", "Create")} {t("nav.opportunities", "Opportunity")}
               </button>
             </div>
 
@@ -1349,23 +1354,23 @@ export default function CRMPage() {
                   onChange={e => setOppSearch(e.target.value)} 
                   onFocus={e => { e.target.style.borderColor = '#0EA5B7' }}
                   onBlur={e => { e.target.style.borderColor = '#E5E7EB' }}
-                  placeholder="Search by name, email, or phone" 
+                  placeholder={t("crm.search_placeholder", "Search by name, email, or phone")} 
                   style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} 
                 />
               </div>
               
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('moreActions', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
-                  More Actions <ChevronUp size={16} color="#0EA5B7" />
+                  {t("crm.more_actions", "More Actions")} <ChevronUp size={16} color="#0EA5B7" />
                 </button>
                 <Dropdown isOpen={activeDropdown === 'moreActions'} onClose={() => setActiveDropdown(null)} style={{ width: 280, right: 0, left: 'auto', padding: "8px 0" }}>
-                  <button style={{ width: "100%", padding: "10px 16px", background: "none", border: "none", textAlign: "left", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>Export Opportunities</button>
-                  <button style={{ width: "100%", padding: "10px 16px", background: "none", border: "none", textAlign: "left", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>Export Leads created before 2026</button>
+                  <button style={{ width: "100%", padding: "10px 16px", background: "none", border: "none", textAlign: "left", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>{t("crm.export_opportunities", "Export Opportunities")}</button>
+                  <button style={{ width: "100%", padding: "10px 16px", background: "none", border: "none", textAlign: "left", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}>{t("crm.export_leads_2026", "Export Leads created before 2026")}</button>
                 </Dropdown>
               </div>
 
               <button onClick={() => setActiveCategory('opportunities-settings')} style={{ height: 42, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", fontWeight: 500 }}>
-                Settings
+                {t("crm.settings", "Settings")}
               </button>
             </div>
 
@@ -1386,20 +1391,20 @@ export default function CRMPage() {
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('trips', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Trips {selectedTripIds.length > 0 && `(${selectedTripIds.length})`} <ChevronDown size={16} color="#0EA5B7" />
+                    {t("reports.trips", "Trips")} {selectedTripIds.length > 0 && `(${selectedTripIds.length})`} <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'trips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
-                      {selectedTripIds.length > 0 && <button onClick={() => setSelectedTripIds([])} style={{ background: 'none', border: 'none', color: '#0EA5B7', fontSize: '0.8rem', cursor: 'pointer' }}>Clear</button>}
+                      <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.filter_by_trip", "Filter by Trip")}</h3>
+                      {selectedTripIds.length > 0 && <button onClick={() => setSelectedTripIds([])} style={{ background: 'none', border: 'none', color: '#0EA5B7', fontSize: '0.8rem', cursor: 'pointer' }}>{t("actions.clear", "Clear")}</button>}
                     </div>
                     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                       <div style={{ position: 'relative', borderBottom: '1px solid #E5E7EB' }}>
                          <span style={{ position: 'absolute', left: 14, top: 10, color: '#0EA5B7' }}><Search size={14} /></span>
-                         <input value={tripSearchInput} onChange={e => setTripSearchInput(e.target.value)} placeholder="Search trips" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
+                         <input value={tripSearchInput} onChange={e => setTripSearchInput(e.target.value)} placeholder={t("crm.search_trips", "Search trips")} style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
                       </div>
                       <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
-                         {visibleFilterTrips.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#9CA3AF', textAlign: 'center' }}>No trips found</div>}
+                         {visibleFilterTrips.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#9CA3AF', textAlign: 'center' }}>{t("crm.no_trips_found", "No trips found")}</div>}
                          {visibleFilterTrips.map(trip => (
                            <label key={trip.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
                               <input type="checkbox" checked={selectedTripIds.includes(trip.id)} onChange={e => setSelectedTripIds(prev => e.target.checked ? [...prev, trip.id] : prev.filter(id => id !== trip.id))} style={{ width: 16, height: 16, marginTop: 2, accentColor: '#0EA5B7' }} />
@@ -1408,19 +1413,19 @@ export default function CRMPage() {
                          ))}
                       </div>
                     </div>
-                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
                 </div>
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('assignedTo', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Assigned To {selectedAssignees.length > 0 && `(${selectedAssignees.length})`} <ChevronDown size={16} color="#0EA5B7" />
+                    {t("crm.filter_by_assigned", "Filter by Assigned To")} {selectedAssignees.length > 0 && `(${selectedAssignees.length})`} <ChevronDown size={16} color="#0EA5B7" />
                   </button>
                   <Dropdown isOpen={activeDropdown === 'assignedTo'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
-                    <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Assigned To</h3>
+                    <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.filter_by_assigned", "Filter by Assigned To")}</h3>
                     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                       <div style={{ padding: '12px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
-                        Please select assignees <ChevronUp size={14} color="#0EA5B7" />
+                        {t("crm.select_assignees", "Please select assignees")} <ChevronUp size={14} color="#0EA5B7" />
                       </div>
                       <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
                          {["Unassigned", "Artchitectours", "Only View", "Artchitectours Travel", "Mattia - WeTravel"].map((assignee, idx) => (
@@ -1431,26 +1436,26 @@ export default function CRMPage() {
                          ))}
                       </div>
                     </div>
-                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
                 </div>
 
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('moreFilters', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    <SlidersHorizontal size={16} color="#0EA5B7" /> More Filters
+                    <SlidersHorizontal size={16} color="#0EA5B7" /> {t("crm.more_filters", "More Filters")}
                     {activeFilterCount > 0 && <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{activeFilterCount}</span>}
                   </button>
                   <Dropdown isOpen={activeDropdown === 'moreFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 300, padding: 20 }}>
-                    <h3 style={{ margin: '0 0 20px 0', fontSize: '0.9rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>More Filters</h3>
+                    <h3 style={{ margin: '0 0 20px 0', fontSize: '0.9rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.more_filters", "More Filters")}</h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
                        
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Opportunity status <Info size={14} color="#D1D5DB" />
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.opp_status", "Opportunity status")} <Info size={14} color="#D1D5DB" />
                          </label>
                          <div style={{ position: 'relative' }}>
                            <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
-                              <option>Active only</option>
+                              <option>{t("crm.active_only", "Active only")}</option>
                            </select>
                            <ChevronDown size={14} color="#0EA5B7" style={{ position: 'absolute', right: 12, top: 13 }} />
                          </div>
@@ -1458,46 +1463,46 @@ export default function CRMPage() {
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Created at
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("reports.created_at", "Created At")}
                          </label>
                          <div style={{ position: 'relative', marginBottom: 8 }}>
                            <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
-                              <option>Is Between</option>
+                              <option>{t("crm.is_between", "Is Between")}</option>
                            </select>
                            <ChevronDown size={14} color="#0EA5B7" style={{ position: 'absolute', right: 12, top: 13 }} />
                          </div>
                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #E5E7EB', borderRadius: 6, padding: '0 12px', height: 40 }}>
-                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>Start Date</span>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>{t("crm.start_date", "Start Date")}</span>
                            <span style={{ color: '#9CA3AF' }}>→</span>
-                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>End Date</span>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>{t("crm.end_date", "End Date")}</span>
                            <CalendarIcon size={16} color="#0EA5B7" />
                          </div>
                        </div>
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Last activity
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.last_activity", "Last activity")}
                          </label>
                          <div style={{ position: 'relative', marginBottom: 8 }}>
                            <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #0EA5B7', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', appearance: 'none' }}>
-                              <option>Is Between</option>
+                              <option>{t("crm.is_between", "Is Between")}</option>
                            </select>
                            <ChevronDown size={14} color="#0EA5B7" style={{ position: 'absolute', right: 12, top: 13 }} />
                          </div>
                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #E5E7EB', borderRadius: 6, padding: '0 12px', height: 40 }}>
-                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>Start Date</span>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>{t("crm.start_date", "Start Date")}</span>
                            <span style={{ color: '#9CA3AF' }}>→</span>
-                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>End Date</span>
+                           <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>{t("crm.end_date", "End Date")}</span>
                            <CalendarIcon size={16} color="#0EA5B7" />
                          </div>
                        </div>
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Tags
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.tags", "Tags")}
                          </label>
                          <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>No results found</span>
+                            <span style={{ fontSize: '0.85rem', color: '#9CA3AF' }}>{t("crm.no_results", "No results found")}</span>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                                <ChevronUp size={10} color="#9CA3AF" />
                                <ChevronDown size={10} color="#9CA3AF" />
@@ -1507,12 +1512,12 @@ export default function CRMPage() {
 
                        <div>
                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', marginBottom: 8 }}>
-                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Sources
+                            <input type="checkbox" style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.sources", "Sources")}
                          </label>
                          <div style={{ border: '1px solid #E5E7EB', borderRadius: 6, padding: '8px' }}>
                             <div style={{ position: 'relative', marginBottom: 8 }}>
                               <Search size={14} color="#0EA5B7" style={{ position: 'absolute', left: 8, top: 10 }} />
-                              <input placeholder="Search" style={{ width: '100%', height: 34, border: '1px solid #E5E7EB', borderRadius: 4, paddingLeft: 28, fontSize: '0.8rem', outline: 'none' }} />
+                              <input placeholder={t("common.search", "Search")} style={{ width: '100%', height: 34, border: '1px solid #E5E7EB', borderRadius: 4, paddingLeft: 28, fontSize: '0.8rem', outline: 'none' }} />
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 120, overflowY: 'auto' }}>
                                {['Brochure Download (Embed)', 'Brochure Download (Trip Page)', 'Contact Form (Embed)', 'Itinerary Download (Itinerary Page)', 'Itinerary Question (Itinerary Page)'].map(src => (
@@ -1525,20 +1530,20 @@ export default function CRMPage() {
                        </div>
 
                     </div>
-                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
                 </div>
 
-                <button onClick={clearFilters} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>Clear filters</button>
+                <button onClick={clearFilters} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>{t("crm.clear_filters", "Clear filters")}</button>
               </div>
 
               {/* Board / List toggle */}
               <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
                 <button onClick={() => setView('board')} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "board" ? "#0EA5B7" : "#fff", color: view === "board" ? "#fff" : "#9CA3AF" }}>
-                  ⊞ Board
+                  ⊞ {t("crm.board", "Board")}
                 </button>
                 <button onClick={() => setView('list')} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "list" ? "#0EA5B7" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF" }}>
-                  ☷ List
+                  ☷ {t("crm.list", "List")}
                 </button>
               </div>
             </div>
@@ -1729,10 +1734,10 @@ export default function CRMPage() {
             {/* Header */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, padding: "0 24px", flexWrap: "wrap", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Contacts</h1>
+                <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.contacts", "Contacts")}</h1>
               </div>
               <button onClick={() => setIsCreateContactModalOpen(true)} style={{ height: 40, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
-                Create Contact
+                {t("actions.create", "Create")} {t("nav.contacts", "Contact")}
               </button>
             </div>
 
@@ -1745,18 +1750,18 @@ export default function CRMPage() {
                   onChange={e => setContactSearch(e.target.value)} 
                   onFocus={e => { e.target.style.borderColor = '#0EA5B7' }}
                   onBlur={e => { e.target.style.borderColor = '#E5E7EB' }}
-                  placeholder="Search by name, email, or phone" 
+                  placeholder={t("crm.search_placeholder", "Search by name, email, or phone")} 
                   style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} 
                 />
               </div>
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsActions', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
-                  More Actions <span style={{ fontSize: '0.7rem' }}>▲</span>
+                  {t("crm.more_actions", "More Actions")} <span style={{ fontSize: '0.7rem' }}>▲</span>
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsActions'} onClose={() => setActiveDropdown(null)} style={{ width: 160, right: 0, left: 'auto' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', padding: '8px 0' }}>
-                    <button style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>Edit Columns</button>
-                    <button style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>Export Contacts</button>
+                    <button style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>{t("network.edit_columns", "Edit Columns")}</button>
+                    <button style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 16px', fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', fontFamily: 'inherit' }}>{t("crm.export_contacts", "Export Contacts")}</button>
                   </div>
                 </Dropdown>
               </div>
@@ -1766,20 +1771,20 @@ export default function CRMPage() {
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "0 24px", marginBottom: 20 }}>
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsTrips', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Trips
+                  {t("reports.trips", "Trips")}
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsTrips'} onClose={() => setActiveDropdown(null)} style={{ width: 340, padding: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Trip</h3>
-                    {selectedContactTripIds.length > 0 && <button onClick={() => setSelectedContactTripIds([])} style={{ background: 'none', border: 'none', color: '#0EA5B7', fontSize: '0.8rem', cursor: 'pointer' }}>Clear</button>}
+                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.filter_by_trip", "Filter by Trip")}</h3>
+                    {selectedContactTripIds.length > 0 && <button onClick={() => setSelectedContactTripIds([])} style={{ background: 'none', border: 'none', color: '#0EA5B7', fontSize: '0.8rem', cursor: 'pointer' }}>{t("actions.clear", "Clear")}</button>}
                   </div>
                   <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                     <div style={{ position: 'relative', borderBottom: '1px solid #E5E7EB' }}>
                        <span style={{ position: 'absolute', left: 14, top: 10, color: '#0EA5B7' }}>🔍</span>
-                       <input value={contactTripSearch} onChange={e => setContactTripSearch(e.target.value)} placeholder="Search trips" style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
+                       <input value={contactTripSearch} onChange={e => setContactTripSearch(e.target.value)} placeholder={t("crm.search_trips", "Search trips")} style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
                     </div>
                     <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
-                       {visibleContactFilterTrips.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#9CA3AF', textAlign: 'center' }}>No trips found</div>}
+                       {visibleContactFilterTrips.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#9CA3AF', textAlign: 'center' }}>{t("crm.no_trips_found", "No trips found")}</div>}
                        {visibleContactFilterTrips.map(trip => (
                          <label key={trip.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#4B5563' }}>
                             <input type="checkbox" checked={selectedContactTripIds.includes(trip.id)} onChange={e => setSelectedContactTripIds(prev => e.target.checked ? [...prev, trip.id] : prev.filter(id => id !== trip.id))} style={{ width: 16, height: 16, marginTop: 2, accentColor: '#0EA5B7' }} />
@@ -1788,43 +1793,43 @@ export default function CRMPage() {
                        ))}
                     </div>
                   </div>
-                  <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                  <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                 </Dropdown>
               </div>
 
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsAmount', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Amount Booked
+                  {t("crm.amount_booked", "Amount Booked")}
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsAmount'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Amount Booked</h3>
-                    <button onClick={() => { setContactAmountFilter(""); setActiveDropdown(null) }} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
+                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.filter_by_amount", "Filter by Amount Booked")}</h3>
+                    <button onClick={() => { setContactAmountFilter(""); setActiveDropdown(null) }} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>{t("actions.clear", "Clear")}</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
                     <select style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
-                       <option>Is Greater Than</option>
+                       <option>{t("crm.is_greater_than", "Is Greater Than")}</option>
                     </select>
-                    <input type="number" value={contactAmountFilter} onChange={e => setContactAmountFilter(e.target.value)} placeholder="Enter Value" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                    <input type="number" value={contactAmountFilter} onChange={e => setContactAmountFilter(e.target.value)} placeholder={t("crm.enter_value", "Enter Value")} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                   </div>
-                  <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                  <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                 </Dropdown>
               </div>
 
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsStatus', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Status
+                  {t("crm.status", "Status")}
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsStatus'} onClose={() => setActiveDropdown(null)} style={{ width: 280, padding: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filter by Status</h3>
-                    <button onClick={() => { setStatusFilter(""); setActiveDropdown(null) }} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear</button>
+                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.filter_by_status", "Filter by Status")}</h3>
+                    <button onClick={() => { setStatusFilter(""); setActiveDropdown(null) }} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>{t("actions.clear", "Clear")}</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
                     <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, background: '#fff', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }}>
-                       <option value="">All statuses</option>
-                       <option value="Lead">Lead</option>
-                       <option value="Customer">Customer</option>
+                       <option value="">{t("crm.all_statuses", "All statuses")}</option>
+                       <option value="Lead">{t("crm.status_lead", "Lead")}</option>
+                       <option value="Customer">{t("crm.status_customer", "Customer")}</option>
                     </select>
                   </div>
                 </Dropdown>
@@ -1832,21 +1837,21 @@ export default function CRMPage() {
 
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsMore', e)} style={{ height: 42, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "#0EA5B7" }}>⧖</span> More Filters
+                  <span style={{ color: "#0EA5B7" }}>⧖</span> {t("crm.more_filters", "More Filters")}
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsMore'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
-                  <h3 style={{ margin: '0 0 20px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>More Filters</h3>
+                  <h3 style={{ margin: '0 0 20px 0', fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("crm.more_filters", "More Filters")}</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.createdAt} onChange={e => setContactMoreFilters({...contactMoreFilters, createdAt: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Created at</label>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.source} onChange={e => setContactMoreFilters({...contactMoreFilters, source: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Source</label>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.lastBookedAt} onChange={e => setContactMoreFilters({...contactMoreFilters, lastBookedAt: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Last Booked at</label>
-                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.tags} onChange={e => setContactMoreFilters({...contactMoreFilters, tags: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> Tags</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.createdAt} onChange={e => setContactMoreFilters({...contactMoreFilters, createdAt: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("reports.created_at", "Created At")}</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.source} onChange={e => setContactMoreFilters({...contactMoreFilters, source: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.source", "Source")}</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.lastBookedAt} onChange={e => setContactMoreFilters({...contactMoreFilters, lastBookedAt: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.last_booked_at", "Last Booked at")}</label>
+                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" checked={contactMoreFilters.tags} onChange={e => setContactMoreFilters({...contactMoreFilters, tags: e.target.checked})} style={{ width: 16, height: 16, accentColor: '#0EA5B7' }} /> {t("crm.tags", "Tags")}</label>
                   </div>
-                  <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                  <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                 </Dropdown>
               </div>
 
-              <button onClick={clearContactFilters} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>Clear filters</button>
+              <button onClick={clearContactFilters} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer" }}>{t("crm.clear_filters", "Clear filters")}</button>
             </div>
 
             {/* Table Area */}
@@ -1854,9 +1859,24 @@ export default function CRMPage() {
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    {["First Name", "Last Name", "Email", "Number of Trips", "Amount Booked", "Last Booked at", "Status", "Created at", "Source"].map((h, i) => (
-                      <th key={i} style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{h}</th>
-                    ))}
+                    {["First Name", "Last Name", "Email", "Number of Trips", "Amount Booked", "Last Booked at", "Status", "Created at", "Source"].map((h, i) => {
+                      const contactHeaderTranslations = {
+                        "First Name": t("crm.first_name", "First Name"),
+                        "Last Name": t("crm.last_name", "Last Name"),
+                        "Email": t("crm.email", "Email"),
+                        "Number of Trips": t("crm.num_trips", "Number of Trips"),
+                        "Amount Booked": t("crm.amount_booked", "Amount Booked"),
+                        "Last Booked at": t("crm.last_booked_at", "Last Booked at"),
+                        "Status": t("crm.status", "Status"),
+                        "Created at": t("reports.created_at", "Created At"),
+                        "Source": t("crm.source", "Source")
+                      }
+                      return (
+                        <th key={i} style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>
+                          {contactHeaderTranslations[h] || h}
+                        </th>
+                      )
+                    })}
                     <th style={{ padding: "14px 16px", textAlign: "right" }}></th>
                   </tr>
                 </thead>
@@ -2011,8 +2031,8 @@ export default function CRMPage() {
           <div style={{ background: "#fff", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", flexDirection: "column", height: "100%", minHeight: 0, overflow: 'hidden' }}>
             {/* Header */}
             <div style={{ padding: "24px 24px 0" }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>Inquiries</h1>
-              <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>Manage booking requests and contact inquiries submitted by customers from the web portal.</p>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>{t("nav.inquiries", "Inquiries")}</h1>
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>{t("crm.inquiries_subtitle", "Manage booking requests and contact inquiries submitted by customers from the web portal.")}</p>
             </div>
 
             {/* Actions */}
@@ -2020,7 +2040,7 @@ export default function CRMPage() {
               <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
                 <input
-                  placeholder="Search inquiries (name, email, city, message...)"
+                  placeholder={t("crm.inquiries_search_placeholder", "Search inquiries (name, email, city, message...)")}
                   value={inquirySearch}
                   onChange={e => setInquirySearch(e.target.value)}
                   style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
@@ -2033,11 +2053,11 @@ export default function CRMPage() {
                   onChange={e => setInquiryStatusFilter(e.target.value)}
                   style={{ height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", outline: "none", cursor: "pointer" }}
                 >
-                  <option value="">ALL STATUSES</option>
-                  <option value="received">Received</option>
-                  <option value="in_review">In Review</option>
-                  <option value="responded">Responded</option>
-                  <option value="closed">Closed</option>
+                  <option value="">{t("crm.all_statuses_upper", "ALL STATUSES")}</option>
+                  <option value="received">{t("crm.status_received", "Received")}</option>
+                  <option value="in_review">{t("crm.status_in_review", "In Review")}</option>
+                  <option value="responded">{t("crm.status_responded", "Responded")}</option>
+                  <option value="closed">{t("crm.status_closed", "Closed")}</option>
                 </select>
               </div>
             </div>
@@ -2047,19 +2067,19 @@ export default function CRMPage() {
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Type</th>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Customer</th>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>City</th>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Status</th>
-                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Created</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.inquiry_type", "Type")}</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.customer", "Customer")}</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.city", "City")}</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.status", "Status")}</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("reports.created", "Created")}</th>
                     <th style={{ padding: "14px 24px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {inquiriesLoading ? (
-                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>Loading inquiries…</td></tr>
+                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("crm.loading_inquiries", "Loading inquiries...")}</td></tr>
                   ) : inquiries.length === 0 ? (
-                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>No inquiries yet.</td></tr>
+                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("crm.no_inquiries", "No inquiries yet.")}</td></tr>
                   ) : inquiries
                       .filter(i => {
                         const s = inquirySearch.toLowerCase()
@@ -2089,7 +2109,7 @@ export default function CRMPage() {
                             onClick={() => handleOpenInquiry(i)}
                           >
                             <td style={{ padding: "14px 24px" }}>
-                              <Badge label={i.formType} color={badgeColor} />
+                              <Badge label={t(`crm.form_type_${i.formType}`, i.formType)} color={badgeColor} />
                             </td>
                             <td style={{ padding: "14px 24px", color: "#4B5563" }}>
                               <div style={{ fontWeight: 600 }}>{i.name}</div>
@@ -2102,10 +2122,10 @@ export default function CRMPage() {
                                 onChange={e => handleUpdateInquiryStatus(i.id, e.target.value)}
                                 style={{ padding: "4px 8px", border: "1px solid #E5E7EB", borderRadius: 4, background: "#fff", fontSize: "0.85rem", color: "#4B5563", outline: "none", cursor: "pointer" }}
                               >
-                                <option value="received">Received</option>
-                                <option value="in_review">In Review</option>
-                                <option value="responded">Responded</option>
-                                <option value="closed">Closed</option>
+                                <option value="received">{t("crm.status_received", "Received")}</option>
+                                <option value="in_review">{t("crm.status_in_review", "In Review")}</option>
+                                <option value="responded">{t("crm.status_responded", "Responded")}</option>
+                                <option value="closed">{t("crm.status_closed", "Closed")}</option>
                               </select>
                             </td>
                             <td style={{ padding: "14px 24px", color: "#6B7280" }}>{fmtDate(i.createdAt)}</td>
@@ -2254,38 +2274,38 @@ export default function CRMPage() {
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
              <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 440, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                   <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Create Opportunity</h2>
+                   <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>{t("crm.create_opportunity", "Create Opportunity")}</h2>
                    <button onClick={() => setIsCreateModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
                 </div>
                 <div style={{ marginBottom: 16 }}>
-                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Contact <span style={{ color: '#F97316' }}>*</span></label>
+                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>{t("crm.contact", "Contact")} <span style={{ color: '#F97316' }}>*</span></label>
                    <select value={newOppContactId} onChange={e => setNewOppContactId(e.target.value)} style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
-                     <option value="">Select a contact</option>
+                     <option value="">{t("crm.select_contact", "Select a contact")}</option>
                      {contacts.map(c => (
                        <option key={c.id} value={c.id}>{c.first_name} {c.last_name} ({c.email})</option>
                      ))}
                    </select>
                 </div>
                 <div style={{ marginBottom: 16 }}>
-                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Opportunity Title <span style={{ color: '#F97316' }}>*</span></label>
-                   <input value={newOppTitle} onChange={(e) => setNewOppTitle(e.target.value)} placeholder="Enter opportunity title" style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>{t("crm.opportunity_title", "Opportunity Title")} <span style={{ color: '#F97316' }}>*</span></label>
+                   <input value={newOppTitle} onChange={(e) => setNewOppTitle(e.target.value)} placeholder={t("crm.enter_opportunity_title", "Enter opportunity title")} style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                 </div>
                 <div style={{ marginBottom: 24 }}>
-                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>Stage</label>
+                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 8, fontFamily: 'inherit' }}>{t("crm.stage", "Stage")}</label>
                    {pipelineStages.length > 0 ? (
                      <select value={newOppStageId} onChange={e => setNewOppStageId(e.target.value)} style={{ width: '100%', height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
-                       <option value="">First stage ({pipelineStages[0]?.name})</option>
+                       <option value="">{t("crm.first_stage", "First stage")} ({pipelineStages[0]?.name})</option>
                        {pipelineStages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                      </select>
                    ) : (
                      <div style={{ height: 42, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, display: 'flex', alignItems: 'center', fontSize: '0.85rem', color: '#9CA3AF' }}>
-                       No stages yet — a "New" stage will be created automatically
+                       {t("crm.no_stages_auto_new", "No stages yet — a \"New\" stage will be created automatically")}
                      </div>
                    )}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                   <button onClick={() => setIsCreateModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-                   <button onClick={handleCreateOpportunity} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Opportunity</button>
+                   <button onClick={() => setIsCreateModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.cancel", "Cancel")}</button>
+                   <button onClick={handleCreateOpportunity} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("crm.create_opportunity", "Create Opportunity")}</button>
                 </div>
              </div>
           </div>
@@ -2348,43 +2368,43 @@ export default function CRMPage() {
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setIsCreateContactModalOpen(false)}>
             <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Create Contact</h2>
+                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>{t("crm.create_contact", "Create Contact")}</h2>
                 <button onClick={() => setIsCreateContactModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.first_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>First Name <span style={{ color: '#F97316' }}>*</span></label>
-                  <input autoFocus value={newContactData.first_name} onChange={e => setNewContactData({...newContactData, first_name: e.target.value})} placeholder="First name" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.first_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.first_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>{t("crm.first_name", "First Name")} <span style={{ color: '#F97316' }}>*</span></label>
+                  <input autoFocus value={newContactData.first_name} onChange={e => setNewContactData({...newContactData, first_name: e.target.value})} placeholder={t("crm.first_name_placeholder", "First name")} style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.first_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.last_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Last Name <span style={{ color: '#F97316' }}>*</span></label>
-                  <input value={newContactData.last_name} onChange={e => setNewContactData({...newContactData, last_name: e.target.value})} placeholder="Last name" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.last_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.last_name ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>{t("crm.last_name", "Last Name")} <span style={{ color: '#F97316' }}>*</span></label>
+                  <input value={newContactData.last_name} onChange={e => setNewContactData({...newContactData, last_name: e.target.value})} placeholder={t("crm.last_name_placeholder", "Last name")} style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.last_name ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                 </div>
               </div>
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.email ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Email <span style={{ color: '#F97316' }}>*</span></label>
-                <input value={newContactData.email} onChange={e => setNewContactData({...newContactData, email: e.target.value})} placeholder="email@example.com" style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.email ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: contactErrors.email ? '#F97316' : '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>{t("crm.email", "Email")} <span style={{ color: '#F97316' }}>*</span></label>
+                <input value={newContactData.email} onChange={e => setNewContactData({...newContactData, email: e.target.value})} placeholder={t("crm.email_placeholder", "email@example.com")} style={{ width: '100%', height: 40, padding: '0 12px', border: contactErrors.email ? '1.5px solid #F97316' : '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Phone</label>
-                  <input value={newContactData.phone} onChange={e => setNewContactData({...newContactData, phone: e.target.value})} placeholder="+1 234 567 890" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>{t("crm.phone", "Phone")}</label>
+                  <input value={newContactData.phone} onChange={e => setNewContactData({...newContactData, phone: e.target.value})} placeholder={t("crm.phone_placeholder", "+1 234 567 890")} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Status</label>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>{t("crm.status", "Status")}</label>
                   <select value={newContactData.status} onChange={e => setNewContactData({...newContactData, status: e.target.value})} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563', background: '#fff' }}>
-                    <option value="Lead">Lead</option>
-                    <option value="Customer">Customer</option>
+                    <option value="Lead">{t("crm.status_lead", "Lead")}</option>
+                    <option value="Customer">{t("crm.status_customer", "Customer")}</option>
                   </select>
                 </div>
               </div>
               <div style={{ marginBottom: 24 }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>Source</label>
-                <input value={newContactData.source} onChange={e => setNewContactData({...newContactData, source: e.target.value})} placeholder="e.g. Brochure Download, Referral" style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#4B5563', marginBottom: 6, fontFamily: 'inherit' }}>{t("crm.source", "Source")}</label>
+                <input value={newContactData.source} onChange={e => setNewContactData({...newContactData, source: e.target.value})} placeholder={t("crm.source_placeholder", "e.g. Brochure Download, Referral")} style={{ width: '100%', height: 40, padding: '0 12px', border: '1px solid #E5E7EB', borderRadius: 6, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', color: '#4B5563' }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button onClick={() => setIsCreateContactModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-                <button onClick={handleCreateContact} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Create Contact</button>
+                <button onClick={() => setIsCreateContactModalOpen(false)} style={{ height: 40, padding: '0 20px', background: '#fff', border: '1.5px solid #0EA5B7', color: '#0EA5B7', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.cancel", "Cancel")}</button>
+                <button onClick={handleCreateContact} style={{ height: 40, padding: '0 20px', background: '#22C55E', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("crm.create_contact", "Create Contact")}</button>
               </div>
             </div>
           </div>

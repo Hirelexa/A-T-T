@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
+import { useLanguage } from "../i18n"
 
 const MAIN_TABS = [
   {
@@ -120,6 +121,17 @@ function getChildrenAtPath(items, path) {
 }
 
 function SubPanel({ items = [], selectedLabel, onSelect, onHover, maxHeight = 350, hideChevron = false }) {
+  const { t } = useLanguage()
+  const translateLabel = (lbl) => {
+    if (!lbl) return ""
+    const key = "nav." + lbl.toLowerCase()
+      .replace(/ – /g, "_")
+      .replace(/ - /g, "_")
+      .replace(/ & /g, "_")
+      .replace(/ /g, "_")
+    return t(key, lbl)
+  }
+
   return (
     <div style={{
       display: "flex",
@@ -160,7 +172,7 @@ function SubPanel({ items = [], selectedLabel, onSelect, onHover, maxHeight = 35
             flex: 1,
             minWidth: 0,
           }}>
-            {item.label}
+            {translateLabel(item.label)}
           </span>
           {item.sub?.length > 0 && !hideChevron && (
             <span style={{ fontSize: "0.85em", opacity: 0.85, flexShrink: 0 }}>›</span>
@@ -174,6 +186,17 @@ function SubPanel({ items = [], selectedLabel, onSelect, onHover, maxHeight = 35
 export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignUpClick = null, maxSubDepth = 1 }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = useLanguage()
+  const translateLabel = (lbl) => {
+    if (!lbl) return ""
+    const key = "nav." + lbl.toLowerCase()
+      .replace(/ – /g, "_")
+      .replace(/ - /g, "_")
+      .replace(/ & /g, "_")
+      .replace(/ /g, "_")
+    return t(key, lbl)
+  }
+
   const [openTab, setOpenTab] = useState(null)
   const [openPath, setOpenPath] = useState([])
   const [panelMaxHeight, setPanelMaxHeight] = useState(350)
@@ -258,7 +281,7 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
               <div className="nav-capsule" style={{ background: isActive ? "#FC6A56" : "#EBEBEB" }}>
                 <span className="dot" style={{ background: isActive ? "#fff" : "#000" }} />
                 <span className="vert-text" style={{ fontSize: "1.1rem", color: "#000" }}>
-                  {tab.label}
+                  {translateLabel(tab.label)}
                 </span>
               </div>
 

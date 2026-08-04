@@ -4,6 +4,8 @@ import useTripsStore from "../features/my-trips/store/useTripsStore"
 import { authApi, isAdmin } from "../lib/api"
 import Logo from "./Logo"
 import Footer from "./Footer"
+import LanguageSelector from "./LanguageSelector"
+import { useLanguage } from "../i18n"
 
 const MAIN_NAV = [
   { label: "Dashboard",   path: "/dashboard" },
@@ -20,6 +22,7 @@ const MAIN_NAV = [
 export function DashboardShell({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = useLanguage()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
 
@@ -76,7 +79,7 @@ export function DashboardShell({ children }) {
                         cursor: "pointer", whiteSpace: "nowrap", transition: "color 0.2s" 
                       }}
                     >
-                      {item.label}
+                      {t("nav." + item.label.toLowerCase(), item.label)}
                     </button>
                   </li>
                 )
@@ -86,6 +89,7 @@ export function DashboardShell({ children }) {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <LanguageSelector />
           <div ref={dropdownRef} style={{ position: "relative" }}>
             <button 
               onClick={() => setDropdownOpen(!dropdownOpen)} 

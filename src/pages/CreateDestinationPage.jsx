@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, uploadsApi } from "../lib/api"
 
@@ -29,6 +30,7 @@ function emptyForm() {
 
 export default function CreateDestinationPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const [destinations, setDestinations] = useState([])
   const [loading, setLoading] = useState(false)
@@ -167,7 +169,7 @@ export default function CreateDestinationPage() {
             <button onClick={() => navigate("/create-options")} style={{ background: "none", border: "none", color: C.primary, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 12 }}>
               ← Back
             </button>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? "Edit Destination" : "Create Destination"}</h1>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? `${t("actions.edit", "Edit")} ${t("form.destination", "Destination")}` : `${t("actions.create", "Create")} ${t("form.destination", "Destination")}`}</h1>
             <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Cities shown on the tours website's Destinations page.</p>
           </div>
 
@@ -175,17 +177,17 @@ export default function CreateDestinationPage() {
             {/* Form */}
             <div style={{ flex: "1 1 380px", background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 28, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
               <div style={fieldWrap}>
-                <label style={label}>Name <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.name", "Name")} <span style={{ color: C.red }}>*</span></label>
                 <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={input} placeholder="e.g. Barcelona" />
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Country <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.country", "Country")} <span style={{ color: C.red }}>*</span></label>
                 <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} style={input} placeholder="e.g. Spain" />
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Continent <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.category", "Continent")} <span style={{ color: C.red }}>*</span></label>
                 <select value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} style={{ ...input, cursor: "pointer" }}>
                   <option value="">Select a continent…</option>
                   {CONTINENTS.map(c => <option key={c} value={c}>{c}</option>)}
@@ -193,7 +195,7 @@ export default function CreateDestinationPage() {
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Destination Type <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.type", "Destination Type")} <span style={{ color: C.red }}>*</span></label>
                 <select value={form.destination_type} onChange={e => setForm(f => ({ ...f, destination_type: e.target.value }))} style={{ ...input, cursor: "pointer" }}>
                   <option value="tours">Tours</option>
                   <option value="trips">Trips (Clients)</option>
@@ -283,7 +285,7 @@ export default function CreateDestinationPage() {
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Description</label>
+                <label style={label}>{t("form.description", "Description")}</label>
                 <textarea rows={4} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} style={textarea} placeholder="What makes this destination worth a guided architecture tour…" />
               </div>
 
@@ -291,10 +293,10 @@ export default function CreateDestinationPage() {
 
               <div style={{ display: "flex", gap: 12 }}>
                 <button onClick={handleSubmit} disabled={submitting} style={submitBtn(submitting)}>
-                  {submitting ? "Saving…" : editingId ? "Save Changes" : "Create Destination"}
+                  {submitting ? t("actions.loading", "Saving…") : editingId ? t("actions.save", "Save Changes") : `${t("actions.create", "Create")} ${t("form.destination", "Destination")}`}
                 </button>
                 {editingId && (
-                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>Cancel</button>
+                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>{t("actions.cancel", "Cancel")}</button>
                 )}
               </div>
             </div>

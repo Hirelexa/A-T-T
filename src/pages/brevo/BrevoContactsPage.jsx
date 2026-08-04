@@ -18,6 +18,7 @@ import {
   XCircle,
   FileText
 } from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
 import { subscribeRealtime } from "../../lib/realtime"
 
@@ -63,6 +64,7 @@ function Toast({ toast }) {
 }
 
 export default function BrevoContactsPage() {
+  const { t } = useLanguage()
   const [lists, setLists] = useState([])
   const [contacts, setContacts] = useState([])
   const [contactsTotal, setContactsTotal] = useState(0)
@@ -129,9 +131,9 @@ export default function BrevoContactsPage() {
       {/* Upper Title Row */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Contacts</h1>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.contacts", "Contacts")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Manage Brevo subscriber list, sync statuses, and custom client attributes.
+            {t("contacts.subtitle", "Manage Brevo subscriber list, sync statuses, and custom client attributes.")}
           </p>
         </div>
         <button 
@@ -139,7 +141,7 @@ export default function BrevoContactsPage() {
           className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
         >
           <Plus size={16} /> 
-          <span>New Contact</span>
+          <span>{t("actions.new_contact", "New Contact")}</span>
         </button>
       </div>
 
@@ -151,7 +153,7 @@ export default function BrevoContactsPage() {
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input 
               type="text" 
-              placeholder="Search by name or email..." 
+              placeholder={t("contacts.search_placeholder", "Search by name or email...")} 
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-all bg-gray-50/50"
@@ -162,7 +164,7 @@ export default function BrevoContactsPage() {
                 onClick={() => { setSearchInput(""); setSearchQuery(""); setPage(1); }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
               >
-                Clear
+                {t("actions.clear", "Clear")}
               </button>
             )}
           </div>
@@ -176,7 +178,7 @@ export default function BrevoContactsPage() {
                 onChange={e => { setListFilter(e.target.value); setPage(1); }} 
                 className="py-2 pl-3 pr-8 border border-gray-200 rounded-lg text-sm bg-white focus:border-[#0EA5B7] outline-none cursor-pointer"
               >
-                <option value="">All lists</option>
+                <option value="">{t("contacts.all_lists", "All lists")}</option>
                 {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </div>
@@ -188,7 +190,7 @@ export default function BrevoContactsPage() {
                 onClick={handleClearFilters}
                 className="text-xs font-semibold text-gray-500 hover:text-[#0EA5B7] px-3 py-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
               >
-                Reset Filters
+                {t("actions.reset_filters", "Reset Filters")}
               </button>
             )}
             
@@ -196,7 +198,7 @@ export default function BrevoContactsPage() {
               type="submit" 
               className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-semibold hover:bg-gray-800 transition-colors cursor-pointer"
             >
-              Search
+              {t("actions.search", "Search")}
             </button>
           </div>
         </form>
@@ -211,18 +213,18 @@ export default function BrevoContactsPage() {
                 <th className="py-4 px-4 w-10">
                   <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
                 </th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Subscribed</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Email</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Creation Date</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Alta en la BD</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Tipo de Contacto</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">BD Newsletter</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Idioma OK</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Idioma</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Landline Phone</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Nombre</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">Surname</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500 text-right pr-6 w-24">Actions</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.subscribed", "Subscribed")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.email", "Email")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("crm.col.date", "Creation Date")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.alta_en_lista", "Alta en la BD")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.tipo_de_cliente", "Tipo de Contacto")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.bd_newsletter", "BD Newsletter")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.idioma_ok", "Idioma OK")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.idioma_language", "Idioma")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.phone_number", "Landline Phone")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.first_name", "Nombre")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.last_name", "Surname")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500 text-right pr-6 w-24">{t("table.actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm whitespace-nowrap">
@@ -231,7 +233,7 @@ export default function BrevoContactsPage() {
                   <td colSpan={13} className="py-12 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
-                      <span>Loading contacts...</span>
+                      <span>{t("actions.loading", "Loading contacts...")}</span>
                     </div>
                   </td>
                 </tr>
@@ -240,9 +242,9 @@ export default function BrevoContactsPage() {
                   <td colSpan={13} className="py-16 text-center">
                     <div className="max-w-md mx-auto flex flex-col items-center">
                       <span className="text-3xl mb-2">👤</span>
-                      <h4 className="font-semibold text-gray-900">No contacts found</h4>
+                      <h4 className="font-semibold text-gray-900">{t("contacts.no_found", "No contacts found")}</h4>
                       <p className="text-xs text-gray-500 mt-1">
-                        Try modifying your search queries or list filters.
+                        {t("contacts.no_found_desc", "Try modifying your search queries or list filters.")}
                       </p>
                     </div>
                   </td>
@@ -320,7 +322,7 @@ export default function BrevoContactsPage() {
         {/* Pagination Footer */}
         <div className="border-t border-gray-100 px-6 py-4 flex items-center justify-between flex-wrap gap-4 text-sm text-gray-500">
           <span>
-            {contactsTotal === 0 ? "0 contacts" : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, contactsTotal)} of ${contactsTotal}`}
+            {contactsTotal === 0 ? t("contacts.no_contacts", "0 contacts") : `${t("actions.showing", "Showing")} ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, contactsTotal)} ${t("actions.of", "of")} ${contactsTotal}`}
           </span>
           <div className="flex items-center gap-2">
             <button 
@@ -328,7 +330,7 @@ export default function BrevoContactsPage() {
               onClick={() => setPage(p => p - 1)}
               className="px-3.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
             >
-              Prev
+              {t("actions.prev", "Prev")}
             </button>
             <span className="text-gray-700 font-semibold px-2">{page} / {totalPages}</span>
             <button 
@@ -336,7 +338,7 @@ export default function BrevoContactsPage() {
               onClick={() => setPage(p => p + 1)}
               className="px-3.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
             >
-              Next
+              {t("actions.next", "Next")}
             </button>
           </div>
         </div>
@@ -366,6 +368,7 @@ export default function BrevoContactsPage() {
 }
 
 function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [email, setEmail] = useState(editingContact?.email || "")
   const [firstName, setFirstName] = useState(editingContact?.first_name || editingContact?.attributes?.NOMBRE || "")
   const [lastName, setLastName] = useState(editingContact?.last_name || editingContact?.attributes?.SURNAME || "")
@@ -403,11 +406,11 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
   }
 
   return (
-    <Modal title={editingContact ? "Edit Contact" : "Create Contact"} onClose={onClose}>
+    <Modal title={editingContact ? t("actions.edit_contact", "Edit Contact") : t("actions.create_contact", "Create Contact")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {/* Email Field */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Email address *</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.email_address", "Email address *")}</label>
           <input 
             type="email" 
             value={email} 
@@ -422,7 +425,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
         {/* Name Fields */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">First name</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.first_name", "First name")}</label>
             <input 
               type="text"
               value={firstName} 
@@ -432,7 +435,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Last name</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.last_name", "Last name")}</label>
             <input 
               type="text"
               value={lastName} 
@@ -445,7 +448,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
 
         {/* Phone Field */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Phone number</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.phone_number", "Phone number")}</label>
           <input 
             type="tel"
             value={phone} 
@@ -459,11 +462,11 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
         <div className="pt-2 border-t border-gray-150">
           <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-3 flex items-center gap-1.5">
             <Info size={14} className="text-gray-400" />
-            <span>Custom attributes</span>
+            <span>{t("contacts.custom_attributes", "Custom attributes")}</span>
           </h4>
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">City / Preference</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.city_preference", "City / Preference")}</label>
               <input 
                 type="text"
                 placeholder="e.g. Barcelona"
@@ -473,7 +476,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Description (Message)</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.description_message", "Description (Message)")}</label>
               <input 
                 type="text"
                 placeholder="Details"
@@ -483,7 +486,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Alta en Lista (Source)</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.alta_en_lista", "Alta en Lista (Source)")}</label>
               <input 
                 type="text"
                 placeholder="Opt-in source"
@@ -493,7 +496,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Tipo de Cliente (Type)</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.tipo_de_cliente", "Tipo de Cliente (Type)")}</label>
               <input 
                 type="text"
                 placeholder="Client Category"
@@ -503,7 +506,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">BD Newsletter</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.bd_newsletter", "BD Newsletter")}</label>
               <input 
                 type="text"
                 placeholder="Updates List"
@@ -513,7 +516,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">Idioma (Language)</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.idioma_language", "Idioma (Language)")}</label>
               <input 
                 type="text"
                 placeholder="Language"
@@ -528,7 +531,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
         {/* Lists Checkbox Checklist */}
         {lists.length > 0 && (
           <div className="pt-2 border-t border-gray-150">
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Subscribe to Lists</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">{t("contacts.subscribe_to_lists", "Subscribe to Lists")}</label>
             <div className="flex flex-col gap-2 max-h-[120px] overflow-y-auto pr-1">
               {lists.map(l => (
                 <label key={l.id} className="flex items-center gap-2 px-3 py-2 border border-gray-150 rounded-lg hover:bg-gray-50 transition-colors text-xs font-semibold text-gray-700 cursor-pointer">
@@ -552,14 +555,14 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
             onClick={onClose} 
             className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
           >
-            Cancel
+            {t("actions.cancel", "Cancel")}
           </button>
           <button 
             type="submit" 
             disabled={saving} 
-            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+            className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
           >
-            {saving ? "Saving…" : (editingContact ? "Update" : "Create")}
+            {saving ? t("actions.saving", "Saving...") : (editingContact ? t("actions.save", "Save") : t("actions.create", "Create"))}
           </button>
         </div>
       </form>

@@ -28,7 +28,14 @@ async function request(path, options = {}) {
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
-  let res = await fetch(`${BASE}${path}`, { ...options, headers })
+  const lang = localStorage.getItem("app_lang") || "en"
+  let urlPath = path
+  if (lang) {
+    const separator = urlPath.includes("?") ? "&" : "?"
+    urlPath = `${urlPath}${separator}lang=${lang}`
+  }
+
+  let res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
 
   const isAuthEndpoint = path.startsWith("/auth/")
   if (res.status === 401 && !isAuthEndpoint && storage.getRefresh()) {
@@ -52,7 +59,7 @@ async function request(path, options = {}) {
     }
     await refreshPromise
     headers["Authorization"] = `Bearer ${storage.getAccess()}`
-    res = await fetch(`${BASE}${path}`, { ...options, headers })
+    res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
   }
 
   return res
@@ -417,7 +424,12 @@ async function toursRequest(path, options = {}) {
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
-  let res = await fetch(`${TOURS_SERVICE_BASE}${path}`, { ...options, headers })
+  const lang = localStorage.getItem("app_lang") || "en"
+  let urlPath = path
+  const separator = urlPath.includes("?") ? "&" : "?"
+  urlPath = `${urlPath}${separator}lang=${lang}`
+
+  let res = await fetch(`${TOURS_SERVICE_BASE}${urlPath}`, { ...options, headers })
   return res
 }
 

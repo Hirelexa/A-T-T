@@ -17,6 +17,7 @@ import {
   XCircle,
   Inbox
 } from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { brevoTemplatesApi } from "../../lib/brevoApi"
 
 function Modal({ title, onClose, children }) {
@@ -59,6 +60,7 @@ function Toast({ toast }) {
 }
 
 export default function BrevoTemplatesFormsPage() {
+  const { t } = useLanguage()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
@@ -111,9 +113,9 @@ export default function BrevoTemplatesFormsPage() {
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Templates</h1>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.templates", "Templates")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Create global email layout templates sent to multiple members across lists.
+            {t("templates.subtitle", "Create global email layout templates sent to multiple members across lists.")}
           </p>
         </div>
         <button 
@@ -121,7 +123,7 @@ export default function BrevoTemplatesFormsPage() {
           className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
         >
           <Plus size={16} /> 
-          <span>New Template</span>
+          <span>{t("actions.new_template", "New Template")}</span>
         </button>
       </div>
 
@@ -129,13 +131,13 @@ export default function BrevoTemplatesFormsPage() {
       {loading ? (
         <div className="py-12 text-center text-xs text-gray-400">
           <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
-          <span>Loading email templates...</span>
+          <span>{t("templates.loading_templates", "Loading email templates...")}</span>
         </div>
       ) : templates.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200/80 p-12 text-center text-gray-400 shadow-sm max-w-xl mx-auto">
           <Inbox size={32} className="mx-auto text-gray-300 mb-2.5" />
-          <h3 className="font-semibold text-gray-950">No templates yet</h3>
-          <p className="text-xs text-gray-500 mt-1">Click "New Template" above to start drafting your first one.</p>
+          <h3 className="font-semibold text-gray-950">{t("templates.no_templates", "No templates yet")}</h3>
+          <p className="text-xs text-gray-500 mt-1">{t("templates.no_templates_desc", "Click \"New Template\" above to start drafting your first one.")}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -146,7 +148,7 @@ export default function BrevoTemplatesFormsPage() {
                   <h3 className="font-bold text-gray-950 text-base truncate flex-1">{t.name}</h3>
                   {t.is_predefined && (
                     <span className="bg-sky-50 border border-sky-100 text-sky-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                      Built-in
+                      {t("templates.built_in", "Built-in")}
                     </span>
                   )}
                 </div>
@@ -154,7 +156,7 @@ export default function BrevoTemplatesFormsPage() {
                   <p className="text-xs font-semibold text-[#0EA5B7] mb-2 leading-relaxed truncate">{t.description}</p>
                 )}
                 <p className="text-xs text-gray-500 mb-3 truncate leading-relaxed">
-                  <strong className="text-gray-700 font-bold">Subject:</strong> {t.subject}
+                  <strong className="text-gray-700 font-bold">{t("campaigns.subject_line", "Subject:")}</strong> {t.subject}
                 </p>
                 {/* HTML content preview block */}
                 <div 
@@ -229,6 +231,7 @@ export default function BrevoTemplatesFormsPage() {
 }
 
 function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingTemplate?.name || "")
   const [description, setDescription] = useState(editingTemplate?.description || "")
   const [subject, setSubject] = useState(editingTemplate?.subject || "")
@@ -316,12 +319,12 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
   }
 
   return (
-    <Modal title={editingTemplate ? "Edit Template" : "Create Template"} onClose={onClose}>
+    <Modal title={editingTemplate ? t("actions.edit_template", "Edit Template") : t("actions.create_template", "Create Template")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {/* Name and Description */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Template name *</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("templates.name_label", "Template name *")}</label>
             <input 
               type="text"
               placeholder="e.g. Autumn Tour Newsletter"
@@ -333,20 +336,20 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Description</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.description", "Description")}</label>
             <input 
               type="text"
               placeholder="List segment category targeted"
               value={description} 
               onChange={e => setDescription(e.target.value)} 
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-850"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-855"
             />
           </div>
         </div>
 
         {/* Email Subject */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Email Subject *</label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("campaigns.email_subject", "Email Subject *")}</label>
           <input 
             type="text"
             placeholder="e.g. New architectural tours departing this October!"
@@ -360,9 +363,9 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
         {/* Editor Body */}
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 flex items-center justify-between">
-            <span>Template Content (Global Document Sheet)</span>
+            <span>{t("templates.content_label", "Template Content (Global Document Sheet)")}</span>
             {uploading && (
-              <span className="text-teal-600 text-[10px] lowercase animate-pulse">Uploading file attachment...</span>
+              <span className="text-teal-600 text-[10px] lowercase animate-pulse">{t("templates.uploading_attachment", "Uploading file attachment...")}</span>
             )}
           </label>
           
@@ -372,7 +375,7 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
               type="button" 
               onClick={handleBold} 
               className="p-1.5 border border-gray-200 rounded bg-white font-bold hover:bg-gray-100 transition-colors cursor-pointer"
-              title="Bold"
+              title={t("toolbar.bold", "Bold")}
             >
               <Bold size={13} />
             </button>
@@ -380,7 +383,7 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
               type="button" 
               onClick={handleItalic} 
               className="p-1.5 border border-gray-200 rounded bg-white italic hover:bg-gray-100 transition-colors cursor-pointer"
-              title="Italic"
+              title={t("toolbar.italic", "Italic")}
             >
               <Italic size={13} />
             </button>
@@ -391,37 +394,37 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
               type="button" 
               onClick={handleLink} 
               className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
-              title="Link"
+              title={t("toolbar.link", "Link")}
             >
               <Link size={12} />
-              <span>Link</span>
+              <span>{t("toolbar.link", "Link")}</span>
             </button>
             <button 
               type="button" 
               onClick={handleImage} 
               className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
-              title="Insert Image URL"
+              title={t("toolbar.image_url", "Image URL")}
             >
               <ImageIcon size={12} />
-              <span>Image URL</span>
+              <span>{t("toolbar.image_url", "Image URL")}</span>
             </button>
             <button 
               type="button" 
               onClick={() => fileInputRef.current?.click()} 
               className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
-              title="Upload Image"
+              title={t("toolbar.upload_image", "Upload Image")}
             >
               <FileUp size={12} />
-              <span>Upload Image</span>
+              <span>{t("toolbar.upload_image", "Upload Image")}</span>
             </button>
             <button 
               type="button" 
               onClick={() => pdfInputRef.current?.click()} 
               className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
-              title="Upload PDF"
+              title={t("toolbar.upload_pdf", "Upload PDF")}
             >
               <Paperclip size={12} />
-              <span>Upload PDF</span>
+              <span>{t("toolbar.upload_pdf", "Upload PDF")}</span>
             </button>
 
             <input type="file" ref={fileInputRef} onChange={handleUploadImage} accept="image/*" className="hidden" />
@@ -445,14 +448,14 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
             onClick={onClose} 
             className="px-4 py-2 border border-gray-205 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
           >
-            Cancel
+            {t("actions.cancel", "Cancel")}
           </button>
           <button 
             type="submit" 
             disabled={saving || uploading} 
             className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
           >
-            {saving ? "Saving…" : "Save Template"}
+            {saving ? t("actions.saving", "Saving…") : t("actions.save_template", "Save Template")}
           </button>
         </div>
       </form>
@@ -461,8 +464,9 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
 }
 
 function TemplateViewModal({ template, onClose }) {
+  const { t } = useLanguage()
   return (
-    <Modal title="Template Preview" onClose={onClose}>
+    <Modal title={t("templates.preview_title", "Template Preview")} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <div>
           <h3 className="font-bold text-gray-900 text-lg leading-tight">{template.name}</h3>
@@ -472,14 +476,14 @@ function TemplateViewModal({ template, onClose }) {
         </div>
 
         <div>
-          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Email Subject</span>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("campaigns.email_subject", "Email Subject")}</span>
           <div className="text-gray-800 bg-gray-50 border border-gray-150 p-2.5 rounded-lg font-semibold">
             {template.subject}
           </div>
         </div>
 
         <div>
-          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">Document Content Preview</span>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">{t("templates.content_preview", "Document Content Preview")}</span>
           <div 
             className="min-h-[220px] max-h-[320px] overflow-y-auto bg-white border border-gray-200 rounded-xl p-5 leading-relaxed text-sm prose prose-sm select-text shadow-inner"
             dangerouslySetInnerHTML={{ __html: template.content }}
@@ -491,7 +495,7 @@ function TemplateViewModal({ template, onClose }) {
             onClick={onClose} 
             className="px-5 py-2 bg-gray-800 hover:bg-gray-750 text-white font-semibold rounded-lg transition-colors cursor-pointer"
           >
-            Close Preview
+            {t("actions.close_preview", "Close Preview")}
           </button>
         </div>
       </div>

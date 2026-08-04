@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
@@ -130,6 +131,7 @@ function fmtDate(d) {
 //  BLOG POSTS
 // ════════════════════════════════════════
 function PostsContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [subTab, setSubTab] = useState("tours") // "tours" | "trips"
 
@@ -258,14 +260,14 @@ function PostsContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Blog Posts"
-        subtitle="Manage blog articles published on the public Tours and Trips websites."
+        title={t("nav.posts", "Blog Posts")}
+        subtitle={t("content.posts_subtitle", "Manage blog articles published on the public Tours and Trips websites.")}
         action={admin ? (
           <button 
             onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
             style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
           >
-            {Ico.plus()} New {subTab === "tours" ? "Tour Post" : "Trip Post"}
+            {Ico.plus()} {subTab === "tours" ? t("content.new_tour_post", "New Tour Post") : t("content.new_trip_post", "New Trip Post")}
           </button>
         ) : null}
       />
@@ -282,7 +284,7 @@ function PostsContent() {
             cursor: "pointer", fontFamily: "inherit"
           }}
         >
-          Tours Website Blog Posts
+          {t("content.tours_blog_posts", "Tours Website Blog Posts")}
         </button>
         <button 
           onClick={() => setSubTab("trips")} 
@@ -294,7 +296,7 @@ function PostsContent() {
             cursor: "pointer", fontFamily: "inherit"
           }}
         >
-          Trips Website Blog Posts
+          {t("content.trips_blog_posts", "Trips Website Blog Posts")}
         </button>
       </div>
 
@@ -302,16 +304,16 @@ function PostsContent() {
         // Tours Blog Posts List
         <div style={s.cardFlat}>
           <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 1 }}>COVER</div>
-            <div style={{ flex: 3 }}>TITLE</div>
-            <div style={{ flex: 2 }}>TAG</div>
+            <div style={{ flex: 1 }}>{t("content.cover", "COVER")}</div>
+            <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
+            <div style={{ flex: 2 }}>{t("content.tag", "TAG")}</div>
             <div style={{ flex: 1.5 }}></div>
           </div>
 
           {toursLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
           ) : toursPosts.length === 0 ? (
-            <EmptyState emoji="📝" title="No tour blog posts yet" subtitle={admin ? "Create your first tour blog post to get started." : "Check back later."} />
+            <EmptyState emoji="📝" title={t("content.no_tours_posts", "No tour blog posts yet")} subtitle={admin ? t("content.create_first_tour_post", "Create your first tour blog post to get started.") : t("content.check_back_later", "Check back later.")} />
           ) : toursPosts.map(p => (
             <div key={p.id} onClick={() => openEditTours(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
               <div style={{ flex: 1 }}>
@@ -321,7 +323,7 @@ function PostsContent() {
               <div style={{ flex: 2 }}><Badge label={p.tag || "Guide"} color="blue" /></div>
               <div style={{ flex: 1.5, textAlign: "right" }}>
                 {admin && (
-                  <button onClick={(e) => handleDeleteTours(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                  <button onClick={(e) => handleDeleteTours(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
                 )}
               </div>
             </div>
@@ -331,17 +333,17 @@ function PostsContent() {
         // Trips Blog Posts List
         <div style={s.cardFlat}>
           <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 3 }}>TITLE</div>
-            <div style={{ flex: 2 }}>SLUG</div>
-            <div style={{ flex: 1.5 }}>STATUS</div>
-            <div style={{ flex: 2 }}>PUBLISHED</div>
+            <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
+            <div style={{ flex: 2 }}>{t("content.slug", "SLUG")}</div>
+            <div style={{ flex: 1.5 }}>{t("form.status", "STATUS")}</div>
+            <div style={{ flex: 2 }}>{t("content.published", "PUBLISHED")}</div>
             <div style={{ flex: 1 }}></div>
           </div>
 
           {tripsLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
           ) : tripsPosts.length === 0 ? (
-            <EmptyState emoji="📝" title="No trip blog posts yet" subtitle={admin ? "Create your first trip blog post to get started." : "Check back later."} />
+            <EmptyState emoji="📝" title={t("content.no_trips_posts", "No trip blog posts yet")} subtitle={admin ? t("content.create_first_trip_post", "Create your first trip blog post to get started.") : t("content.check_back_later", "Check back later.")} />
           ) : tripsPosts.map(p => (
             <div key={p.slug} onClick={() => openEditTrips(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
               <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
@@ -350,7 +352,7 @@ function PostsContent() {
               <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{fmtDate(p.published_at)}</div>
               <div style={{ flex: 1, textAlign: "right" }}>
                 {admin && (
-                  <button onClick={(e) => handleDeleteTrips(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                  <button onClick={(e) => handleDeleteTrips(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
                 )}
               </div>
             </div>
@@ -359,48 +361,48 @@ function PostsContent() {
       )}
 
       {/* Tours Blog Post Modal */}
-      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursPost ? "Edit Tour Post" : "New Tour Post"}
-        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? "Saving…" : editToursPost ? "Update Post" : "Create Post"}</button></>}
+      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursPost ? t("content.edit_tour_post", "Edit Tour Post") : t("content.new_tour_post", "New Tour Post")}
+        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? t("actions.saving", "Saving…") : editToursPost ? t("content.update_post", "Update Post") : t("content.create_post", "Create Post")}</button></>}
       >
-        <Field label="Title">
+        <Field label={t("form.title", "Title")}>
           <input type="text" style={s.input} value={toursForm.title} onChange={e => setToursForm(p => ({ ...p, title: e.target.value }))} placeholder="Post Title" />
         </Field>
-        <Field label="Cover Image URL">
+        <Field label={t("form.cover_image_url", "Cover Image URL")}>
           <input type="text" style={s.input} value={toursForm.image_url} onChange={e => setToursForm(p => ({ ...p, image_url: e.target.value }))} placeholder="https://…" />
         </Field>
-        <Field label="Tag">
+        <Field label={t("content.tag", "Tag")}>
           <input type="text" style={s.input} value={toursForm.tag} onChange={e => setToursForm(p => ({ ...p, tag: e.target.value }))} placeholder="Guide, News, Travel" />
         </Field>
-        <Field label="Post URL">
+        <Field label={t("content.post_url", "Post URL")}>
           <input type="text" style={s.input} value={toursForm.url} onChange={e => setToursForm(p => ({ ...p, url: e.target.value }))} placeholder="#" />
         </Field>
       </Modal>
 
       {/* Trips Blog Post Modal */}
-      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsPost ? "Edit Trip Post" : "New Trip Post"}
-        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? "Saving…" : editTripsPost ? "Update Post" : "Create Post"}</button></>}
+      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsPost ? t("content.edit_trip_post", "Edit Trip Post") : t("content.new_trip_post", "New Trip Post")}
+        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? t("actions.saving", "Saving…") : editTripsPost ? t("content.update_post", "Update Post") : t("content.create_post", "Create Post")}</button></>}
       >
-        <Field label="Title">
+        <Field label={t("form.title", "Title")}>
           <input type="text" style={s.input} value={tripsForm.title} onChange={e => setTripsForm(p => ({ ...p, title: e.target.value }))} placeholder="10 Tips for Solo Travel" />
         </Field>
-        <Field label="Slug">
+        <Field label={t("content.slug", "Slug")}>
           <input type="text" style={{ ...s.input, background: editTripsPost ? C.bg : C.white }} disabled={!!editTripsPost} value={tripsForm.slug} onChange={e => setTripsForm(p => ({ ...p, slug: e.target.value }))} placeholder="10-tips-for-solo-travel" />
         </Field>
-        <Field label="Body">
+        <Field label={t("content.body", "Body")}>
           <textarea style={{ ...s.textarea, minHeight: 140 }} value={tripsForm.body} onChange={e => setTripsForm(p => ({ ...p, body: e.target.value }))} placeholder="Post content…" />
         </Field>
-        <Field label="Excerpt">
+        <Field label={t("content.excerpt", "Excerpt")}>
           <textarea style={{ ...s.textarea, minHeight: 70 }} value={tripsForm.excerpt} onChange={e => setTripsForm(p => ({ ...p, excerpt: e.target.value }))} placeholder="Short summary shown in listings" />
         </Field>
-        <Field label="Cover Image URL">
+        <Field label={t("form.cover_image_url", "Cover Image URL")}>
           <input type="text" style={s.input} value={tripsForm.cover_image} onChange={e => setTripsForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://…" />
         </Field>
-        <Field label="Tags">
+        <Field label={t("content.tags", "Tags")}>
           <input type="text" style={s.input} value={tripsForm.tags} onChange={e => setTripsForm(p => ({ ...p, tags: e.target.value }))} placeholder="travel, tips, solo (comma separated)" />
         </Field>
         <div style={s.checkboxRow}>
           <input type="checkbox" id="post-published" checked={tripsForm.is_published} onChange={e => setTripsForm(p => ({ ...p, is_published: e.target.checked }))} />
-          <label htmlFor="post-published" style={{ fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Published</label>
+          <label htmlFor="post-published" style={{ fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>{t("content.published_checkbox", "Published")}</label>
         </div>
       </Modal>
     </div>
@@ -413,6 +415,7 @@ function PostsContent() {
 const EMPTY_PACKAGE_FORM = { duration: "", title: "", body: "" }
 
 function PackagesContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [packages, setPackages] = useState([])
   const [loading, setLoading] = useState(true)
@@ -475,23 +478,23 @@ function PackagesContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Tour Packages"
-        subtitle="Manage 4-hour, 8-hour, 2-day, or 3-day tour package structures."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Package</button> : null}
+        title={t("nav.packages", "Tour Packages")}
+        subtitle={t("content.packages_subtitle", "Manage 4-hour, 8-hour, 2-day, or 3-day tour package structures.")}
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} {t("content.new_package", "New Package")}</button> : null}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 1.5 }}>DURATION CODE</div>
-          <div style={{ flex: 3.5 }}>TITLE</div>
-          <div style={{ flex: 5 }}>BODY</div>
+          <div style={{ flex: 1.5 }}>{t("content.duration_code", "DURATION CODE")}</div>
+          <div style={{ flex: 3.5 }}>{t("form.title", "TITLE")}</div>
+          <div style={{ flex: 5 }}>{t("content.body_header", "BODY")}</div>
           <div style={{ flex: 1 }}></div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : packages.length === 0 ? (
-          <EmptyState emoji="📦" title="No tour packages yet" subtitle={admin ? "Create your first package to get started." : "Check back later."} />
+          <EmptyState emoji="📦" title={t("content.no_packages", "No tour packages yet")} subtitle={admin ? t("content.create_first_package", "Create your first package to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : packages.map(p => (
           <div key={p.id} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1.5, fontWeight: 700, color: C.primary, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.duration}</div>
@@ -499,23 +502,23 @@ function PackagesContent() {
             <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{p.body}</div>
             <div style={{ flex: 1, textAlign: "right" }}>
               {admin && (
-                <button onClick={(e) => handleDelete(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                <button onClick={(e) => handleDelete(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editPackage ? "Edit Package" : "New Package"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editPackage ? "Update Package" : "Create Package"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editPackage ? t("content.edit_package", "Edit Package") : t("content.new_package", "New Package")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.saving", "Saving…") : editPackage ? t("content.update_package", "Update Package") : t("content.create_package", "Create Package")}</button></>}
       >
-        <Field label="Duration Code">
+        <Field label={t("content.duration_code_label", "Duration Code")}>
           <input type="text" style={s.input} value={form.duration} onChange={e => setForm(p => ({ ...p, duration: e.target.value }))} placeholder="e.g. 4H, 8H, 2D, 3D" />
         </Field>
-        <Field label="Title">
+        <Field label={t("form.title", "Title")}>
           <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Half-Day Essentials" />
         </Field>
-        <Field label="Body Description">
+        <Field label={t("content.body_description_label", "Body Description")}>
           <textarea style={{ ...s.textarea, minHeight: 100 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Package details displayed on page..." />
         </Field>
       </Modal>
@@ -527,6 +530,7 @@ function PackagesContent() {
 //  REVIEWS (Reviews section on the trips website)
 // ════════════════════════════════════════
 function ReviewsContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [subTab, setSubTab] = useState("tours") // "tours" | "trips"
 
@@ -651,14 +655,14 @@ function ReviewsContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Reviews"
-        subtitle="Manage client reviews shown on the public Tours and Trips websites."
+        title={t("nav.reviews", "Reviews")}
+        subtitle={t("content.reviews_subtitle", "Manage client reviews shown on the public Tours and Trips websites.")}
         action={admin ? (
           <button 
             onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
             style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
           >
-            {Ico.plus()} New {subTab === "tours" ? "Tour Review" : "Trip Review"}
+            {Ico.plus()} {subTab === "tours" ? t("content.new_tour_review", "New Tour Review") : t("content.new_trip_review", "New Trip Review")}
           </button>
         ) : null}
       />
@@ -675,7 +679,7 @@ function ReviewsContent() {
             cursor: "pointer", fontFamily: "inherit"
           }}
         >
-          Tours Website Reviews
+          {t("content.tours_reviews", "Tours Website Reviews")}
         </button>
         <button 
           onClick={() => setSubTab("trips")} 
@@ -687,7 +691,7 @@ function ReviewsContent() {
             cursor: "pointer", fontFamily: "inherit"
           }}
         >
-          Trips Website Reviews
+          {t("content.trips_reviews", "Trips Website Reviews")}
         </button>
       </div>
 
@@ -695,16 +699,16 @@ function ReviewsContent() {
         // Tours Reviews list
         <div style={s.cardFlat}>
           <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 3 }}>AUTHOR</div>
-            <div style={{ flex: 3 }}>CONTEXT / TOUR</div>
-            <div style={{ flex: 5 }}>CONTENT</div>
+            <div style={{ flex: 3 }}>{t("content.author", "AUTHOR")}</div>
+            <div style={{ flex: 3 }}>{t("content.context_tour", "CONTEXT / TOUR")}</div>
+            <div style={{ flex: 5 }}>{t("content.content", "CONTENT")}</div>
             <div style={{ flex: 1 }}></div>
           </div>
 
           {toursLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
           ) : toursReviews.length === 0 ? (
-            <EmptyState emoji="⭐" title="No tour reviews yet" subtitle={admin ? "Create your first tour review to get started." : "Check back later."} />
+            <EmptyState emoji="⭐" title={t("content.no_tours_reviews", "No tour reviews yet")} subtitle={admin ? t("content.create_first_tour_review", "Create your first tour review to get started.") : t("content.check_back_later", "Check back later.")} />
           ) : toursReviews.map(r => (
             <div key={r.id} onClick={() => openEditTours(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
               <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.authorName}</div>
@@ -712,7 +716,7 @@ function ReviewsContent() {
               <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.body}"</div>
               <div style={{ flex: 1, textAlign: "right" }}>
                 {admin && (
-                  <button onClick={(e) => handleDeleteTours(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                  <button onClick={(e) => handleDeleteTours(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
                 )}
               </div>
             </div>
@@ -722,16 +726,16 @@ function ReviewsContent() {
         // Trips Reviews list
         <div style={s.cardFlat}>
           <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 3 }}>TRIP TITLE</div>
-            <div style={{ flex: 2 }}>MONTH / YEAR</div>
-            <div style={{ flex: 6 }}>CONTENT</div>
+            <div style={{ flex: 3 }}>{t("content.trip_title", "TRIP TITLE")}</div>
+            <div style={{ flex: 2 }}>{t("content.month_year", "MONTH / YEAR")}</div>
+            <div style={{ flex: 6 }}>{t("content.content", "CONTENT")}</div>
             <div style={{ flex: 1 }}></div>
           </div>
 
           {tripsLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
           ) : tripsReviews.length === 0 ? (
-            <EmptyState emoji="⭐" title="No trip reviews yet" subtitle={admin ? "Create your first trip review to get started." : "Check back later."} />
+            <EmptyState emoji="⭐" title={t("content.no_trips_reviews", "No trip reviews yet")} subtitle={admin ? t("content.create_first_trip_review", "Create your first trip review to get started.") : t("content.check_back_later", "Check back later.")} />
           ) : tripsReviews.map(r => (
             <div key={r.id} onClick={() => openEditTrips(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
               <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.trip_title}</div>
@@ -739,7 +743,7 @@ function ReviewsContent() {
               <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.content}"</div>
               <div style={{ flex: 1, textAlign: "right" }}>
                 {admin && (
-                  <button onClick={(e) => handleDeleteTrips(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                  <button onClick={(e) => handleDeleteTrips(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
                 )}
               </div>
             </div>
@@ -748,36 +752,36 @@ function ReviewsContent() {
       )}
 
       {/* Tours Review Modal */}
-      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursReview ? "Edit Tour Review" : "New Tour Review"}
-        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? "Saving…" : editToursReview ? "Update Review" : "Create Review"}</button></>}
+      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursReview ? t("content.edit_tour_review", "Edit Tour Review") : t("content.new_tour_review", "New Tour Review")}
+        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? t("actions.saving", "Saving…") : editToursReview ? t("content.update_review", "Update Review") : t("content.create_review", "Create Review")}</button></>}
       >
-        <Field label="Author Name">
+        <Field label={t("content.author_name_label", "Author Name")}>
           <input type="text" style={s.input} value={toursForm.authorName} onChange={e => setToursForm(p => ({ ...p, authorName: e.target.value }))} placeholder="e.g. John Doe" />
         </Field>
-        <Field label="Context / Tour">
+        <Field label={t("content.context_tour_label", "Context / Tour")}>
           <input type="text" style={s.input} value={toursForm.context} onChange={e => setToursForm(p => ({ ...p, context: e.target.value }))} placeholder="e.g. Architectural Tour Barcelona" />
         </Field>
-        <Field label="Review Content">
+        <Field label={t("content.review_content_label", "Review Content")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={toursForm.body} onChange={e => setToursForm(p => ({ ...p, body: e.target.value }))} placeholder="Review text…" />
         </Field>
       </Modal>
 
       {/* Trips Review Modal */}
-      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsReview ? "Edit Trip Review" : "New Trip Review"}
-        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? "Saving…" : editTripsReview ? "Update Review" : "Create Review"}</button></>}
+      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsReview ? t("content.edit_trip_review", "Edit Trip Review") : t("content.new_trip_review", "New Trip Review")}
+        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? t("actions.saving", "Saving…") : editTripsReview ? t("content.update_review", "Update Review") : t("content.create_review", "Create Review")}</button></>}
       >
-        <Field label="Trip Title">
+        <Field label={t("content.trip_title_label", "Trip Title")}>
           <input type="text" style={s.input} value={tripsForm.tripTitle} onChange={e => setTripsForm(p => ({ ...p, tripTitle: e.target.value }))} placeholder="e.g. Japan" />
         </Field>
-        <Field label="Month">
+        <Field label={t("form.month", "Month")}>
           <select style={{ ...s.input, cursor: "pointer" }} value={tripsForm.month} onChange={e => setTripsForm(p => ({ ...p, month: e.target.value }))}>
             {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
-        <Field label="Year">
+        <Field label={t("form.year", "Year")}>
           <input type="number" style={s.input} value={tripsForm.year} onChange={e => setTripsForm(p => ({ ...p, year: e.target.value }))} placeholder={String(new Date().getFullYear())} />
         </Field>
-        <Field label="Content">
+        <Field label={t("content.content", "Content")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={tripsForm.content} onChange={e => setTripsForm(p => ({ ...p, content: e.target.value }))} placeholder="Review text…" />
         </Field>
       </Modal>
@@ -791,6 +795,7 @@ function ReviewsContent() {
 const EMPTY_TESTIMONIAL_FORM = { tag: "workshops", quote: "", authorName: "" }
 
 function TestimonialsContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [testimonials, setTestimonials] = useState([])
   const [loading, setLoading] = useState(true)
@@ -853,51 +858,51 @@ function TestimonialsContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Testimonials & Reviews"
-        subtitle="Manage client review quotes shown on Workshops, Talks, and Event pages."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Quote</button> : null}
+        title={t("content.testimonials_title", "Testimonials & Reviews")}
+        subtitle={t("content.testimonials_subtitle", "Manage client review quotes shown on Workshops, Talks, and Event pages.")}
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} {t("content.new_quote", "New Quote")}</button> : null}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 2 }}>TAG / SECTION</div>
-          <div style={{ flex: 3 }}>AUTHOR</div>
-          <div style={{ flex: 5 }}>QUOTE</div>
+          <div style={{ flex: 2 }}>{t("content.tag_section", "TAG / SECTION")}</div>
+          <div style={{ flex: 3 }}>{t("content.author", "AUTHOR")}</div>
+          <div style={{ flex: 5 }}>{t("content.quote_header", "QUOTE")}</div>
           <div style={{ flex: 1 }}></div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : testimonials.length === 0 ? (
-          <EmptyState emoji="💬" title="No testimonials yet" subtitle={admin ? "Create your first quote to get started." : "Check back later."} />
-        ) : testimonials.map(t => (
-          <div key={t.id} onClick={() => openEdit(t)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-            <div style={{ flex: 2 }}><Badge label={t.tag} color={t.tag === "workshops" ? "purple" : t.tag === "talks" ? "blue" : "events"} /></div>
-            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{t.authorName}</div>
-            <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{t.quote}"</div>
+          <EmptyState emoji="💬" title={t("content.no_testimonials", "No testimonials yet")} subtitle={admin ? t("content.create_first_quote", "Create your first quote to get started.") : t("content.check_back_later", "Check back later.")} />
+        ) : testimonials.map(item => (
+          <div key={item.id} onClick={() => openEdit(item)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 2 }}><Badge label={item.tag} color={item.tag === "workshops" ? "purple" : item.tag === "talks" ? "blue" : "events"} /></div>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{item.authorName}</div>
+            <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{item.quote}"</div>
             <div style={{ flex: 1, textAlign: "right" }}>
               {admin && (
-                <button onClick={(e) => handleDelete(t, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                <button onClick={(e) => handleDelete(item, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editTestimonial ? "Edit Testimonial" : "New Testimonial"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editTestimonial ? "Update Testimonial" : "Create Testimonial"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editTestimonial ? t("content.edit_testimonial", "Edit Testimonial") : t("content.new_testimonial", "New Testimonial")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.saving", "Saving…") : editTestimonial ? t("content.update_testimonial", "Update Testimonial") : t("content.create_testimonial", "Create Testimonial")}</button></>}
       >
-        <Field label="Section Tag">
+        <Field label={t("content.section_tag", "Section Tag")}>
           <select style={{ ...s.input, cursor: "pointer" }} value={form.tag} onChange={e => setForm(p => ({ ...p, tag: e.target.value }))}>
-            <option value="workshops">Workshops</option>
-            <option value="talks">Talks</option>
-            <option value="events">Events</option>
+            <option value="workshops">{t("content.workshops", "Workshops")}</option>
+            <option value="talks">{t("content.talks", "Talks")}</option>
+            <option value="events">{t("content.events", "Events")}</option>
           </select>
         </Field>
-        <Field label="Author Name">
+        <Field label={t("content.author_name_label", "Author Name")}>
           <input type="text" style={s.input} value={form.authorName} onChange={e => setForm(p => ({ ...p, authorName: e.target.value }))} placeholder="e.g. Barcelona University Representative" />
         </Field>
-        <Field label="Quote">
+        <Field label={t("content.quote_label", "Quote")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.quote} onChange={e => setForm(p => ({ ...p, quote: e.target.value }))} placeholder="Quote text..." />
         </Field>
       </Modal>
@@ -911,6 +916,7 @@ function TestimonialsContent() {
 const EMPTY_CATEGORY_FORM = { title: "", body: "", sort_order: 0, image_urls: "" }
 
 function EventCategoriesContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
@@ -962,23 +968,23 @@ function EventCategoriesContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Event Categories"
-        subtitle="Manage categories shown on the Events page (Congresses, Conventions, Fairs, Seminars)."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Category</button> : null}
+        title={t("nav.event_categories", "Event Categories")}
+        subtitle={t("content.event_categories_subtitle", "Manage categories shown on the Events page (Congresses, Conventions, Fairs, Seminars).")}
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} {t("content.new_category", "New Category")}</button> : null}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 1 }}>SORT</div>
-          <div style={{ flex: 3 }}>TITLE</div>
-          <div style={{ flex: 6 }}>BODY</div>
+          <div style={{ flex: 1 }}>{t("content.sort", "SORT")}</div>
+          <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
+          <div style={{ flex: 6 }}>{t("content.body_header", "BODY")}</div>
           <div style={{ flex: 1 }}></div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : categories.length === 0 ? (
-          <EmptyState emoji="📂" title="No categories yet" subtitle={admin ? "Create your first category to get started." : "Check back later."} />
+          <EmptyState emoji="📂" title={t("content.no_categories", "No categories yet")} subtitle={admin ? t("content.create_first_category", "Create your first category to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : categories.map(c => (
           <div key={c.id} onClick={() => openEdit(c)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{c.sort_order}</div>
@@ -986,26 +992,26 @@ function EventCategoriesContent() {
             <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{c.body}</div>
             <div style={{ flex: 1, textAlign: "right" }}>
               {admin && (
-                <button onClick={(e) => handleDelete(c, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                <button onClick={(e) => handleDelete(c, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editCategory ? "Edit Category" : "New Category"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editCategory ? "Update Category" : "Create Category"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editCategory ? t("content.edit_category", "Edit Category") : t("content.new_category", "New Category")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.saving", "Saving…") : editCategory ? t("content.update_category", "Update Category") : t("content.create_category", "Create Category")}</button></>}
       >
-        <Field label="Category Title">
+        <Field label={t("content.category_title_label", "Category Title")}>
           <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Congresses" />
         </Field>
-        <Field label="Sort Order">
+        <Field label={t("content.sort_order_label", "Sort Order")}>
           <input type="number" style={s.input} value={form.sort_order} onChange={e => setForm(p => ({ ...p, sort_order: e.target.value }))} placeholder="0" />
         </Field>
-        <Field label="Description">
+        <Field label={t("form.description", "Description")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
         </Field>
-        <Field label="Image URLs (comma-separated)">
+        <Field label={t("content.image_urls_label", "Image URLs (comma-separated)")}>
           <textarea style={{ ...s.textarea, minHeight: 80 }} value={form.image_urls} onChange={e => setForm(p => ({ ...p, image_urls: e.target.value }))} placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg" />
         </Field>
       </Modal>
@@ -1019,6 +1025,7 @@ function EventCategoriesContent() {
 const EMPTY_OFFER_FORM = { title: "", body: "", sort_order: 0 }
 
 function EventOffersContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [offers, setOffers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1081,23 +1088,23 @@ function EventOffersContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Event Offers"
-        subtitle="Manage offer columns shown on the Events page (Congress Locations, Design-forward Hotels, Catering, etc.)."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Offer</button> : null}
+        title={t("nav.event_offers", "Event Offers")}
+        subtitle={t("content.event_offers_subtitle", "Manage offer columns shown on the Events page (Congress Locations, Design-forward Hotels, Catering, etc.).")}
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} {t("content.new_offer", "New Offer")}</button> : null}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 1 }}>SORT</div>
-          <div style={{ flex: 3 }}>TITLE</div>
-          <div style={{ flex: 6 }}>BODY</div>
+          <div style={{ flex: 1 }}>{t("content.sort", "SORT")}</div>
+          <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
+          <div style={{ flex: 6 }}>{t("content.body_header", "BODY")}</div>
           <div style={{ flex: 1 }}></div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : offers.length === 0 ? (
-          <EmptyState emoji="🎁" title="No offers yet" subtitle={admin ? "Create your first offer to get started." : "Check back later."} />
+          <EmptyState emoji="🎁" title={t("content.no_offers", "No offers yet")} subtitle={admin ? t("content.create_first_offer", "Create your first offer to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : offers.map(o => (
           <div key={o.id} onClick={() => openEdit(o)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{o.sort_order}</div>
@@ -1105,23 +1112,23 @@ function EventOffersContent() {
             <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{o.body}</div>
             <div style={{ flex: 1, textAlign: "right" }}>
               {admin && (
-                <button onClick={(e) => handleDelete(o, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                <button onClick={(e) => handleDelete(o, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editOffer ? "Edit Offer" : "New Offer"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editOffer ? "Update Offer" : "Create Offer"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editOffer ? t("content.edit_offer", "Edit Offer") : t("content.new_offer", "New Offer")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.saving", "Saving…") : editOffer ? t("content.update_offer", "Update Offer") : t("content.create_offer", "Create Offer")}</button></>}
       >
-        <Field label="Offer Title">
+        <Field label={t("content.offer_title_label", "Offer Title")}>
           <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Congress Locations" />
         </Field>
-        <Field label="Sort Order">
+        <Field label={t("content.sort_order_label", "Sort Order")}>
           <input type="number" style={s.input} value={form.sort_order} onChange={e => setForm(p => ({ ...p, sort_order: e.target.value }))} placeholder="0" />
         </Field>
-        <Field label="Description">
+        <Field label={t("form.description", "Description")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
         </Field>
       </Modal>
@@ -1135,6 +1142,7 @@ function EventOffersContent() {
 const EMPTY_STEP_FORM = { step_number: "", title: "", body: "", sort_order: 0 }
 
 function EventStepsContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [steps, setSteps] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1186,24 +1194,24 @@ function EventStepsContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Event Process Steps"
-        subtitle="Manage the 'How We Work' process flow steps shown on the Events page."
-        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} New Step</button> : null}
+        title={t("nav.event_steps", "Event Process Steps")}
+        subtitle={t("content.event_steps_subtitle", "Manage the 'How We Work' process flow steps shown on the Events page.")}
+        action={admin ? <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} {t("content.new_step", "New Step")}</button> : null}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 1 }}>SORT</div>
-          <div style={{ flex: 2 }}>STEP #</div>
-          <div style={{ flex: 3 }}>TITLE</div>
-          <div style={{ flex: 5 }}>BODY</div>
+          <div style={{ flex: 1 }}>{t("content.sort", "SORT")}</div>
+          <div style={{ flex: 2 }}>{t("content.step_number_header", "STEP #")}</div>
+          <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
+          <div style={{ flex: 5 }}>{t("content.body_header", "BODY")}</div>
           <div style={{ flex: 1 }}></div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : steps.length === 0 ? (
-          <EmptyState emoji="👣" title="No steps yet" subtitle={admin ? "Create your first step to get started." : "Check back later."} />
+          <EmptyState emoji="👣" title={t("content.no_steps", "No steps yet")} subtitle={admin ? t("content.create_first_step", "Create your first step to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : steps.map(step => (
           <div key={step.id} onClick={() => openEdit(step)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{step.sort_order}</div>
@@ -1212,26 +1220,26 @@ function EventStepsContent() {
             <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{step.body}</div>
             <div style={{ flex: 1, textAlign: "right" }}>
               {admin && (
-                <button onClick={(e) => handleDelete(step, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>Delete</button>
+                <button onClick={(e) => handleDelete(step, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editStep ? "Edit Step" : "New Step"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editStep ? "Update Step" : "Create Step"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editStep ? t("content.edit_step", "Edit Step") : t("content.new_step", "New Step")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.saving", "Saving…") : editStep ? t("content.update_step", "Update Step") : t("content.create_step", "Create Step")}</button></>}
       >
-        <Field label="Step Number Label">
+        <Field label={t("content.step_number_label", "Step Number Label")}>
           <input type="text" style={s.input} value={form.step_number} onChange={e => setForm(p => ({ ...p, step_number: e.target.value }))} placeholder="e.g. 01" />
         </Field>
-        <Field label="Step Title">
+        <Field label={t("content.step_title_label", "Step Title")}>
           <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Conceptualisation" />
         </Field>
-        <Field label="Sort Order">
+        <Field label={t("content.sort_order_label", "Sort Order")}>
           <input type="number" style={s.input} value={form.sort_order} onChange={e => setForm(p => ({ ...p, sort_order: e.target.value }))} placeholder="0" />
         </Field>
-        <Field label="Description">
+        <Field label={t("form.description", "Description")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Description body..." />
         </Field>
       </Modal>
@@ -1243,6 +1251,7 @@ function EventStepsContent() {
 //  COMPANY STATS CONTENT
 // ════════════════════════════════════════
 function StatsContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [toursForm, setToursForm] = useState({ collaborators: 0, cities: 0, countries: 0, personsPerYear: 0, clients: 0 })
   const [tripsForm, setTripsForm] = useState({ countriesVisited: "", clientsPerYear: "" })
@@ -1317,24 +1326,24 @@ function StatsContent() {
       .finally(() => setSavingTrips(false))
   }
 
-  if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+  if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
 
   return (
     <div style={{ maxWidth: 800 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Company Statistics"
-        subtitle="Configure the statistics numbers displayed on the public Tours and Trips websites."
+        title={t("nav.stats", "Company Statistics")}
+        subtitle={t("content.stats_subtitle", "Configure the statistics numbers displayed on the public Tours and Trips websites.")}
       />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(350px, 1fr))", gap: 24, alignItems: "start" }}>
         
         {/* Tours Stats Form */}
         <form onSubmit={handleSaveTours} style={s.card}>
-          <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>Tours Website Stats</h3>
-          <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>Shown on the public tours website's About page.</p>
+          <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>{t("content.tours_stats_title", "Tours Website Stats")}</h3>
+          <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>{t("content.tours_stats_subtitle", "Shown on the public tours website's About page.")}</p>
           
-          <Field label="Collaborators">
+          <Field label={t("content.collaborators", "Collaborators")}>
             <input
               type="number"
               style={s.input}
@@ -1344,7 +1353,7 @@ function StatsContent() {
               required
             />
           </Field>
-          <Field label="Cities">
+          <Field label={t("content.cities", "Cities")}>
             <input
               type="number"
               style={s.input}
@@ -1354,7 +1363,7 @@ function StatsContent() {
               required
             />
           </Field>
-          <Field label="Countries">
+          <Field label={t("content.countries", "Countries")}>
             <input
               type="number"
               style={s.input}
@@ -1364,7 +1373,7 @@ function StatsContent() {
               required
             />
           </Field>
-          <Field label="Persons Per Year">
+          <Field label={t("content.persons_per_year", "Persons Per Year")}>
             <input
               type="number"
               style={s.input}
@@ -1374,7 +1383,7 @@ function StatsContent() {
               required
             />
           </Field>
-          <Field label="Clients">
+          <Field label={t("content.clients", "Clients")}>
             <input
               type="number"
               style={s.input}
@@ -1388,7 +1397,7 @@ function StatsContent() {
           {admin && (
             <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
               <button type="submit" disabled={savingTours} style={s.btnPrimary}>
-                {savingTours ? "Saving…" : "Save Tours Stats"}
+                {savingTours ? t("actions.saving", "Saving…") : t("content.save_tours_stats", "Save Tours Stats")}
               </button>
             </div>
           )}
@@ -1396,10 +1405,10 @@ function StatsContent() {
 
         {/* Trips Stats Form */}
         <form onSubmit={handleSaveTrips} style={s.card}>
-          <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>Trips Website Stats</h3>
-          <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>Shown on the trips website's About page. Entered manually.</p>
+          <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>{t("content.trips_stats_title", "Trips Website Stats")}</h3>
+          <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>{t("content.trips_stats_subtitle", "Shown on the trips website's About page. Entered manually.")}</p>
           
-          <Field label="Countries Visited">
+          <Field label={t("content.countries_visited", "Countries Visited")}>
             <input
               type="text"
               style={s.input}
@@ -1410,7 +1419,7 @@ function StatsContent() {
               required
             />
           </Field>
-          <Field label="Clients Per Year">
+          <Field label={t("content.clients_per_year", "Clients Per Year")}>
             <input
               type="text"
               style={s.input}
@@ -1425,7 +1434,7 @@ function StatsContent() {
           {admin && (
             <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
               <button type="submit" disabled={savingTrips} style={s.btnPrimary}>
-                {savingTrips ? "Saving…" : "Save Trips Stats"}
+                {savingTrips ? t("actions.saving", "Saving…") : t("content.save_trips_stats", "Save Trips Stats")}
               </button>
             </div>
           )}
@@ -1437,6 +1446,7 @@ function StatsContent() {
 }
 
 function PageGalleriesContent() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const [galleries, setGalleries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1476,23 +1486,23 @@ function PageGalleriesContent() {
       .finally(() => setSaving(false))
   }
 
-  if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
+  if (loading) return <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
 
   return (
     <div>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Page Galleries"
-        subtitle="Manage multiple image URLs for different pages in the Tours portal."
+        title={t("nav.page_galleries", "Page Galleries")}
+        subtitle={t("content.page_galleries_subtitle", "Manage multiple image URLs for different pages in the Tours portal.")}
       />
 
       <div style={s.cardFlat}>
         <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
           <thead>
             <tr style={{ borderBottom: `1px solid ${C.border}`, background: C.bg }}>
-              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>Page Slug</th>
-              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>Image Count</th>
-              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>URLs Preview</th>
+              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>{t("content.page_slug", "Page Slug")}</th>
+              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>{t("content.image_count", "Image Count")}</th>
+              <th style={{ padding: "12px 16px", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase" }}>{t("content.urls_preview", "URLs Preview")}</th>
               {admin && <th style={{ width: 80, padding: "12px 16px" }}></th>}
             </tr>
           </thead>
@@ -1500,20 +1510,20 @@ function PageGalleriesContent() {
             {galleries.length === 0 ? (
               <tr>
                 <td colSpan={4} style={{ padding: "32px 16px", textAlign: "center", color: C.muted, fontSize: "0.85rem" }}>
-                  No page galleries found. Run seed.py to initialize.
+                  {t("content.no_page_galleries", "No page galleries found. Run seed.py to initialize.")}
                 </td>
               </tr>
             ) : (
               galleries.map(g => (
                 <tr key={g.id} style={{ borderBottom: `1px solid ${C.border}` }}>
                   <td style={{ padding: "16px", fontSize: "0.85rem", fontWeight: 600, color: C.dark }}>{g.page_slug}</td>
-                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{g.images?.length || 0} images</td>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{g.images?.length || 0} {t("content.images_plural", "images")}</td>
                   <td style={{ padding: "16px", fontSize: "0.75rem", color: C.muted, maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {g.image_urls || "(No images)"}
+                    {g.image_urls || t("content.no_images_preview", "(No images)")}
                   </td>
                   {admin && (
                     <td style={{ padding: "16px", textAlign: "right" }}>
-                      <button onClick={() => openEdit(g)} style={s.btnGhost}>Edit</button>
+                      <button onClick={() => openEdit(g)} style={s.btnGhost}>{t("actions.edit", "Edit")}</button>
                     </td>
                   )}
                 </tr>
@@ -1528,13 +1538,13 @@ function PageGalleriesContent() {
           <div style={{ background: C.white, width: "100%", maxWidth: 600, borderRadius: 12, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
             <div style={{ padding: "20px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: C.dark, margin: 0 }}>
-                Edit Gallery: {editGallery.page_slug}
+                {t("content.edit_gallery_title", "Edit Gallery:")} {editGallery.page_slug}
               </h3>
               <button onClick={() => setShowModal(false)} style={s.btnIcon}>{Ico.x()}</button>
             </div>
             
             <div style={{ padding: 24 }}>
-              <Field label="Image URLs (comma-separated)">
+              <Field label={t("content.image_urls_label", "Image URLs (comma-separated)")}>
                 <textarea
                   style={{ ...s.textarea, height: 160 }}
                   placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg"
@@ -1546,9 +1556,9 @@ function PageGalleriesContent() {
             </div>
 
             <div style={{ padding: "16px 24px", background: C.bg, borderTop: `1px solid ${C.border}`, display: "flex", justifyContent: "flex-end", gap: 12 }}>
-              <button onClick={() => setShowModal(false)} disabled={saving} style={s.btnGhost}>Cancel</button>
+              <button onClick={() => setShowModal(false)} disabled={saving} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button>
               <button onClick={handleSave} disabled={saving} style={s.btnPrimary}>
-                {saving ? "Saving…" : "Save Gallery"}
+                {saving ? t("actions.saving", "Saving…") : t("content.save_gallery", "Save Gallery")}
               </button>
             </div>
           </div>
@@ -1564,6 +1574,7 @@ function PageGalleriesContent() {
 export default function ContentPage() {
   const navigate = useNavigate()
   const { tab } = useParams()
+  const { t } = useLanguage()
   const activeTab = tab || "posts"
 
   const renderContent = () => {
@@ -1606,7 +1617,7 @@ export default function ContentPage() {
                     cursor: "pointer",
                     textAlign: "left",
                   }}>
-                    {tab.label}
+                    {t("nav." + tab.id.replace(/-/g, "_"), tab.label)}
                   </button>
                 </li>
               )

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { newsApi } from "../lib/api"
+import { useLanguage } from "../i18n"
 import { subscribeRealtime } from "../lib/realtime"
 import { 
   Newspaper, 
@@ -15,6 +16,7 @@ import {
 } from "lucide-react"
 
 export default function NewsPage({ embed = false }) {
+  const { t } = useLanguage()
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
@@ -83,20 +85,20 @@ export default function NewsPage({ embed = false }) {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this news article?")) return
+    if (!window.confirm(t("news.confirm_delete", "Are you sure you want to delete this news article?"))) return
     try {
       await newsApi.delete(id)
       setArticles(articles.filter(a => a.id !== id))
     } catch (err) {
       console.error("Failed to delete article:", err)
-      alert("Failed to delete news article.")
+      alert(t("news.failed_delete_alert", "Failed to delete news article."))
     }
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!formData.title.trim() || !formData.body.trim()) {
-      alert("Title and Body are required.")
+      alert(t("news.title_body_required", "Title and Body are required."))
       return
     }
 
@@ -121,7 +123,7 @@ export default function NewsPage({ embed = false }) {
       loadNews()
     } catch (err) {
       console.error("Failed to save news article:", err)
-      alert("Failed to save article.")
+      alert(t("news.failed_save", "Failed to save article."))
     } finally {
       setSubmitting(false)
     }
@@ -149,11 +151,11 @@ export default function NewsPage({ embed = false }) {
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <Newspaper size={24} color="#0EA5B7" />
               <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "#111827" }}>
-                Latest Tour News
+                {t("nav.news", "Latest Tour News")}
               </h1>
             </div>
             <p style={{ margin: "4px 0 0 0", fontSize: "0.85rem", color: "#6B7280" }}>
-              Publish and manage news articles displayed under "Latest Tour News" on the public portal.
+              {t("news.subtitle", "Publish and manage news articles displayed under \"Latest Tour News\" on the public portal.")}
             </p>
           </div>
 
@@ -174,7 +176,7 @@ export default function NewsPage({ embed = false }) {
                 cursor: "pointer"
               }}
             >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> {t("news.refresh", "Refresh")}
             </button>
 
             <button
@@ -194,7 +196,7 @@ export default function NewsPage({ embed = false }) {
                 boxShadow: "0 2px 4px rgba(14, 165, 183, 0.2)"
               }}
             >
-              <Plus size={16} /> Publish News Article
+              <Plus size={16} /> {t("news.publish_article_btn", "Publish News Article")}
             </button>
           </div>
         </div>
@@ -205,7 +207,7 @@ export default function NewsPage({ embed = false }) {
             <Search size={16} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#9CA3AF" }} />
             <input
               type="text"
-              placeholder="Search news articles by title or content..."
+              placeholder={t("news.search_placeholder", "Search news articles by title or content...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -231,13 +233,13 @@ export default function NewsPage({ embed = false }) {
         {/* News Grid */}
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: "#6B7280" }}>
-            Loading tour news articles...
+            {t("news.loading_articles", "Loading tour news articles...")}
           </div>
         ) : filteredArticles.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, background: "#ffffff", borderRadius: 12, border: "1px solid #E5E7EB", color: "#9CA3AF" }}>
             <Newspaper size={40} strokeWidth={1.2} style={{ marginBottom: 12 }} />
-            <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>No news articles found</p>
-            <p style={{ margin: "4px 0 0 0", fontSize: "0.8rem" }}>Click "Publish News Article" to add an article to the public portal.</p>
+            <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("news.no_articles_found", "No news articles found")}</p>
+            <p style={{ margin: "4px 0 0 0", fontSize: "0.8rem" }}>{t("news.click_publish_to_add", "Click \"Publish News Article\" to add an article to the public portal.")}</p>
           </div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 24 }}>
@@ -288,7 +290,7 @@ export default function NewsPage({ embed = false }) {
                     </p>
                     {art.publishedAt && (
                       <span style={{ display: "block", marginTop: 12, fontSize: "0.72rem", color: "#9CA3AF" }}>
-                        Published {new Date(art.publishedAt).toLocaleDateString()}
+                        {t("news.published", "Published")} {new Date(art.publishedAt).toLocaleDateString()}
                       </span>
                     )}
                   </div>
@@ -298,24 +300,24 @@ export default function NewsPage({ embed = false }) {
                 <div style={{ padding: "12px 20px", borderTop: "1px solid #F3F4F6", background: "#FAFAFA", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   {art.url && art.url !== "#" ? (
                     <a href={art.url} target="_blank" rel="noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: "#0EA5B7", textDecoration: "none", display: "flex", alignItems: "center", gap: 4 }}>
-                      Target Link <ExternalLink size={12} />
+                      {t("news.target_link", "Target Link")} <ExternalLink size={12} />
                     </a>
                   ) : (
-                    <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>Internal article</span>
+                    <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>{t("news.internal_article", "Internal article")}</span>
                   )}
 
                   <div style={{ display: "flex", gap: 8 }}>
                     <button
                       onClick={() => handleOpenEdit(art)}
                       style={{ border: "none", background: "none", color: "#4B5563", cursor: "pointer", padding: 4 }}
-                      title="Edit Article"
+                      title={t("news.edit_article_tooltip", "Edit Article")}
                     >
                       <Edit3 size={15} />
                     </button>
                     <button
                       onClick={() => handleDelete(art.id)}
                       style={{ border: "none", background: "none", color: "#EF4444", cursor: "pointer", padding: 4 }}
-                      title="Delete Article"
+                      title={t("news.delete_article_tooltip", "Delete Article")}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -338,44 +340,44 @@ export default function NewsPage({ embed = false }) {
               </button>
 
               <h2 style={{ margin: "0 0 4px 0", fontSize: "1.2rem", fontWeight: 700, color: "#111827" }}>
-                {editingArticle ? "Edit News Article" : "Publish New News Article"}
+                {editingArticle ? t("news.edit_article_modal_title", "Edit News Article") : t("news.publish_article_modal_title", "Publish New News Article")}
               </h2>
               <p style={{ margin: "0 0 20px 0", fontSize: "0.8rem", color: "#6B7280" }}>
-                This article will be displayed instantly under "Latest Tour News" on the public website.
+                {t("news.modal_desc", "This article will be displayed instantly under \"Latest Tour News\" on the public website.")}
               </p>
 
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#374151", marginBottom: 6, textTransform: "uppercase" }}>
-                    Article Title *
+                    {t("news.article_title_label", "Article Title *")}
                   </label>
                   <input
                     type="text"
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="e.g. NEW BOOKING TOOL FOR TOURS IN BARCELONA"
+                    placeholder={t("news.title_placeholder", "e.g. NEW BOOKING TOOL FOR TOURS IN BARCELONA")}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: 6, border: "1px solid #D1D5DB", fontSize: "0.85rem", outline: "none" }}
                   />
                 </div>
 
                 <div>
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#374151", marginBottom: 6, textTransform: "uppercase" }}>
-                    Article Body / Summary *
+                    {t("news.article_body_label", "Article Body / Summary *")}
                   </label>
                   <textarea
                     required
                     rows={4}
                     value={formData.body}
                     onChange={(e) => setFormData({ ...formData, body: e.target.value })}
-                    placeholder="e.g. Try it and explore Barcelona's architecture with our architect guide."
+                    placeholder={t("news.body_placeholder", "e.g. Try it and explore Barcelona's architecture with our architect guide.")}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: 6, border: "1px solid #D1D5DB", fontSize: "0.85rem", outline: "none", resize: "vertical" }}
                   />
                 </div>
 
                 <div>
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#374151", marginBottom: 6, textTransform: "uppercase" }}>
-                    Image URL
+                    {t("news.image_url_label", "Image URL")}
                   </label>
                   <input
                     type="text"
@@ -388,7 +390,7 @@ export default function NewsPage({ embed = false }) {
 
                 <div>
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#374151", marginBottom: 6, textTransform: "uppercase" }}>
-                    Target Link URL
+                    {t("news.target_link_url_label", "Target Link URL")}
                   </label>
                   <input
                     type="text"
@@ -405,14 +407,14 @@ export default function NewsPage({ embed = false }) {
                     onClick={() => setShowModal(false)}
                     style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #D1D5DB", background: "#ffffff", color: "#374151", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
                   >
-                    Cancel
+                    {t("actions.cancel", "Cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
                     style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
                   >
-                    {submitting ? "Saving..." : editingArticle ? "Update Article" : "Publish Article"}
+                    {submitting ? t("actions.saving", "Saving...") : editingArticle ? t("news.update_article_btn", "Update Article") : t("news.publish_article_modal_btn", "Publish Article")}
                   </button>
                 </div>
               </form>

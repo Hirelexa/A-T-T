@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, tripsApi, uploadsApi, websiteTripsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
@@ -75,6 +76,138 @@ const s = {
   }
 }
 
+function RichTextEditor({ value, onChange, placeholder }) {
+  const editorRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      document.execCommand("defaultParagraphSeparator", false, "p");
+    } catch (e) {}
+  }, []);
+
+  useEffect(() => {
+    if (editorRef.current && editorRef.current.innerHTML !== value) {
+      editorRef.current.innerHTML = value || "";
+    }
+  }, [value]);
+
+  const handleInput = () => {
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  };
+
+  const execCmd = (command, val = null) => {
+    if (editorRef.current) {
+      editorRef.current.focus();
+    }
+    document.execCommand(command, false, val);
+    handleInput();
+  };
+
+  const toolbarStyle = {
+    display: "flex",
+    gap: "4px",
+    background: "#f9fafb",
+    border: `1px solid ${C.border}`,
+    borderBottom: "none",
+    borderTopLeftRadius: "6px",
+    borderTopRightRadius: "6px",
+    padding: "6px 8px",
+    flexWrap: "wrap"
+  };
+
+  const btnStyle = {
+    background: "#fff",
+    border: `1px solid ${C.border}`,
+    borderRadius: "4px",
+    padding: "2px 6px",
+    fontSize: "0.78rem",
+    fontWeight: "bold",
+    cursor: "pointer",
+    outline: "none",
+    minWidth: "26px",
+    height: "26px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: C.mid
+  };
+
+  const areaStyle = {
+    minHeight: "120px",
+    maxHeight: "300px",
+    padding: "10px 12px",
+    border: `1px solid ${C.border}`,
+    borderBottomLeftRadius: "6px",
+    borderBottomRightRadius: "6px",
+    outline: "none",
+    background: "#fff",
+    fontSize: "0.85rem",
+    fontFamily: "inherit",
+    overflowY: "auto",
+    boxSizing: "border-box"
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      <style>{`
+        .rte-content ul {
+          list-style-type: disc !important;
+          padding-left: 24px !important;
+          margin-top: 6px !important;
+          margin-bottom: 6px !important;
+        }
+        .rte-content ol {
+          list-style-type: decimal !important;
+          padding-left: 24px !important;
+          margin-top: 6px !important;
+          margin-bottom: 6px !important;
+        }
+        .rte-content li {
+          display: list-item !important;
+          margin-bottom: 3px !important;
+        }
+        .rte-content h3 {
+          font-size: 1.15rem !important;
+          font-weight: bold !important;
+          margin-top: 10px !important;
+          margin-bottom: 6px !important;
+        }
+        .rte-content p {
+          margin-top: 4px !important;
+          margin-bottom: 4px !important;
+        }
+      `}</style>
+      <div style={toolbarStyle}>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("bold")} style={btnStyle} title="Bold">B</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("italic")} style={btnStyle} title="Italic"><i>I</i></button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("underline")} style={btnStyle} title="Underline"><u>U</u></button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("strikeThrough")} style={btnStyle} title="Strikethrough"><del>S</del></button>
+        <div style={{ width: "1px", background: C.border, margin: "4px 2px" }} />
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("insertUnorderedList")} style={btnStyle} title="Bullet List">• List</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("insertOrderedList")} style={btnStyle} title="Numbered List">1. List</button>
+        <div style={{ width: "1px", background: C.border, margin: "4px 2px" }} />
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("formatBlock", "p")} style={btnStyle} title="Paragraph">P</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("formatBlock", "h3")} style={btnStyle} title="Heading">H</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => {
+          const url = prompt("Enter URL link:");
+          if (url) execCmd("createLink", url);
+        }} style={btnStyle} title="Insert Link">Link</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("unlink")} style={btnStyle} title="Remove Link">Unlink</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => execCmd("removeFormat")} style={btnStyle} title="Clear Formatting">Clear</button>
+      </div>
+      <div
+        ref={editorRef}
+        contentEditable
+        onInput={handleInput}
+        style={areaStyle}
+        className="rte-content"
+      />
+    </div>
+  );
+}
+
 // ════════════════════════════════════════
 //  HELPERS
 // ════════════════════════════════════════
@@ -122,6 +255,7 @@ function Toast({ message, type, onClose }) {
 //  TAB 1 — DESTINATIONS
 // ════════════════════════════════════════
 function DestinationsTab({ showToast }) {
+  const { t } = useLanguage()
   const [destinations, setDestinations] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -224,26 +358,26 @@ function DestinationsTab({ showToast }) {
   return (
     <div>
       <PageHeader 
-        title="Destinations" 
-        subtitle="Manage public destinations and cities across sites."
-        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> Add Destination</button>}
+        title={t("nav.destinations", "Destinations")} 
+        subtitle={t("destinations.subtitle", "Manage public destinations and cities across sites.")}
+        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.add_destination", "Add Destination")}</button>}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 1 }}>COVER</div>
-          <div style={{ flex: 2.5 }}>NAME</div>
-          <div style={{ flex: 2 }}>COUNTRY</div>
-          <div style={{ flex: 2 }}>REGION</div>
-          <div style={{ flex: 1.5 }}>TYPE</div>
-          <div style={{ flex: 1 }}>FEATURED</div>
-          <div style={{ flex: 1.5, textAlign: "right" }}>ACTIONS</div>
+          <div style={{ flex: 1 }}>{t("table.cover", "COVER")}</div>
+          <div style={{ flex: 2.5 }}>{t("table.name", "NAME")}</div>
+          <div style={{ flex: 2 }}>{t("table.country", "COUNTRY")}</div>
+          <div style={{ flex: 2 }}>{t("table.region", "REGION")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.type", "TYPE")}</div>
+          <div style={{ flex: 1 }}>{t("table.featured", "FEATURED")}</div>
+          <div style={{ flex: 1.5, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading destinations…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading destinations…")}</div>
         ) : destinations.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No destinations found.</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("destinations.no_found", "No destinations found.")}</div>
         ) : destinations.map(d => (
           <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 1 }}>
@@ -268,46 +402,94 @@ function DestinationsTab({ showToast }) {
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingDest ? "Edit Destination" : "New Destination"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingDest ? t("actions.edit_destination", "Edit Destination") : t("actions.new_destination", "New Destination")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.loading", "Saving…") : t("actions.save", "Save")}</button></>}
       >
         <div style={s.fieldWrap}>
-          <label style={s.label}>Destination Name *</label>
+          <label style={s.label}>{t("form.destination_name", "Destination Name *")}</label>
           <input type="text" style={s.input} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Barcelona" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Country *</label>
+          <label style={s.label}>{t("form.country", "Country *")}</label>
           <input type="text" style={s.input} value={form.country} onChange={e => setForm(p => ({ ...p, country: e.target.value }))} placeholder="e.g. Spain" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Region / Continent</label>
+          <label style={s.label}>{t("form.region", "Region / Continent")}</label>
           <input type="text" style={s.input} value={form.region} onChange={e => setForm(p => ({ ...p, region: e.target.value }))} placeholder="e.g. Europe" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Description</label>
-          <textarea style={s.textarea} rows={4} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Brief summary description..." />
+          <label style={s.label}>{t("form.description", "Description")}</label>
+          <RichTextEditor
+            value={form.description}
+            onChange={val => setForm(p => ({ ...p, description: val }))}
+            placeholder="Brief summary description..."
+          />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Destination Type</label>
+          <label style={s.label}>{t("form.destination_type", "Destination Type")}</label>
           <select style={s.select} value={form.destination_type} onChange={e => setForm(p => ({ ...p, destination_type: e.target.value }))}>
-            <option value="tours">Tours site only</option>
-            <option value="trips">Trips site only</option>
-            <option value="both">Both sites</option>
+            <option value="tours">{t("nav.tours", "Tours")}</option>
+            <option value="trips">{t("nav.trips", "Trips")}</option>
+            <option value="both">{t("table.both", "Both")}</option>
           </select>
         </div>
         <div style={{ ...s.fieldWrap, display: "flex", gap: 12, alignItems: "center" }}>
           <input type="checkbox" id="dest-featured" checked={form.is_featured} onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))} />
-          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>Featured Destination</label>
+          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>{t("form.featured_destination", "Featured Destination")}</label>
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Cover Image URL</label>
-          <div style={{ display: "flex", gap: 10 }}>
-            <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://..." />
-            <input type="file" ref={fileRef} onChange={handlePhotoUpload} accept="image/*" style={{ display: "none" }} />
-            <button onClick={() => fileRef.current?.click()} disabled={uploading} style={s.btnSecondary}>
-              <Upload size={14} /> {uploading ? "Uploading..." : "Upload"}
+          <label style={s.label}>{t("form.cover_image", "Cover Image *")}</label>
+          <p style={{ fontSize: "0.75rem", color: C.muted, margin: "0 0 10px" }}>
+            Provide a cover image using either option below.
+          </p>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+              Option A: Enter Image URL
+            </label>
+            <input
+              type="text"
+              style={s.input}
+              value={form.cover_image}
+              onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))}
+              placeholder="e.g. https://images.unsplash.com/photo-..."
+            />
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+              Option B: Upload Photo from Device
+            </label>
+            <input
+              type="file"
+              ref={fileRef}
+              onChange={handlePhotoUpload}
+              accept="image/*"
+              style={{ display: "none" }}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploading}
+              style={s.btnSecondary}
+            >
+              <Upload size={14} /> {uploading ? t("actions.loading", "Uploading...") : t("actions.upload", "Upload Photo")}
             </button>
           </div>
+
+          {form.cover_image && (
+            <div style={{ marginTop: 10 }}>
+              <label style={{ fontSize: "0.75rem", fontWeight: 600, color: C.subtle, display: "block", marginBottom: 6 }}>
+                Cover Image Preview:
+              </label>
+              <img
+                src={form.cover_image}
+                alt="Cover Preview"
+                style={{ width: "100%", maxHeight: 180, objectFit: "cover", borderRadius: 8, border: `1px solid ${C.border}` }}
+                onError={(e) => { e.target.src = "https://placehold.co/600x200?text=Invalid+Image+URL" }}
+              />
+            </div>
+          )}
         </div>
       </Modal>
     </div>
@@ -318,6 +500,7 @@ function DestinationsTab({ showToast }) {
 //  TAB 2 — TRIPS
 // ════════════════════════════════════════
 function TripsTab({ showToast }) {
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const [trips, setTrips] = useState([])
   const [loading, setLoading] = useState(true)
@@ -358,24 +541,24 @@ function TripsTab({ showToast }) {
   return (
     <div>
       <PageHeader
-        title="Trips"
-        subtitle="Manage website booking trips and itineraries."
-        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> Create Trip</button>}
+        title={t("nav.trips", "Trips")}
+        subtitle={t("trips.subtitle", "Manage website booking trips and itineraries.")}
+        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> {t("actions.create_trip", "Create Trip")}</button>}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 3 }}>TRIP TITLE</div>
-          <div style={{ flex: 1.5 }}>TRIP ID</div>
-          <div style={{ flex: 1.5 }}>STATUS</div>
-          <div style={{ flex: 2 }}>DESTINATION</div>
-          <div style={{ flex: 2, textAlign: "right" }}>ACTIONS</div>
+          <div style={{ flex: 3 }}>{t("table.trip_title", "TRIP TITLE")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.trip_id", "TRIP ID")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.status", "STATUS")}</div>
+          <div style={{ flex: 2 }}>{t("table.destination", "DESTINATION")}</div>
+          <div style={{ flex: 2, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading trips…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading trips…")}</div>
         ) : trips.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No trips found.</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("trips.no_found", "No trips found.")}</div>
         ) : trips.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
@@ -411,6 +594,7 @@ function TripsTab({ showToast }) {
 //  TAB 3 — TOURS
 // ════════════════════════════════════════
 function ToursTab({ showToast }) {
+  const { t } = useLanguage()
   const [tours, setTours] = useState([])
   const [destinations, setDestinations] = useState([])
   const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
@@ -426,7 +610,7 @@ function ToursTab({ showToast }) {
   const destDropdownRef = useRef(null)
 
   const [form, setForm] = useState({
-    title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: ""
+    title: "", city: "", description: "", cover_image: "", gallery: [], category: ""
   })
   const [galleryUrlInput, setGalleryUrlInput] = useState("")
   const [destSearch, setDestSearch] = useState("")
@@ -493,7 +677,7 @@ function ToursTab({ showToast }) {
   }, [form.city])
 
   const openCreate = () => {
-    setForm({ title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: "" })
+    setForm({ title: "", city: "", description: "", cover_image: "", gallery: [], category: "" })
     setGalleryUrlInput("")
     setDestSearch("")
     setIsOpenDest(false)
@@ -514,9 +698,6 @@ function ToursTab({ showToast }) {
     setForm({
       title: tour.title || "",
       city: tour.destination || "",
-      duration_days: tour.duration_days || "",
-      min_pax: tour.min_pax || "",
-      max_pax: tour.max_pax || "",
       description: tour.description || "",
       cover_image: tour.cover_image || "",
       gallery: gallery,
@@ -541,10 +722,10 @@ function ToursTab({ showToast }) {
       destination: form.city.trim(),
       description: form.description.trim(),
       cover_image: form.cover_image,
-      duration_days: form.duration_days ? Number(form.duration_days) : null,
-      min_pax: form.min_pax ? Number(form.min_pax) : null,
-      max_pax: form.max_pax ? Number(form.max_pax) : null,
-      category: form.category.trim() || null,
+      duration_days: null,
+      min_pax: null,
+      max_pax: null,
+      category: null,
       // tripType: "tour" keeps this out of the Trips tab / trips catalogue site —
       // without it the trip defaults to "both" server-side and shows everywhere.
       trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery }),
@@ -580,8 +761,8 @@ function ToursTab({ showToast }) {
       const res = await uploadsApi.upload(file)
       setForm(prev => ({ ...prev, cover_image: res.url }))
       showToast("Hero image uploaded")
-    } catch {
-      showToast("Hero upload failed", "error")
+    } catch (err) {
+      showToast(err.message || "Hero upload failed", "error")
     } finally {
       setUploadingHero(false)
       e.target.value = ""
@@ -596,8 +777,8 @@ function ToursTab({ showToast }) {
       const results = await Promise.all(files.map(file => uploadsApi.upload(file)))
       setForm(prev => ({ ...prev, gallery: [...(prev.gallery || []), ...results.map(r => r.url)] }))
       showToast("Gallery images uploaded successfully")
-    } catch {
-      showToast("Gallery upload failed", "error")
+    } catch (err) {
+      showToast(err.message || "Gallery upload failed", "error")
     } finally {
       setUploadingGallery(false)
       e.target.value = ""
@@ -618,38 +799,30 @@ function ToursTab({ showToast }) {
   return (
     <div>
       <PageHeader 
-        title="Tours" 
-        subtitle="Manage public guided custom tours."
-        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> New Tour</button>}
+        title={t("nav.tours", "Tours")} 
+        subtitle={t("tours.subtitle", "Manage public guided custom tours.")}
+        action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.new_tour", "New Tour")}</button>}
       />
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 1 }}>HERO</div>
-          <div style={{ flex: 2.5 }}>TOUR TITLE</div>
-          <div style={{ flex: 2 }}>DESTINATION</div>
-          <div style={{ flex: 1.8 }}>CATEGORY</div>
-          <div style={{ flex: 1.5 }}>DURATION</div>
-          <div style={{ flex: 1.5 }}>MIN/MAX PAX</div>
-          <div style={{ flex: 1.5, textAlign: "right" }}>ACTIONS</div>
+          <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
+          <div style={{ flex: 6.5 }}>{t("table.tour_title", "TOUR TITLE")}</div>
+          <div style={{ flex: 2.5 }}>{t("table.destination", "DESTINATION")}</div>
+          <div style={{ flex: 1.5, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading tours…</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading tours…")}</div>
         ) : tours.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>No tours found.</div>
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("tours.no_found", "No tours found.")}</div>
         ) : tours.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 1 }}>
               <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
             </div>
-            <div style={{ flex: 2.5, fontWeight: 600, color: C.dark }}>{t.title}</div>
-            <div style={{ flex: 2, color: C.mid }}>{t.destination || "—"}</div>
-            <div style={{ flex: 1.8 }}>
-              {t.category ? <span style={s.badge("gray")}>{t.category}</span> : <span style={{ color: C.subtle }}>—</span>}
-            </div>
-            <div style={{ flex: 1.5 }}><span style={s.badge("blue")}>{t.duration_days ? `${t.duration_days} Days` : "—"}</span></div>
-            <div style={{ flex: 1.5, color: C.muted }}>{t.min_pax || "—"} / {t.max_pax || "—"} Pax</div>
+            <div style={{ flex: 6.5, fontWeight: 600, color: C.dark }}>{t.title}</div>
+            <div style={{ flex: 2.5, color: C.mid }}>{t.destination || "—"}</div>
             <div style={{ flex: 1.5, display: "flex", gap: 12, justifyContent: "flex-end" }}>
               <button onClick={() => openEdit(t)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
               <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
@@ -658,15 +831,15 @@ function ToursTab({ showToast }) {
         ))}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? "Edit Tour" : "New Tour"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : "Save"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? t("actions.edit_tour", "Edit Tour") : t("actions.new_tour", "New Tour")}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.loading", "Saving…") : t("actions.save", "Save")}</button></>}
       >
         <div style={s.fieldWrap}>
-          <label style={s.label}>Tour Title *</label>
+          <label style={s.label}>{t("form.tour_title", "Tour Title *")}</label>
           <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Modern Architecture of Helsinki" />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Destination *</label>
+          <label style={s.label}>{t("form.destination", "Destination *")}</label>
           <div style={{ position: "relative" }} ref={destDropdownRef}>
             <input
               type="text"
@@ -736,46 +909,72 @@ function ToursTab({ showToast }) {
             )}
           </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
-          <div style={s.fieldWrap}>
-            <label style={s.label}>Duration (Days)</label>
-            <input type="number" style={s.input} value={form.duration_days} onChange={e => setForm(p => ({ ...p, duration_days: e.target.value }))} placeholder="e.g. 5" />
-          </div>
-          <div style={s.fieldWrap}>
-            <label style={s.label}>Min Pax</label>
-            <input type="number" style={s.input} value={form.min_pax} onChange={e => setForm(p => ({ ...p, min_pax: e.target.value }))} placeholder="e.g. 1" />
-          </div>
-          <div style={s.fieldWrap}>
-            <label style={s.label}>Max Pax</label>
-            <input type="number" style={s.input} value={form.max_pax} onChange={e => setForm(p => ({ ...p, max_pax: e.target.value }))} placeholder="e.g. 15" />
-          </div>
+
+        <div style={s.fieldWrap}>
+          <label style={s.label}>{t("form.description", "Description")}</label>
+          <RichTextEditor
+            value={form.description}
+            onChange={val => setForm(p => ({ ...p, description: val }))}
+            placeholder="Full tour description..."
+          />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>Category</label>
-          <select style={s.select} value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
-            <option value="">-- Select Category --</option>
-            {categories.map(c => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-        </div>
-        <div style={s.fieldWrap}>
-          <label style={s.label}>Description</label>
-          <textarea style={s.textarea} rows={4} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Full tour description..." />
-        </div>
-        <div style={s.fieldWrap}>
-          <label style={s.label}>Hero Image *</label>
-          <div style={{ display: "flex", gap: 10 }}>
-            <input type="text" style={s.input} value={form.cover_image} onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://..." />
-            <input type="file" ref={fileRef} onChange={handleHeroUpload} accept="image/*" style={{ display: "none" }} />
-            <button onClick={() => fileRef.current?.click()} disabled={uploadingHero} style={s.btnSecondary}>
-              <Upload size={14} /> {uploadingHero ? "Uploading..." : "Upload"}
+          <label style={s.label}>{t("form.hero_image", "Hero Image *")}</label>
+          <p style={{ fontSize: "0.75rem", color: C.muted, margin: "0 0 10px" }}>
+            Provide a hero image using either option below.
+          </p>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+              Option A: Enter Image URL
+            </label>
+            <input
+              type="text"
+              style={s.input}
+              value={form.cover_image}
+              onChange={e => setForm(p => ({ ...p, cover_image: e.target.value }))}
+              placeholder="e.g. https://images.unsplash.com/photo-..."
+            />
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.muted, display: "block", marginBottom: 4 }}>
+              Option B: Upload Photo from Device
+            </label>
+            <input
+              type="file"
+              ref={fileRef}
+              onChange={handleHeroUpload}
+              accept="image/*"
+              style={{ display: "none" }}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploadingHero}
+              style={s.btnSecondary}
+            >
+              <Upload size={14} /> {uploadingHero ? t("actions.loading", "Uploading...") : t("actions.upload", "Upload Photo")}
             </button>
           </div>
+
+          {form.cover_image && (
+            <div style={{ marginTop: 10 }}>
+              <label style={{ fontSize: "0.75rem", fontWeight: 600, color: C.subtle, display: "block", marginBottom: 6 }}>
+                Hero Image Preview:
+              </label>
+              <img
+                src={form.cover_image}
+                alt="Hero Preview"
+                style={{ width: "100%", maxHeight: 180, objectFit: "cover", borderRadius: 8, border: `1px solid ${C.border}` }}
+                onError={(e) => { e.target.src = "https://placehold.co/600x200?text=Invalid+Image+URL" }}
+              />
+            </div>
+          )}
         </div>
 
         <div style={s.fieldWrap}>
-          <label style={s.label}>Gallery Images (optional)</label>
+          <label style={s.label}>{t("form.gallery_images", "Gallery Images (optional)")}</label>
           <p style={{ fontSize: "0.75rem", color: C.muted, margin: "0 0 10px" }}>
             Upload multiple photos from device OR enter Image URLs with the + button.
           </p>
@@ -864,6 +1063,7 @@ function ToursTab({ showToast }) {
 export default function CataloguePage() {
   const navigate = useNavigate()
   const { tab } = useParams()
+  const { t } = useLanguage()
 
   const activeTab = tab === "destinations" || tab === "destinitions" ? "destinations" : tab || "destinations"
   const [toast, setToast] = useState(null)
@@ -900,19 +1100,19 @@ export default function CataloguePage() {
               onClick={() => navigate("/catalogue/destinitions")} 
               style={s.sidebarBtn(activeTab === "destinations")}
             >
-              <MapPin size={16} /> Destinations
+              <MapPin size={16} /> {t("nav.destinations", "Destinations")}
             </button>
             <button 
               onClick={() => navigate("/catalogue/trips")} 
               style={s.sidebarBtn(activeTab === "trips")}
             >
-              <Globe size={16} /> Trips
+              <Globe size={16} /> {t("nav.trips", "Trips")}
             </button>
             <button 
               onClick={() => navigate("/catalogue/tours")} 
               style={s.sidebarBtn(activeTab === "tours")}
             >
-              <Clock size={16} /> Tours
+              <Clock size={16} /> {t("nav.tours", "Tours")}
             </button>
           </aside>
 
