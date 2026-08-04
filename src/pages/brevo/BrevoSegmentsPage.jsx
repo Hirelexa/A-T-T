@@ -1,5 +1,24 @@
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, X, Eye, Edit } from "lucide-react"
+import { 
+  Plus, 
+  Trash2, 
+  X, 
+  Eye, 
+  Edit,
+  Globe,
+  Sliders,
+  Settings,
+  Mail,
+  User,
+  Filter,
+  CheckCircle,
+  XCircle,
+  Inbox,
+  HelpCircle,
+  PlusCircle,
+  Calendar
+} from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { brevoSegmentsApi } from "../../lib/brevoApi"
 
 const CATEGORY_LABELS = {
@@ -31,27 +50,25 @@ const OPERATORS_BY_FIELD = {
   "attribute:description": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
 }
 
-const s = {
-  panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
-  h2: { fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, color: "#111", margin: "0 0 12px" },
-  btn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, background: "#0EA5B7", color: "#fff", border: "none", cursor: "pointer" },
-  btnGhost: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, background: "#F3F4F6", color: "#4B5563", border: "none", cursor: "pointer" },
-  input: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box" },
-  label: { fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, color: "#4B5563", display: "block", marginBottom: 4 },
-  card: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 8 },
-  modalOverlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 },
-  modalCard: { background: "#fff", borderRadius: 12, padding: 24, width: 480, maxWidth: "90vw", maxHeight: "85vh", overflow: "auto" },
-}
-
 function Modal({ title, onClose, children }) {
   return (
-    <div style={s.modalOverlay} onClick={onClose}>
-      <div style={s.modalCard} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <h3 style={{ fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, margin: 0 }}>{title}</h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
+    <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-305 scale-100" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h3 className="text-base font-bold text-gray-900">{title}</h3>
+          <button 
+            onClick={onClose} 
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
-        {children}
+        
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -59,31 +76,47 @@ function Modal({ title, onClose, children }) {
 
 function Toast({ toast }) {
   if (!toast) return null
+  const isError = toast.type === "error"
   return (
-    <div style={{ position: "fixed", bottom: 24, right: 24, background: toast.type === "error" ? "#FEE2E2" : "#DCFCE7", color: toast.type === "error" ? "#991B1B" : "#166534", padding: "10px 16px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, zIndex: 200 }}>
+    <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold z-50 animate-slide-up ${
+      isError 
+        ? "bg-red-50 text-red-800 border-red-100" 
+        : "bg-green-50 text-green-800 border-green-100"
+    }`}>
+      {isError ? <XCircle size={18} className="text-red-500" /> : <CheckCircle size={18} className="text-green-500" />}
       {toast.message}
     </div>
   )
 }
 
 export default function BrevoSegmentsPage() {
+  const { t } = useLanguage()
   const [predefined, setPredefined] = useState([])
   const [custom, setCustom] = useState([])
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
+  
   const [showModal, setShowModal] = useState(false)
   const [editingSegment, setEditingSegment] = useState(null)
+  
   const [viewingSegmentContacts, setViewingSegmentContacts] = useState(null)
   const [segmentContactsList, setSegmentContactsList] = useState([])
   const [loadingContacts, setLoadingContacts] = useState(false)
 
-  const showToast = (message, type = "success") => { setToast({ message, type }); setTimeout(() => setToast(null), 3000) }
+  const showToast = (message, type = "success") => { 
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000) 
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [p, c] = await Promise.all([brevoSegmentsApi.predefined(), brevoSegmentsApi.list()])
-      setPredefined(p); setCustom(c)
+      const [p, c] = await Promise.all([
+        brevoSegmentsApi.predefined(), 
+        brevoSegmentsApi.list()
+      ])
+      setPredefined(p)
+      setCustom(c)
     } catch (e) {
       showToast(e.message || "Failed to load segments", "error")
     } finally {
@@ -93,94 +126,191 @@ export default function BrevoSegmentsPage() {
 
   useEffect(() => { load() }, [load])
 
+  const handleDeleteSegment = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete segment "${name}"?`)) return
+    try {
+      await brevoSegmentsApi.remove(id)
+      showToast("Segment deleted successfully")
+      load()
+    } catch (e) {
+      showToast(e.message || "Failed to delete segment", "error")
+    }
+  }
+
+  const handleFetchPredefinedContacts = async (seg) => {
+    setLoadingContacts(true)
+    setViewingSegmentContacts(seg)
+    try {
+      const list = await brevoSegmentsApi.predefinedContacts(seg.key)
+      setSegmentContactsList(list)
+    } catch (err) {
+      showToast(err.message || "Failed to load segment contacts", "error")
+    } finally {
+      setLoadingContacts(false)
+    }
+  }
+
+  const handleFetchCustomContacts = async (seg) => {
+    setLoadingContacts(true)
+    setViewingSegmentContacts(seg)
+    try {
+      const list = await brevoSegmentsApi.contacts(seg.id)
+      setSegmentContactsList(list)
+    } catch (err) {
+      showToast(err.message || "Failed to load segment contacts", "error")
+    } finally {
+      setLoadingContacts(false)
+    }
+  }
+
   return (
-    <div>
-      <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#111", margin: "0 0 4px" }}>Segments</h1>
-      <p style={{ fontFamily: "inherit", fontSize: "0.85rem", color: "#6B7280", margin: "0 0 20px" }}>
-        Target the right contacts across Email Marketing, SMS Marketing, Demographics, and Sales.
-      </p>
-
-      <h2 style={s.h2}>Predefined Segments</h2>
-      {loading ? <p style={{ fontFamily: "inherit", color: "#6B7280" }}>Loading…</p> : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 28 }}>
-          {predefined.map(seg => (
-            <div key={seg.key} style={s.card}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, color: "#0EA5B7", textTransform: "uppercase" }}>{CATEGORY_LABELS[seg.category] || seg.category}</span>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontFamily: "inherit", fontSize: "1.2rem", fontWeight: 700, color: "#111" }}>{seg.contact_count}</span>
-                  <button onClick={async () => {
-                    setLoadingContacts(true)
-                    setViewingSegmentContacts(seg)
-                    try {
-                      const list = await brevoSegmentsApi.predefinedContacts(seg.key)
-                      setSegmentContactsList(list)
-                    } catch (err) {
-                      showToast(err.message, "error")
-                    } finally {
-                      setLoadingContacts(false)
-                    }
-                  }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
-                </div>
-              </div>
-              <h3 style={{ fontFamily: "inherit", fontSize: "0.92rem", fontWeight: 600, color: "#111", margin: 0 }}>{seg.name}</h3>
-              <p style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280", margin: 0 }}>{seg.description}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <h2 style={{ ...s.h2, margin: 0 }}>Custom Segments</h2>
-        <button style={s.btn} onClick={() => setShowModal(true)}><Plus size={14} /> New Segment</button>
+    <div className="space-y-6">
+      {/* Title Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.segments", "Segments")}</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          {t("segments.subtitle", "Target the right contacts across Email Marketing, SMS Marketing, Demographics, and Sales.")}
+        </p>
       </div>
-      {custom.length === 0 ? (
-        <div style={s.panel}><p style={{ fontFamily: "inherit", fontSize: "0.82rem", color: "#9CA3AF", margin: 0 }}>No custom segments yet.</p></div>
-      ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
-          {custom.map(seg => (
-            <div key={seg.id} style={s.card}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, color: "#0EA5B7", textTransform: "uppercase" }}>{CATEGORY_LABELS[seg.category] || seg.category}</span>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontFamily: "inherit", fontSize: "1.2rem", fontWeight: 700, color: "#111" }}>{seg.contact_count}</span>
-                  <button onClick={async () => {
-                    setLoadingContacts(true)
-                    setViewingSegmentContacts(seg)
-                    try {
-                      const list = await brevoSegmentsApi.contacts(seg.id)
-                      setSegmentContactsList(list)
-                    } catch (err) {
-                      showToast(err.message, "error")
-                    } finally {
-                      setLoadingContacts(false)
-                    }
-                  }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
-                  <button onClick={() => { setEditingSegment(seg); setShowModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
-                  <button onClick={async () => { try { await brevoSegmentsApi.remove(seg.id); showToast("Segment deleted"); load() } catch (e) { showToast(e.message, "error") } }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
+
+      {/* Predefined Segments */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+          <Globe size={16} className="text-teal-600" />
+          <span>{t("segments.predefined", "Predefined Segments")}</span>
+        </h2>
+        {loading ? (
+          <div className="py-8 text-center text-xs text-gray-400">
+            <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+            <span>{t("segments.loading_predefined", "Loading predefined segments...")}</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {predefined.map(seg => (
+              <div key={seg.key} className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between h-36">
+                <div className="flex items-center justify-between">
+                  <span className="bg-teal-50 border border-teal-100 text-teal-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    {t("segments.category." + seg.category, CATEGORY_LABELS[seg.category] || seg.category)}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-bold text-gray-800">{seg.contact_count}</span>
+                    <button 
+                      onClick={() => handleFetchPredefinedContacts(seg)} 
+                      className="p-1 rounded text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-colors cursor-pointer"
+                      title="View Contacts"
+                    >
+                      <Eye size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-sm font-bold text-gray-950 truncate">{seg.name}</h3>
+                  <p className="text-xs text-gray-500 mt-1 line-clamp-2 leading-relaxed">{seg.description}</p>
                 </div>
               </div>
-              <h3 style={{ fontFamily: "inherit", fontSize: "0.92rem", fontWeight: 600, color: "#111", margin: 0 }}>{seg.name}</h3>
-              <p style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280", margin: 0 }}>
-                Matches <strong>{seg.criteria?.match === "any" ? "any" : "all"}</strong> of {seg.criteria?.conditions?.length || 0} condition(s)
-              </p>
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Custom Segments */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+            <Sliders size={16} className="text-teal-600" />
+            <span>{t("segments.custom", "Custom Segments")}</span>
+          </h2>
+          <button 
+            onClick={() => setShowModal(true)}
+            className="inline-flex items-center justify-center gap-1 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
+          >
+            <Plus size={13} />
+            <span>{t("actions.new_segment", "New Segment")}</span>
+          </button>
         </div>
+
+        {custom.length === 0 ? (
+          <div className="bg-white rounded-xl border border-gray-200/80 p-8 text-center text-gray-400 shadow-sm">
+            <Inbox size={28} className="mx-auto text-gray-300 mb-2" />
+            <span className="text-xs">{t("segments.no_custom", "No custom segments created yet. Click \"New Segment\" to start.")}</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {custom.map(seg => (
+              <div key={seg.id} className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between h-36">
+                <div className="flex items-center justify-between">
+                  <span className="bg-blue-50 border border-blue-100 text-blue-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    {t("segments.category." + seg.category, CATEGORY_LABELS[seg.category] || seg.category)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-lg font-bold text-gray-800 mr-1">{seg.contact_count}</span>
+                    <button 
+                      onClick={() => handleFetchCustomContacts(seg)} 
+                      className="p-1 rounded text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-colors cursor-pointer"
+                      title="View Contacts"
+                    >
+                      <Eye size={15} />
+                    </button>
+                    <button 
+                      onClick={() => { setEditingSegment(seg); setShowModal(true); }} 
+                      className="p-1 rounded text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                      title="Edit Segment"
+                    >
+                      <Edit size={15} />
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteSegment(seg.id, seg.name)} 
+                      className="p-1 rounded text-gray-400 hover:text-red-650 hover:bg-red-50 transition-colors cursor-pointer"
+                      title="Delete Segment"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-sm font-bold text-gray-950 truncate">{seg.name}</h3>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {t("segments.matches", "Matches")} <strong className="text-gray-700 font-bold">{seg.criteria?.match === "any" ? t("segments.any", "any") : t("segments.all", "all")}</strong> {t("segments.of_conditions", "of")} {seg.criteria?.conditions?.length || 0} {t("segments.conditions", "conditions")}.
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Segment Creation/Edition Modal */}
+      {showModal && (
+        <SegmentModal 
+          editingSegment={editingSegment} 
+          onClose={() => { setShowModal(false); setEditingSegment(null); }} 
+          onCreated={() => { 
+            setShowModal(false); 
+            setEditingSegment(null); 
+            showToast(editingSegment ? "Segment updated successfully" : "Segment created successfully"); 
+            load(); 
+          }} 
+          onError={m => showToast(m, "error")} 
+        />
+      )}
+      
+      {/* Predefined/Custom Contact list viewer modal */}
+      {viewingSegmentContacts && (
+        <SegmentContactsModal 
+          segment={viewingSegmentContacts} 
+          contacts={segmentContactsList} 
+          loading={loadingContacts} 
+          onClose={() => { setViewingSegmentContacts(null); setSegmentContactsList([]); }} 
+        />
       )}
 
-      {showModal && (
-        <SegmentModal editingSegment={editingSegment} onClose={() => { setShowModal(false); setEditingSegment(null) }} onCreated={() => { setShowModal(false); setEditingSegment(null); showToast(editingSegment ? "Segment updated" : "Segment created"); load() }} onError={m => showToast(m, "error")} />
-      )}
-      {viewingSegmentContacts && (
-        <SegmentContactsModal segment={viewingSegmentContacts} contacts={segmentContactsList} loading={loadingContacts} onClose={() => { setViewingSegmentContacts(null); setSegmentContactsList([]) }} />
-      )}
       <Toast toast={toast} />
     </div>
   )
 }
 
 function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingSegment?.name || "")
   const [category, setCategory] = useState(editingSegment?.category || "email_marketing")
   const [match, setMatch] = useState(editingSegment?.criteria?.match || "all")
@@ -210,84 +340,195 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
         await brevoSegmentsApi.create(payload)
       }
       onCreated()
-    } catch (e) { onError(e.message) } finally { setSaving(false) }
+    } catch (e) { 
+      onError(e.message) 
+    } finally { 
+      setSaving(false) 
+    }
   }
 
   return (
-    <Modal title={editingSegment ? "Edit Custom Segment" : "New Custom Segment"} onClose={onClose}>
-      <form onSubmit={submit}>
-        <label style={s.label}>Segment name</label>
-        <input style={s.input} value={name} onChange={e => setName(e.target.value)} autoFocus required />
+    <Modal title={editingSegment ? t("actions.edit_segment", "Edit Custom Segment") : t("actions.create_segment", "Create Custom Segment")} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        {/* Name */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("segments.segment_name_label", "Segment name *")}</label>
+          <input 
+            type="text"
+            placeholder="e.g. English Speakers"
+            value={name} 
+            onChange={e => setName(e.target.value)} 
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            autoFocus 
+            required 
+          />
+        </div>
 
-        <label style={{ ...s.label, marginTop: 12 }}>Category</label>
-        <select style={s.input} value={category} onChange={e => setCategory(e.target.value)}>
-          {CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-
-        <label style={{ ...s.label, marginTop: 12 }}>Match</label>
-        <select style={s.input} value={match} onChange={e => setMatch(e.target.value)}>
-          <option value="all">All conditions (AND)</option>
-          <option value="any">Any condition (OR)</option>
-        </select>
-
-        <label style={{ ...s.label, marginTop: 12 }}>Conditions</label>
-        {conditions.map((c, idx) => (
-          <div key={idx} style={{ display: "flex", gap: 6, marginBottom: 6, alignItems: "center" }}>
-            <select style={s.input} value={c.field} onChange={e => updateCondition(idx, { field: e.target.value })}>
-              {FIELD_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+        {/* Category */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.category", "Category")}</label>
+            <select 
+              value={category} 
+              onChange={e => setCategory(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7]"
+            >
+              {CATEGORY_OPTIONS.map(([value, labelOption]) => <option key={value} value={value}>{t("segments.category." + value, labelOption)}</option>)}
             </select>
-            <select style={{ ...s.input, maxWidth: 110 }} value={c.operator} onChange={e => updateCondition(idx, { operator: e.target.value })}>
-              {OPERATORS_BY_FIELD[c.field].map(op => <option key={op.value} value={op.value}>{op.label}</option>)}
-            </select>
-            {c.field === "status" ? (
-              <select style={s.input} value={c.value} onChange={e => updateCondition(idx, { value: e.target.value })}>
-                <option value="subscribed">Subscribed</option>
-                <option value="unsubscribed">Unsubscribed</option>
-              </select>
-            ) : (
-              <input style={s.input} value={c.value} onChange={e => updateCondition(idx, { value: e.target.value })} placeholder={c.field === "created_at" ? "30" : "value"} />
-            )}
-            <button type="button" onClick={() => removeCondition(idx)} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><X size={16} /></button>
           </div>
-        ))}
-        <button type="button" onClick={addCondition} style={{ ...s.btnGhost, marginBottom: 12 }}><Plus size={12} /> Add Condition</button>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("segments.match_logic", "Match logic")}</label>
+            <select 
+              value={match} 
+              onChange={e => setMatch(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7]"
+            >
+              <option value="all">{t("segments.match_all", "All conditions (AND)")}</option>
+              <option value="any">{t("segments.match_any", "Any condition (OR)")}</option>
+            </select>
+          </div>
+        </div>
 
-        <button type="submit" disabled={saving} style={{ ...s.btn, width: "100%", justifyContent: "center" }}>{saving ? "Saving…" : (editingSegment ? "Update Segment" : "Create Segment")}</button>
+        {/* Conditions Builder */}
+        <div className="pt-2 border-t border-gray-100">
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">{t("segments.conditions_checklist", "Conditions checklist")}</label>
+          <div className="space-y-3">
+            {conditions.map((c, idx) => (
+              <div key={idx} className="flex gap-2 items-center bg-gray-50/50 border border-gray-150 p-2.5 rounded-lg">
+                {/* Field */}
+                <select 
+                  value={c.field} 
+                  onChange={e => updateCondition(idx, { field: e.target.value })}
+                  className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                >
+                  {FIELD_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                </select>
+
+                {/* Operator */}
+                <select 
+                  value={c.operator} 
+                  onChange={e => updateCondition(idx, { operator: e.target.value })}
+                  className="w-24 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                >
+                  {OPERATORS_BY_FIELD[c.field].map(op => <option key={op.value} value={op.value}>{op.label}</option>)}
+                </select>
+
+                {/* Value input */}
+                {c.field === "status" ? (
+                  <select 
+                    value={c.value} 
+                    onChange={e => updateCondition(idx, { value: e.target.value })}
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                  >
+                    <option value="subscribed">{t("form.status.subscribed", "Subscribed")}</option>
+                    <option value="unsubscribed">{t("form.status.unsubscribed", "Unsubscribed")}</option>
+                  </select>
+                ) : (
+                  <input 
+                    type="text"
+                    value={c.value} 
+                    onChange={e => updateCondition(idx, { value: e.target.value })} 
+                    placeholder={c.field === "created_at" ? "e.g. 30" : "value..."} 
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs outline-none focus:border-[#0EA5B7] bg-white text-gray-800"
+                  />
+                )}
+
+                {/* Remove item */}
+                <button 
+                  type="button" 
+                  onClick={() => removeCondition(idx)} 
+                  className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 cursor-pointer transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button 
+            type="button" 
+            onClick={addCondition} 
+            className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#0EA5B7] hover:text-[#0c8f9f] font-bold p-1 rounded transition-colors cursor-pointer"
+          >
+            <PlusCircle size={14} />
+            <span>{t("actions.add_condition", "Add Condition")}</span>
+          </button>
+        </div>
+
+        {/* Submit action */}
+        <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className="px-4 py-2 border border-gray-205 text-gray-700 font-semibold hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+          >
+            {t("actions.cancel", "Cancel")}
+          </button>
+          <button 
+            type="submit" 
+            disabled={saving} 
+            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? t("actions.saving", "Saving…") : (editingSegment ? t("actions.update", "Update") : t("actions.create", "Create"))}
+          </button>
+        </div>
       </form>
     </Modal>
   )
 }
 
 function SegmentContactsModal({ segment, contacts, loading, onClose }) {
+  const { t } = useLanguage()
   return (
-    <Modal title={`Contacts in Segment: ${segment.name}`} onClose={onClose}>
-      <div style={{ maxHeight: 300, overflowY: "auto" }}>
+    <Modal title={`${t("segments.contacts_in_segment", "Contacts in Segment:")} ${segment.name}`} onClose={onClose}>
+      <div className="max-h-[300px] overflow-y-auto pr-1">
         {loading ? (
-          <p style={{ fontSize: "0.85rem", color: "#6B7280", textAlign: "center", padding: 20 }}>Loading contacts…</p>
+          <div className="py-12 text-center text-xs text-gray-400">
+            <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+            <span>{t("actions.loading", "Loading contacts...")}</span>
+          </div>
         ) : contacts.length === 0 ? (
-          <p style={{ fontSize: "0.85rem", color: "#6B7280", textAlign: "center", padding: 20 }}>No contacts match this segment's criteria.</p>
+          <div className="py-12 text-center text-xs text-gray-400">
+            <Inbox size={24} className="mx-auto text-gray-300 mb-1.5" />
+            <span>{t("segments.no_contacts_matched", "No contacts match this segment's criteria.")}</span>
+          </div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
+          <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr>
-                <th style={{ ...s.th, padding: "8px 6px" }}>Name</th>
-                <th style={{ ...s.th, padding: "8px 6px" }}>Email</th>
-                <th style={{ ...s.th, padding: "8px 6px" }}>Language</th>
+              <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider whitespace-nowrap">
+                <th className="py-2.5 px-3">{t("form.name", "Name")}</th>
+                <th className="py-2.5 px-3">{t("form.email", "Email")}</th>
+                <th className="py-2.5 px-3">{t("form.language", "Language")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-100 font-medium text-gray-700 whitespace-nowrap">
               {contacts.map(c => (
-                <tr key={c.id}>
-                  <td style={{ ...s.td, padding: "8px 6px" }}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}</td>
-                  <td style={{ ...s.td, padding: "8px 6px" }}>{c.email}</td>
-                  <td style={{ ...s.td, padding: "8px 6px" }}>{c.attributes?.idioma || c.language || "English"}</td>
+                <tr key={c.id} className="hover:bg-gray-50/40">
+                  <td className="py-2 px-3 font-semibold text-gray-800">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}</td>
+                  <td className="py-2 px-3">
+                    <div className="flex items-center gap-1.5">
+                      <Mail size={12} className="text-gray-450" />
+                      <span>{c.email}</span>
+                    </div>
+                  </td>
+                  <td className="py-2 px-3 flex items-center gap-1">
+                    <Globe size={11} className="text-gray-450" />
+                    <span>{c.attributes?.idioma || c.language || "English"}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
-      <button onClick={onClose} style={{ ...s.btn, marginTop: 16, background: "#6B7280", width: "100%", justifyContent: "center" }}>Close</button>
+      <div className="pt-4 border-t border-gray-100 flex justify-end mt-4">
+        <button 
+          onClick={onClose} 
+          className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+        >
+          {t("actions.close", "Close")}
+        </button>
+      </div>
     </Modal>
   )
 }

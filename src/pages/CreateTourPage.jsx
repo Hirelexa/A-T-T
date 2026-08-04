@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi } from "../lib/api"
 
@@ -27,6 +28,7 @@ function emptyForm() {
 
 export default function CreateTourPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const [destinations, setDestinations] = useState([])
   const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
@@ -41,6 +43,9 @@ export default function CreateTourPage() {
   const [error, setError] = useState("")
   const [uploadingHero, setUploadingHero] = useState(false)
   const [uploadingGallery, setUploadingGallery] = useState(false)
+  const [destSearch, setDestSearch] = useState("")
+  const [isOpenDest, setIsOpenDest] = useState(false)
+  const destDropdownRef = useRef(null)
 
   const [toast, setToast] = useState(null)
   const showToast = useCallback((message, type = "success") => {
@@ -70,6 +75,17 @@ export default function CreateTourPage() {
       setCategories(combined)
     }).catch(() => {})
   }, [fetchTours])
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (destDropdownRef.current && !destDropdownRef.current.contains(event.target)) {
+        setIsOpenDest(false)
+        setDestSearch(form.city || "")
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [form.city])
 
   async function handleHeroChange(e) {
     const file = e.target.files[0]
@@ -116,6 +132,8 @@ export default function CreateTourPage() {
     setEditingId(null)
     setForm(emptyForm())
     setGalleryUrlInput("")
+    setDestSearch("")
+    setIsOpenDest(false)
     setError("")
   }
 
@@ -141,6 +159,8 @@ export default function CreateTourPage() {
       gallery: gallery,
       category: tour.category || "",
     })
+    setDestSearch(tour.destination || "")
+    setIsOpenDest(false)
     setGalleryUrlInput("")
     setError("")
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -164,7 +184,10 @@ export default function CreateTourPage() {
       min_pax: form.min_pax ? Number(form.min_pax) : null,
       max_pax: form.max_pax ? Number(form.max_pax) : null,
       category: form.category.trim() || null,
-      trip_metadata: form.gallery.length ? JSON.stringify({ gallery: form.gallery }) : null,
+      // tripType: "tour" keeps this off the artchitectours-grid-journey (site=trip)
+      // catalogue — without it, trip_metadata defaults to "both" server-side and
+      // the tour leaks into /catalogue/trips.
+      trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery }),
       status: "upcoming", // live on the tours website immediately
     }
 
@@ -201,7 +224,7 @@ export default function CreateTourPage() {
             <button onClick={() => navigate("/create-options")} style={{ background: "none", border: "none", color: C.primary, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 12 }}>
               ← Back
             </button>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? "Edit Tour" : "Create Tour"}</h1>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{editingId ? `${t("actions.edit", "Edit")} ${t("nav.tours", "Tour")}` : `${t("actions.create", "Create")} ${t("nav.tours", "Tour")}`}</h1>
             <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Guided tours shown on the tours website's Tours pages.</p>
           </div>
 
@@ -209,24 +232,80 @@ export default function CreateTourPage() {
             {/* Form */}
             <div style={{ flex: "1 1 380px", background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 28, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
               <div style={fieldWrap}>
-                <label style={label}>Title <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.title", "Title")} <span style={{ color: C.red }}>*</span></label>
                 <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} style={input} placeholder="e.g. Barcelona Modernism Walk" />
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>City <span style={{ color: C.red }}>*</span></label>
-                <select
-                  value={form.city}
-                  onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
-                  style={{ ...input, height: 40, background: C.white }}
-                >
-                  <option value="">-- Select Destination --</option>
-                  {destinations.map(d => (
-                    <option key={d.id} value={d.name}>
-                      {d.name} ({d.country})
-                    </option>
-                  ))}
-                </select>
+                <label style={label}>{t("form.destination", "City")} <span style={{ color: C.red }}>*</span></label>
+                <div style={{ position: "relative" }} ref={destDropdownRef}>
+                  <input
+                    type="text"
+                    style={input}
+                    placeholder="Search and select destination..."
+                    value={destSearch}
+                    onFocus={() => setIsOpenDest(true)}
+                    onChange={e => {
+                      setDestSearch(e.target.value);
+                      const match = destinations.find(d => d.name.toLowerCase() === e.target.value.toLowerCase());
+                      setForm(p => ({ ...p, city: match ? match.name : "" }));
+                    }}
+                  />
+                  {isOpenDest && (
+                    <div style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      right: 0,
+                      background: "#fff",
+                      border: `1px solid ${C.border}`,
+                      borderRadius: 6,
+                      maxHeight: 200,
+                      overflowY: "auto",
+                      zIndex: 1000,
+                      boxShadow: "0 4px 10px rgba(0,0,0,0.15)",
+                      marginTop: 4
+                    }}>
+                      {destinations.filter(d => {
+                        const term = destSearch.toLowerCase();
+                        return d.name.toLowerCase().includes(term) || d.country.toLowerCase().includes(term);
+                      }).length === 0 ? (
+                        <div style={{ padding: "10px 12px", color: C.subtle, fontSize: "0.85rem" }}>
+                          No destinations found
+                        </div>
+                      ) : (
+                        destinations
+                          .filter(d => {
+                            const term = destSearch.toLowerCase();
+                            return d.name.toLowerCase().includes(term) || d.country.toLowerCase().includes(term);
+                          })
+                          .map(d => (
+                            <div
+                              key={d.id}
+                              onClick={() => {
+                                setForm(p => ({ ...p, city: d.name }));
+                                setDestSearch(d.name);
+                                setIsOpenDest(false);
+                              }}
+                              style={{
+                                padding: "10px 12px",
+                                cursor: "pointer",
+                                fontSize: "0.85rem",
+                                color: C.dark,
+                                background: form.city === d.name ? "#F0FDFA" : "#fff",
+                                borderBottom: `1px solid ${C.border}`,
+                                transition: "background 0.15s"
+                              }}
+                              onMouseEnter={e => e.target.style.background = "#F3F4F6"}
+                              onMouseLeave={e => e.target.style.background = form.city === d.name ? "#F0FDFA" : "#fff"}
+                            >
+                              {d.name} ({d.country})
+                            </div>
+                          ))
+                      )}
+                    </div>
+                  )}
+                </div>
                 <p style={{ fontSize: "0.75rem", color: C.subtle, marginTop: 6 }}>
                   Select an existing destination to link this tour on the website.
                 </p>
@@ -379,7 +458,7 @@ export default function CreateTourPage() {
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Description <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.description", "Description")} <span style={{ color: C.red }}>*</span></label>
                 <textarea rows={4} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} style={textarea} placeholder="What guests experience on this tour…" />
               </div>
 
@@ -387,10 +466,10 @@ export default function CreateTourPage() {
 
               <div style={{ display: "flex", gap: 12 }}>
                 <button onClick={handleSubmit} disabled={submitting} style={submitBtn(submitting)}>
-                  {submitting ? "Saving…" : editingId ? "Save Changes" : "Create Tour"}
+                  {submitting ? t("actions.loading", "Saving…") : editingId ? t("actions.save", "Save Changes") : `${t("actions.create", "Create")} ${t("nav.tours", "Tour")}`}
                 </button>
                 {editingId && (
-                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>Cancel</button>
+                  <button onClick={resetForm} disabled={submitting} style={cancelBtn}>{t("actions.cancel", "Cancel")}</button>
                 )}
               </div>
             </div>

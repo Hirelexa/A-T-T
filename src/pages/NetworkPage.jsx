@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react"
+import { useParams, useNavigate } from "react-router-dom"
+import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { networkApi } from "../lib/api"
 
@@ -65,7 +67,30 @@ function PostCard({ post, onConnect, connecting, connectionStatus }) {
 }
 
 export default function NetworkPage() {
-  const [activeCategory, setActiveCategory] = useState("partner-marketplace")
+  const { t } = useLanguage()
+  const { tab } = useParams()
+  const navigate = useNavigate()
+
+  const tabToCategory = (tabParam) => {
+    if (!tabParam) return "partner-marketplace"
+    const dec = decodeURIComponent(tabParam).toLowerCase()
+    if (dec === "partner hub" || dec === "partner-hub") return "partner-hub"
+    if (dec === "marketplace" || dec === "partner-marketplace") return "partner-marketplace"
+    if (dec === "connectionrequests" || dec === "connection-requests") return "connection-requests"
+    return "partner-marketplace"
+  }
+
+  const categoryToTab = (category) => {
+    if (category === "partner-hub") return "Partner Hub"
+    if (category === "partner-marketplace") return "marketplace"
+    if (category === "connection-requests") return "connectionrequests"
+    return "marketplace"
+  }
+
+  const activeCategory = tabToCategory(tab)
+  const setActiveCategory = (category) => {
+    navigate(`/network/${categoryToTab(category)}`)
+  }
   const [marketplaceTab, setMarketplaceTab] = useState("all")
   const [connectionTab, setConnectionTab] = useState("received")
   const [searchQuery, setSearchQuery] = useState("")
@@ -259,7 +284,7 @@ export default function NetworkPage() {
                       fontSize: "0.85rem", fontFamily: "inherit"
                     }}
                   >
-                    <span>{cat.label}</span>
+                    <span>{t("network.cat_" + cat.id.replace("-", "_"), cat.label)}</span>
                     {isActive && cat.id !== "connection-requests" && <span style={{ color: "#9CA3AF" }}>❯</span>}
                   </button>
                 )
@@ -276,10 +301,10 @@ export default function NetworkPage() {
                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
                     <div>
                        <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>
-                         WeTravel Partner Hub
+                         {t("network.cat_partner_hub", "WeTravel Partner Hub")}
                        </h1>
                        <p style={{ color: "#6B7280", fontSize: "0.85rem", margin: 0 }}>
-                          Access 5,000+ verified partners trusted by other partners and travelers. <span style={{ color: "#0EA5B7", cursor: "pointer" }}>Learn more</span> on how we verify them.
+                          {t("network.partner_hub_desc", "Access 5,000+ verified partners trusted by other partners and travelers.")} <span style={{ color: "#0EA5B7", cursor: "pointer" }}>{t("common.learn_more", "Learn more")}</span> {t("network.verify_info", "on how we verify them.")}
                        </p>
                     </div>
                     <button
@@ -289,7 +314,7 @@ export default function NetworkPage() {
                        }}
                        style={{ height: 42, padding: "0 20px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}
                     >
-                       Request and Offer Services
+                       {t("network.request_offer_services", "Request and Offer Services")}
                     </button>
                  </div>
 
@@ -305,21 +330,21 @@ export default function NetworkPage() {
                                onClick={() => { setShowFilters(f => !f); setShowEditColumns(false) }}
                                style={{ height: 38, padding: "0 16px", border: showFilters ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 6, background: showFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                              >
-                               Filters {(filterCountry || filterTravelType) && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#0EA5B7" }}>▾</span>
+                               {t("actions.filter", "Filters")} {(filterCountry || filterTravelType) && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#0EA5B7" }}>▾</span>
                              </button>
                              {showFilters && (
                                <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 260 }}>
                                  <div style={{ marginBottom: 14 }}>
-                                   <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Country</label>
-                                   <input value={filterCountry} onChange={e => setFilterCountry(e.target.value)} placeholder="e.g. France, Japan" style={{ width: "100%", height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
+                                   <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>{t("common.country", "Country")}</label>
+                                   <input value={filterCountry} onChange={e => setFilterCountry(e.target.value)} placeholder={t("common.country_placeholder", "e.g. France, Japan")} style={{ width: "100%", height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
                                  </div>
                                  <div style={{ marginBottom: 16 }}>
-                                   <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Travel Type</label>
-                                   <input value={filterTravelType} onChange={e => setFilterTravelType(e.target.value)} placeholder="e.g. Adventure, Wellness" style={{ width: "100%", height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
+                                   <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>{t("network.travel_type", "Travel Type")}</label>
+                                   <input value={filterTravelType} onChange={e => setFilterTravelType(e.target.value)} placeholder={t("network.travel_type_placeholder", "e.g. Adventure, Wellness")} style={{ width: "100%", height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
                                  </div>
                                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                                   <button onClick={() => { setFilterCountry(""); setFilterTravelType("") }} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer" }}>Clear</button>
-                                   <button onClick={() => setShowFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>Apply</button>
+                                   <button onClick={() => { setFilterCountry(""); setFilterTravelType("") }} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer" }}>{t("actions.clear", "Clear")}</button>
+                                   <button onClick={() => setShowFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>{t("actions.apply", "Apply")}</button>
                                  </div>
                                </div>
                              )}
@@ -329,7 +354,7 @@ export default function NetworkPage() {
                              <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7", fontSize: "0.9rem" }}>🔍</span>
                              <input
                                type="text"
-                               placeholder="Search"
+                               placeholder={t("actions.search", "Search")}
                                value={searchQuery}
                                onChange={(e) => setSearchQuery(e.target.value)}
                                style={{ width: "100%", height: 38, padding: "0 16px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", color: "#4B5563", outline: "none" }}
@@ -343,15 +368,15 @@ export default function NetworkPage() {
                             onClick={() => { setShowEditColumns(f => !f); setShowFilters(false) }}
                             style={{ height: 38, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: showEditColumns ? "#F0FAFB" : "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                           >
-                            Edit Columns <span style={{ fontSize: "1.1rem" }}>◫</span>
+                            {t("network.edit_columns", "Edit Columns")} <span style={{ fontSize: "1.1rem" }}>◫</span>
                           </button>
                           {showEditColumns && (
                             <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 0", boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 200 }}>
                               {[
-                                { key: "countries",   label: "Operating Countries" },
-                                { key: "travelTypes", label: "Travel Types" },
-                                { key: "trustLevel",  label: "Trust Level" },
-                                { key: "ratings",     label: "Ratings" },
+                                { key: "countries",   label: t("network.operating_countries", "Operating Countries") },
+                                { key: "travelTypes", label: t("network.travel_types", "Travel Types") },
+                                { key: "trustLevel",  label: t("network.trust_level", "Trust Level") },
+                                { key: "ratings",     label: t("network.ratings", "Ratings") },
                               ].map(col => (
                                 <label key={col.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 16px", cursor: "pointer", fontSize: "0.85rem", color: "#4B5563" }}>
                                   <input
@@ -373,11 +398,11 @@ export default function NetworkPage() {
                        <table style={{ width: "100%", minWidth: 900, borderCollapse: "collapse", fontSize: "0.85rem", color: "#4B5563" }}>
                          <thead>
                            <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
-                             <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Name <span style={{ color: "#0EA5B7" }}>▲</span></th>
-                             {visibleColumns.countries   && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Operating Countries</th>}
-                             {visibleColumns.travelTypes && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Travel Types</th>}
-                             {visibleColumns.trustLevel  && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Trust Level</th>}
-                             {visibleColumns.ratings     && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Ratings <span style={{ fontSize: "0.7rem" }}>▾</span></th>}
+                             <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("form.name", "Name")} <span style={{ color: "#0EA5B7" }}>▲</span></th>
+                             {visibleColumns.countries   && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.operating_countries", "Operating Countries")}</th>}
+                             {visibleColumns.travelTypes && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.travel_types", "Travel Types")}</th>}
+                             {visibleColumns.trustLevel  && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.trust_level", "Trust Level")}</th>}
+                             {visibleColumns.ratings     && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.ratings", "Ratings")} <span style={{ fontSize: "0.7rem" }}>▾</span></th>}
                              <th style={{ padding: "16px 24px" }}></th>
                            </tr>
                          </thead>
@@ -385,10 +410,10 @@ export default function NetworkPage() {
                            {(() => {
                              const colCount = 2 + Object.values(visibleColumns).filter(Boolean).length
                              if (partnersLoading) return (
-                               <tr><td colSpan={colCount} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>Loading partners…</td></tr>
+                               <tr><td colSpan={colCount} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("network.loading_partners", "Loading partners…")}</td></tr>
                              )
                              if (partners.length === 0) return (
-                               <tr><td colSpan={colCount} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>No partners found.</td></tr>
+                               <tr><td colSpan={colCount} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("network.no_partners_found", "No partners found.")}</td></tr>
                              )
                              return partners.map(partner => {
                                const countries   = partner.countries    ? partner.countries.split(",").map(s => s.trim()).filter(Boolean)    : []
@@ -451,7 +476,7 @@ export default function NetworkPage() {
                     {/* Pagination */}
                     <div style={{ padding: "14px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #E5E7EB" }}>
                        <span style={{ fontSize: "0.83rem", color: "#6B7280" }}>
-                         Page {partnersPage} · {partners.length} result{partners.length !== 1 ? "s" : ""}
+                         {t("common.page", "Page")} {partnersPage} · {partners.length} {partners.length === 1 ? t("common.result", "result") : t("common.results", "results")}
                        </span>
                        <div style={{ display: "flex", gap: 8 }}>
                          <button
@@ -459,7 +484,7 @@ export default function NetworkPage() {
                            disabled={partnersPage === 1}
                            style={{ height: 34, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 6, background: partnersPage === 1 ? "#F9FAFB" : "#fff", color: partnersPage === 1 ? "#D1D5DB" : "#4B5563", cursor: partnersPage === 1 ? "default" : "pointer", fontFamily: "inherit", fontSize: "0.85rem" }}
                          >
-                           ← Prev
+                           ← {t("common.prev", "Prev")}
                          </button>
                          <span style={{ height: 34, padding: "0 14px", display: "flex", alignItems: "center", background: "#0EA5B7", color: "#fff", borderRadius: 6, fontSize: "0.85rem", fontWeight: 600 }}>
                            {partnersPage}
@@ -469,7 +494,7 @@ export default function NetworkPage() {
                            disabled={!partnersHasMore}
                            style={{ height: 34, padding: "0 14px", border: "1px solid #E5E7EB", borderRadius: 6, background: !partnersHasMore ? "#F9FAFB" : "#fff", color: !partnersHasMore ? "#D1D5DB" : "#4B5563", cursor: !partnersHasMore ? "default" : "pointer", fontFamily: "inherit", fontSize: "0.85rem" }}
                          >
-                           Next →
+                           {t("common.next", "Next")} →
                          </button>
                        </div>
                     </div>
@@ -480,7 +505,7 @@ export default function NetworkPage() {
               <div style={{ maxWidth: 1200, margin: "0 auto" }}>
                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
                     <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>
-                      Partner Marketplace
+                      {t("network.partner_marketplace", "Partner Marketplace")}
                     </h1>
                     <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                        {/* Marketplace Filters */}
@@ -489,17 +514,17 @@ export default function NetworkPage() {
                            onClick={() => setShowMarketplaceFilters(f => !f)}
                            style={{ height: 42, padding: "0 16px", border: showMarketplaceFilters ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 6, background: showMarketplaceFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                          >
-                           Filters {marketplaceSearch && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#0EA5B7" }}>▾</span>
+                           {t("actions.filter", "Filters")} {marketplaceSearch && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#0EA5B7" }}>▾</span>
                          </button>
                          {showMarketplaceFilters && (
                            <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 280 }}>
                              <div style={{ marginBottom: 14 }}>
-                               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Search posts</label>
-                               <input value={marketplaceSearch} onChange={e => setMarketplaceSearch(e.target.value)} placeholder="Title, description, tags…" style={{ width: "100%", height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
+                               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>{t("network.search_posts", "Search posts")}</label>
+                               <input value={marketplaceSearch} onChange={e => setMarketplaceSearch(e.target.value)} placeholder={t("network.search_posts_placeholder", "Title, description, tags…")} style={{ width: "100%", height: 36, padding: "0 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.83rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
                              </div>
                              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                               <button onClick={() => setMarketplaceSearch("")} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer" }}>Clear</button>
-                               <button onClick={() => setShowMarketplaceFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>Apply</button>
+                               <button onClick={() => setMarketplaceSearch("")} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer" }}>{t("actions.clear", "Clear")}</button>
+                               <button onClick={() => setShowMarketplaceFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>{t("actions.apply", "Apply")}</button>
                              </div>
                            </div>
                          )}
@@ -511,7 +536,7 @@ export default function NetworkPage() {
                           }}
                           style={{ height: 42, padding: "0 20px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}
                        >
-                          Create New Post
+                          {t("network.create_new_post", "Create New Post")}
                        </button>
                     </div>
                  </div>
@@ -532,7 +557,7 @@ export default function NetworkPage() {
                                 transition: "all 0.2s"
                              }}
                           >
-                             {tab.label}
+                             {t("network.tab_" + tab.id, tab.label)}
                           </button>
                        )
                     })}
@@ -553,52 +578,55 @@ export default function NetworkPage() {
                     const offered     = filtered.filter(p => p.type === "offer")
                     const networking  = filtered.filter(p => p.type === "networking")
 
-                    const emptyState = (label) => (
-                      <div style={{ textAlign: "center", padding: "40px 0", color: "#9CA3AF", fontSize: "0.88rem" }}>
-                        No {label} posts yet. Be the first to create one!
-                      </div>
-                    )
+                    const emptyState = (label) => {
+                       const clean = label.replace(" services", "").replace(" opportunities", "")
+                       return (
+                         <div style={{ textAlign: "center", padding: "40px 0", color: "#9CA3AF", fontSize: "0.88rem" }}>
+                           {t("network.no_posts_" + clean, `No ${label} posts yet. Be the first to create one!`)}
+                         </div>
+                       )
+                     }
 
-                    if (marketplaceTab === "all") return (
-                      <div>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                          <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>Requested Services</h2>
-                          <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("requested")}>See all</span>
-                        </div>
-                        <div style={{ marginBottom: 40 }}>
-                          {requested.length === 0 ? emptyState("requested services") : requested.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
-                        </div>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                          <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>Offered Services</h2>
-                          <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("offered")}>See all</span>
-                        </div>
-                        <div style={{ marginBottom: 40 }}>
-                          {offered.length === 0 ? emptyState("offered services") : offered.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
-                        </div>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                          <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>Networking Opportunities</h2>
-                          <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("networking")}>See all</span>
-                        </div>
-                        <div>
-                          {networking.length === 0 ? emptyState("networking opportunities") : networking.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
-                        </div>
-                      </div>
-                    )
-                    const tabPosts = { requested, offered, networking }[marketplaceTab] || filtered
-                    return (
-                      <div>
-                        {tabPosts.length === 0
-                          ? emptyState(marketplaceTab)
-                          : tabPosts.map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)
-                        }
-                      </div>
-                    )
+                     if (marketplaceTab === "all") return (
+                       <div>
+                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                           <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>{t("network.tab_requested", "Requested Services")}</h2>
+                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("requested")}>{t("common.see_all", "See all")}</span>
+                         </div>
+                         <div style={{ marginBottom: 40 }}>
+                           {requested.length === 0 ? emptyState("requested") : requested.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
+                         </div>
+                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                           <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>{t("network.tab_offered", "Offered Services")}</h2>
+                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("offered")}>{t("common.see_all", "See all")}</span>
+                         </div>
+                         <div style={{ marginBottom: 40 }}>
+                           {offered.length === 0 ? emptyState("offered") : offered.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
+                         </div>
+                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                           <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>{t("network.tab_networking", "Networking Opportunities")}</h2>
+                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("networking")}>{t("common.see_all", "See all")}</span>
+                         </div>
+                         <div>
+                           {networking.length === 0 ? emptyState("networking") : networking.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
+                         </div>
+                       </div>
+                     )
+                     const tabPosts = { requested, offered, networking }[marketplaceTab] || filtered
+                     return (
+                       <div>
+                         {tabPosts.length === 0
+                           ? emptyState(marketplaceTab)
+                           : tabPosts.map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)
+                         }
+                       </div>
+                     )
                  })()}
               </div>
            ) : activeCategory === "connection-requests" ? (
               <div style={{ maxWidth: 1200, margin: "0 auto" }}>
                  <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", marginBottom: 32 }}>
-                    Connection Requests
+                    {t("network.connection_requests", "Connection Requests")}
                  </h1>
 
                  {/* Connection Tabs */}
@@ -613,7 +641,7 @@ export default function NetworkPage() {
                           transition: "all 0.2s"
                        }}
                     >
-                       Received
+                       {t("network.received", "Received")}
                     </button>
                     <button
                        onClick={() => setConnectionTab("sent")}
@@ -625,17 +653,17 @@ export default function NetworkPage() {
                           transition: "all 0.2s"
                        }}
                     >
-                       Sent
+                       {t("network.sent", "Sent")}
                     </button>
                  </div>
 
                  {/* Tab Content */}
                  {connectionsLoading ? (
-                    <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF" }}>Loading connections…</div>
+                    <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF" }}>{t("network.loading_connections", "Loading connections…")}</div>
                  ) : connectionTab === "received" ? (
                     receivedConnections.length === 0 ? (
                       <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 24px", textAlign: "center", color: "#9CA3AF", fontSize: "0.88rem" }}>
-                        No received connection requests yet.
+                        {t("network.no_received_requests", "No received connection requests yet.")}
                       </div>
                     ) : receivedConnections.map(conn => (
                       <div key={conn.id} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 32, marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "flex-start", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
@@ -656,22 +684,22 @@ export default function NetworkPage() {
                                     disabled={connectionActionId === conn.id}
                                     style={{ height: 36, padding: "0 20px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: connectionActionId === conn.id ? "default" : "pointer" }}
                                   >
-                                    {connectionActionId === conn.id ? "…" : "Accept"}
+                                    {connectionActionId === conn.id ? "…" : t("network.accept", "Accept")}
                                   </button>
                                   <button
                                     onClick={() => handleRejectConnection(conn.id)}
                                     disabled={connectionActionId === conn.id}
                                     style={{ height: 36, padding: "0 20px", borderRadius: 6, background: "#fff", color: "#EF4444", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #EF4444", cursor: connectionActionId === conn.id ? "default" : "pointer" }}
                                   >
-                                    Reject
+                                    {t("network.reject", "Reject")}
                                   </button>
                                 </>
                               )}
                               {conn.status === "accepted" && (
-                                <span style={{ background: "#DCFCE7", color: "#16A34A", padding: "4px 14px", borderRadius: 6, fontSize: "0.83rem", fontWeight: 600 }}>Accepted</span>
+                                <span style={{ background: "#DCFCE7", color: "#16A34A", padding: "4px 14px", borderRadius: 6, fontSize: "0.83rem", fontWeight: 600 }}>{t("network.accepted", "Accepted")}</span>
                               )}
                               {conn.status === "rejected" && (
-                                <span style={{ background: "#FEE2E2", color: "#DC2626", padding: "4px 14px", borderRadius: 6, fontSize: "0.83rem", fontWeight: 600 }}>Rejected</span>
+                                <span style={{ background: "#FEE2E2", color: "#DC2626", padding: "4px 14px", borderRadius: 6, fontSize: "0.83rem", fontWeight: 600 }}>{t("network.rejected", "Rejected")}</span>
                               )}
                               <span style={{ fontSize: "0.82rem", color: "#9CA3AF" }}>
                                 {new Date(conn.created_at).toLocaleDateString()}
@@ -685,13 +713,13 @@ export default function NetworkPage() {
                               onClick={() => { setMsgModal({ name: conn.from_partner_name || "Partner", connId: conn.id }); setMsgText("") }}
                               style={{ height: 40, padding: "0 20px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}
                             >
-                              Send Message
+                              {t("network.send_message", "Send Message")}
                             </button>
                             <button
                               onClick={() => handleAddToSupplierList(conn)}
                               style={{ height: 40, padding: "0 20px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}
                             >
-                              Add to Supplier list
+                              {t("network.add_to_suppliers", "Add to Supplier list")}
                             </button>
                           </div>
                         )}
@@ -707,8 +735,8 @@ export default function NetworkPage() {
                             <path d="M12 22V12"/>
                           </svg>
                         </div>
-                        <h3 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Nothing here</h3>
-                        <p style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>You haven't sent any connection requests yet.</p>
+                        <h3 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>{t("network.nothing_here", "Nothing here")}</h3>
+                        <p style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>{t("network.no_sent_requests", "You haven't sent any connection requests yet.")}</p>
                       </div>
                     ) : sentConnections.map(conn => (
                       <div key={conn.id} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
@@ -722,9 +750,9 @@ export default function NetworkPage() {
                           </div>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                          {conn.status === "pending"  && <span style={{ background: "#FEF3C7", color: "#D97706", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>Pending</span>}
-                          {conn.status === "accepted" && <span style={{ background: "#DCFCE7", color: "#16A34A", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>Accepted</span>}
-                          {conn.status === "rejected" && <span style={{ background: "#FEE2E2", color: "#DC2626", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>Rejected</span>}
+                          {conn.status === "pending"  && <span style={{ background: "#FEF3C7", color: "#D97706", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>{t("network.pending", "Pending")}</span>}
+                          {conn.status === "accepted" && <span style={{ background: "#DCFCE7", color: "#16A34A", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>{t("network.accepted", "Accepted")}</span>}
+                          {conn.status === "rejected" && <span style={{ background: "#FEE2E2", color: "#DC2626", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>{t("network.rejected", "Rejected")}</span>}
                           <span style={{ fontSize: "0.8rem", color: "#9CA3AF" }}>{new Date(conn.created_at).toLocaleDateString()}</span>
                         </div>
                       </div>
@@ -733,7 +761,7 @@ export default function NetworkPage() {
               </div>
            ) : (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh", color: "#9CA3AF" }}>
-                 Content for {NETWORK_CATEGORIES.find(c => c.id === activeCategory)?.label}
+                 Content for {t("network.cat_" + activeCategory.replace("-", "_"), activeCategory)}
               </div>
            )}
 

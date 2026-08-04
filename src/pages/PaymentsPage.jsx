@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
-import { paymentsApi } from "../lib/api"
+import { paymentsApi, suppliersApi } from "../lib/api"
+import { useLanguage } from "../i18n"
+import { subscribeRealtime } from "../lib/realtime"
 
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
@@ -17,21 +19,8 @@ const s = {
   }),
 }
 
-const RECENT_PAYMENTS = [
-  { icon: "💳", amount: "€1,250.00", currency: "EUR", customer: "arkisanchez1@gmail.com", trip: "Architecture trip to China :", date: "2026/06/10" },
-  { icon: "💳", amount: "€1,430.00", currency: "EUR", customer: "mike_moyo@yahoo.com", trip: "Architecture trip to China :", date: "2026/06/10" },
-  { icon: "💳", amount: "€620.00", currency: "EUR", customer: "rafaelmoguera@coav.es", trip: "Architectural trip to Finland, Alvar Aalto", date: "2026/06/05" },
-  { icon: "💳", amount: "€2,670.00", currency: "EUR", customer: "patjecongen", trip: "COAG - viaje arquitectónico a Finlandia", date: "2026/05/29" },
-  { icon: "🏦", amount: "€1,275.00", currency: "EUR", customer: "michaldayarchitect@gm...", trip: "Architectural trip to Finland, Alvar Aalto", date: "2026/05/21" },
-]
-
-const RECENT_TRANSFERS = [
-  { amount: "-€11,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/06/02" },
-  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/05/12" },
-  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/04/15" },
-  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/04/08" },
-  { amount: "-€20,000.00", currency: "EUR", recipient: "Artchitectours, REVOLUT BANK UAB, SUCURSAL EN...", date: "2026/03/30" },
-]
+const RECENT_PAYMENTS = []
+const RECENT_TRANSFERS = []
 
 function Dropdown({ isOpen, onClose, children, style }) {
   const ref = useRef()
@@ -54,27 +43,84 @@ function Dropdown({ isOpen, onClose, children, style }) {
 }
 
 export default function PaymentsPage() {
+  const { t } = useLanguage()
+
+  const categoriesTranslated = [
+    { id: "balance",           label: t("payments.tab_balance", "Balance") },
+    { id: "business-payments", label: t("payments.tab_business_payments", "Business Payments") },
+    { id: "suppliers",         label: t("payments.tab_suppliers", "Suppliers") },
+    { id: "payout-accounts",   label: t("payments.tab_payout_accounts", "Payout Accounts") },
+    { id: "wetravel-cards",    label: t("payments.tab_wetravel_cards", "WeTravel Cards") },
+  ]
+
   const [activeCategory, setActiveCategory] = useState("balance")
-  const [payments, setPayments] = useState(RECENT_PAYMENTS)
+  const [payments, setPayments] = useState([])
   const [paymentsLoading, setPaymentsLoading] = useState(true)
+  const [suppliers, setSuppliers] = useState([])
+  const [suppliersLoading, setSuppliersLoading] = useState(true)
+
+  // "Show All" fetches every payment in one shot (no real pagination UI exists,
+  // so there's no reason to guess an incrementally bigger page size).
+  const ALL_PAYMENTS_LIMIT = 100000
+  const [paymentsShowingAll, setPaymentsShowingAll] = useState(false)
+  const [paymentsShowAllLoading, setPaymentsShowAllLoading] = useState(false)
+
+  // Keyed by payment id so the details modal can show everything the list
+  // endpoint already returns (method, provider ref, refund info, etc.) without
+  // a second network request — there's no GET /payments/{id} route on the
+  // backend to call anyway.
+  const [paymentsById, setPaymentsById] = useState({})
+
+  const fetchPayments = (limit = 200) => {
+    paymentsApi.list(0, limit).then(data => {
+      const raw = Array.isArray(data) ? data : []
+      const mapped = raw.map(p => ({
+        icon: "💳",
+        amount: `€${Number(p.amount || 0).toFixed(2)}`,
+        currency: p.currency || "EUR",
+        customer: p.customer_email || p.customer_id || "",
+        trip: p.booking_id || "",
+        date: p.created_at ? p.created_at.slice(0, 10) : "",
+        status: p.status || "",
+        id: p.id,
+      }))
+      setPayments(mapped)
+      setPaymentsById(Object.fromEntries(raw.filter(p => p.id).map(p => [p.id, p])))
+    }).catch(() => {}).finally(() => { setPaymentsLoading(false); setPaymentsShowAllLoading(false) })
+  }
+
+  const showAllPayments = () => {
+    setPaymentsShowAllLoading(true)
+    fetchPayments(ALL_PAYMENTS_LIMIT)
+    setPaymentsShowingAll(true)
+  }
+
+  useEffect(() => { fetchPayments() }, [])
+
+  // Live updates: a payment completing or an invoice being created (possibly from
+  // a booking made on the Trips site) refreshes this list instantly.
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "payment.completed" || event_type === "invoice.created") {
+        fetchPayments()
+      }
+    })
+    return unsubscribe
+  }, [])
 
   useEffect(() => {
-    paymentsApi.list().then(data => {
-      if (Array.isArray(data) && data.length > 0) {
-        const mapped = data.map(p => ({
-          icon: "💳",
-          amount: `€${Number(p.amount || 0).toFixed(2)}`,
-          currency: p.currency || "EUR",
-          customer: p.customer_email || p.customer_id || "",
-          trip: p.booking_id || "",
-          date: p.created_at ? p.created_at.slice(0, 10) : "",
-          status: p.status || "",
-          id: p.id,
-        }))
-        setPayments(mapped)
-      }
-    }).catch(() => {}).finally(() => setPaymentsLoading(false))
-  }, [])
+    if (activeCategory === "suppliers") {
+      setSuppliersLoading(true)
+      suppliersApi.list()
+        .then(data => {
+          if (Array.isArray(data)) {
+            setSuppliers(data)
+          }
+        })
+        .catch(() => {})
+        .finally(() => setSuppliersLoading(false))
+    }
+  }, [activeCategory])
 
   // Modals state
   const [activeModal, setActiveModal] = useState(null) // 'request' | 'convert' | 'transfer' | 'add_supplier' | 'transfer_money' | null
@@ -178,6 +224,14 @@ export default function PaymentsPage() {
       .finally(() => setRequestSubmitting(false))
   }
 
+  // Payment details modal
+  const [selectedPaymentId, setSelectedPaymentId] = useState(null)
+  const openPaymentDetails = (payment) => {
+    if (!payment.id) { showToast("No payment ID available for this row", "error"); return }
+    setSelectedPaymentId(payment.id)
+    setActiveModal("payment_details")
+  }
+
   // Refund modal
   const [refundPaymentId, setRefundPaymentId] = useState(null)
   const [refundAmount, setRefundAmount] = useState("")
@@ -209,12 +263,26 @@ export default function PaymentsPage() {
       .finally(() => setRefundSubmitting(false))
   }
 
+  const eurBalance = payments
+    .filter(p => p.currency?.toUpperCase() === "EUR" && (!p.status || p.status === "succeeded" || p.status === "captured"))
+    .reduce((sum, p) => {
+      const amtStr = String(p.amount).replace(/[^0-9.]/g, "")
+      return sum + (parseFloat(amtStr) || 0)
+    }, 0)
+
+  const usdBalance = payments
+    .filter(p => p.currency?.toUpperCase() === "USD" && (!p.status || p.status === "succeeded" || p.status === "captured"))
+    .reduce((sum, p) => {
+      const amtStr = String(p.amount).replace(/[^0-9.]/g, "")
+      return sum + (parseFloat(amtStr) || 0)
+    }, 0)
+
   return (
     <DashboardShell>
       {/* Sidebar */}
       <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: 24 }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-          {CATEGORIES.map(cat => {
+          {categoriesTranslated.map(cat => {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
@@ -235,14 +303,14 @@ export default function PaymentsPage() {
             {/* Header */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32, flexWrap: "wrap", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: "1.25rem", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Balance</span>
+                <span style={{ fontSize: "1.25rem", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.tab_balance", "Balance")}</span>
                 <span style={{ color: "#9CA3AF" }}>›</span>
-                <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#111827", margin: 0 }}>Overview</h1>
+                <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#111827", margin: 0 }}>{t("payments.overview", "Overview")}</h1>
               </div>
               <div style={{ display: "flex", gap: 12 }}>
-                <button onClick={openRequestModal} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Request</button>
-                <button onClick={() => setActiveModal('convert')} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>Convert</button>
-                <button onClick={() => setActiveModal('transfer')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
+                <button onClick={openRequestModal} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>{t("actions.request", "Request")}</button>
+                <button onClick={() => setActiveModal('convert')} style={{ height: 40, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#1F2937", cursor: "pointer" }}>{t("actions.convert", "Convert")}</button>
+                <button onClick={() => setActiveModal('transfer')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>{t("actions.transfer", "Transfer")}</button>
               </div>
             </div>
 
@@ -252,69 +320,103 @@ export default function PaymentsPage() {
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                 <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇪🇺</div>
                 <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€7,075.98</div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>EUR</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
+                    €{eurBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.eur", "EUR")}</div>
                 </div>
               </div>
               {/* USD */}
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                 <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇺🇸</div>
                 <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>$844.34</div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>USD</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
+                    ${usdBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.usd", "USD")}</div>
                 </div>
               </div>
               {/* Add currency */}
               <button style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
                 <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
-                <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>Add a currency</span>
+                <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>{t("payments.add_currency", "Add a currency")}</span>
               </button>
             </div>
 
             {/* Recent Payments Table */}
-            <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", marginBottom: 20 }}>Recent Payments</h2>
+            <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", marginBottom: 20 }}>{t("payments.recent_payments", "Recent Payments")}</h2>
             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", marginBottom: 48 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Customer</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Trip</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.amount", "Amount")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.customer", "Customer")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.trip", "Trip")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.date", "Date")}</th>
                     <th style={{ padding: "16px 24px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {payments.map((p, i) => (
-                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
-                      <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
-                        <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
-                        {p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span>
-                      </td>
-                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer}</td>
-                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.trip}</td>
-                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.date}</td>
-                      <td style={{ padding: "16px 24px", textAlign: "right", position: "relative" }}>
-                        <button onClick={(e) => toggleDropdown(`payment-${i}`, e)} style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
-                        <Dropdown isOpen={activeDropdown === `payment-${i}`} onClose={() => setActiveDropdown(null)} style={{ right: 0, left: "auto", width: 180, padding: 8 }}>
-                          <button
-                            disabled={!p.id}
-                            onClick={() => p.id ? openRefundModal(p) : showToast("No payment ID available for this row", "error")}
-                            style={{ width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderRadius: 6, fontSize: "0.85rem", color: p.id ? "#4B5563" : "#D1D5DB", cursor: p.id ? "pointer" : "not-allowed", fontFamily: "inherit" }}
-                          >
-                            Refund payment
-                          </button>
-                        </Dropdown>
+                  {paymentsLoading ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: "24px", textAlign: "center", color: "#6B7280" }}>
+                        {t("payments.loading_payments", "Loading payments...")}
                       </td>
                     </tr>
-                  ))}
+                  ) : payments.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>
+                        {t("payments.no_payments", "No payments found")}
+                      </td>
+                    </tr>
+                  ) : (
+                    payments.map((p, i) => (
+                      <tr
+                        key={i}
+                        onClick={() => openPaymentDetails(p)}
+                        style={{ borderBottom: "1px solid #E5E7EB", cursor: "pointer" }}
+                      >
+                        <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
+                          <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
+                          {p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span>
+                        </td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.trip}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.date}</td>
+                        <td style={{ padding: "16px 24px", textAlign: "right", position: "relative" }} onClick={(e) => e.stopPropagation()}>
+                          <button onClick={(e) => toggleDropdown(`payment-${i}`, e)} style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                          <Dropdown isOpen={activeDropdown === `payment-${i}`} onClose={() => setActiveDropdown(null)} style={{ right: 0, left: "auto", width: 180, padding: 8 }}>
+                            <button
+                              onClick={() => { setActiveDropdown(null); openPaymentDetails(p) }}
+                              style={{ width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderRadius: 6, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", fontFamily: "inherit" }}
+                            >
+                              View details
+                            </button>
+                            <button
+                              disabled={!p.id}
+                              onClick={() => { setActiveDropdown(null); p.id ? openRefundModal(p) : showToast("No payment ID available for this row", "error") }}
+                              style={{ width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderRadius: 6, fontSize: "0.85rem", color: p.id ? "#4B5563" : "#D1D5DB", cursor: p.id ? "pointer" : "not-allowed", fontFamily: "inherit" }}
+                            >
+                              {t("payments.refund_payment", "Refund payment")}
+                            </button>
+                          </Dropdown>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", fontSize: "0.85rem" }}>
-                 <span style={{ color: "#4B5563", fontWeight: 600 }}>555 <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Payments</span></span>
-                 <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>
-                   Show All <span>→</span>
-                 </button>
+                 <span style={{ color: "#4B5563", fontWeight: 600 }}>{payments.length} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Payments</span></span>
+                 {!paymentsShowingAll && (
+                   <button
+                     onClick={showAllPayments}
+                     disabled={paymentsShowAllLoading}
+                     style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: paymentsShowAllLoading ? "default" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4, opacity: paymentsShowAllLoading ? 0.6 : 1 }}
+                   >
+                     {paymentsShowAllLoading ? "Loading…" : <>Show All <span>→</span></>}
+                   </button>
+                 )}
               </div>
             </div>
 
@@ -331,22 +433,30 @@ export default function PaymentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {RECENT_TRANSFERS.map((t, i) => (
-                    <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
-                      <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500 }}>
-                        {t.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{t.currency}</span>
-                      </td>
-                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.recipient}</td>
-                      <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.date}</td>
-                      <td style={{ padding: "16px 24px", textAlign: "right" }}>
-                        <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                  {RECENT_TRANSFERS.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>
+                        No transfers found
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    RECENT_TRANSFERS.map((t, i) => (
+                      <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                        <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500 }}>
+                          {t.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{t.currency}</span>
+                        </td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.recipient}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.date}</td>
+                        <td style={{ padding: "16px 24px", textAlign: "right" }}>
+                          <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", fontSize: "0.85rem" }}>
-                 <span style={{ color: "#4B5563", fontWeight: 600 }}>33 <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Transfers</span></span>
+                 <span style={{ color: "#4B5563", fontWeight: 600 }}>{RECENT_TRANSFERS.length} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Transfers</span></span>
                  <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>
                    Show All <span>→</span>
                  </button>
@@ -357,54 +467,54 @@ export default function PaymentsPage() {
         ) : activeCategory === "business-payments" ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Business Payment Requests</h1>
-              <button onClick={openRequestModal} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Request</button>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.business_payment_requests", "Business Payment Requests")}</h1>
+              <button onClick={openRequestModal} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>{t("payments.request", "Request")}</button>
             </div>
 
             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E5E7EB" }}>
                 <div style={{ position: 'relative' }}>
                   <button onClick={(e) => toggleDropdown('businessFilters', e)} style={{ height: 40, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    Filters <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▲</span>
+                    {t("payments.filters", "Filters")} <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▲</span>
                   </button>
                   <Dropdown isOpen={activeDropdown === 'businessFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                       <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>Filters</h3>
-                       <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>Clear All</button>
+                       <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("payments.filters", "Filters")}</h3>
+                       <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>{t("actions.clear_all", "Clear All")}</button>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Request Status</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Payment Status</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Due Date</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Amount</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Currency</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> Linked Trips</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.request_status", "Request Status")}</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.payment_status", "Payment Status")}</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.due_date", "Due Date")}</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.amount", "Amount")}</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.currency", "Currency")}</label>
+                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.linked_trips", "Linked Trips")}</label>
                     </div>
-                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Apply</button>
+                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
                 </div>
                 <button style={{ height: 40, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Export <span style={{ fontSize: "1.1rem" }}>⎘</span>
+                  {t("actions.export", "Export")} <span style={{ fontSize: "1.1rem" }}>⎘</span>
                 </button>
               </div>
 
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Status</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Requested</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Received</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Title</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Email</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Due date ▼</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.status", "Status")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.requested", "Requested")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.received", "Received")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.title", "Title")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.email", "Email")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.due_date", "Due date")} ▼</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td colSpan={6} style={{ padding: "80px 24px", textAlign: "center" }}>
                       <div style={{ fontSize: "4rem", color: "#E5E7EB", marginBottom: 16 }}>📄<span style={{ position: 'relative', left: -20, top: 10, fontSize: "2rem" }}>🔍</span></div>
-                      <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>No payment requests yet</div>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>Create your first payment request to get started</div>
+                      <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>{t("payments.no_requests", "No payment requests yet")}</div>
+                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>{t("payments.create_first_request", "Create your first payment request to get started")}</div>
                     </td>
                   </tr>
                 </tbody>
@@ -414,10 +524,10 @@ export default function PaymentsPage() {
         ) : activeCategory === "suppliers" ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Suppliers</h1>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.tab_suppliers", "Suppliers")}</h1>
               <div style={{ display: "flex", gap: 12 }}>
-                 <button onClick={() => setActiveModal('add_supplier')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>Add Supplier</button>
-                 <button onClick={() => { setActiveModal('transfer_money'); setTransferMoneyStep(1); setTransferMoneyErrors(false); }} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer Money</button>
+                 <button onClick={() => setActiveModal('add_supplier')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_supplier", "Add Supplier")}</button>
+                 <button onClick={() => { setActiveModal('transfer_money'); setTransferMoneyStep(1); setTransferMoneyErrors(false); }} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>{t("payments.transfer_money", "Transfer Money")}</button>
               </div>
             </div>
 
@@ -425,40 +535,58 @@ export default function PaymentsPage() {
               <div style={{ padding: "16px 24px", borderBottom: "1px solid #E5E7EB" }}>
                 <div style={{ position: "relative", width: 300 }}>
                    <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7", fontSize: "1rem" }}>🔍</span>
-                   <input placeholder="Search" style={{ width: "100%", height: 40, padding: "0 12px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                   <input placeholder={t("actions.search", "Search")} style={{ width: "100%", height: 40, padding: "0 12px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
                 </div>
               </div>
 
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Name</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Email</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Details</th>
-                    <th style={{ padding: "16px 24px" }}></th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.name", "Name")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.email", "Email")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.details", "Details")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.address", "Address")}</th>
                     <th style={{ padding: "16px 24px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
-                    <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
-                       <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#22C55E", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem" }}>✓</div>
-                       Liberalia
-                    </td>
-                    <td style={{ padding: "16px 24px", color: "#6B7280" }}>contact@liberalia.fr</td>
-                    <td style={{ padding: "16px 24px", color: "#6B7280" }}>-</td>
-                    <td style={{ padding: "16px 24px", color: "#6B7280" }}>Carcassonne, France</td>
-                    <td style={{ padding: "16px 24px", textAlign: "right" }}>
-                      <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
-                    </td>
-                  </tr>
+                  {suppliersLoading ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: "24px", textAlign: "center", color: "#6B7280" }}>
+                        {t("payments.loading_suppliers", "Loading suppliers...")}
+                      </td>
+                    </tr>
+                  ) : suppliers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: "80px 24px", textAlign: "center" }}>
+                        <div style={{ fontSize: "4rem", color: "#E5E7EB", marginBottom: 16 }}>📄<span style={{ position: 'relative', left: -20, top: 10, fontSize: "2rem" }}>🔍</span></div>
+                        <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>{t("payments.no_suppliers", "No suppliers yet")}</div>
+                        <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>{t("payments.add_first_supplier", "Add your first supplier to get started")}</div>
+                      </td>
+                    </tr>
+                  ) : (
+                    suppliers.map((s, i) => (
+                      <tr key={s.id || i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                        <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
+                           <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#22C55E", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem" }}>✓</div>
+                           {s.name}
+                        </td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.contact_email || "—"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.type || "—"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.country || "—"}</td>
+                        <td style={{ padding: "16px 24px", textAlign: "right" }}>
+                           <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
           </>
         ) : activeCategory === "payout-accounts" ? (
           <>
-            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 32px 0" }}>My Account</h1>
+            <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 32px 0" }}>{t("payments.my_account", "My Account")}</h1>
 
             {/* Currency Cards */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 24, marginBottom: 48 }}>
@@ -466,58 +594,54 @@ export default function PaymentsPage() {
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                 <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇪🇺</div>
                 <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>€7,075.98</div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>EUR</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
+                    €{eurBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.eur", "EUR")}</div>
                 </div>
               </div>
               {/* USD */}
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                 <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇺🇸</div>
                 <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>$844.34</div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>USD</div>
+                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
+                    ${usdBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.usd", "USD")}</div>
                 </div>
               </div>
               {/* Add currency */}
               <button style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
                 <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
-                <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>Add a currency</span>
+                <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>{t("payments.add_currency", "Add a currency")}</span>
               </button>
             </div>
 
             {/* Local Payout Accounts */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Local Payout Accounts</h2>
-               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>Add Local Payout Account</button>
+               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.local_payout_accounts", "Local Payout Accounts")}</h2>
+               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_local_payout", "Add Local Payout Account")}</button>
             </div>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "16px 24px", display: "flex", alignItems: "center", gap: 24, marginBottom: 48 }}>
-               <div style={{ width: 80, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>EUR</div>
-               <div style={{ width: 160, fontSize: "0.85rem", color: "#6B7280" }}>Artchitectours</div>
-               <div style={{ flex: 1, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>REVOLUT BANK UAB, SUCURSAL EN ESPAN *****7563</div>
-               <button onClick={() => setActiveModal('transfer_to_account')} style={{ height: 36, padding: "0 24px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
-               <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280", fontSize: "0.85rem", marginBottom: 48 }}>
+               {t("payments.no_local_payouts", "No local payout accounts linked yet.")}
             </div>
 
             {/* Wire Transfer Accounts */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>Wire Transfer Accounts</h2>
-               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>Add Wire Transfer Account</button>
+               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.wire_transfer_accounts", "Wire Transfer Accounts")}</h2>
+               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_wire_transfer", "Add Wire Transfer Account")}</button>
             </div>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "16px 24px", display: "flex", alignItems: "center", gap: 24, marginBottom: 48 }}>
-               <div style={{ width: 180, fontSize: "0.85rem", color: "#6B7280" }}>Arquitectura Ludica SL</div>
-               <div style={{ flex: 1, fontSize: "0.85rem", color: "#4B5563", fontWeight: 500 }}>Revolut Bank UAB *****7563</div>
-               <div style={{ width: 120, fontSize: "0.85rem", color: "#6B7280" }}>Spain - USD</div>
-               <button onClick={() => setActiveModal('transfer_to_account')} style={{ height: 36, padding: "0 24px", borderRadius: 6, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Transfer</button>
-               <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280", fontSize: "0.85rem", marginBottom: 48 }}>
+               {t("payments.no_wire_transfers", "No wire transfer accounts linked yet.")}
             </div>
           </>
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
             <div style={{ textAlign: "center" }}>
               <h2 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 700, color: "#4B5563", marginBottom: 8 }}>
-                {CATEGORIES.find(c => c.id === activeCategory)?.label}
+                {categoriesTranslated.find(c => c.id === activeCategory)?.label}
               </h2>
-              <p style={{ fontFamily: "inherit", color: "#6B7280" }}>This section is coming soon.</p>
+              <p style={{ fontFamily: "inherit", color: "#6B7280" }}>{t("payments.coming_soon", "This section is coming soon.")}</p>
             </div>
           </div>
         )}
@@ -1031,6 +1155,55 @@ export default function PaymentsPage() {
              </div>
           </div>
         )}
+
+        {activeModal === 'payment_details' && (() => {
+          const detail = paymentsById[selectedPaymentId]
+          const row = [
+            ["Amount", detail ? `${Number(detail.amount || 0).toFixed(2)} ${detail.currency || "EUR"}` : "—"],
+            ["Status", detail?.status || "—"],
+            ["Method", detail?.method || "—"],
+            ["Provider ref", detail?.provider_ref || "—"],
+            ["Stripe payment intent", detail?.stripe_payment_intent_id || "—"],
+            ["Stripe checkout session", detail?.stripe_checkout_session_id || "—"],
+            ["Refund status", detail?.refund_status || "none"],
+            ["Refunded amount", detail?.refunded_amount ? `${Number(detail.refunded_amount).toFixed(2)} ${detail?.currency || "EUR"}` : "—"],
+            ["Customer name", detail?.customer_name || "—"],
+            ["Customer email", detail?.customer_email || "—"],
+            ["Booking ID", detail?.booking_id || "—"],
+            ["Created", detail?.created_at ? new Date(detail.created_at).toLocaleString() : "—"],
+            ["Payment ID", detail?.id || selectedPaymentId],
+          ]
+          return (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(17,24,39,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+              <div style={{ background: "#fff", width: 460, maxHeight: "80vh", overflowY: "auto", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.15)", border: "1px solid #E5E7EB" }}>
+                <div style={{ padding: "20px 24px", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, background: "#fff" }}>
+                  <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>Payment Details</div>
+                  <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                </div>
+                <div style={{ padding: "8px 24px 24px" }}>
+                  {!detail ? (
+                    <div style={{ padding: "24px 0", textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>Payment data not found.</div>
+                  ) : (
+                    row.map(([label, value]) => (
+                      <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid #F3F4F6" }}>
+                        <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontWeight: 600, flexShrink: 0 }}>{label}</span>
+                        <span style={{ fontSize: "0.85rem", color: "#4B5563", fontWeight: 500, textAlign: "right", wordBreak: "break-all" }}>{value}</span>
+                      </div>
+                    ))
+                  )}
+                  {detail?.id && (
+                    <button
+                      onClick={() => { setActiveModal(null); openRefundModal({ id: detail.id }) }}
+                      style={{ width: "100%", marginTop: 20, height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}
+                    >
+                      Refund this payment
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })()}
 
         {activeModal === 'refund' && (
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>

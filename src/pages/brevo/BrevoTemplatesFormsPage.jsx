@@ -1,29 +1,44 @@
 import { useEffect, useState, useCallback, useRef } from "react"
-import { Plus, Trash2, X, Link, Image, Eye, Copy, Edit } from "lucide-react"
-import { brevoTemplatesApi, brevoFormsApi, brevoContactsApi } from "../../lib/brevoApi"
-
-const s = {
-  panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
-  h2: { fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, color: "#111", margin: "0 0 12px" },
-  btn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, background: "#0EA5B7", color: "#fff", border: "none", cursor: "pointer" },
-  btnGhost: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, background: "#F3F4F6", color: "#4B5563", border: "none", cursor: "pointer" },
-  input: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box" },
-  textarea: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box", minHeight: 90, resize: "vertical" },
-  label: { fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, color: "#4B5563", display: "block", marginBottom: 4 },
-  card: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 8 },
-  modalOverlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 },
-  modalCard: { background: "#fff", borderRadius: 12, padding: 24, width: 480, maxWidth: "90vw", maxHeight: "85vh", overflow: "auto" },
-}
+import { 
+  Plus, 
+  Trash2, 
+  X, 
+  Link, 
+  Image as ImageIcon, 
+  Eye, 
+  Copy, 
+  Edit, 
+  FileText, 
+  Bold, 
+  Italic, 
+  FileUp, 
+  Paperclip,
+  CheckCircle,
+  XCircle,
+  Inbox
+} from "lucide-react"
+import { useLanguage } from "../../i18n"
+import { brevoTemplatesApi } from "../../lib/brevoApi"
 
 function Modal({ title, onClose, children }) {
   return (
-    <div style={s.modalOverlay} onClick={onClose}>
-      <div style={s.modalCard} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <h3 style={{ fontFamily: "inherit", fontSize: "1rem", fontWeight: 600, margin: 0 }}>{title}</h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
+    <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-305 scale-100" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h3 className="text-base font-bold text-gray-900">{title}</h3>
+          <button 
+            onClick={onClose} 
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
-        {children}
+        
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 text-sm text-gray-600">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -31,14 +46,21 @@ function Modal({ title, onClose, children }) {
 
 function Toast({ toast }) {
   if (!toast) return null
+  const isError = toast.type === "error"
   return (
-    <div style={{ position: "fixed", bottom: 24, right: 24, background: toast.type === "error" ? "#FEE2E2" : "#DCFCE7", color: toast.type === "error" ? "#991B1B" : "#166534", padding: "10px 16px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, zIndex: 200 }}>
+    <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold z-50 animate-slide-up ${
+      isError 
+        ? "bg-red-50 text-red-800 border-red-100" 
+        : "bg-green-50 text-green-800 border-green-100"
+    }`}>
+      {isError ? <XCircle size={18} className="text-red-500" /> : <CheckCircle size={18} className="text-green-500" />}
       {toast.message}
     </div>
   )
 }
 
 export default function BrevoTemplatesFormsPage() {
+  const { t } = useLanguage()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
@@ -46,7 +68,10 @@ export default function BrevoTemplatesFormsPage() {
   const [editingTemplate, setEditingTemplate] = useState(null)
   const [viewingTemplate, setViewingTemplate] = useState(null)
 
-  const showToast = (message, type = "success") => { setToast({ message, type }); setTimeout(() => setToast(null), 3000) }
+  const showToast = (message, type = "success") => { 
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000) 
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -54,7 +79,7 @@ export default function BrevoTemplatesFormsPage() {
       const t = await brevoTemplatesApi.list()
       setTemplates(t)
     } catch (e) {
-      showToast(e.message || "Failed to load", "error")
+      showToast(e.message || "Failed to load templates", "error")
     } finally {
       setLoading(false)
     }
@@ -62,34 +87,116 @@ export default function BrevoTemplatesFormsPage() {
 
   useEffect(() => { load() }, [load])
 
+  const handleDuplicate = async (id) => {
+    try {
+      await brevoTemplatesApi.duplicate(id)
+      showToast("Template duplicated successfully")
+      load()
+    } catch (e) {
+      showToast(e.message || "Failed to duplicate template", "error")
+    }
+  }
+
+  const handleDelete = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete template "${name}"?`)) return
+    try {
+      await brevoTemplatesApi.remove(id)
+      showToast("Template deleted successfully")
+      load()
+    } catch (e) {
+      showToast(e.message || "Failed to delete template", "error")
+    }
+  }
+
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <h2 style={{ ...s.h2, margin: 0, fontSize: "1.2rem" }}>Templates</h2>
-        <button style={s.btn} onClick={() => setShowTemplateModal(true)}><Plus size={14} /> New Template</button>
+    <div className="space-y-6">
+      {/* Title Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.templates", "Templates")}</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {t("templates.subtitle", "Create global email layout templates sent to multiple members across lists.")}
+          </p>
+        </div>
+        <button 
+          onClick={() => setShowTemplateModal(true)}
+          className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
+        >
+          <Plus size={16} /> 
+          <span>{t("actions.new_template", "New Template")}</span>
+        </button>
       </div>
-      {loading ? <p style={{ fontFamily: "inherit", color: "#6B7280" }}>Loading…</p> : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16, marginBottom: 28 }}>
+
+      {/* Grid List */}
+      {loading ? (
+        <div className="py-12 text-center text-xs text-gray-400">
+          <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+          <span>{t("templates.loading_templates", "Loading email templates...")}</span>
+        </div>
+      ) : templates.length === 0 ? (
+        <div className="bg-white rounded-xl border border-gray-200/80 p-12 text-center text-gray-400 shadow-sm max-w-xl mx-auto">
+          <Inbox size={32} className="mx-auto text-gray-300 mb-2.5" />
+          <h3 className="font-semibold text-gray-950">{t("templates.no_templates", "No templates yet")}</h3>
+          <p className="text-xs text-gray-500 mt-1">{t("templates.no_templates_desc", "Click \"New Template\" above to start drafting your first one.")}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {templates.map(t => (
-            <div key={t.id} style={{ ...s.card, justifyContent: "space-between" }}>
+            <div key={t.id} className="bg-white border border-gray-200/80 rounded-xl p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between min-h-[220px]">
               <div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                  <h3 style={{ fontFamily: "inherit", fontSize: "0.92rem", fontWeight: 600, color: "#111", margin: 0 }}>{t.name}</h3>
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <h3 className="font-bold text-gray-950 text-base truncate flex-1">{t.name}</h3>
                   {t.is_predefined && (
-                    <span style={{ fontSize: "0.68rem", fontWeight: 700, color: "#0EA5B7", background: "#E0F2FE", padding: "2px 8px", borderRadius: 10 }}>BUILT-IN</span>
+                    <span className="bg-sky-50 border border-sky-100 text-sky-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                      {t("templates.built_in", "Built-in")}
+                    </span>
                   )}
                 </div>
-                {t.description && <p style={{ fontFamily: "inherit", fontSize: "0.74rem", color: "#0EA5B7", margin: "0 0 6px 0", fontWeight: 500 }}>{t.description}</p>}
-                <p style={{ fontFamily: "inherit", fontSize: "0.78rem", color: "#6B7280", margin: "0 0 6px 0" }}><strong>Subject:</strong> {t.subject}</p>
-                <div style={{ fontFamily: "inherit", fontSize: "0.74rem", color: "#9CA3AF", maxHeight: 60, overflow: "hidden", border: "1px solid #F3F4F6", padding: 6, borderRadius: 6, background: "#FAFAFA" }} dangerouslySetInnerHTML={{ __html: t.content }} />
+                {t.description && (
+                  <p className="text-xs font-semibold text-[#0EA5B7] mb-2 leading-relaxed truncate">{t.description}</p>
+                )}
+                <p className="text-xs text-gray-500 mb-3 truncate leading-relaxed">
+                  <strong className="text-gray-700 font-bold">{t("campaigns.subject_line", "Subject:")}</strong> {t.subject}
+                </p>
+                {/* HTML content preview block */}
+                <div 
+                  className="text-[11px] text-gray-400 h-16 overflow-hidden border border-gray-100 p-2.5 rounded-lg bg-gray-55/70 leading-relaxed pointer-events-none select-none"
+                  dangerouslySetInnerHTML={{ __html: t.content }}
+                />
               </div>
-              <div style={{ display: "flex", gap: 10, marginTop: 10, alignSelf: "flex-end" }}>
-                <button onClick={() => setViewingTemplate(t)} title="View Preview" style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Eye size={14} /></button>
-                <button onClick={async () => { try { await brevoTemplatesApi.duplicate(t.id); showToast("Template duplicated"); load() } catch(e) { showToast(e.message, "error") } }} title="Duplicate Template" style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Copy size={14} /></button>
+
+              {/* Actions Footer */}
+              <div className="flex justify-end gap-1.5 mt-4 pt-3 border-t border-gray-55">
+                <button 
+                  onClick={() => setViewingTemplate(t)} 
+                  className="p-1.5 rounded text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-colors cursor-pointer"
+                  title="View Preview"
+                >
+                  <Eye size={15} />
+                </button>
+                <button 
+                  onClick={() => handleDuplicate(t.id)} 
+                  className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                  title="Duplicate Template"
+                >
+                  <Copy size={15} />
+                </button>
                 {!t.is_predefined && (
                   <>
-                    <button onClick={() => { setEditingTemplate(t); setShowTemplateModal(true) }} title="Edit Template" style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
-                    <button onClick={async () => { try { await brevoTemplatesApi.remove(t.id); showToast("Template deleted"); load() } catch (e) { showToast(e.message, "error") } }} title="Delete Template" style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Trash2 size={14} /></button>
+                    <button 
+                      onClick={() => { setEditingTemplate(t); setShowTemplateModal(true); }} 
+                      className="p-1.5 rounded text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                      title="Edit Template"
+                    >
+                      <Edit size={15} />
+                    </button>
+                    <button 
+                      onClick={() => handleDelete(t.id, t.name)} 
+                      className="p-1.5 rounded text-gray-400 hover:text-red-650 hover:bg-red-50 transition-colors cursor-pointer"
+                      title="Delete Template"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </>
                 )}
               </div>
@@ -98,18 +205,33 @@ export default function BrevoTemplatesFormsPage() {
         </div>
       )}
 
+      {/* Creation/Edition Modal */}
       {showTemplateModal && (
-        <TemplateModal editingTemplate={editingTemplate} onClose={() => { setShowTemplateModal(false); setEditingTemplate(null) }} onCreated={() => { setShowTemplateModal(false); setEditingTemplate(null); showToast(editingTemplate ? "Template updated" : "Template created"); load() }} onError={m => showToast(m, "error")} />
+        <TemplateModal 
+          editingTemplate={editingTemplate} 
+          onClose={() => { setShowTemplateModal(false); setEditingTemplate(null); }} 
+          onCreated={() => { 
+            setShowTemplateModal(false); 
+            setEditingTemplate(null); 
+            showToast(editingTemplate ? "Template updated successfully" : "Template created successfully"); 
+            load(); 
+          }} 
+          onError={m => showToast(m, "error")} 
+        />
       )}
+      
+      {/* View Preview Modal */}
       {viewingTemplate && (
         <TemplateViewModal template={viewingTemplate} onClose={() => setViewingTemplate(null)} />
       )}
+      
       <Toast toast={toast} />
     </div>
   )
 }
 
 function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingTemplate?.name || "")
   const [description, setDescription] = useState(editingTemplate?.description || "")
   const [subject, setSubject] = useState(editingTemplate?.subject || "")
@@ -144,7 +266,7 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
     try {
       const res = await brevoTemplatesApi.uploadFile(file)
       if (res.url) {
-        document.execCommand("insertHTML", false, `<img src="${res.url}" style="max-width:100%; height:auto; margin: 10px 0;" alt="${file.name}" />`)
+        document.execCommand("insertHTML", false, `<img src="${res.url}" style="max-width:100%; height:auto; margin: 10px 0; border-radius: 8px;" alt="${file.name}" />`)
       }
     } catch (err) {
       onError(err.message || "Failed to upload image")
@@ -171,10 +293,6 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
     }
   }
 
-  const insertPlaceholder = (ph) => {
-    document.execCommand("insertText", false, ph)
-  }
-
   const submit = async (e) => {
     e.preventDefault()
     if (!name.trim()) return
@@ -193,136 +311,194 @@ function TemplateModal({ editingTemplate, onClose, onCreated, onError }) {
         await brevoTemplatesApi.create(payload)
       }
       onCreated()
-    } catch (err) { onError(err.message) } finally { setSaving(false) }
+    } catch (err) { 
+      onError(err.message) 
+    } finally { 
+      setSaving(false) 
+    }
   }
 
   return (
-    <div style={{ ...s.modalOverlay, zIndex: 110 }} onClick={onClose}>
-      <div style={{ ...s.modalCard, width: 750, maxWidth: "95vw" }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <h3 style={{ fontFamily: "inherit", fontSize: "1.1rem", fontWeight: 600, margin: 0 }}>
-            {editingTemplate ? "Edit Scratch Pad Template" : "Create Scratch Pad Template"}
-          </h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
-        </div>
-
-        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <div>
-              <label style={s.label}>Template name</label>
-              <input style={s.input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Welcome Email" autoFocus required />
-            </div>
-            <div>
-              <label style={s.label}>Description</label>
-              <input style={s.input} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g. Sent automatically to Spanish subscribers" />
-            </div>
-          </div>
-
+    <Modal title={editingTemplate ? t("actions.edit_template", "Edit Template") : t("actions.create_template", "Create Template")} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        {/* Name and Description */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label style={s.label}>Email Subject</label>
-            <input style={s.input} value={subject} onChange={e => setSubject(e.target.value)} placeholder="e.g. Welcome to Artchitectours!" required />
-          </div>
-
-          <div>
-            <label style={s.label}>Document Content (Scratch Pad) {uploading && <span style={{ color: "#0EA5B7", fontSize: "0.75rem", marginLeft: 8 }}>Uploading file…</span>}</label>
-            
-            {/* Formatting Toolbar */}
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "8px 12px", background: "#F3F4F6", border: "1px solid #D1D5DB", borderBottom: "none", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
-              <button type="button" onClick={handleBold} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "4px 8px", borderRadius: 4, cursor: "pointer", fontWeight: "bold", fontSize: "0.8rem", width: 30 }}>B</button>
-              <button type="button" onClick={handleItalic} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "4px 8px", borderRadius: 4, cursor: "pointer", fontStyle: "italic", fontSize: "0.8rem", width: 30 }}>I</button>
-              <button type="button" onClick={handleLink} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "4px 8px", borderRadius: 4, cursor: "pointer", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: 3 }}><Link size={11} /> Link</button>
-              <button type="button" onClick={handleImage} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "4px 8px", borderRadius: 4, cursor: "pointer", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: 3 }}><Image size={11} /> Insert URL</button>
-              
-              <button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "4px 8px", borderRadius: 4, cursor: "pointer", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: 3 }}><Image size={11} /> Upload Image</button>
-              <button type="button" onClick={() => pdfInputRef.current?.click()} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "4px 8px", borderRadius: 4, cursor: "pointer", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: 3 }}>📎 Upload PDF</button>
-
-              <input type="file" ref={fileInputRef} onChange={handleUploadImage} accept="image/*" style={{ display: "none" }} />
-              <input type="file" ref={pdfInputRef} onChange={handleUploadPdf} accept="application/pdf" style={{ display: "none" }} />
-
-              <div style={{ width: 1, height: 16, background: "#D1D5DB", margin: "0 4px" }}></div>
-              
-              <span style={{ fontSize: "0.72rem", color: "#6B7280", fontWeight: 600 }}>Insert tag:</span>
-              <button type="button" onClick={() => insertPlaceholder("{{first_name}}")} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "3px 6px", borderRadius: 4, fontSize: "0.7rem", cursor: "pointer" }}>First Name</button>
-              <button type="button" onClick={() => insertPlaceholder("{{last_name}}")} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "3px 6px", borderRadius: 4, fontSize: "0.7rem", cursor: "pointer" }}>Last Name</button>
-              <button type="button" onClick={() => insertPlaceholder("{{email}}")} style={{ background: "#fff", border: "1px solid #D1D5DB", padding: "3px 6px", borderRadius: 4, fontSize: "0.7rem", cursor: "pointer" }}>Email</button>
-            </div>
-
-            {/* Word Document Sheet */}
-            <div 
-              contentEditable
-              onInput={e => setEditorHtml(e.currentTarget.innerHTML)}
-              dangerouslySetInnerHTML={{ __html: editingTemplate?.content || "" }}
-              style={{ 
-                minHeight: 250, 
-                maxHeight: 400,
-                overflowY: "auto",
-                background: "#fff", 
-                border: "1px solid #D1D5DB", 
-                borderBottomLeftRadius: 8, 
-                borderBottomRightRadius: 8,
-                padding: "20px 24px",
-                fontFamily: "Georgia, serif",
-                fontSize: "0.95rem",
-                lineHeight: "1.6",
-                boxShadow: "inset 0 1px 3px rgba(0,0,0,0.05)",
-                outline: "none"
-              }}
-              placeholder="Start drafting your document template here..."
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("templates.name_label", "Template name *")}</label>
+            <input 
+              type="text"
+              placeholder="e.g. Autumn Tour Newsletter"
+              value={name} 
+              onChange={e => setName(e.target.value)} 
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-800 font-semibold"
+              autoFocus 
+              required 
             />
           </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("form.description", "Description")}</label>
+            <input 
+              type="text"
+              placeholder="List segment category targeted"
+              value={description} 
+              onChange={e => setDescription(e.target.value)} 
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-855"
+            />
+          </div>
+        </div>
 
-          <button type="submit" disabled={saving || uploading} style={{ ...s.btn, width: "100%", justifyContent: "center", padding: "10px" }}>{saving ? "Saving…" : "Save Template"}</button>
-        </form>
-      </div>
-    </div>
+        {/* Email Subject */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">{t("campaigns.email_subject", "Email Subject *")}</label>
+          <input 
+            type="text"
+            placeholder="e.g. New architectural tours departing this October!"
+            value={subject} 
+            onChange={e => setSubject(e.target.value)} 
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-800 font-semibold"
+            required 
+          />
+        </div>
+
+        {/* Editor Body */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 flex items-center justify-between">
+            <span>{t("templates.content_label", "Template Content (Global Document Sheet)")}</span>
+            {uploading && (
+              <span className="text-teal-600 text-[10px] lowercase animate-pulse">{t("templates.uploading_attachment", "Uploading file attachment...")}</span>
+            )}
+          </label>
+          
+          {/* Formatting Toolbar */}
+          <div className="flex flex-wrap items-center gap-1.5 p-2 bg-gray-50 border border-gray-250 border-b-0 rounded-t-xl">
+            <button 
+              type="button" 
+              onClick={handleBold} 
+              className="p-1.5 border border-gray-200 rounded bg-white font-bold hover:bg-gray-100 transition-colors cursor-pointer"
+              title={t("toolbar.bold", "Bold")}
+            >
+              <Bold size={13} />
+            </button>
+            <button 
+              type="button" 
+              onClick={handleItalic} 
+              className="p-1.5 border border-gray-200 rounded bg-white italic hover:bg-gray-100 transition-colors cursor-pointer"
+              title={t("toolbar.italic", "Italic")}
+            >
+              <Italic size={13} />
+            </button>
+            
+            <div className="w-[1px] h-5 bg-gray-200 mx-1"></div>
+            
+            <button 
+              type="button" 
+              onClick={handleLink} 
+              className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
+              title={t("toolbar.link", "Link")}
+            >
+              <Link size={12} />
+              <span>{t("toolbar.link", "Link")}</span>
+            </button>
+            <button 
+              type="button" 
+              onClick={handleImage} 
+              className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
+              title={t("toolbar.image_url", "Image URL")}
+            >
+              <ImageIcon size={12} />
+              <span>{t("toolbar.image_url", "Image URL")}</span>
+            </button>
+            <button 
+              type="button" 
+              onClick={() => fileInputRef.current?.click()} 
+              className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
+              title={t("toolbar.upload_image", "Upload Image")}
+            >
+              <FileUp size={12} />
+              <span>{t("toolbar.upload_image", "Upload Image")}</span>
+            </button>
+            <button 
+              type="button" 
+              onClick={() => pdfInputRef.current?.click()} 
+              className="inline-flex items-center gap-1 py-1 px-2 border border-gray-200 rounded bg-white text-xs font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
+              title={t("toolbar.upload_pdf", "Upload PDF")}
+            >
+              <Paperclip size={12} />
+              <span>{t("toolbar.upload_pdf", "Upload PDF")}</span>
+            </button>
+
+            <input type="file" ref={fileInputRef} onChange={handleUploadImage} accept="image/*" className="hidden" />
+            <input type="file" ref={pdfInputRef} onChange={handleUploadPdf} accept="application/pdf" className="hidden" />
+          </div>
+
+          {/* Text Editor sheet */}
+          <div 
+            contentEditable
+            onInput={e => setEditorHtml(e.currentTarget.innerHTML)}
+            dangerouslySetInnerHTML={{ __html: editingTemplate?.content || "" }}
+            className="min-h-[250px] max-h-[350px] overflow-y-auto bg-white border border-gray-250 rounded-b-xl p-5 outline-none font-medium leading-relaxed text-sm select-text prose prose-sm focus:ring-1 focus:ring-teal-500/10"
+            placeholder="Start drafting your document template here..."
+          />
+        </div>
+
+        {/* Submit action */}
+        <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className="px-4 py-2 border border-gray-205 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+          >
+            {t("actions.cancel", "Cancel")}
+          </button>
+          <button 
+            type="submit" 
+            disabled={saving || uploading} 
+            className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
+          >
+            {saving ? t("actions.saving", "Saving…") : t("actions.save_template", "Save Template")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 
 function TemplateViewModal({ template, onClose }) {
+  const { t } = useLanguage()
   return (
-    <div style={{ ...s.modalOverlay, zIndex: 110 }} onClick={onClose}>
-      <div style={{ ...s.modalCard, width: 750, maxWidth: "95vw" }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <div>
-            <h3 style={{ fontFamily: "inherit", fontSize: "1.1rem", fontWeight: 600, margin: 0 }}>{template.name}</h3>
-            {template.description && <p style={{ fontFamily: "inherit", fontSize: "0.8rem", color: "#6B7280", margin: "2px 0 0 0" }}>{template.description}</p>}
-          </div>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
+    <Modal title={t("templates.preview_title", "Template Preview")} onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        <div>
+          <h3 className="font-bold text-gray-900 text-lg leading-tight">{template.name}</h3>
+          {template.description && (
+            <p className="text-xs text-gray-550 mt-1 font-semibold text-[#0EA5B7]">{template.description}</p>
+          )}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div>
-            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Email Subject:</span>
-            <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
-              {template.subject}
-            </div>
+        <div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("campaigns.email_subject", "Email Subject")}</span>
+          <div className="text-gray-800 bg-gray-50 border border-gray-150 p-2.5 rounded-lg font-semibold">
+            {template.subject}
           </div>
+        </div>
 
-          <div>
-            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Document Preview:</span>
-            <div 
-              style={{ 
-                minHeight: 250, 
-                maxHeight: 400,
-                overflowY: "auto",
-                background: "#fff", 
-                border: "1px solid #D1D5DB", 
-                borderRadius: 8,
-                padding: "20px 24px",
-                fontFamily: "Georgia, serif",
-                fontSize: "0.95rem",
-                lineHeight: "1.6",
-                boxShadow: "inset 0 1px 3px rgba(0,0,0,0.05)",
-                marginTop: 4
-              }}
-              dangerouslySetInnerHTML={{ __html: template.content }}
-            />
-          </div>
+        <div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">{t("templates.content_preview", "Document Content Preview")}</span>
+          <div 
+            className="min-h-[220px] max-h-[320px] overflow-y-auto bg-white border border-gray-200 rounded-xl p-5 leading-relaxed text-sm prose prose-sm select-text shadow-inner"
+            dangerouslySetInnerHTML={{ __html: template.content }}
+          />
+        </div>
 
-          <button onClick={onClose} style={{ ...s.btn, width: "100%", justifyContent: "center", padding: "10px", background: "#6B7280" }}>Close Preview</button>
+        <div className="pt-3 border-t border-gray-100 flex justify-end">
+          <button 
+            onClick={onClose} 
+            className="px-5 py-2 bg-gray-800 hover:bg-gray-750 text-white font-semibold rounded-lg transition-colors cursor-pointer"
+          >
+            {t("actions.close_preview", "Close Preview")}
+          </button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
-

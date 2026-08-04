@@ -28,7 +28,14 @@ async function request(path, options = {}) {
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
-  let res = await fetch(`${BASE}${path}`, { ...options, headers })
+  const lang = localStorage.getItem("app_lang") || "en"
+  let urlPath = path
+  if (lang) {
+    const separator = urlPath.includes("?") ? "&" : "?"
+    urlPath = `${urlPath}${separator}lang=${lang}`
+  }
+
+  let res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
 
   const isAuthEndpoint = path.startsWith("/auth/")
   if (res.status === 401 && !isAuthEndpoint && storage.getRefresh()) {
@@ -52,7 +59,7 @@ async function request(path, options = {}) {
     }
     await refreshPromise
     headers["Authorization"] = `Bearer ${storage.getAccess()}`
-    res = await fetch(`${BASE}${path}`, { ...options, headers })
+    res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
   }
 
   return res
@@ -134,10 +141,18 @@ export const crmApi = {
   sendInquiryReply:    (email, subject, body) => json("/inquiries/reply", { method: "POST", body: JSON.stringify({ email, subject, body }) }),
 }
 
+// ── CRM Calendar (independent of Manage Dates / toursApi) ─────────────
+export const crmCalendarApi = {
+  list:  (skip = 0, limit = 500) => json(`/calendar-events?skip=${skip}&limit=${limit}`),
+  create:(data) => json("/calendar-events",        { method: "POST",   body: JSON.stringify(data) }),
+  delete:(id)   => json(`/calendar-events/${id}`,  { method: "DELETE" }),
+}
+
 // ── Payments ────────────────────────────────────────────
 export const paymentsApi = {
   list:              (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
   get:               (id)        => json(`/payments/${id}`),
+  createManual:      (data)      => json("/payments/manual", { method: "POST", body: JSON.stringify(data) }),
   refund:            (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
   downloadInvoice:   (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
   stripeCreateIntent:(data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
@@ -409,7 +424,12 @@ async function toursRequest(path, options = {}) {
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
-  let res = await fetch(`${TOURS_SERVICE_BASE}${path}`, { ...options, headers })
+  const lang = localStorage.getItem("app_lang") || "en"
+  let urlPath = path
+  const separator = urlPath.includes("?") ? "&" : "?"
+  urlPath = `${urlPath}${separator}lang=${lang}`
+
+  let res = await fetch(`${TOURS_SERVICE_BASE}${urlPath}`, { ...options, headers })
   return res
 }
 
@@ -507,6 +527,7 @@ function tripInquiryToInquiry(i) {
 }
 
 export const inquiriesApi = {
+  create: (data) => tripServiceJson("/inquiries", { method: "POST", body: JSON.stringify(data) }),
   list: async (status) => {
     const [toursRes, tripRes] = await Promise.all([
       toursJson(`/inquiries${status ? `?status=${status}` : ""}`).catch(() => ({ data: [] })),

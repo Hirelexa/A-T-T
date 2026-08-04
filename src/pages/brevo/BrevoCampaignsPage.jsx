@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react"
 import { Plus, Send, Paperclip, X, Eye, Copy, Edit, Trash2 } from "lucide-react"
+import { useLanguage } from "../../i18n"
 import { brevoCampaignsApi, brevoContactsApi, brevoTemplatesApi, brevoSegmentsApi } from "../../lib/brevoApi"
 
 const s = {
@@ -51,6 +52,7 @@ function Toast({ toast }) {
 }
 
 export default function BrevoCampaignsPage() {
+  const { t } = useLanguage()
   const [campaigns, setCampaigns] = useState([])
   const [lists, setLists] = useState([])
   const [templates, setTemplates] = useState([])
@@ -116,27 +118,27 @@ export default function BrevoCampaignsPage() {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-        <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#111", margin: 0 }}>Campaigns</h1>
-        <button style={s.btn} onClick={() => setShowModal(true)}><Plus size={14} /> New Campaign</button>
+        <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#111", margin: 0 }}>{t("nav.campaigns", "Campaigns")}</h1>
+        <button style={s.btn} onClick={() => setShowModal(true)}><Plus size={14} /> {t("actions.new_campaign", "New Campaign")}</button>
       </div>
 
       <div style={s.panel}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th style={s.th}>Name</th>
-              <th style={s.th}>List</th>
-              <th style={s.th}>Status</th>
-              <th style={s.th}>Sent</th>
-              <th style={s.th}>Attachments</th>
+              <th style={s.th}>{t("form.name", "Name")}</th>
+              <th style={s.th}>{t("nav.lists", "List")}</th>
+              <th style={s.th}>{t("form.status", "Status")}</th>
+              <th style={s.th}>{t("campaigns.sent", "Sent")}</th>
+              <th style={s.th}>{t("campaigns.attachments", "Attachments")}</th>
               <th style={s.th}></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td style={s.td} colSpan={6}>Loading…</td></tr>
+              <tr><td style={s.td} colSpan={6}>{t("actions.loading", "Loading…")}</td></tr>
             ) : campaigns.length === 0 ? (
-              <tr><td style={s.td} colSpan={6}>No campaigns yet.</td></tr>
+              <tr><td style={s.td} colSpan={6}>{t("campaigns.no_campaigns", "No campaigns yet.")}</td></tr>
             ) : campaigns.map(c => (
               <tr key={c.id}>
                 <td style={s.td}>{c.name}</td>
@@ -145,7 +147,7 @@ export default function BrevoCampaignsPage() {
                     lists.find(l => l.id === c.list_id)?.name || "—"
                   ) : (
                     <span style={{ color: "#0EA5B7", fontWeight: 500 }}>
-                      ⚡ Segment: {segments.find(s => s.id === c.segment_id)?.name || "—"}
+                      ⚡ {t("nav.segments", "Segment")}: {segments.find(sOption => sOption.id === c.segment_id)?.name || "—"}
                     </span>
                   )}
                 </td>
@@ -168,7 +170,7 @@ export default function BrevoCampaignsPage() {
                         <button title="Edit Settings" onClick={() => { setEditingCampaign(c); setShowModal(true) }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}><Edit size={14} /></button>
                         <button title="Attach files" style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }} onClick={() => fileInputRefs.current[c.id]?.click()}><Paperclip size={14} /></button>
                         <button style={s.btnSend} disabled={sendingId === c.id} onClick={() => startCampaign(c.id)}>
-                          <Send size={13} /> {sendingId === c.id ? "Starting…" : "Start"}
+                          <Send size={13} /> {sendingId === c.id ? t("actions.starting", "Starting…") : t("actions.start", "Start")}
                         </button>
                       </>
                     )}
@@ -203,7 +205,11 @@ export default function BrevoCampaignsPage() {
 }
 
 function CampaignModal({ editingCampaign, lists, segments, templates, onClose, onCreated, onError }) {
+  const { t } = useLanguage()
   const [name, setName] = useState(editingCampaign?.name || "")
+  const [sender, setSender] = useState(editingCampaign?.sender || "")
+  const [subject, setSubject] = useState(editingCampaign?.subject || "")
+  const [previewText, setPreviewText] = useState(editingCampaign?.preview_text || "")
   const [targetKey, setTargetKey] = useState(
     editingCampaign?.segment_id 
       ? `segment:${editingCampaign.segment_id}` 
@@ -213,6 +219,16 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
   )
   const [templateId, setTemplateId] = useState(editingCampaign?.template_id || "")
   const [saving, setSaving] = useState(false)
+
+  // Auto-fill subject if a template is selected and subject is empty
+  useEffect(() => {
+    if (templateId && !subject) {
+      const template = templates.find(t => t.id === templateId)
+      if (template) {
+        setSubject(template.subject || "")
+      }
+    }
+  }, [templateId, templates, subject])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -234,8 +250,10 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
         list_id: list_id || null,
         segment_id: segment_id || null,
         template_id: templateId || undefined,
-        subject: editingCampaign?.subject || name,
-        content: editingCampaign?.content || "<p></p>"
+        subject: subject.trim() || name,
+        content: editingCampaign?.content || "<p></p>",
+        sender: sender.trim() || undefined,
+        preview_text: previewText.trim() || undefined
       }
       if (editingCampaign) {
         await brevoCampaignsApi.update(editingCampaign.id, payload)
@@ -247,22 +265,31 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
   }
 
   return (
-    <Modal title={editingCampaign ? "Edit Campaign" : "New Campaign"} onClose={onClose}>
+    <Modal title={editingCampaign ? t("campaigns.edit_settings", "Edit Campaign Settings") : t("actions.new_campaign", "New Campaign")} onClose={onClose}>
       <form onSubmit={submit}>
-        <label style={s.label}>Campaign name</label>
-        <input style={s.input} value={name} onChange={e => setName(e.target.value)} autoFocus required />
+        <label style={s.label}>{t("campaigns.name_label", "Campaign name *")}</label>
+        <input style={s.input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. October Travel Announcement" autoFocus required />
 
-        <label style={{ ...s.label, marginTop: 12 }}>Target Audience (List or Segment)</label>
+        <label style={{ ...s.label, marginTop: 12 }}>{t("campaigns.sender_email", "Sender Email *")}</label>
+        <input style={s.input} type="email" value={sender} onChange={e => setSender(e.target.value)} placeholder="e.g. info@artchitectours.com" required />
+
+        <label style={{ ...s.label, marginTop: 12 }}>{t("campaigns.email_subject", "Email Subject *")}</label>
+        <input style={s.input} value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject line visible in client's inbox" required />
+
+        <label style={{ ...s.label, marginTop: 12 }}>{t("campaigns.preview_text", "Preview Text (Snippet) (optional)")}</label>
+        <input style={s.input} value={previewText} onChange={e => setPreviewText(e.target.value)} placeholder="Short email content snippet visible in inbox preview" />
+
+        <label style={{ ...s.label, marginTop: 12 }}>{t("campaigns.target_audience", "Target Audience * (List or Segment)")}</label>
         <select style={s.input} value={targetKey} onChange={e => setTargetKey(e.target.value)} required>
-          <option value="">Select a list or segment…</option>
-          <optgroup label="Mailing Lists">
+          <option value="">{t("campaigns.select_audience", "Select a list or segment…")}</option>
+          <optgroup label={t("campaigns.mailing_lists", "Mailing Lists")}>
             {lists.map(l => (
               <option key={`list:${l.id}`} value={`list:${l.id}`}>
                 {l.name} ({l.contact_count} contacts)
               </option>
             ))}
           </optgroup>
-          <optgroup label="Segments">
+          <optgroup label={t("nav.segments", "Segments")}>
             {segments.map(seg => (
               <option key={`segment:${seg.id}`} value={`segment:${seg.id}`}>
                 ⚡ {seg.name}
@@ -271,14 +298,14 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
           </optgroup>
         </select>
 
-        <label style={{ ...s.label, marginTop: 12 }}>Template (optional)</label>
+        <label style={{ ...s.label, marginTop: 12 }}>{t("campaigns.template_optional", "Template (optional)")}</label>
         <select style={s.input} value={templateId} onChange={e => setTemplateId(e.target.value)} disabled={!!editingCampaign}>
-          <option value="">Blank campaign</option>
-          {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <option value="">{t("campaigns.blank_campaign", "Blank campaign")}</option>
+          {templates.map(tOption => <option key={tOption.id} value={tOption.id}>{tOption.name}</option>)}
         </select>
 
         <button type="submit" disabled={saving} style={{ ...s.btn, marginTop: 16, width: "100%", justifyContent: "center" }}>
-          {saving ? "Saving…" : (editingCampaign ? "Save Changes" : "Create Campaign")}
+          {saving ? t("actions.saving", "Saving…") : (editingCampaign ? t("actions.save_changes", "Save Changes") : t("actions.create_campaign", "Create Campaign"))}
         </button>
       </form>
     </Modal>
@@ -286,9 +313,10 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
 }
 
 function CampaignViewModal({ campaign, lists, segments, onClose }) {
+  const { t } = useLanguage()
   const targetLabel = campaign.list_id 
     ? (lists.find(l => l.id === campaign.list_id)?.name || "—")
-    : `⚡ Segment: ${segments.find(s => s.id === campaign.segment_id)?.name || "—"}`
+    : `⚡ ${t("nav.segments", "Segment")}: ${segments.find(sOption => sOption.id === campaign.segment_id)?.name || "—"}`
 
   return (
     <div style={{ ...s.modalOverlay, zIndex: 110 }} onClick={onClose}>
@@ -296,7 +324,7 @@ function CampaignViewModal({ campaign, lists, segments, onClose }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <div>
             <h3 style={{ fontFamily: "inherit", fontSize: "1.1rem", fontWeight: 600, margin: 0 }}>{campaign.name}</h3>
-            <span style={{ fontSize: "0.78rem", color: "#6B7280" }}>Target Audience: <strong>{targetLabel}</strong></span>
+            <span style={{ fontSize: "0.78rem", color: "#6B7280" }}>{t("campaigns.target_audience", "Target Audience:")} <strong>{targetLabel}</strong></span>
           </div>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#6B7280" }}><X size={18} /></button>
         </div>
@@ -304,24 +332,39 @@ function CampaignViewModal({ campaign, lists, segments, onClose }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div>
-              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Status:</span>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("form.status", "Status")}:</span>
               <div style={{ marginTop: 4 }}><Badge status={campaign.status} /></div>
             </div>
             <div>
-              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Emails Sent:</span>
-              <div style={{ fontSize: "0.88rem", fontWeight: 600, marginTop: 4 }}>{campaign.sent_count} recipient(s)</div>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("campaigns.emails_sent", "Emails Sent:")}</span>
+              <div style={{ fontSize: "0.88rem", fontWeight: 600, marginTop: 4 }}>{campaign.sent_count} {t("campaigns.recipient_count", "recipient(s)")}</div>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("campaigns.sender_email", "Sender Email:")}</span>
+              <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
+                {campaign.sender || "—"}
+              </div>
+            </div>
+            <div>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("campaigns.subject_line", "Subject Line:")}</span>
+              <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
+                {campaign.subject || "—"}
+              </div>
             </div>
           </div>
 
           <div>
-            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Subject Line:</span>
+            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("campaigns.preview_text", "Preview Text:")}</span>
             <div style={{ fontSize: "0.88rem", padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, marginTop: 4 }}>
-              {campaign.subject || "—"}
+              {campaign.preview_text || "—"}
             </div>
           </div>
 
           <div>
-            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Campaign Body Preview:</span>
+            <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("campaigns.body_preview", "Campaign Body Preview:")}</span>
             <div 
               style={{ 
                 minHeight: 200, 
@@ -343,7 +386,7 @@ function CampaignViewModal({ campaign, lists, segments, onClose }) {
 
           {campaign.attachments?.length > 0 && (
             <div>
-              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>Campaign Attachments ({campaign.attachments.length}):</span>
+              <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "#4B5563" }}>{t("campaigns.attachments_count", "Campaign Attachments:")} ({campaign.attachments.length}):</span>
               <ul style={{ paddingLeft: 20, margin: "4px 0 0 0", fontSize: "0.82rem", color: "#0EA5B7" }}>
                 {campaign.attachments.map(att => (
                   <li key={att.id}>
@@ -356,7 +399,7 @@ function CampaignViewModal({ campaign, lists, segments, onClose }) {
             </div>
           )}
 
-          <button onClick={onClose} style={{ ...s.btn, width: "100%", justifyContent: "center", padding: "10px", background: "#6B7280" }}>Close Campaign Details</button>
+          <button onClick={onClose} style={{ ...s.btn, width: "100%", justifyContent: "center", padding: "10px", background: "#6B7280" }}>{t("actions.close_details", "Close Campaign Details")}</button>
         </div>
       </div>
     </div>

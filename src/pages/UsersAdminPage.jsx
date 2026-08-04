@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { usersApi, authApi, isAdmin } from "../lib/api"
+import { useLanguage } from "../i18n"
 
 const C = {
   primary: "#0EA5B7", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -25,17 +26,19 @@ const cancelBtn = { height: 42, padding: "0 24px", borderRadius: 6, background: 
 const submitBtn = (disabled) => ({ height: 42, padding: "0 24px", borderRadius: 6, background: disabled ? "#9CA3AF" : C.green, color: "#fff", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "none", cursor: disabled ? "default" : "pointer" })
 
 function RoleBadge({ role }) {
+  const { t } = useLanguage()
   const map = {
-    admin:    { bg: "#FEE2E2", color: "#DC2626" },
-    customer: { bg: "#E0F2FE", color: "#075985" },
-    guide:    { bg: "#DCFCE7", color: "#16A34A" },
-    supplier: { bg: "#FEF9C3", color: "#78350F" },
+    admin:    { bg: "#FEE2E2", color: "#DC2626", label: t("users.role_admin", "Admin") },
+    customer: { bg: "#E0F2FE", color: "#075985", label: t("users.role_customer", "Customer") },
+    guide:    { bg: "#DCFCE7", color: "#16A34A", label: t("users.role_guide", "Guide") },
+    supplier: { bg: "#FEF9C3", color: "#78350F", label: t("users.role_supplier", "Supplier") },
   }
-  const st = map[role] || { bg: "#F3F4F6", color: C.muted }
-  return <span style={{ background: st.bg, color: st.color, padding: "4px 12px", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600, fontFamily: "inherit", textTransform: "capitalize" }}>{role}</span>
+  const st = map[role] || { bg: "#F3F4F6", color: C.muted, label: role }
+  return <span style={{ background: st.bg, color: st.color, padding: "4px 12px", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600, fontFamily: "inherit" }}>{st.label}</span>
 }
 
 export default function UsersAdminPage() {
+  const { t } = useLanguage()
   const admin = isAdmin()
   const currentUserId = authApi.getUser()?.id
 
@@ -93,9 +96,9 @@ export default function UsersAdminPage() {
         .then(newUser => {
           setUsers(us => [...us, newUser])
           setEditingUser(null)
-          showToast("User created")
+          showToast(t("users.user_created_toast", "User created"))
         })
-        .catch(err => setFormError(err.message || "Failed to create user."))
+        .catch(err => setFormError(err.message || t("users.failed_create", "Failed to create user.")))
         .finally(() => setSaving(false))
     } else {
       usersApi.update(editingUser.id, {
@@ -106,23 +109,23 @@ export default function UsersAdminPage() {
         .then(updated => {
           setUsers(us => us.map(u => u.id === editingUser.id ? { ...u, ...updated } : u))
           setEditingUser(null)
-          showToast("User updated")
+          showToast(t("users.user_updated_toast", "User updated"))
         })
-        .catch(err => setFormError(err.message || "Failed to update user."))
+        .catch(err => setFormError(err.message || t("users.failed_update", "Failed to update user.")))
         .finally(() => setSaving(false))
     }
   }
 
   const handleDelete = (u) => {
     if (u.id === currentUserId) return
-    if (!window.confirm(`Delete user "${u.email}"? This cannot be undone.`)) return
+    if (!window.confirm(t("users.confirm_delete", 'Delete user "{email}"? This cannot be undone.').replace("{email}", u.email))) return
     setDeletingId(u.id)
     usersApi.delete(u.id)
       .then(() => {
         setUsers(us => us.filter(x => x.id !== u.id))
-        showToast("User deleted")
+        showToast(t("users.user_deleted_toast", "User deleted"))
       })
-      .catch(err => showToast(err.message || "Failed to delete user", "error"))
+      .catch(err => showToast(err.message || t("users.failed_delete", "Failed to delete user"), "error"))
       .finally(() => setDeletingId(null))
   }
 
@@ -131,12 +134,19 @@ export default function UsersAdminPage() {
       <DashboardShell>
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", background: C.bg }}>
           <div style={{ textAlign: "center", color: C.muted, fontFamily: "inherit" }}>
-            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: C.dark, marginBottom: 8 }}>Admins only</h2>
-            <p style={{ fontSize: "0.88rem" }}>You don't have permission to view this page.</p>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: C.dark, marginBottom: 8 }}>{t("users.admins_only", "Admins only")}</h2>
+            <p style={{ fontSize: "0.88rem" }}>{t("users.no_permission", "You don't have permission to view this page.")}</p>
           </div>
         </div>
       </DashboardShell>
     )
+  }
+
+  const roleLabels = {
+    admin: t("users.role_admin", "Admin"),
+    customer: t("users.role_customer", "Customer"),
+    guide: t("users.role_guide", "Guide"),
+    supplier: t("users.role_supplier", "Supplier")
   }
 
   return (
@@ -146,8 +156,8 @@ export default function UsersAdminPage() {
 
           <div style={{ marginBottom: 32, display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
             <div>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>Users</h1>
-              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Manage user accounts, roles, and access.</p>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{t("nav.users", "Users")}</h1>
+              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>{t("users.subtitle", "Manage user accounts, roles, and access.")}</p>
             </div>
             {admin && (
               <button
@@ -159,7 +169,7 @@ export default function UsersAdminPage() {
                   cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8
                 }}
               >
-                + Add User
+                {t("users.add_user", "+ Add User")}
               </button>
             )}
           </div>
@@ -169,30 +179,30 @@ export default function UsersAdminPage() {
               <table style={{ width: "100%", minWidth: 900, borderCollapse: "collapse", fontSize: "0.85rem", color: C.dark }}>
                 <thead>
                   <tr style={{ borderBottom: `1px solid ${C.border}` }}>
-                    <th style={th}>Email</th>
-                    <th style={th}>Full Name</th>
-                    <th style={th}>Role</th>
-                    <th style={th}>Status</th>
-                    <th style={th}>Created</th>
+                    <th style={th}>{t("form.email", "Email")}</th>
+                    <th style={th}>{t("users.full_name", "Full Name")}</th>
+                    <th style={th}>{t("users.role", "Role")}</th>
+                    <th style={th}>{t("users.status", "Status")}</th>
+                    <th style={th}>{t("users.created", "Created")}</th>
                     <th style={th}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td colSpan={6} style={emptyTd}>Loading users…</td></tr>
+                    <tr><td colSpan={6} style={emptyTd}>{t("users.loading_users", "Loading users…")}</td></tr>
                   ) : users.length === 0 ? (
-                    <tr><td colSpan={6} style={emptyTd}>No users found.</td></tr>
+                    <tr><td colSpan={6} style={emptyTd}>{t("users.no_users", "No users found.")}</td></tr>
                   ) : users.map(u => {
                     const isSelf = u.id === currentUserId
                     return (
                       <tr key={u.id} style={{ borderBottom: `1px solid ${C.border}` }}>
-                        <td style={{ ...td, fontWeight: 600 }}>{u.email}{isSelf && <span style={{ color: C.subtle, fontWeight: 400 }}> (you)</span>}</td>
+                        <td style={{ ...td, fontWeight: 600 }}>{u.email}{isSelf && <span style={{ color: C.subtle, fontWeight: 400 }}>{t("users.you_indicator", " (you)")}</span>}</td>
                         <td style={td}>{u.full_name || "—"}</td>
                         <td style={td}><RoleBadge role={u.role} /></td>
                         <td style={td}>
                           <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.83rem", color: u.is_active ? "#16A34A" : C.subtle }}>
                             <div style={{ width: 7, height: 7, borderRadius: "50%", background: u.is_active ? "#16A34A" : C.subtle }} />
-                            {u.is_active ? "Active" : "Inactive"}
+                            {u.is_active ? t("users.active_status", "Active") : t("users.inactive_status", "Inactive")}
                           </span>
                         </td>
                         <td style={td}>{u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}</td>
@@ -201,12 +211,12 @@ export default function UsersAdminPage() {
                             onClick={() => openEdit(u)}
                             style={{ height: 32, padding: "0 14px", borderRadius: 6, background: "#fff", color: C.primary, fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 600, border: `1px solid ${C.primary}`, cursor: "pointer", marginRight: 8 }}
                           >
-                            Edit
+                            {t("actions.edit", "Edit")}
                           </button>
                           <button
                             onClick={() => handleDelete(u)}
                             disabled={isSelf || deletingId === u.id}
-                            title={isSelf ? "You cannot delete your own account" : "Delete user"}
+                            title={isSelf ? t("users.cannot_delete_self", "You cannot delete your own account") : t("users.delete_user_tooltip", "Delete user")}
                             style={{
                               height: 32, padding: "0 14px", borderRadius: 6,
                               background: "#fff",
@@ -217,7 +227,7 @@ export default function UsersAdminPage() {
                               opacity: isSelf ? 0.6 : 1,
                             }}
                           >
-                            {deletingId === u.id ? "Deleting…" : "Delete"}
+                            {deletingId === u.id ? t("actions.deleting", "Deleting…") : t("actions.delete", "Delete")}
                           </button>
                         </td>
                       </tr>
@@ -233,41 +243,41 @@ export default function UsersAdminPage() {
           <div style={overlay} onClick={e => e.target === e.currentTarget && !saving && setEditingUser(null)}>
             <div style={modalBox}>
               <button onClick={() => setEditingUser(null)} style={closeBtn}>✕</button>
-              <h2 style={modalTitle}>{editingUser.id === "new" ? "Add User" : "Edit User"}</h2>
+              <h2 style={modalTitle}>{editingUser.id === "new" ? t("users.add_user_title", "Add User") : t("users.edit_user_title", "Edit User")}</h2>
               
               {editingUser.id !== "new" ? (
                 <p style={{ fontSize: "0.8rem", color: C.subtle, marginTop: -16, marginBottom: 20, fontFamily: "inherit" }}>{editingUser.email}</p>
               ) : (
                 <>
                   <div style={{ marginBottom: 16 }}>
-                    <label style={label}>Email</label>
-                    <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} style={input} placeholder="user@example.com" required />
+                    <label style={label}>{t("form.email", "Email")}</label>
+                    <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} style={input} placeholder={t("users.email_placeholder", "user@example.com")} required />
                   </div>
                   <div style={{ marginBottom: 16 }}>
-                    <label style={label}>Password</label>
-                    <input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} style={input} placeholder="Password" required />
+                    <label style={label}>{t("form.password", "Password")}</label>
+                    <input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} style={input} placeholder={t("form.password", "Password")} required />
                   </div>
                 </>
               )}
 
               <div style={{ marginBottom: 16 }}>
-                <label style={label}>Full Name</label>
-                <input value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} style={input} placeholder="Full name" />
+                <label style={label}>{t("users.full_name", "Full Name")}</label>
+                <input value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} style={input} placeholder={t("users.name_placeholder", "Full name")} />
               </div>
 
               <div style={{ marginBottom: 16 }}>
-                <label style={label}>Role</label>
+                <label style={label}>{t("users.role", "Role")}</label>
                 <select
                   value={form.role}
                   onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
                   style={{ ...input, cursor: "pointer" }}
                 >
-                  {USER_ROLES.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+                  {USER_ROLES.map(r => <option key={r} value={r}>{roleLabels[r] || r}</option>)}
                 </select>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <label style={{ ...label, marginBottom: 0 }}>Active</label>
+                <label style={{ ...label, marginBottom: 0 }}>{t("users.active_label", "Active")}</label>
                 <div
                   onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))}
                   style={{ width: 44, height: 24, borderRadius: 12, background: form.is_active ? C.primary : C.border, cursor: "pointer", position: "relative", transition: "background 0.2s" }}
@@ -279,9 +289,9 @@ export default function UsersAdminPage() {
               {formError && <p style={{ color: C.red, fontSize: "0.83rem", marginTop: 12, marginBottom: 0, fontFamily: "inherit" }}>{formError}</p>}
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 16, marginTop: 24 }}>
-                <button onClick={() => setEditingUser(null)} style={cancelBtn}>Cancel</button>
+                <button onClick={() => setEditingUser(null)} style={cancelBtn}>{t("actions.cancel", "Cancel")}</button>
                 <button onClick={handleSave} disabled={saving} style={submitBtn(saving)}>
-                  {saving ? "Saving…" : (editingUser.id === "new" ? "Create User" : "Save Changes")}
+                  {saving ? t("actions.saving", "Saving…") : (editingUser.id === "new" ? t("users.create_user", "Create User") : t("users.save_changes", "Save Changes"))}
                 </button>
               </div>
             </div>

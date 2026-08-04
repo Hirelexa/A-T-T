@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
+import { inquiriesApi } from "../lib/api"
 
 const labelStyle = {
   display: "block",
@@ -58,10 +59,31 @@ export default function ContactPage() {
   })
   const [sent, setSent] = useState(false)
   const [error, setError] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    setSent(true)
+    setError(false)
+    setSubmitting(true)
+    try {
+      await inquiriesApi.create({
+        firstName: form.firstName,
+        lastName: form.lastName,
+        email: form.email,
+        phone: form.phone,
+        destination: form.destination || null,
+        groupSize: form.groupSize ? parseInt(form.groupSize, 10) || null : null,
+        inquiryType: form.inquiryType,
+        message: form.message,
+        language: form.language || "English",
+        subscribeNewsletter: form.newsletter === "I want to receive the newsletter",
+      })
+      setSent(true)
+    } catch {
+      setError(true)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const Field = ({ label, fkey, type = "text", required = true }) => (
@@ -272,15 +294,22 @@ export default function ContactPage() {
                   fkey="language"
                   options={["English", "French", "Spanish", "Portuguese"]}
                 />
+                {error && (
+                  <div style={{ color: "#E8554A", fontSize: "0.6rem", fontFamily: "inherit", marginBottom: "10px" }}>
+                    Something went wrong sending your message. Please try again.
+                  </div>
+                )}
                 <button
                   type="submit"
+                  disabled={submitting}
                   style={{
                     width: "100%", padding: "11px", background: "#000", color: "#fff", border: "none",
                     fontFamily: "inherit", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.14em",
-                    textTransform: "uppercase", cursor: "pointer", borderRadius: "2px", marginTop: "4px",
+                    textTransform: "uppercase", cursor: submitting ? "default" : "pointer", borderRadius: "2px", marginTop: "4px",
+                    opacity: submitting ? 0.6 : 1,
                   }}
                 >
-                  Send
+                  {submitting ? "Sending..." : "Send"}
                 </button>
               </form>
             )}

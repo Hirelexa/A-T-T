@@ -1,9 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../features/my-trips/store/useTripsStore'
 import Logo from '../components/Logo'
+import { useLanguage } from '../i18n'
 
 export default function CreateOptionsPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const stored = (() => {
     try { const r = localStorage.getItem("artch.user"); return r ? JSON.parse(r) : null }
@@ -48,7 +50,7 @@ export default function CreateOptionsPage() {
               onClick={() => navigate('/create-trip')} 
               style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
             >
-              Create Trip
+              {t("actions.create", "Create")} {t("nav.trips", "Trip")}
             </button>
           </div>
 
@@ -64,7 +66,7 @@ export default function CreateOptionsPage() {
               onClick={() => navigate('/create-tour')}
               style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
             >
-              Create Tour
+              {t("actions.create", "Create")} {t("nav.tours", "Tour")}
             </button>
           </div>
 
@@ -80,7 +82,7 @@ export default function CreateOptionsPage() {
               onClick={() => navigate('/create-destination')}
               style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
             >
-              Create Destination
+              {t("actions.create", "Create")} {t("nav.destinations", "Destination")}
             </button>
           </div>
 

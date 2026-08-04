@@ -19,7 +19,12 @@ export default function CreateTripPage() {
   return (
     <DashboardShell>
       <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>
-        <CreateTripWizard onRouteBack={() => navigate(-1)} />
+        {/* key={id} forces a full remount when switching between trips (or from
+            edit to a fresh create) — several wizard steps seed local component
+            state from wizardData only once at mount (e.g. Step1Basics' `photos`),
+            so without a remount they keep showing the previously-edited trip's
+            data instead of picking up the newly loaded one. */}
+        <CreateTripWizard key={id || 'new'} onRouteBack={() => navigate(-1)} />
         <AnimatePresence>
           <TripPreview />
         </AnimatePresence>
