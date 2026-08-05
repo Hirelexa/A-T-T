@@ -8,15 +8,14 @@ import LanguageSelector from "./LanguageSelector"
 import { useLanguage } from "../i18n"
 
 const MAIN_NAV = [
-  { label: "Dashboard",   path: "/dashboard" },
-  { label: "Destinations",   path: "/catalogue" },
-  { label: "Brevo",       path: "/brevo" },
-  { label: "Payments",    path: "/payments" },
-  { label: "Content",     path: "/content",  adminOnly: true },
-  { label: "Reports",     path: "/reports" },
-  { label: "Network",     path: "/network" },
-  { label: "CRM",         path: "/crm" },
-  { label: "Users",       path: "/users",    adminOnly: true },
+  { label: "Dashboard",          path: "/dashboard" },
+  { label: "Destinations",       path: "/catalogue" },
+  { label: "Content",            path: "/content",            adminOnly: true },
+  { label: "Database (Brevo)",   path: "/brevo" },
+  { label: "Payments",           path: "/payments" },
+  { label: "Reports",            path: "/reports" },
+  { label: "Newsletters (CRM)",  path: "/crm" },
+  { label: "Users",              path: "/users",              adminOnly: true },
 ]
 
 export function DashboardShell({ children }) {
@@ -67,7 +66,7 @@ export function DashboardShell({ children }) {
             `}} />
             <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: 0, gap: 24 }}>
               {MAIN_NAV.filter(item => !item.adminOnly || isAdmin()).map(item => {
-                const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (location.pathname === '/' && item.path === '/network')
+                const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path))
                 return (
                   <li key={item.label}>
                     <button
