@@ -221,7 +221,7 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={close} style={btnSecondary}>Cancel</button>
-              <button onClick={() => { deleteTrip(tripId); addToast({ type: 'error', message: 'Trip deleted' }); close() }} style={btnDanger}>Delete</button>
+              <button onClick={() => { deleteTrip(tripId); close() }} style={btnDanger}>Delete</button>
             </div>
           </Modal>
         )}
