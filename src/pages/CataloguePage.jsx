@@ -712,7 +712,7 @@ function ToursTab({ showToast }) {
   }, [form.city])
 
   const openCreate = () => {
-    setForm({ title: "", city: "", description: "", cover_image: "", gallery: [], category: "" })
+    setForm({ title: "", city: "", description: "", cover_image: "", gallery: [], duration: "4h", min_pax: 1, max_pax: 25, customizable: true })
     setGalleryUrlInput("")
     setDestSearch("")
     setIsOpenDest(false)
@@ -736,7 +736,10 @@ function ToursTab({ showToast }) {
       description: tour.description || "",
       cover_image: tour.cover_image || "",
       gallery: gallery,
-      category: tour.category || "",
+      duration: tour.duration || (tour.duration_days && tour.duration_days > 1 ? `${tour.duration_days} Days` : "4h"),
+      min_pax: tour.min_pax || 1,
+      max_pax: tour.max_pax || 25,
+      customizable: tour.customizable !== false,
     })
     setDestSearch(tour.destination || "")
     setIsOpenDest(false)
@@ -758,9 +761,10 @@ function ToursTab({ showToast }) {
       description: form.description.trim(),
       cover_image: form.cover_image,
       duration_days: null,
-      min_pax: null,
-      max_pax: null,
-      category: null,
+      duration: form.duration.trim() || null,
+      min_pax: form.min_pax ? Number(form.min_pax) : null,
+      max_pax: form.max_pax ? Number(form.max_pax) : null,
+      customizable: !!form.customizable,
       // tripType: "tour" keeps this out of the Trips tab / trips catalogue site —
       // without it the trip defaults to "both" server-side and shows everywhere.
       trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery }),
@@ -855,9 +859,12 @@ function ToursTab({ showToast }) {
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
           <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
-          <div style={{ flex: 6.5 }}>{t("table.tour_title", "TOUR TITLE")}</div>
-          <div style={{ flex: 2.5 }}>{t("table.destination", "DESTINATION")}</div>
-          <div style={{ flex: 1.5, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
+          <div style={{ flex: 3.5 }}>{t("table.tour_title", "TOUR TITLE")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.destination", "DESTINATION")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.duration", "DURATION")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.group_size", "GROUP SIZE")}</div>
+          <div style={{ flex: 1.5 }}>{t("table.customizable", "CUSTOMIZABLE")}</div>
+          <div style={{ flex: 1, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
@@ -871,9 +878,18 @@ function ToursTab({ showToast }) {
             <div style={{ flex: 1 }}>
               <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
             </div>
-            <div style={{ flex: 6.5, fontWeight: 600, color: C.dark }}>{t.title}</div>
-            <div style={{ flex: 2.5, color: C.mid }}>{t.destination || "—"}</div>
-            <div style={{ flex: 1.5, display: "flex", gap: 12, justifyContent: "flex-end" }}>
+            <div style={{ flex: 3.5, fontWeight: 600, color: C.dark }}>{t.title}</div>
+            <div style={{ flex: 1.5, color: C.mid }}>{t.destination || "—"}</div>
+            <div style={{ flex: 1.5, color: C.dark }}>{t.duration || (t.duration_days && t.duration_days > 1 ? `${t.duration_days} Day${t.duration_days !== 1 ? "s" : ""}` : "4h")}</div>
+            <div style={{ flex: 1.5, color: C.dark }}>
+              {t.min_pax || t.max_pax
+                ? t.min_pax && t.max_pax
+                  ? `${t.min_pax}–${t.max_pax}`
+                  : `${t.min_pax || t.max_pax}`
+                : "1–25"}
+            </div>
+            <div style={{ flex: 1.5, color: C.dark }}>{t.customizable !== false ? "Yes" : "No"}</div>
+            <div style={{ flex: 1, display: "flex", gap: 12, justifyContent: "flex-end" }}>
               <button onClick={() => openEdit(t)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
               <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
             </div>
@@ -958,6 +974,33 @@ function ToursTab({ showToast }) {
               </div>
             )}
           </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 12 }}>
+          <div style={{ ...s.fieldWrap, flex: 1 }}>
+            <label style={s.label}>Duration</label>
+            <input type="text" style={s.input} value={form.duration || ""} onChange={e => setForm(p => ({ ...p, duration: e.target.value }))} placeholder="e.g. 4h, 6h, 8h" />
+          </div>
+          <div style={{ ...s.fieldWrap, flex: 1 }}>
+            <label style={s.label}>Min group size</label>
+            <input type="number" min="1" style={s.input} value={form.min_pax || ""} onChange={e => setForm(p => ({ ...p, min_pax: e.target.value }))} placeholder="1" />
+          </div>
+          <div style={{ ...s.fieldWrap, flex: 1 }}>
+            <label style={s.label}>Max group size</label>
+            <input type="number" min="1" style={s.input} value={form.max_pax || ""} onChange={e => setForm(p => ({ ...p, max_pax: e.target.value }))} placeholder="12" />
+          </div>
+        </div>
+
+        <div style={s.fieldWrap}>
+          <label style={{ ...s.label, display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={!!form.customizable}
+              onChange={e => setForm(p => ({ ...p, customizable: e.target.checked }))}
+              style={{ width: 16, height: 16, cursor: "pointer" }}
+            />
+            Customizable Tour
+          </label>
         </div>
 
         <div style={s.fieldWrap}>
