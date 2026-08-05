@@ -263,6 +263,17 @@ function DestinationsTab({ showToast }) {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+  const [searchTerm, setSearchTerm] = useState("")
+
+  const filteredDestinations = destinations.filter(d => {
+    const term = searchTerm.toLowerCase()
+    return (
+      (d.name && d.name.toLowerCase().includes(term)) ||
+      (d.country && d.country.toLowerCase().includes(term)) ||
+      (d.region && d.region.toLowerCase().includes(term)) ||
+      (d.destination_type && d.destination_type.toLowerCase().includes(term))
+    )
+  })
 
   const [form, setForm] = useState({
     name: "", country: "", region: "", description: "", cover_image: "", is_featured: false, destination_type: "tours"
@@ -363,6 +374,19 @@ function DestinationsTab({ showToast }) {
         action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.add_destination", "Add Destination")}</button>}
       />
 
+      <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
+          <Search size={16} />
+        </span>
+        <input 
+          type="text" 
+          placeholder={t("actions.search_destinations", "Search destinations...")} 
+          value={searchTerm} 
+          onChange={e => setSearchTerm(e.target.value)} 
+          style={{ ...s.input, paddingLeft: 36 }}
+        />
+      </div>
+
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
           <div style={{ flex: 1 }}>{t("table.cover", "COVER")}</div>
@@ -376,9 +400,11 @@ function DestinationsTab({ showToast }) {
 
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading destinations…")}</div>
-        ) : destinations.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("destinations.no_found", "No destinations found.")}</div>
-        ) : destinations.map(d => (
+        ) : filteredDestinations.length === 0 ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
+            {searchTerm ? t("destinations.no_matches", "No destinations match your search.") : t("destinations.no_found", "No destinations found.")}
+          </div>
+        ) : filteredDestinations.map(d => (
           <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 1 }}>
               <img src={d.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
@@ -599,6 +625,15 @@ function ToursTab({ showToast }) {
   const [destinations, setDestinations] = useState([])
   const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
   const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState("")
+
+  const filteredTours = tours.filter(t => {
+    const term = searchTerm.toLowerCase()
+    return (
+      (t.title && t.title.toLowerCase().includes(term)) ||
+      (t.destination && t.destination.toLowerCase().includes(term))
+    )
+  })
   
   const [showModal, setShowModal] = useState(false)
   const [editingTourId, setEditingTourId] = useState(null)
@@ -804,6 +839,19 @@ function ToursTab({ showToast }) {
         action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.new_tour", "New Tour")}</button>}
       />
 
+      <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
+          <Search size={16} />
+        </span>
+        <input 
+          type="text" 
+          placeholder={t("actions.search_tours", "Search tours...")} 
+          value={searchTerm} 
+          onChange={e => setSearchTerm(e.target.value)} 
+          style={{ ...s.input, paddingLeft: 36 }}
+        />
+      </div>
+
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
           <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
@@ -814,9 +862,11 @@ function ToursTab({ showToast }) {
 
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading tours…")}</div>
-        ) : tours.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("tours.no_found", "No tours found.")}</div>
-        ) : tours.map(t => (
+        ) : filteredTours.length === 0 ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
+            {searchTerm ? t("tours.no_matches", "No tours match your search.") : t("tours.no_found", "No tours found.")}
+          </div>
+        ) : filteredTours.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 1 }}>
               <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
