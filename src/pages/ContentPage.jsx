@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 
@@ -125,6 +125,128 @@ function fmtDate(d) {
   try { return new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) } catch { return "—" }
 }
 
+function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
+  const [dragActive, setDragActive] = useState(false)
+  const { t } = useLanguage()
+
+  const handleDrag = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true)
+    } else if (e.type === "dragleave") {
+      setDragActive(false)
+    }
+  }
+
+  const handleDrop = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragActive(false)
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      onChange(e.dataTransfer.files[0])
+    }
+  }
+
+  const handleChange = (e) => {
+    e.preventDefault()
+    if (e.target.files && e.target.files[0]) {
+      onChange(e.target.files[0])
+    }
+  }
+
+  const dropzoneStyle = {
+    width: "100%",
+    minHeight: 140,
+    border: dragActive ? `2.5px dashed ${C.primary}` : `2.5px dashed ${C.border}`,
+    borderRadius: 12,
+    background: dragActive ? "#EDFDFE" : C.bg,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    transition: "all 0.23s cubic-bezier(0.4, 0, 0.2, 1)",
+    padding: 24,
+    boxSizing: "border-box",
+    position: "relative",
+    overflow: "hidden",
+  }
+
+  return (
+    <div 
+      style={dropzoneStyle}
+      onDragEnter={handleDrag}
+      onDragOver={handleDrag}
+      onDragLeave={handleDrag}
+      onDrop={handleDrop}
+      onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()}
+      onMouseEnter={e => {
+        if (!dragActive && !value) {
+          e.currentTarget.style.borderColor = C.primary
+          e.currentTarget.style.background = "#F2FDFE"
+        }
+      }}
+      onMouseLeave={e => {
+        if (!dragActive && !value) {
+          e.currentTarget.style.borderColor = C.border
+          e.currentTarget.style.background = C.bg
+        }
+      }}
+    >
+      <input 
+        type="file" 
+        id={`file-input-${label.replace(/\s+/g, '-')}`}
+        accept="image/*" 
+        style={{ display: "none" }} 
+        onChange={handleChange} 
+        disabled={uploading} 
+      />
+      {uploading ? (
+        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+          <div className="spinner-loader" style={{ width: 28, height: 28, border: `3px solid rgba(14, 165, 183, 0.15)`, borderTop: `3px solid ${C.primary}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+          <style dangerouslySetInnerHTML={{__html: `
+            @keyframes spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+          `}} />
+          <span style={{ fontSize: "0.8rem", color: C.muted, fontWeight: 600, fontFamily: "inherit" }}>Uploading cover image...</span>
+        </div>
+      ) : value ? (
+        <div style={{ width: "100%", position: "relative", borderRadius: 8, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center" }} onClick={e => e.stopPropagation()}>
+          <img src={value} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
+            <button onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
+              Change Image
+            </button>
+            <button onClick={() => onChange(null)} style={{ ...s.btnGhost, background: C.red, color: "#fff", border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ textAlign: "center", pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={dragActive ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 12, transition: "stroke 0.2s" }}>
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <div style={{ fontSize: "0.82rem", fontWeight: 700, color: dragActive ? C.primary : C.dark, marginBottom: 4, transition: "color 0.2s" }}>
+            Drag & drop your cover image here
+          </div>
+          <div style={{ fontSize: "0.75rem", color: C.muted, fontWeight: 500 }}>
+            or <span style={{ color: C.primary, fontWeight: 700 }}>browse your device</span>
+          </div>
+          <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 8, letterSpacing: "0.02em" }}>
+            Supports JPG, PNG, WEBP (Max 20MB)
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 
 
 // ════════════════════════════════════════
@@ -142,6 +264,7 @@ function PostsContent() {
   const [editToursPost, setEditToursPost] = useState(null)
   const [toursForm, setToursForm] = useState({ title: "", image_url: "", tag: "Guide", url: "#" })
   const [savingTours, setSavingTours] = useState(false)
+  const [uploadingToursImage, setUploadingToursImage] = useState(false)
 
   // Trips posts states
   const [tripsPosts, setTripsPosts] = useState([])
@@ -150,6 +273,7 @@ function PostsContent() {
   const [editTripsPost, setEditTripsPost] = useState(null)
   const [tripsForm, setTripsForm] = useState({ title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: false, tags: "" })
   const [savingTrips, setSavingTrips] = useState(false)
+  const [uploadingTripsImage, setUploadingTripsImage] = useState(false)
 
   const [toast, showToast, closeToast] = useToast()
 
@@ -367,8 +491,26 @@ function PostsContent() {
         <Field label={t("form.title", "Title")}>
           <input type="text" style={s.input} value={toursForm.title} onChange={e => setToursForm(p => ({ ...p, title: e.target.value }))} placeholder="Post Title" />
         </Field>
-        <Field label={t("form.cover_image_url", "Cover Image URL")}>
-          <input type="text" style={s.input} value={toursForm.image_url} onChange={e => setToursForm(p => ({ ...p, image_url: e.target.value }))} placeholder="https://…" />
+        <Field label={t("form.cover_image", "Cover Image")}>
+          <ImageDropzone 
+            value={toursForm.image_url} 
+            onChange={(val) => {
+              if (val instanceof File) {
+                setUploadingToursImage(true)
+                uploadsApi.upload(val)
+                  .then(res => {
+                    setToursForm(p => ({ ...p, image_url: res.url }))
+                    showToast("Image uploaded successfully")
+                  })
+                  .catch(err => showToast(err.message || "Upload failed", false))
+                  .finally(() => setUploadingToursImage(false))
+              } else {
+                setToursForm(p => ({ ...p, image_url: "" }))
+              }
+            }} 
+            uploading={uploadingToursImage} 
+            label="Tours Cover Image"
+          />
         </Field>
         <Field label={t("content.tag", "Tag")}>
           <input type="text" style={s.input} value={toursForm.tag} onChange={e => setToursForm(p => ({ ...p, tag: e.target.value }))} placeholder="Guide, News, Travel" />
@@ -394,8 +536,26 @@ function PostsContent() {
         <Field label={t("content.excerpt", "Excerpt")}>
           <textarea style={{ ...s.textarea, minHeight: 70 }} value={tripsForm.excerpt} onChange={e => setTripsForm(p => ({ ...p, excerpt: e.target.value }))} placeholder="Short summary shown in listings" />
         </Field>
-        <Field label={t("form.cover_image_url", "Cover Image URL")}>
-          <input type="text" style={s.input} value={tripsForm.cover_image} onChange={e => setTripsForm(p => ({ ...p, cover_image: e.target.value }))} placeholder="https://…" />
+        <Field label={t("form.cover_image", "Cover Image")}>
+          <ImageDropzone 
+            value={tripsForm.cover_image} 
+            onChange={(val) => {
+              if (val instanceof File) {
+                setUploadingTripsImage(true)
+                uploadsApi.upload(val)
+                  .then(res => {
+                    setTripsForm(p => ({ ...p, cover_image: res.url }))
+                    showToast("Image uploaded successfully")
+                  })
+                  .catch(err => showToast(err.message || "Upload failed", false))
+                  .finally(() => setUploadingTripsImage(false))
+              } else {
+                setTripsForm(p => ({ ...p, cover_image: "" }))
+              }
+            }} 
+            uploading={uploadingTripsImage} 
+            label="Trips Cover Image"
+          />
         </Field>
         <Field label={t("content.tags", "Tags")}>
           <input type="text" style={s.input} value={tripsForm.tags} onChange={e => setTripsForm(p => ({ ...p, tags: e.target.value }))} placeholder="travel, tips, solo (comma separated)" />
