@@ -23,7 +23,7 @@ const linkBtn = { background: "none", border: "none", color: C.primary, fontFami
 const dangerLinkBtn = { ...linkBtn, color: C.red }
 
 function emptyForm() {
-  return { title: "", city: "", duration_days: "", min_pax: "", max_pax: "", description: "", cover_image: "", gallery: [], category: "" }
+  return { title: "", city: "", duration: "4h", min_pax: 1, max_pax: 25, description: "", cover_image: "", gallery: [], customizable: true }
 }
 
 export default function CreateTourPage() {
@@ -151,13 +151,13 @@ export default function CreateTourPage() {
     setForm({
       title: tour.title || "",
       city: tour.destination || "",
-      duration_days: tour.duration_days || "",
-      min_pax: tour.min_pax || "",
-      max_pax: tour.max_pax || "",
+      min_pax: tour.min_pax || 1,
+      max_pax: tour.max_pax || 25,
       description: tour.description || "",
       cover_image: tour.cover_image || "",
       gallery: gallery,
-      category: tour.category || "",
+      customizable: tour.customizable !== false,
+      duration: tour.duration || (tour.duration_days && tour.duration_days > 1 ? `${tour.duration_days} Days` : "4h"),
     })
     setDestSearch(tour.destination || "")
     setIsOpenDest(false)
@@ -180,10 +180,11 @@ export default function CreateTourPage() {
       destination: form.city.trim(),
       description: form.description.trim(),
       cover_image: form.cover_image,
-      duration_days: form.duration_days ? Number(form.duration_days) : null,
+      duration_days: null,
+      duration: form.duration.trim() || null,
       min_pax: form.min_pax ? Number(form.min_pax) : null,
       max_pax: form.max_pax ? Number(form.max_pax) : null,
-      category: form.category.trim() || null,
+      customizable: !!form.customizable,
       // tripType: "tour" keeps this off the artchitectours-grid-journey (site=trip)
       // catalogue — without it, trip_metadata defaults to "both" server-side and
       // the tour leaks into /catalogue/trips.
@@ -313,8 +314,8 @@ export default function CreateTourPage() {
 
               <div style={{ display: "flex", gap: 12 }}>
                 <div style={{ ...fieldWrap, flex: 1 }}>
-                  <label style={label}>Duration (days)</label>
-                  <input type="number" min="1" value={form.duration_days} onChange={e => setForm(f => ({ ...f, duration_days: e.target.value }))} style={input} placeholder="1" />
+                  <label style={label}>Duration</label>
+                  <input type="text" value={form.duration} onChange={e => setForm(f => ({ ...f, duration: e.target.value }))} style={input} placeholder="e.g. 4h, 6h, 8h" />
                 </div>
                 <div style={{ ...fieldWrap, flex: 1 }}>
                   <label style={label}>Min group size</label>
@@ -327,19 +328,18 @@ export default function CreateTourPage() {
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>Category</label>
-                <select
-                  value={form.category}
-                  onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                  style={{ ...input, height: 40, background: C.white }}
-                >
-                  <option value="">-- Select Category --</option>
-                  {categories.map((cat, idx) => (
-                    <option key={idx} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                <label style={{ ...label, display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={!!form.customizable}
+                    onChange={e => setForm(f => ({ ...f, customizable: e.target.checked }))}
+                    style={{ width: 16, height: 16, cursor: "pointer" }}
+                  />
+                  Customizable Tour
+                </label>
+                <p style={{ fontSize: "0.75rem", color: C.subtle, marginTop: 4 }}>
+                  Check this if the tour itinerary can be customized for private groups.
+                </p>
               </div>
 
               {/* Hero Image */}
@@ -531,7 +531,7 @@ export default function CreateTourPage() {
                         </td>
                         <td style={td}>{t.title}</td>
                         <td style={td}>{t.destination || "—"}</td>
-                        <td style={td}>{t.duration_days ? `${t.duration_days} day${t.duration_days !== 1 ? "s" : ""}` : "—"}</td>
+                        <td style={td}>{t.duration || (t.duration_days && t.duration_days > 1 ? `${t.duration_days} day${t.duration_days !== 1 ? "s" : ""}` : "4h")}</td>
                         <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                           <button onClick={() => startEdit(t)} style={linkBtn}>Edit</button>
                           <button onClick={() => handleDelete(t)} disabled={deletingId === t.id} style={dangerLinkBtn}>
