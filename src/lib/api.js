@@ -69,7 +69,21 @@ async function json(path, options = {}) {
   const res = await request(path, options)
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }))
-    throw new Error(err.detail || "Request failed")
+    let message = err.detail || err.message || "Request failed"
+    if (Array.isArray(message)) {
+      message = message
+        .map(e => {
+          if (typeof e === 'object' && e !== null) {
+            const loc = Array.isArray(e.loc) ? e.loc.filter(l => l !== 'body').join('.') : e.loc
+            return e.msg ? `${loc ? loc + ': ' : ''}${e.msg}` : JSON.stringify(e)
+          }
+          return String(e)
+        })
+        .join('; ')
+    } else if (typeof message === 'object' && message !== null) {
+      message = JSON.stringify(message)
+    }
+    throw new Error(message)
   }
   if (res.status === 204) return null
   return res.json()
@@ -639,6 +653,19 @@ export const pageGalleriesApi = {
   update: (slug, data)=> toursJson(`/page-galleries/${slug}`, { method: "PUT", body: JSON.stringify(data) }),
 }
 
+export function fixImageUrl(url) {
+  if (!url || typeof url !== 'string') return url
+  if (url.startsWith("http://localhost:8000") || url.startsWith("http://127.0.0.1:8000")) {
+    const origin = new URL(BASE).origin
+    return url.replace(/^http:\/\/(localhost|127\.0\.0\.1):8000/, origin)
+  }
+  if (url.startsWith("/uploads/")) {
+    const origin = new URL(BASE).origin
+    return `${origin}${url}`
+  }
+  return url
+}
+
 // ── File upload ─────────────────────────────────────────
 export const uploadsApi = {
   upload: async (file) => {
@@ -646,7 +673,11 @@ export const uploadsApi = {
     formData.append("file", file)
     const res = await request("/upload", { method: "POST", body: formData })
     if (!res.ok) throw new Error("Upload failed")
-    return res.json()
+    const data = await res.json()
+    if (data && data.url) {
+      data.url = fixImageUrl(data.url)
+    }
+    return data
   },
 }
 

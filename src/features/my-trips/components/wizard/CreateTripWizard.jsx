@@ -1554,10 +1554,16 @@ export default function CreateTripWizard({ onRouteBack }) {
     const nextDef = WIZARD_STEPS[nextStep - 1]
     if (nextDef?.requiresTripId && !editingTripId) {
       // Trip doesn't exist yet — save it first so the gated step has an id to work with.
-      const trip = await autoSaveDraft().catch(() => null)
-      setAutoSaveMsg('Auto-saved')
-      setTimeout(() => setAutoSaveMsg(''), 3000)
-      if (trip?.id) setWizardStep(nextStep)
+      try {
+        const trip = await autoSaveDraft()
+        if (trip?.id) {
+          setAutoSaveMsg('Auto-saved')
+          setTimeout(() => setAutoSaveMsg(''), 3000)
+          setWizardStep(nextStep)
+        }
+      } catch {
+        // Error toast is dispatched by autoSaveDraft
+      }
       return
     }
     goToStep(nextStep)
