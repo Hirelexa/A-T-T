@@ -141,57 +141,57 @@ export default function BrevoTemplatesFormsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {templates.map(t => (
-            <div key={t.id} className="bg-white border border-gray-200/80 rounded-xl p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between min-h-[220px]">
+          {templates.map(tpl => (
+            <div key={tpl.id} className="bg-white border border-gray-200/80 rounded-xl p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between min-h-[220px]">
               <div>
                 <div className="flex items-start justify-between gap-3 mb-3">
-                  <h3 className="font-bold text-gray-950 text-base truncate flex-1">{t.name}</h3>
-                  {t.is_predefined && (
+                  <h3 className="font-bold text-gray-950 text-base truncate flex-1">{tpl.name}</h3>
+                  {tpl.is_predefined && (
                     <span className="bg-sky-50 border border-sky-100 text-sky-700 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
                       {t("templates.built_in", "Built-in")}
                     </span>
                   )}
                 </div>
-                {t.description && (
-                  <p className="text-xs font-semibold text-[#0EA5B7] mb-2 leading-relaxed truncate">{t.description}</p>
+                {tpl.description && (
+                  <p className="text-xs font-semibold text-[#0EA5B7] mb-2 leading-relaxed truncate">{tpl.description}</p>
                 )}
                 <p className="text-xs text-gray-500 mb-3 truncate leading-relaxed">
-                  <strong className="text-gray-700 font-bold">{t("campaigns.subject_line", "Subject:")}</strong> {t.subject}
+                  <strong className="text-gray-700 font-bold">{t("campaigns.subject_line", "Subject:")}</strong> {tpl.subject}
                 </p>
                 {/* HTML content preview block */}
-                <div 
+                <div
                   className="text-[11px] text-gray-400 h-16 overflow-hidden border border-gray-100 p-2.5 rounded-lg bg-gray-55/70 leading-relaxed pointer-events-none select-none"
-                  dangerouslySetInnerHTML={{ __html: t.content }}
+                  dangerouslySetInnerHTML={{ __html: tpl.content }}
                 />
               </div>
 
               {/* Actions Footer */}
               <div className="flex justify-end gap-1.5 mt-4 pt-3 border-t border-gray-55">
-                <button 
-                  onClick={() => setViewingTemplate(t)} 
+                <button
+                  onClick={() => setViewingTemplate(tpl)}
                   className="p-1.5 rounded text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-colors cursor-pointer"
                   title="View Preview"
                 >
                   <Eye size={15} />
                 </button>
-                <button 
-                  onClick={() => handleDuplicate(t.id)} 
+                <button
+                  onClick={() => handleDuplicate(tpl.id)}
                   className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                   title="Duplicate Template"
                 >
                   <Copy size={15} />
                 </button>
-                {!t.is_predefined && (
+                {!tpl.is_predefined && (
                   <>
-                    <button 
-                      onClick={() => { setEditingTemplate(t); setShowTemplateModal(true); }} 
+                    <button
+                      onClick={() => { setEditingTemplate(tpl); setShowTemplateModal(true); }}
                       className="p-1.5 rounded text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
                       title="Edit Template"
                     >
                       <Edit size={15} />
                     </button>
-                    <button 
-                      onClick={() => handleDelete(t.id, t.name)} 
+                    <button
+                      onClick={() => handleDelete(tpl.id, tpl.name)}
                       className="p-1.5 rounded text-gray-400 hover:text-red-650 hover:bg-red-50 transition-colors cursor-pointer"
                       title="Delete Template"
                     >
