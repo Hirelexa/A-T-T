@@ -124,6 +124,30 @@ export default function BrevoContactsPage() {
     return unsubscribe
   }, [loadContacts])
 
+  const handleSearchSubmit = (e) => {
+    e.preventDefault()
+    setSearchQuery(searchInput)
+    setPage(1)
+  }
+
+  const handleClearFilters = () => {
+    setSearchInput("")
+    setSearchQuery("")
+    setListFilter("")
+    setPage(1)
+  }
+
+  const handleDelete = async (id, email) => {
+    if (!window.confirm(`Delete contact ${email || id}?`)) return
+    try {
+      await brevoContactsApi.remove(id)
+      showToast("Contact deleted successfully")
+      loadContacts()
+    } catch (e) {
+      showToast(e.message || "Failed to delete contact", "error")
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(contactsTotal / PAGE_SIZE))
 
   return (
