@@ -374,6 +374,25 @@ function DestinationsTab({ showToast }) {
         action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.add_destination", "Add Destination")}</button>}
       />
 
+      <div style={{ display: "flex", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.total", "Total Destinations")}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.length}</span>
+        </div>
+        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.tours_only", "Tours Only")}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "tours" || !d.destination_type).length}</span>
+        </div>
+        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.trips_only", "Trips Only")}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "trips").length}</span>
+        </div>
+        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.both", "Both")}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "both").length}</span>
+        </div>
+      </div>
+
       <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
         <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
           <Search size={16} />
@@ -531,6 +550,16 @@ function TripsTab({ showToast }) {
   const [trips, setTrips] = useState([])
   const [loading, setLoading] = useState(true)
   const [calendarTrip, setCalendarTrip] = useState(null)
+  const [searchTerm, setSearchTerm] = useState("")
+
+  const filteredTrips = trips.filter(t => {
+    const term = searchTerm.toLowerCase()
+    return (
+      (t.title && t.title.toLowerCase().includes(term)) ||
+      (t.destination && t.destination.toLowerCase().includes(term)) ||
+      (t.id && String(t.id).toLowerCase().includes(term))
+    )
+  })
 
   const load = useCallback(() => {
     setLoading(true)
@@ -572,6 +601,26 @@ function TripsTab({ showToast }) {
         action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> {t("actions.create_trip", "Create Trip")}</button>}
       />
 
+      <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+        <div style={{ flex: "1 1 180px", maxWidth: 240, background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("trips.total", "Total Trips")}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{trips.length}</span>
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
+          <Search size={16} />
+        </span>
+        <input 
+          type="text" 
+          placeholder={t("actions.search_trips", "Search trips...")} 
+          value={searchTerm} 
+          onChange={e => setSearchTerm(e.target.value)} 
+          style={{ ...s.input, paddingLeft: 36 }}
+        />
+      </div>
+
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
           <div style={{ flex: 3 }}>{t("table.trip_title", "TRIP TITLE")}</div>
@@ -583,9 +632,11 @@ function TripsTab({ showToast }) {
 
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading trips…")}</div>
-        ) : trips.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("trips.no_found", "No trips found.")}</div>
-        ) : trips.map(t => (
+        ) : filteredTrips.length === 0 ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
+            {searchTerm ? t("trips.no_matches", "No trips match your search.") : t("trips.no_found", "No trips found.")}
+          </div>
+        ) : filteredTrips.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
             <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
             <div style={{ flex: 1.5, color: C.muted }}>{t.id || "—"}</div>
@@ -842,6 +893,13 @@ function ToursTab({ showToast }) {
         subtitle={t("tours.subtitle", "Manage public guided custom tours.")}
         action={<button onClick={openCreate} style={s.btnPrimary}><Plus size={15} /> {t("actions.new_tour", "New Tour")}</button>}
       />
+
+      <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+        <div style={{ flex: "1 1 180px", maxWidth: 240, background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("tours.total", "Total Tours")}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{tours.length}</span>
+        </div>
+      </div>
 
       <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
         <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>

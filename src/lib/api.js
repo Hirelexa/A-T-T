@@ -98,7 +98,7 @@ export const authApi = {
 
 // ── Trips ───────────────────────────────────────────────
 export const tripsApi = {
-  list:    (skip = 0, limit = 200)  => json(`/trips?skip=${skip}&limit=${limit}`),
+  list:    (skip = 0, limit = 2000)  => json(`/trips?skip=${skip}&limit=${limit}`),
   get:     (id)                     => json(`/trips/${id}`),
   create:  (data)                   => json("/trips",              { method: "POST",   body: JSON.stringify(data) }),
   update:  (id, data)               => json(`/trips/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
@@ -174,13 +174,13 @@ export const bookingsApi = {
 
 // ── Tours ────────────────────────────────────────────────
 export const toursApi = {
-  list:  (skip = 0, limit = 200, tripId = null) => json(`/tours?skip=${skip}&limit=${limit}${tripId ? `&trip_id=${tripId}` : ""}`),
+  list:  (skip = 0, limit = 2000, tripId = null) => json(`/tours?skip=${skip}&limit=${limit}${tripId ? `&trip_id=${tripId}` : ""}`),
   get:   (id)       => json(`/tours/${id}`),
   create:(data)     => json("/tours",             { method: "POST",   body: JSON.stringify(data) }),
   update:(id, data) => json(`/tours/${id}`,        { method: "PUT",    body: JSON.stringify(data) }),
   delete:(id)       => json(`/tours/${id}`,        { method: "DELETE" }),
   assignGuide:      (tourId, guideId) => json(`/tours/${tourId}/assign-guide`, { method: "POST", body: JSON.stringify({ guide_id: guideId }) }),
-  listDestinations: ()       => json("/tours/destinations"),
+  listDestinations: (skip = 0, limit = 1000) => json(`/tours/destinations?skip=${skip}&limit=${limit}`),
   createDestination:(data)   => json("/tours/destinations", { method: "POST", body: JSON.stringify(data) }),
   updateDestination:(id, data) => json(`/tours/destinations/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   deleteDestination:(id)      => json(`/tours/destinations/${id}`, { method: "DELETE" }),
