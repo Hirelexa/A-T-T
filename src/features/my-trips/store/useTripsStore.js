@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { tripsApi } from '../../../lib/api'
+import { tripsApi, fixImageUrl } from '../../../lib/api'
 
 let nextId = 36
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
@@ -9,13 +9,28 @@ const defaultCheckoutQs = []
 
 const defaultTasks = []
 
+function formatDateTime(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return null
+  const trimmed = dateStr.trim()
+  if (!trimmed) return null
+  if (trimmed.includes('T')) return trimmed
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T00:00:00Z`
+  }
+  try {
+    const d = new Date(trimmed)
+    if (!isNaN(d.getTime())) return d.toISOString()
+  } catch {}
+  return null
+}
+
 function buildTripPayload(wizardData, status = 'draft') {
   const metadata = {
     about: wizardData.about,
     tripType: wizardData.tripType,
     tripOffered: wizardData.tripOffered,
     visibility: wizardData.visibility,
-    gallery: wizardData.gallery,
+    gallery: (wizardData.gallery || []).map(fixImageUrl),
     includedItems: wizardData.includedItems,
     notIncludedItems: wizardData.notIncludedItems,
     highlights: wizardData.highlights,
@@ -34,17 +49,22 @@ function buildTripPayload(wizardData, status = 'draft') {
     settings: wizardData.settings,
     groupSize: wizardData.groupSize,
   }
+
+  const durationVal = wizardData.duration != null && wizardData.duration !== '' ? parseInt(wizardData.duration, 10) : null
+  const minPax = wizardData.groupSize?.min != null && wizardData.groupSize?.min !== '' ? parseInt(wizardData.groupSize.min, 10) : null
+  const maxPax = wizardData.groupSize?.max != null && wizardData.groupSize?.max !== '' ? parseInt(wizardData.groupSize.max, 10) : null
+
   return {
     title: wizardData.title || 'Untitled',
     destination: wizardData.destination || '',
-    destination_id: wizardData.destinationId || null,
+    destination_id: wizardData.destinationId ? String(wizardData.destinationId) : null,
     description: wizardData.about || wizardData.description || '',
-    duration_days: wizardData.duration || null,
-    start_date: wizardData.startDate || null,
-    end_date: wizardData.endDate || null,
-    cover_image: wizardData.coverImage || (wizardData.gallery?.[0]) || null,
-    min_pax: wizardData.groupSize?.min || null,
-    max_pax: wizardData.groupSize?.max || null,
+    duration_days: Number.isInteger(durationVal) ? durationVal : null,
+    start_date: formatDateTime(wizardData.startDate),
+    end_date: formatDateTime(wizardData.endDate),
+    cover_image: fixImageUrl(wizardData.coverImage || (wizardData.gallery?.[0]) || null),
+    min_pax: Number.isInteger(minPax) ? minPax : null,
+    max_pax: Number.isInteger(maxPax) ? maxPax : null,
     includes: wizardData.includedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
     excludes: wizardData.notIncludedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
     trip_metadata: JSON.stringify(metadata),
@@ -67,9 +87,10 @@ function mapApiTrip(t) {
     ? meta.notIncludedItems
     : (t.excludes || '').split(',').map(s => s.trim()).filter(Boolean).map((label, i) => ({ id: `exc-${i}`, label }))
 
-  const gallery = meta.gallery?.length
+  const rawGallery = meta.gallery?.length
     ? meta.gallery
     : (t.cover_image ? [t.cover_image] : [])
+  const gallery = rawGallery.map(fixImageUrl)
 
   // Real TripPackage rows (persisted via syncTripPackages) are the source of truth
   // once they exist — trip_metadata.packages is only a fallback for trips created
@@ -104,7 +125,7 @@ function mapApiTrip(t) {
     currency: 'USD',
     owner: '',
     tags: [],
-    coverImage: t.cover_image || gallery[0] || '',
+    coverImage: fixImageUrl(t.cover_image || gallery[0] || ''),
     createdAt: t.created_at ? t.created_at.slice(0, 10) : '',
     participants: { current: 0, max: t.max_pax || 20 },
     description: t.description || '',
@@ -373,6 +394,8 @@ const useTripsStore = create((set, get) => ({
       return trip
     } catch (err) {
       console.error('autoSaveDraft:', err)
+      get().addToast({ type: 'error', message: err.message || 'Failed to auto-save draft.' })
+      throw err
     }
   },
 
@@ -464,13 +487,21 @@ const useTripsStore = create((set, get) => ({
   },
 
   deleteTrip: async (tripId) => {
+    if (!tripId) return
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
+
+    if (typeof tripId === 'string' && tripId.startsWith('TRP-')) {
+      get().addToast({ type: 'info', message: 'Trip deleted.' })
+      return
+    }
+
     try {
       await tripsApi.delete(tripId)
-      get().addToast({ type: 'error', message: 'Trip deleted permanently.' })
-    } catch {
+      get().addToast({ type: 'info', message: 'Trip deleted permanently.' })
       await get().fetchTripsFromAPI()
-      get().addToast({ type: 'error', message: 'Failed to delete trip.' })
+    } catch (err) {
+      console.error('deleteTrip error:', err)
+      get().addToast({ type: 'error', message: err?.message || 'Failed to delete trip.' })
     }
   },
 
@@ -479,24 +510,25 @@ const useTripsStore = create((set, get) => ({
     if (!trip) return
     set({ isLoading: true })
     try {
+      const maxPax = trip.participants?.max != null && trip.participants?.max !== '' ? parseInt(trip.participants.max, 10) : null
       await tripsApi.create({
         title: `${trip.title} (Copy)`,
         destination: trip.destination || '',
-        destination_id: trip.destinationId || null,
+        destination_id: trip.destinationId ? String(trip.destinationId) : null,
         description: trip.description || '',
-        start_date: trip.startDate || null,
-        end_date: trip.endDate || null,
+        start_date: formatDateTime(trip.startDate),
+        end_date: formatDateTime(trip.endDate),
         cover_image: trip.coverImage || null,
-        max_pax: trip.participants?.max || null,
+        max_pax: Number.isInteger(maxPax) ? maxPax : null,
         trip_metadata: JSON.stringify({ tripType: 'trip' }),
         status: 'draft',
       })
       await get().fetchTripsFromAPI()
       set({ isLoading: false, currentView: 'draft' })
       get().addToast({ type: 'success', message: 'Trip duplicated as a new draft.' })
-    } catch {
+    } catch (err) {
       set({ isLoading: false })
-      get().addToast({ type: 'error', message: 'Failed to duplicate trip.' })
+      get().addToast({ type: 'error', message: err?.message || 'Failed to duplicate trip.' })
     }
   },
 
