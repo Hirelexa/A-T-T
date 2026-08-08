@@ -4,7 +4,7 @@ import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
-import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, crmCalendarApi, siteStatsApi } from "../lib/api"
+import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, toursApi, siteStatsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import CalendarSection from "../components/CalendarSection"
 import ItinerariesPage from "./ItinerariesPage"
@@ -403,7 +403,10 @@ export default function CRMPage() {
 
   const fetchAllTours = useCallback(() => {
     setAllToursLoading(true)
-    crmCalendarApi.list(0, 500)
+    // Real Tour rows (Manage Dates) — the same data that powers "Scheduled Open
+    // Travel Packages" on the public trips site — not the separate calendar-events
+    // table, so a date set here always reflects what a trip actually has scheduled.
+    toursApi.list(0, 500)
       .then(rows => setAllTours(Array.isArray(rows) ? rows : []))
       .catch(() => setAllTours([]))
       .finally(() => setAllToursLoading(false))

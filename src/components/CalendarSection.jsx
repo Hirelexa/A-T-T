@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Trash2 } from "lucide-react"
-import { crmCalendarApi } from "../lib/api"
+import { toursApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -14,11 +14,11 @@ const fmtDate = (dStr) => {
   }
 }
 
-// Month-by-month, year-by-year view of the CRM's own calendar entries. These
-// are stored independently of Manage Dates (we_travel_service Tour rows) —
-// adding/removing an entry here never touches a trip's Manage Dates, and
-// vice versa. The trip picker below is only used to label an entry with a
-// trip's name; it does not link the entry to that trip's Manage Dates data.
+// Month-by-month, year-by-year view of a trip's real scheduled departures
+// (we_travel_service Tour rows — the same "Manage Dates" data that powers
+// "Scheduled Open Travel Packages" on the public trips site). Adding or
+// removing a date here creates/deletes a real Tour row, so it always stays
+// in sync with what a trip actually has scheduled.
 export default function CalendarSection({ trips, tours, loading, onChange }) {
   const { t } = useLanguage()
   const [year, setYear] = useState(new Date().getFullYear())
@@ -55,7 +55,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
     try {
       const slot = monthSlots[addingMonth]
       const monthStart = new Date(Date.UTC(slot.year, slot.month, 1)).toISOString()
-      await crmCalendarApi.create({
+      await toursApi.create({
         trip_id: formTripId,
         departure_date: monthStart,
         return_date: monthStart,
@@ -71,10 +71,10 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
     }
   }
 
-  const handleDelete = async (eventId) => {
+  const handleDelete = async (tourId) => {
     if (!window.confirm(t("crm.remove_date_confirm", "Remove this scheduled date?"))) return
     try {
-      await crmCalendarApi.delete(eventId)
+      await toursApi.delete(tourId)
       onChange()
     } catch (err) {
       alert(err.message || "Failed to remove date")
@@ -86,7 +86,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
       <div style={{ padding: "24px 24px 0", display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
         <div>
           <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>{t("nav.calendar", "Calendar")}</h1>
-          <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: "#6B7280" }}>{t("crm.calendar_subtitle", "Internal CRM scheduling board, independent of Manage Dates. Entries added here are for your team's reference only and do not appear on the public trips website — to change what's bookable on the public site, use Manage Dates on the Trips page instead.")}</p>
+          <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: "#6B7280" }}>{t("crm.calendar_subtitle", "Shows each trip's real scheduled departures — the same dates that power \"Scheduled Open Travel Packages\" on the public trips site. Adding or removing a date here updates the trip's live availability.")}</p>
         </div>
       </div>
 
@@ -110,15 +110,15 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
                     {monthTours.length === 0 && addingMonth !== i && (
                       <div style={{ fontSize: "0.78rem", color: "#9CA3AF", padding: "4px 2px" }}>{t("crm.nothing_scheduled", "Nothing scheduled")}</div>
                     )}
-                    {monthTours.map(t => {
-                      const trip = tripsById.get(t.trip_id)
+                    {monthTours.map(tour => {
+                      const trip = tripsById.get(tour.trip_id)
                       return (
-                        <div key={t.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 8px", background: "#F0FDFE", borderRadius: 6 }}>
+                        <div key={tour.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 8px", background: "#F0FDFE", borderRadius: 6 }}>
                           <div>
                             <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{trip?.destination || "Unknown trip"}</div>
-                            <div style={{ fontSize: "0.72rem", color: "#6B7280" }}>{fmtDate(t.departure_date)} · {t.booked_slots || 0}/{t.available_slots ?? "—"} {t("crm.booked", "booked")}</div>
+                            <div style={{ fontSize: "0.72rem", color: "#6B7280" }}>{fmtDate(tour.departure_date)} · {tour.booked_slots || 0}/{tour.available_slots ?? "—"} {t("crm.booked", "booked")}</div>
                           </div>
-                          <button onClick={() => handleDelete(t.id)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={14} /></button>
+                          <button onClick={() => handleDelete(tour.id)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={14} /></button>
                         </div>
                       )
                     })}
