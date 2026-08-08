@@ -48,7 +48,8 @@ export default function DashboardPage() {
     total_eur: 0,
     daily_eur: 0,
     monthly_eur: 0,
-    yearly_eur: 0
+    yearly_eur: 0,
+    monthly_series: []
   })
   const [tours, setTours] = useState([])
   const [trips, setTrips] = useState([])
@@ -103,7 +104,8 @@ export default function DashboardPage() {
           total_eur: revenueData?.total_eur || 0,
           daily_eur: revenueData?.daily_eur || 0,
           monthly_eur: revenueData?.monthly_eur || 0,
-          yearly_eur: revenueData?.yearly_eur || 0
+          yearly_eur: revenueData?.yearly_eur || 0,
+          monthly_series: Array.isArray(revenueData?.monthly_series) ? revenueData.monthly_series : []
         })
 
         setTours(Array.isArray(toursData) ? toursData : [])
@@ -133,37 +135,12 @@ export default function DashboardPage() {
   }
 
   // --- SVG Area Trend Chart configuration ---
-  // Group payments by month (last 6 months) dynamically from the database
-  const getMonthlyRevenue = () => {
-    const monthlySums = { Jan: 0, Feb: 0, Mar: 0, Apr: 0, May: 0, Jun: 0, Jul: 0, Aug: 0, Sep: 0, Oct: 0, Nov: 0, Dec: 0 }
-    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    
-    // Get last 6 months in chronological order
-    const last6Months = []
-    const today = new Date()
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1)
-      last6Months.push(monthNames[d.getMonth()])
-    }
+  // Last 6 months of EUR revenue, aggregated server-side from the full payments
+  // table (not sliced from a fetched page), keyed by year-month so it can't
+  // collide across years.
+  const chartMonths = revenueStats.monthly_series.map(m => m.label)
+  const chartValues = revenueStats.monthly_series.map(m => m.total)
 
-    payments.forEach(p => {
-      if (p.status === "completed" && p.amount && p.created_at) {
-        const d = new Date(p.created_at)
-        const mName = monthNames[d.getMonth()]
-        if (monthlySums[mName] !== undefined) {
-          monthlySums[mName] += p.amount
-        }
-      }
-    })
-
-    return {
-      labels: last6Months,
-      values: last6Months.map(m => monthlySums[m])
-    }
-  }
-
-  const { labels: chartMonths, values: chartValues } = getMonthlyRevenue()
-  
   // Calculate dynamic coordinates for SVG Area
   const chartWidth = 500
   const chartHeight = 150
@@ -365,11 +342,8 @@ export default function DashboardPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.revenue_analytics", "Revenue Analytics")}</h3>
-                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.revenue_desc", "Gross sales trend (historical targets vs actuals)")}</span>
+                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.revenue_desc", "Monthly revenue trend (last 6 months, EUR)")}</span>
               </div>
-              <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}>
-                {t("dashboard.monthly_projection", "Monthly projection")} <ArrowUpRight size={16} />
-              </span>
             </div>
 
             <div style={{ position: "relative", flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
