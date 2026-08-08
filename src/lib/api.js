@@ -395,6 +395,25 @@ export const contentApi = {
   updatePost:  (slug, data) => json(`/cms/posts/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
 }
 
+// ── CMS Pages (generic page/section content — Trips website) ────
+export const cmsPagesApi = {
+  listPages:     ()                          => json("/cms/pages"),
+  getPage:       (slug)                      => json(`/cms/pages/${slug}`),
+  updateSection: (slug, sectionKey, data)    => json(`/cms/pages/${slug}/sections/${sectionKey}`, { method: "PUT", body: JSON.stringify(data) }),
+  createItem:    (slug, sectionKey, data)    => json(`/cms/pages/${slug}/sections/${sectionKey}/items`, { method: "POST", body: JSON.stringify(data) }),
+  updateItem:    (slug, sectionKey, itemId, data) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteItem:    (slug, sectionKey, itemId)  => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
+}
+
+// ── CMS Forms (dynamic form builder — Trips website) ────
+export const tripsCmsFormsApi = {
+  listForms:   ()                    => json("/cms/forms"),
+  getForm:     (formKey)             => json(`/cms/forms/${formKey}`),
+  createField: (formKey, data)       => json(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data) => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteField: (formKey, fieldId)    => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
+}
+
 // ── Itinerary Documents ─────────────────────────────────
 export const itineraryDocsApi = {
   list:      (params = {}) => {
@@ -537,6 +556,7 @@ function tripInquiryToInquiry(i) {
     message: i.message,
     source: "trip",
     createdAt: i.createdAt,
+    brevoContactId: i.brevoContactId,
   }
 }
 
@@ -551,6 +571,16 @@ export const inquiriesApi = {
     const merged = [...(toursRes?.data || []), ...tripFiltered]
     merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     return { data: merged }
+  },
+  // Inquiries linked to a given brevo Contact — used by the Contact detail view.
+  byContact: async (contactId) => {
+    const [toursRes, tripRes] = await Promise.all([
+      toursJson(`/inquiries?contact_id=${contactId}`).catch(() => ({ data: [] })),
+      tripServiceJson(`/inquiries?contact_id=${contactId}`).then(rows => rows.map(tripInquiryToInquiry)).catch(() => []),
+    ])
+    const merged = [...(toursRes?.data || []), ...tripRes]
+    merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    return merged
   },
   update: (id, data) => isTripServiceId(id)
     ? tripServiceJson(`/inquiries/${id}`, { method: "PUT", body: JSON.stringify(typeof data === "string" ? { status: data } : data) })
@@ -651,6 +681,25 @@ export const pageGalleriesApi = {
   list:   ()          => toursJson("/page-galleries"),
   get:    (slug)      => toursJson(`/page-galleries/${slug}`),
   update: (slug, data)=> toursJson(`/page-galleries/${slug}`, { method: "PUT", body: JSON.stringify(data) }),
+}
+
+// ── CMS Pages (generic page/section content — Tours website) ────
+export const toursCmsPagesApi = {
+  listPages:     ()                       => toursJson("/cms/pages"),
+  getPage:       (slug)                   => toursJson(`/cms/pages/${slug}`),
+  updateSection: (slug, sectionKey, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}`, { method: "PUT", body: JSON.stringify(data) }),
+  createItem:    (slug, sectionKey, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items`, { method: "POST", body: JSON.stringify(data) }),
+  updateItem:    (slug, sectionKey, itemId, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteItem:    (slug, sectionKey, itemId) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
+}
+
+// ── CMS Forms (dynamic form builder — Tours website) ────
+export const cmsFormsApi = {
+  listForms:   ()                    => toursJson("/cms/forms"),
+  getForm:     (formKey)             => toursJson(`/cms/forms/${formKey}`),
+  createField: (formKey, data)       => toursJson(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteField: (formKey, fieldId)    => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
 export function fixImageUrl(url) {

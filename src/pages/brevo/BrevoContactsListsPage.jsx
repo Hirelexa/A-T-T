@@ -1,19 +1,22 @@
 import { useEffect, useState, useCallback } from "react"
-import { 
-  Plus, 
-  Trash2, 
-  X, 
-  Edit, 
-  Eye, 
-  Folder, 
-  List, 
-  Users, 
-  Mail, 
+import {
+  Plus,
+  Trash2,
+  X,
+  Edit,
+  Eye,
+  Folder,
+  List,
+  Users,
+  Mail,
   Phone,
   Info,
   CheckCircle,
   XCircle,
-  FolderOpen
+  FolderOpen,
+  UserPlus,
+  Filter,
+  Search
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
@@ -72,6 +75,9 @@ export default function BrevoContactsListsPage() {
   const [viewingListContacts, setViewingListContacts] = useState(null)
   const [listContacts, setListContacts] = useState([])
   const [loadingListContacts, setLoadingListContacts] = useState(false)
+
+  // Filter & bulk-add contacts to a list
+  const [filterAddList, setFilterAddList] = useState(null)
 
   const showToast = (message, type = "success") => { 
     setToast({ message, type })
@@ -195,15 +201,22 @@ export default function BrevoContactsListsPage() {
                   </td>
                   <td className="py-3.5 px-5 text-right pr-6">
                     <div className="flex justify-end gap-1.5">
-                      <button 
-                        onClick={() => handleOpenListContacts(l)} 
+                      <button
+                        onClick={() => handleOpenListContacts(l)}
                         className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
                         title="View Members"
                       >
                         <Eye size={15} />
                       </button>
-                      <button 
-                        onClick={() => { setEditingList(l); setShowListModal(true); }} 
+                      <button
+                        onClick={() => setFilterAddList(l)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                        title="Filter & Add Contacts"
+                      >
+                        <UserPlus size={15} />
+                      </button>
+                      <button
+                        onClick={() => { setEditingList(l); setShowListModal(true); }}
                         className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
                         title="Edit List"
                       >
@@ -371,6 +384,19 @@ export default function BrevoContactsListsPage() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {filterAddList && (
+        <FilterAddContactsModal
+          list={filterAddList}
+          onClose={() => setFilterAddList(null)}
+          onDone={(added, skipped) => {
+            setFilterAddList(null)
+            showToast(`Added ${added} contact${added === 1 ? "" : "s"} to the list${skipped ? ` (${skipped} already members)` : ""}`)
+            loadData()
+          }}
+          onError={m => showToast(m, "error")}
+        />
       )}
 
       <Toast toast={toast} />
@@ -563,22 +589,196 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
 
         {/* Submit */}
         <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
-          <button 
-            type="button" 
-            onClick={onClose} 
+          <button
+            type="button"
+            onClick={onClose}
             className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
           >
             {t("actions.cancel", "Cancel")}
           </button>
-          <button 
-            type="submit" 
-            disabled={saving} 
+          <button
+            type="submit"
+            disabled={saving}
             className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
           >
             {saving ? t("actions.saving", "Saving…") : (editingList ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+// Filter existing contacts (status / language / client type / newsletter /
+// search) then bulk-add the selected ones to a list. The backend dedupes
+// against existing memberships (uq_contact_list), so re-adding an already
+// -member contact is a safe no-op reflected in the returned "skipped" count.
+function FilterAddContactsModal({ list, onClose, onDone, onError }) {
+  const { t } = useLanguage()
+  const [filters, setFilters] = useState({ status: "", language: "", client_type: "", newsletter: "", search: "" })
+  const [results, setResults] = useState([])
+  const [selected, setSelected] = useState(() => new Set())
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [searched, setSearched] = useState(false)
+
+  const runSearch = async () => {
+    setLoading(true)
+    try {
+      const params = { limit: 200 }
+      Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = v })
+      const res = await brevoContactsApi.list(params)
+      setResults(res.items || [])
+      setSearched(true)
+    } catch (e) {
+      onError(e.message || "Failed to filter contacts")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { runSearch() }, [])
+
+  const toggle = (id) => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+  const toggleSelectAll = () => {
+    setSelected(prev => prev.size === results.length ? new Set() : new Set(results.map(c => c.id)))
+  }
+
+  const submit = async () => {
+    if (selected.size === 0) return
+    setSaving(true)
+    try {
+      const res = await brevoContactsApi.addMembersBulk(list.id, Array.from(selected))
+      onDone(res.added, res.skipped)
+    } catch (e) {
+      onError(e.message || "Failed to add contacts to list")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title={`${t("contacts_lists.filter_add_title", "Filter & Add Contacts to:")} ${list.name}`} onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2.5">
+          <select
+            value={filters.status}
+            onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
+            className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#0EA5B7] cursor-pointer"
+          >
+            <option value="">{t("contacts_lists.any_status", "Any status")}</option>
+            <option value="subscribed">Subscribed</option>
+            <option value="unsubscribed">Unsubscribed</option>
+          </select>
+          <input
+            type="text"
+            placeholder={t("contacts_lists.language_placeholder", "Language (idioma)")}
+            value={filters.language}
+            onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
+            className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]"
+          />
+          <input
+            type="text"
+            placeholder={t("contacts_lists.client_type_placeholder", "Client type (tipo de cliente)")}
+            value={filters.client_type}
+            onChange={e => setFilters(f => ({ ...f, client_type: e.target.value }))}
+            className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]"
+          />
+          <input
+            type="text"
+            placeholder={t("contacts_lists.newsletter_placeholder", "BD Newsletter")}
+            value={filters.newsletter}
+            onChange={e => setFilters(f => ({ ...f, newsletter: e.target.value }))}
+            className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]"
+          />
+          <div className="col-span-2 flex gap-2">
+            <input
+              type="text"
+              placeholder={t("contacts_lists.search_email", "Search by email…")}
+              value={filters.search}
+              onChange={e => setFilters(f => ({ ...f, search: e.target.value }))}
+              className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]"
+            />
+            <button
+              onClick={runSearch}
+              className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Filter size={12} />
+              <span>{t("actions.filter", "Filter")}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="border border-gray-200 rounded-lg overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-b border-gray-100">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={results.length > 0 && selected.size === results.length}
+                onChange={toggleSelectAll}
+                className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+              />
+              <span>{t("actions.select_all", "Select All")}</span>
+            </label>
+            <span className="text-[11px] text-gray-400 font-semibold">{selected.size} {t("contacts_lists.selected", "selected")}</span>
+          </div>
+          <div className="max-h-[240px] overflow-y-auto">
+            {loading ? (
+              <div className="py-8 text-center text-xs text-gray-400">
+                <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+                <span>{t("contacts_lists.loading_members", "Loading…")}</span>
+              </div>
+            ) : results.length === 0 ? (
+              <div className="py-8 text-center text-xs text-gray-400">
+                {searched ? t("contacts_lists.no_matching_contacts", "No contacts match these filters.") : ""}
+              </div>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {results.map(c => (
+                  <li key={c.id} className="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50/60">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(c.id)}
+                      onChange={() => toggle(c.id)}
+                      className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-gray-800 truncate">
+                        {[c.first_name, c.last_name].filter(Boolean).join(" ") || "Unnamed Contact"}
+                      </div>
+                      <div className="text-[11px] text-gray-500 truncate">{c.email}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+          >
+            {t("actions.cancel", "Cancel")}
+          </button>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={saving || selected.size === 0}
+            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? t("actions.saving", "Adding…") : `${t("contacts_lists.add_selected", "Add selected to list")} (${selected.size})`}
+          </button>
+        </div>
+      </div>
     </Modal>
   )
 }

@@ -29,25 +29,20 @@ const CATEGORY_LABELS = {
 }
 const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS)
 
+// Only these four condition fields are allowed — matches the backend
+// allow-list in brevo_services/app/schemas.py (ALLOWED_SEGMENT_FIELDS) and
+// segments_engine.py, which reject/ignore any other field.
 const FIELD_OPTIONS = [
   { value: "status", label: "Status" },
-  { value: "email", label: "Email" },
-  { value: "created_at", label: "Signup date" },
+  { value: "attribute:bd_newsletter", label: "BD Newsletter (Consent)" },
   { value: "attribute:idioma", label: "Language (Idioma)" },
-  { value: "attribute:tipo_de_cliente", label: "Client Type" },
-  { value: "attribute:bd_newsletter", label: "BD Newsletter" },
-  { value: "attribute:alta_en_lista", label: "Alta en Lista" },
-  { value: "attribute:description", label: "Description" },
+  { value: "attribute:tipo_de_cliente", label: "Client Type (Tipo de cliente)" },
 ]
 const OPERATORS_BY_FIELD = {
   status: [{ value: "equals", label: "is" }],
-  email: [{ value: "contains", label: "contains" }],
-  created_at: [{ value: "within_days", label: "within (days)" }],
   "attribute:idioma": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
   "attribute:tipo_de_cliente": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
   "attribute:bd_newsletter": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
-  "attribute:alta_en_lista": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
-  "attribute:description": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
 }
 
 function Modal({ title, onClose, children }) {

@@ -2,22 +2,241 @@ import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 
+// `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
+// The sidebar only shows tabs relevant to the module currently selected in
+// the Content Module dropdown.
 const TABS = [
-  { id: "posts", label: "Blog Posts" },
-  { id: "packages", label: "Tour Packages" },
-  { id: "reviews", label: "Reviews" },
-  { id: "testimonials", label: "Testimonials" },
-  { id: "event-categories", label: "Event Categories" },
-  { id: "event-offers", label: "Event Offers" },
-  { id: "event-steps", label: "Event Steps" },
-  { id: "stats", label: "Company Stats" },
-  { id: "page-galleries", label: "Page Galleries" },
-  { id: "news", label: "News Articles" },
+  { id: "home-page", label: "Home Page", modules: ["trips", "tours"], pageKey: "home" },
+  { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
+  { id: "about-page", label: "About Page", modules: ["trips"], pageKey: "about" },
+  { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
+  { id: "csr-page", label: "CSR Page", modules: ["tours"], pageKey: "csr" },
+  { id: "events-page", label: "Events Page", modules: ["tours"], pageKey: "events" },
+  { id: "tour-packages-page", label: "Tour Packages — Page Content", modules: ["tours"], pageKey: "tour-packages" },
+  { id: "global-header", label: "Global Header", modules: ["trips"], pageKey: "global-header" },
+  { id: "global-footer", label: "Global Footer", modules: ["trips", "tours"], pageKey: "global-footer" },
+  { id: "forms", label: "Forms", modules: ["trips", "tours"] },
+  { id: "posts", label: "Blog Posts", modules: ["tours"] },
+  { id: "packages", label: "Tour Packages", modules: ["tours"] },
+  { id: "reviews", label: "Reviews", modules: ["trips", "tours"] },
+  { id: "testimonials", label: "Testimonials", modules: ["tours"] },
+  { id: "event-categories", label: "Event Categories", modules: ["tours"] },
+  { id: "event-offers", label: "Event Offers", modules: ["tours"] },
+  { id: "event-steps", label: "Event Steps", modules: ["tours"] },
+  { id: "stats", label: "Company Stats", modules: ["trips", "tours"] },
+  { id: "page-galleries", label: "Page Galleries", modules: ["tours"] },
+  { id: "news", label: "News Articles", modules: ["tours"] },
 ]
+
+// Per-page field configuration for the tailored page-content tabs above.
+// Each page's `slug` matches its seeded CmsPage slug; each section lists only
+// the fields that actually exist on that page, with human labels instead of
+// raw section keys, so admins see exactly what's editable — nothing generic.
+const TRIPS_PAGE_CONFIGS = {
+  home: {
+    slug: "home",
+    sections: [
+      { key: "hero", label: "Hero", fields: [
+        { name: "title", label: "Hero Heading", type: "textarea" },
+        { name: "image_url", label: "Hero Image", type: "image" },
+      ] },
+      { key: "map_marquee_top", label: "Map Marquee — Top Line", fields: [
+        { name: "title", label: "Marquee Text", type: "text" },
+      ] },
+      { key: "map_marquee_bottom", label: "Map Marquee — Bottom Line", fields: [
+        { name: "title", label: "Marquee Text", type: "text" },
+      ] },
+      { key: "scheduled_packages", label: "Scheduled Open Travel Packages", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Subheading", type: "text" },
+        { name: "body", label: "Fast Marquee Text", type: "text" },
+      ] },
+      { key: "proposed_trips", label: "Proposed Architecture Trips", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Subheading", type: "text" },
+        { name: "body", label: "Closing Paragraph", type: "textarea" },
+      ], hasItems: true, itemsLabel: "The 4 Trip Images (in display order)", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Label (e.g. \"Image 1\", admin reference only)", image_url: "Image" } },
+    ],
+  },
+  services: {
+    slug: "services",
+    sections: [
+      { key: "hero", label: "Hero", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
+        { name: "body", label: "Intro Paragraph", type: "textarea" },
+      ] },
+      { key: "group-trips", label: "Service: Group Trips", fields: [
+        { name: "title", label: "Title", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+        { name: "image_url", label: "Image", type: "image" },
+      ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "custom-itineraries", label: "Service: Custom Itineraries", fields: [
+        { name: "title", label: "Title", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+        { name: "image_url", label: "Image", type: "image" },
+      ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "corporate", label: "Service: Corporate Journeys", fields: [
+        { name: "title", label: "Title", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+        { name: "image_url", label: "Image", type: "image" },
+      ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "what_we_handle", label: "What We Handle", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+      ], hasItems: true, itemsLabel: "Bullet Points", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+    ],
+  },
+  about: {
+    slug: "about",
+    sections: [
+      { key: "hero", label: "Hero / Intro", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
+        { name: "body", label: "Intro Text", type: "textarea" },
+        { name: "image_url", label: "Hero Image", type: "image" },
+      ] },
+      { key: "mission", label: "Mission", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "logo_marquee", label: "Trusted-By Logo Marquee", fields: [
+        { name: "subtitle", label: "Caption Text (e.g. \"Trusted by architecture schools, firms and institutions worldwide\")", type: "text" },
+        { name: "title", label: "Logo Names (separate each with \" · \")", type: "textarea" },
+      ] },
+      { key: "network", label: "Global Network", fields: [
+        { name: "title", label: "Heading", type: "text" },
+      ], hasItems: true, itemsLabel: "The 4 Country Image Tiles", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Country Name", image_url: "Photo" } },
+      { key: "network_links", label: "Global Network — Local Websites", fields: [
+        { name: "subtitle", label: "Supporting Text", type: "textarea" },
+      ], hasItems: true, itemsLabel: "The 5 Website Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Link Title", link_url: "Link URL" } },
+      { key: "csr_intro", label: "CSR Intro", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Subtitle", type: "text" },
+        { name: "body", label: "Content / Body", type: "textarea" },
+        { name: "image_url", label: "Image", type: "image" },
+      ] },
+      { key: "csr_unicef", label: "CSR — UNICEF / Pymes Amigas Tab", fields: [
+        { name: "title", label: "Heading (e.g. \"UNICEF · Pymes Amigas\")", type: "text" },
+        { name: "subtitle", label: "Tag (e.g. \"Partner since 2021\")", type: "text" },
+        { name: "body", label: "Paragraph Content", type: "textarea" },
+      ] },
+      { key: "csr_co2", label: "CSR — CO2 Footprint Tab", fields: [
+        { name: "title", label: "Heading (e.g. \"CO₂ Footprint\")", type: "text" },
+        { name: "subtitle", label: "Tag (e.g. \"Carbon offsetting\")", type: "text" },
+        { name: "body", label: "Paragraph Content", type: "textarea" },
+      ] },
+      { key: "csr_principles", label: "CSR Principles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["title", "body"], itemFieldLabels: { title: "Title", body: "Body" } },
+    ],
+  },
+  contact: {
+    slug: "contact",
+    sections: [
+      { key: "hero", label: "Hero", fields: [
+        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
+        { name: "image_url", label: "Hero Image", type: "image" },
+      ] },
+      { key: "info", label: "Contact Info", fields: [
+        { name: "title", label: "Title (e.g. \"Tell us about your trip\")", type: "text" },
+        { name: "body", label: "Body (intro paragraph)", type: "textarea" },
+        { name: "subtitle", label: "Contact Info Lines (one per line, e.g. \"Email · info@artchitectours.com\")", type: "textarea" },
+      ] },
+      { key: "social", label: "Social Links", fields: [], hasItems: true, itemsLabel: "Social Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Platform", link_url: "Link URL" } },
+      { key: "worldwide", label: "Worldwide", fields: [
+        { name: "subtitle", label: "Image Caption", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "image_url", label: "Image", type: "image" },
+      ], hasItems: true, itemsLabel: "Local Site Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Link Title", link_url: "Link URL" } },
+      { key: "passport", label: "Passport Intro", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Content / Body", type: "textarea" },
+        { name: "image_url", label: "Image", type: "image" },
+      ] },
+      { key: "passport_trips", label: "Passport — Full Trips & Tours Discounts", fields: [], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
+      { key: "passport_visits", label: "Passport — Guided Visits Discounts", fields: [], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
+      { key: "newsletter", label: "Newsletter Subscription", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Intro Line", type: "text" },
+      ] },
+    ],
+  },
+  "global-header": {
+    slug: "global-header",
+    sections: [
+      { key: "marquee", label: "Header Marquee", fields: [{ name: "title", label: "Marquee Text", type: "text" }] },
+    ],
+  },
+  "global-footer": {
+    slug: "global-footer",
+    sections: [
+      { key: "copyright", label: "Copyright", fields: [{ name: "title", label: "Copyright Text", type: "text" }] },
+    ],
+  },
+}
+
+const TOURS_PAGE_CONFIGS = {
+  home: {
+    slug: "home",
+    sections: [
+      { key: "hero", label: "Hero", fields: [
+        { name: "title", label: "Headline (use line breaks for multiple lines)", type: "textarea" },
+        { name: "subtitle", label: "Subheadline", type: "textarea" },
+      ] },
+    ],
+  },
+  contact: {
+    slug: "contact",
+    sections: [
+      { key: "exclusive_box", label: "Exclusive & Private Box", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "contact_info", label: "Contact Info", fields: [
+        { name: "title", label: "Email", type: "text" },
+        { name: "subtitle", label: "Skype", type: "text" },
+        { name: "body", label: "Business Hours", type: "text" },
+      ], hasItems: true, itemsLabel: "Phone Numbers (Title = country, Link URL = tel:…, Body = display text)" },
+    ],
+  },
+  csr: {
+    slug: "csr",
+    sections: [
+      { key: "intro", label: "Intro", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Paragraph", type: "textarea" },
+      ] },
+      { key: "principles", label: "Principles", fields: [], hasItems: true, itemsLabel: "Principle Tiles (Title + Body)" },
+    ],
+  },
+  events: {
+    slug: "events",
+    sections: [
+      { key: "intro", label: "Intro", fields: [
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Title = category, Body = paragraphs (blank line between each)" },
+    ],
+  },
+  "tour-packages": {
+    slug: "tour-packages",
+    sections: [
+      { key: "intro", label: "Intro", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Paragraph", type: "textarea" },
+      ] },
+    ],
+  },
+  "global-footer": {
+    slug: "global-footer",
+    sections: [
+      { key: "copyright", label: "Copyright", fields: [{ name: "title", label: "Copyright Text", type: "text" }] },
+    ],
+  },
+}
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -250,12 +469,455 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
 
 
 // ════════════════════════════════════════
-//  BLOG POSTS
+//  PAGES (generic page/section content — Trips & Tours websites)
 // ════════════════════════════════════════
-function PostsContent() {
+function GenericPageContent({ module, pageKey, pageLabel }) {
   const { t } = useLanguage()
   const admin = isAdmin()
-  const [subTab, setSubTab] = useState("tours") // "tours" | "trips"
+  const api = module === "trips" ? cmsPagesApi : toursCmsPagesApi
+  const config = (module === "trips" ? TRIPS_PAGE_CONFIGS : TOURS_PAGE_CONFIGS)[pageKey]
+
+  const [page, setPage] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [sectionForms, setSectionForms] = useState({})
+  const [itemForms, setItemForms] = useState({})
+  const [savingKey, setSavingKey] = useState(null)
+  const [savingItemId, setSavingItemId] = useState(null)
+  const [addingItemKey, setAddingItemKey] = useState(null)
+  const [uploadingKey, setUploadingKey] = useState(null)
+  const [uploadingItemId, setUploadingItemId] = useState(null)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    api.getPage(config.slug)
+      .then(full => {
+        setPage(full)
+        const forms = {}
+        const iForms = {}
+        for (const sec of full.sections || []) {
+          forms[sec.section_key] = { title: sec.title || "", subtitle: sec.subtitle || "", body: sec.body || "", image_url: sec.image_url || "" }
+          for (const item of sec.items || []) {
+            iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", image_url: item.image_url || "", link_url: item.link_url || "" }
+          }
+        }
+        setSectionForms(forms)
+        setItemForms(iForms)
+      })
+      .catch(() => setPage({ slug: config.slug, sections: [] }))
+      .finally(() => setLoading(false))
+  }, [api, config.slug])
+
+  useEffect(() => { load() }, [load])
+
+  const findSection = (key) => (page?.sections || []).find(sec => sec.section_key === key)
+
+  const handleSaveSection = (sectionKey) => {
+    setSavingKey(sectionKey)
+    const form = sectionForms[sectionKey] || { title: "", subtitle: "", body: "", image_url: "" }
+    // Only send the fields this section actually declares — sending the other
+    // (always-initialized) form keys as "" would silently blank out values in
+    // columns this section never shows an editor for.
+    const cfgSec = config.sections.find(cs => cs.key === sectionKey)
+    const allowedNames = cfgSec ? cfgSec.fields.map(f => f.name) : Object.keys(form)
+    const payload = {}
+    for (const name of allowedNames) payload[name] = form[name]
+    api.updateSection(config.slug, sectionKey, payload)
+      .then(() => { showToast("Saved"); load() })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingKey(null))
+  }
+
+  const updateSectionField = (sectionKey, field, value) => {
+    setSectionForms(p => ({ ...p, [sectionKey]: { ...(p[sectionKey] || { title: "", subtitle: "", body: "", image_url: "" }), [field]: value } }))
+  }
+
+  const updateItemField = (itemId, field, value) => {
+    setItemForms(p => ({ ...p, [itemId]: { ...p[itemId], [field]: value } }))
+  }
+
+  const handleAddItem = (sectionKey) => {
+    setAddingItemKey(sectionKey)
+    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 })
+      .then(() => { load(); showToast("Item added") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setAddingItemKey(null))
+  }
+
+  const handleSaveItem = (sectionKey, itemId) => {
+    setSavingItemId(itemId)
+    api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId])
+      .then(() => showToast("Item saved"))
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingItemId(null))
+  }
+
+  const handleDeleteItem = (sectionKey, itemId) => {
+    if (!window.confirm("Delete this item? This cannot be undone.")) return
+    api.deleteItem(config.slug, sectionKey, itemId)
+      .then(() => { load(); showToast("Item deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const handleMoveItem = (sectionKey, items, index, direction) => {
+    const targetIndex = index + direction
+    if (targetIndex < 0 || targetIndex >= items.length) return
+    const a = items[index]
+    const b = items[targetIndex]
+    Promise.all([
+      api.updateItem(config.slug, sectionKey, a.id, { sort_order: b.sort_order }),
+      api.updateItem(config.slug, sectionKey, b.id, { sort_order: a.sort_order }),
+    ])
+      .then(load)
+      .catch(e => showToast(e.message, false))
+  }
+
+  if (!config) return null
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title={pageLabel}
+        subtitle={t("content.page_content_subtitle", `Edit the exact fields used on the ${module === "trips" ? "Trips" : "Tours"} website's ${pageLabel}.`)}
+      />
+
+      {loading ? (
+        <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
+      ) : config.sections.map(cfgSec => {
+        const sec = findSection(cfgSec.key) || { section_key: cfgSec.key, items: [] }
+        const form = sectionForms[cfgSec.key] || { title: "", subtitle: "", body: "", image_url: "" }
+        const items = sec.items || []
+        return (
+          <div key={cfgSec.key} style={{ ...s.card, marginBottom: 20 }}>
+            <div style={{ fontWeight: 700, fontSize: "0.9rem", color: C.dark, marginBottom: 16 }}>{cfgSec.label}</div>
+
+            {cfgSec.fields.map(f => (
+              <Field key={f.name} label={f.label}>
+                {f.type === "image" ? (
+                  <ImageDropzone
+                    value={form[f.name]}
+                    onChange={(val) => {
+                      if (val instanceof File) {
+                        setUploadingKey(cfgSec.key)
+                        uploadsApi.upload(val)
+                          .then(res => {
+                            updateSectionField(cfgSec.key, f.name, res.url)
+                            // Images save immediately on upload — no separate "Save" click
+                            // needed, so a selected image can never be lost by forgetting it.
+                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url })
+                          })
+                          .then(() => { showToast("Image uploaded and saved"); load() })
+                          .catch(err => showToast(err.message || "Upload failed", false))
+                          .finally(() => setUploadingKey(null))
+                      } else {
+                        updateSectionField(cfgSec.key, f.name, "")
+                        api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }).then(load).catch(() => {})
+                      }
+                    }}
+                    uploading={uploadingKey === cfgSec.key}
+                    label={f.label}
+                  />
+                ) : f.type === "textarea" ? (
+                  <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                ) : (
+                  <input type="text" style={s.input} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                )}
+              </Field>
+            ))}
+
+            {cfgSec.fields.length > 0 && (
+              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: cfgSec.hasItems ? 20 : 0 }}>
+                <button onClick={() => handleSaveSection(cfgSec.key)} disabled={savingKey === cfgSec.key} style={s.btnPrimary}>
+                  {savingKey === cfgSec.key ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
+                </button>
+              </div>
+            )}
+
+            {cfgSec.hasItems && (
+              <div style={{ background: C.bg, borderRadius: 8, padding: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid }}>{cfgSec.itemsLabel} ({items.length})</span>
+                  <button onClick={() => handleAddItem(cfgSec.key)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
+                    {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
+                  </button>
+                </div>
+                <div style={{ fontSize: "0.7rem", color: C.subtle, marginBottom: 12 }}>{cfgSec.itemsLabel}</div>
+
+                {items.length === 0 ? (
+                  <div style={{ fontSize: "0.78rem", color: C.subtle, padding: "8px 0" }}>{t("content.no_items", "No items yet.")}</div>
+                ) : items.map((item, idx) => {
+                  const iform = itemForms[item.id] || { title: "", subtitle: "", image_url: "", link_url: "" }
+                  // Which sub-fields this item type actually needs — e.g. a
+                  // plain bullet only needs Title; a discount tier needs
+                  // Title+Body; a link needs Title+Link URL. Defaults to the
+                  // full set for backward compatibility.
+                  const itemFields = cfgSec.itemFields || ["title", "subtitle", "body", "link_url", "image_url"]
+                  const fieldLabel = (name, fallback) => (cfgSec.itemFieldLabels && cfgSec.itemFieldLabels[name]) || fallback
+                  return (
+                    <div key={item.id} style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                        <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fieldLabel("title", "Title")} />
+                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={s.btnIcon} title="Move up">↑</button>
+                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={s.btnIcon} title="Move down">↓</button>
+                      </div>
+                      {itemFields.includes("subtitle") && (
+                        <input type="text" style={{ ...s.input, height: 34, marginBottom: 8 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fieldLabel("subtitle", "Subtitle (optional)")} />
+                      )}
+                      {itemFields.includes("body") && (
+                        <textarea style={{ ...s.textarea, minHeight: 50, marginBottom: 8 }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fieldLabel("body", "Body (optional)")} />
+                      )}
+                      {itemFields.includes("link_url") && (
+                        <input type="text" style={{ ...s.input, height: 34, marginBottom: 8 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
+                      )}
+                      {itemFields.includes("image_url") && (
+                        <div style={{ marginBottom: 8 }}>
+                          <ImageDropzone
+                            value={iform.image_url}
+                            onChange={(val) => {
+                              if (val instanceof File) {
+                                setUploadingItemId(item.id)
+                                uploadsApi.upload(val)
+                                  .then(res => {
+                                    updateItemField(item.id, "image_url", res.url)
+                                    // Images save immediately on upload — no separate "Save"
+                                    // click needed, so a selected image can never be lost.
+                                    return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url })
+                                  })
+                                  .then(() => { showToast("Image uploaded and saved"); load() })
+                                  .catch(err => showToast(err.message || "Upload failed", false))
+                                  .finally(() => setUploadingItemId(null))
+                              } else {
+                                updateItemField(item.id, "image_url", "")
+                                api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }).then(load).catch(() => {})
+                              }
+                            }}
+                            uploading={uploadingItemId === item.id}
+                            label={fieldLabel("image_url", `Item Image`)}
+                          />
+                        </div>
+                      )}
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                        <button onClick={() => handleDeleteItem(cfgSec.key, item.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+                        <button onClick={() => handleSaveItem(cfgSec.key, item.id)} disabled={savingItemId === item.id} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
+                          {savingItemId === item.id ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  FORMS (dynamic form builder — Tours website contact-style forms)
+// ════════════════════════════════════════
+const FIELD_TYPES = ["text", "email", "tel", "number", "textarea", "select", "checkbox"]
+
+function FormsContent({ module }) {
+  const { t } = useLanguage()
+  const admin = isAdmin()
+  const api = module === "trips" ? tripsCmsFormsApi : cmsFormsApi
+  const [forms, setForms] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [openForm, setOpenForm] = useState(null)
+  const [opening, setOpening] = useState(false)
+  const [fieldForms, setFieldForms] = useState({}) // field_id -> form state
+  const [savingFieldId, setSavingFieldId] = useState(null)
+  const [addingField, setAddingField] = useState(false)
+  const [newField, setNewField] = useState({ name: "", label: "", field_type: "text", required: false })
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    api.listForms()
+      .then(res => setForms(Array.isArray(res) ? res : res?.data || []))
+      .catch(() => setForms([]))
+      .finally(() => setLoading(false))
+  }, [api])
+
+  useEffect(() => { load() }, [load])
+  useEffect(() => { setOpenForm(null) }, [module])
+
+  const openFormEditor = (formKey) => {
+    setOpening(true)
+    api.getForm(formKey)
+      .then(full => {
+        setOpenForm(full)
+        const forms_ = {}
+        for (const f of full.fields || []) {
+          forms_[f.id] = { label: f.label, field_type: f.field_type, required: f.required, options: (f.options || []).join(", ") }
+        }
+        setFieldForms(forms_)
+      })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setOpening(false))
+  }
+
+  const refreshOpenForm = () => { if (openForm) openFormEditor(openForm.form_key) }
+
+  const updateFieldForm = (fieldId, key, value) => {
+    setFieldForms(p => ({ ...p, [fieldId]: { ...p[fieldId], [key]: value } }))
+  }
+
+  const handleSaveField = (fieldId) => {
+    const form = fieldForms[fieldId]
+    setSavingFieldId(fieldId)
+    const payload = {
+      label: form.label,
+      field_type: form.field_type,
+      required: form.required,
+      options: form.field_type === "select" ? form.options.split(",").map(o => o.trim()).filter(Boolean) : null,
+    }
+    api.updateField(openForm.form_key, fieldId, payload)
+      .then(() => showToast("Field saved"))
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingFieldId(null))
+  }
+
+  const handleDeleteField = (fieldId) => {
+    if (!window.confirm("Delete this field? It will disappear from the live form immediately.")) return
+    api.deleteField(openForm.form_key, fieldId)
+      .then(() => { refreshOpenForm(); showToast("Field deleted") })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const handleMoveField = (fields, index, direction) => {
+    const targetIndex = index + direction
+    if (targetIndex < 0 || targetIndex >= fields.length) return
+    const a = fields[index], b = fields[targetIndex]
+    Promise.all([
+      api.updateField(openForm.form_key, a.id, { sort_order: b.sort_order }),
+      api.updateField(openForm.form_key, b.id, { sort_order: a.sort_order }),
+    ]).then(refreshOpenForm).catch(e => showToast(e.message, false))
+  }
+
+  const handleAddField = () => {
+    if (!newField.name.trim() || !newField.label.trim()) {
+      showToast("Field name and label are required", false)
+      return
+    }
+    setAddingField(true)
+    api.createField(openForm.form_key, { ...newField, sort_order: 999 })
+      .then(() => { refreshOpenForm(); setNewField({ name: "", label: "", field_type: "text", required: false }); showToast("Field added") })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setAddingField(false))
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title={t("nav.forms", "Forms")}
+        subtitle={t("content.forms_subtitle", "Manage the fields shown on the Tours website's contact-style forms — add, edit, reorder, or remove a field and it updates the live site immediately.")}
+      />
+
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 3 }}>{t("content.form_key", "FORM")}</div>
+          <div style={{ flex: 2 }}>{t("content.fields_count", "FIELDS")}</div>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
+        ) : forms.length === 0 ? (
+          <EmptyState emoji="🧾" title={t("content.no_forms", "No forms yet")} subtitle={t("content.forms_seed_hint", "The contact form is seeded automatically the first time the backend starts.")} />
+        ) : forms.map(f => (
+          <div key={f.form_key} onClick={() => admin && openFormEditor(f.form_key)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{f.title || f.form_key}</div>
+            <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{(f.fields || []).length} {t("content.fields", "fields")}</div>
+          </div>
+        ))}
+      </div>
+
+      <Modal
+        show={!!openForm || opening}
+        onClose={() => setOpenForm(null)}
+        title={openForm ? `${openForm.title || openForm.form_key} — ${t("content.edit_fields", "Edit Fields")}` : t("actions.loading", "Loading…")}
+      >
+        {opening ? (
+          <div style={{ padding: 20, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
+        ) : openForm && (
+          <>
+            {(openForm.fields || []).map((field, idx) => {
+              const ff = fieldForms[field.id] || { label: "", field_type: "text", required: false, options: "" }
+              return (
+                <div key={field.id} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+                    <span style={{ fontSize: "0.72rem", color: C.subtle, fontFamily: "monospace", flex: 1 }}>{field.name}</span>
+                    <button onClick={() => handleMoveField(openForm.fields, idx, -1)} disabled={idx === 0} style={s.btnIcon} title="Move up">↑</button>
+                    <button onClick={() => handleMoveField(openForm.fields, idx, 1)} disabled={idx === openForm.fields.length - 1} style={s.btnIcon} title="Move down">↓</button>
+                  </div>
+                  <Field label={t("form.label", "Label")}>
+                    <input type="text" style={s.input} value={ff.label} onChange={e => updateFieldForm(field.id, "label", e.target.value)} />
+                  </Field>
+                  <Field label={t("content.field_type", "Field Type")}>
+                    <select style={{ ...s.input, cursor: "pointer" }} value={ff.field_type} onChange={e => updateFieldForm(field.id, "field_type", e.target.value)}>
+                      {FIELD_TYPES.map(ft => <option key={ft} value={ft}>{ft}</option>)}
+                    </select>
+                  </Field>
+                  {ff.field_type === "select" && (
+                    <Field label={t("content.field_options", "Options (comma separated)")}>
+                      <input type="text" style={s.input} value={ff.options} onChange={e => updateFieldForm(field.id, "options", e.target.value)} placeholder="Option A, Option B, Option C" />
+                    </Field>
+                  )}
+                  <div style={s.checkboxRow}>
+                    <input type="checkbox" id={`field-required-${field.id}`} checked={ff.required} onChange={e => updateFieldForm(field.id, "required", e.target.checked)} />
+                    <label htmlFor={`field-required-${field.id}`} style={{ fontSize: "0.83rem", color: C.mid }}>{t("content.required_field", "Required")}</label>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                    <button onClick={() => handleDeleteField(field.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+                    <button onClick={() => handleSaveField(field.id)} disabled={savingFieldId === field.id} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
+                      {savingFieldId === field.id ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+
+            <div style={{ background: C.bg, borderRadius: 8, padding: 16, marginTop: 16 }}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid, marginBottom: 12 }}>{t("content.add_field", "Add a new field")}</div>
+              <Field label={t("content.field_name", "Field name (no spaces)")}>
+                <input type="text" style={s.input} value={newField.name} onChange={e => setNewField(p => ({ ...p, name: e.target.value }))} placeholder="e.g. companyName" />
+              </Field>
+              <Field label={t("form.label", "Label")}>
+                <input type="text" style={s.input} value={newField.label} onChange={e => setNewField(p => ({ ...p, label: e.target.value }))} placeholder="e.g. Company Name" />
+              </Field>
+              <Field label={t("content.field_type", "Field Type")}>
+                <select style={{ ...s.input, cursor: "pointer" }} value={newField.field_type} onChange={e => setNewField(p => ({ ...p, field_type: e.target.value }))}>
+                  {FIELD_TYPES.map(ft => <option key={ft} value={ft}>{ft}</option>)}
+                </select>
+              </Field>
+              <div style={s.checkboxRow}>
+                <input type="checkbox" id="new-field-required" checked={newField.required} onChange={e => setNewField(p => ({ ...p, required: e.target.checked }))} />
+                <label htmlFor="new-field-required" style={{ fontSize: "0.83rem", color: C.mid }}>{t("content.required_field", "Required")}</label>
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button onClick={handleAddField} disabled={addingField} style={s.btnPrimary}>
+                  {addingField ? t("actions.saving", "Adding…") : t("content.add_field", "Add Field")}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  BLOG POSTS
+// ════════════════════════════════════════
+function PostsContent({ module }) {
+  const { t } = useLanguage()
+  const admin = isAdmin()
+  const subTab = module // "tours" | "trips" — driven by the global Content Module dropdown
 
   // Tours posts states
   const [toursPosts, setToursPosts] = useState([])
@@ -395,34 +1057,6 @@ function PostsContent() {
           </button>
         ) : null}
       />
-
-      {/* Sub-tab Selection */}
-      <div style={{ display: "flex", borderBottom: `1px solid ${C.border}`, marginBottom: 24, gap: 24 }}>
-        <button 
-          onClick={() => setSubTab("tours")} 
-          style={{
-            background: "none", border: "none", 
-            borderBottom: subTab === "tours" ? `2px solid ${C.primary}` : "2px solid transparent", 
-            color: subTab === "tours" ? C.primary : C.muted, 
-            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
-            cursor: "pointer", fontFamily: "inherit"
-          }}
-        >
-          {t("content.tours_blog_posts", "Tours Website Blog Posts")}
-        </button>
-        <button 
-          onClick={() => setSubTab("trips")} 
-          style={{
-            background: "none", border: "none", 
-            borderBottom: subTab === "trips" ? `2px solid ${C.primary}` : "2px solid transparent", 
-            color: subTab === "trips" ? C.primary : C.muted, 
-            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
-            cursor: "pointer", fontFamily: "inherit"
-          }}
-        >
-          {t("content.trips_blog_posts", "Trips Website Blog Posts")}
-        </button>
-      </div>
 
       {subTab === "tours" ? (
         // Tours Blog Posts List
@@ -689,10 +1323,10 @@ function PackagesContent() {
 // ════════════════════════════════════════
 //  REVIEWS (Reviews section on the trips website)
 // ════════════════════════════════════════
-function ReviewsContent() {
+function ReviewsContent({ module }) {
   const { t } = useLanguage()
   const admin = isAdmin()
-  const [subTab, setSubTab] = useState("tours") // "tours" | "trips"
+  const subTab = module // "tours" | "trips" — driven by the global Content Module dropdown
 
   // Tours reviews states
   const [toursReviews, setToursReviews] = useState([])
@@ -815,8 +1449,10 @@ function ReviewsContent() {
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title={t("nav.reviews", "Reviews")}
-        subtitle={t("content.reviews_subtitle", "Manage client reviews shown on the public Tours and Trips websites.")}
+        title={module === "trips" ? t("nav.trips_review", "Trips Review") : t("nav.reviews", "Reviews")}
+        subtitle={module === "trips"
+          ? t("content.trips_reviews_subtitle", "Automatically pulled from Google Reviews when configured; the entries below are the manually-entered fallback shown otherwise.")
+          : t("content.reviews_subtitle", "Manage client reviews shown on the public Tours and Trips websites.")}
         action={admin ? (
           <button 
             onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
@@ -827,33 +1463,6 @@ function ReviewsContent() {
         ) : null}
       />
 
-      {/* Sub-tab Selection */}
-      <div style={{ display: "flex", borderBottom: `1px solid ${C.border}`, marginBottom: 24, gap: 24 }}>
-        <button 
-          onClick={() => setSubTab("tours")} 
-          style={{
-            background: "none", border: "none", 
-            borderBottom: subTab === "tours" ? `2px solid ${C.primary}` : "2px solid transparent", 
-            color: subTab === "tours" ? C.primary : C.muted, 
-            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
-            cursor: "pointer", fontFamily: "inherit"
-          }}
-        >
-          {t("content.tours_reviews", "Tours Website Reviews")}
-        </button>
-        <button 
-          onClick={() => setSubTab("trips")} 
-          style={{
-            background: "none", border: "none", 
-            borderBottom: subTab === "trips" ? `2px solid ${C.primary}` : "2px solid transparent", 
-            color: subTab === "trips" ? C.primary : C.muted, 
-            fontWeight: 600, fontSize: "0.85rem", padding: "8px 4px 12px 4px", 
-            cursor: "pointer", fontFamily: "inherit"
-          }}
-        >
-          {t("content.trips_reviews", "Trips Website Reviews")}
-        </button>
-      </div>
 
       {subTab === "tours" ? (
         // Tours Reviews list
@@ -1410,7 +2019,7 @@ function EventStepsContent() {
 // ════════════════════════════════════════
 //  COMPANY STATS CONTENT
 // ════════════════════════════════════════
-function StatsContent() {
+function StatsContent({ module }) {
   const { t } = useLanguage()
   const admin = isAdmin()
   const [toursForm, setToursForm] = useState({ collaborators: 0, cities: 0, countries: 0, personsPerYear: 0, clients: 0 })
@@ -1497,9 +2106,9 @@ function StatsContent() {
       />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(350px, 1fr))", gap: 24, alignItems: "start" }}>
-        
+
         {/* Tours Stats Form */}
-        <form onSubmit={handleSaveTours} style={s.card}>
+        {module === "tours" && <form onSubmit={handleSaveTours} style={s.card}>
           <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>{t("content.tours_stats_title", "Tours Website Stats")}</h3>
           <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>{t("content.tours_stats_subtitle", "Shown on the public tours website's About page.")}</p>
           
@@ -1561,10 +2170,10 @@ function StatsContent() {
               </button>
             </div>
           )}
-        </form>
+        </form>}
 
         {/* Trips Stats Form */}
-        <form onSubmit={handleSaveTrips} style={s.card}>
+        {module === "trips" && <form onSubmit={handleSaveTrips} style={s.card}>
           <h3 style={{ margin: "0 0 16px 0", fontSize: "1rem", fontWeight: 600, color: C.dark }}>{t("content.trips_stats_title", "Trips Website Stats")}</h3>
           <p style={{ margin: "0 0 20px 0", fontSize: "0.76rem", color: C.muted }}>{t("content.trips_stats_subtitle", "Shown on the trips website's About page. Entered manually.")}</p>
           
@@ -1598,7 +2207,7 @@ function StatsContent() {
               </button>
             </div>
           )}
-        </form>
+        </form>}
 
       </div>
     </div>
@@ -1735,18 +2344,35 @@ export default function ContentPage() {
   const navigate = useNavigate()
   const { tab } = useParams()
   const { t } = useLanguage()
-  const activeTab = tab || "posts"
+  const activeTab = tab || "home-page"
+
+  const [module, setModule] = useState(() => localStorage.getItem("artch.content_module") || "trips") // "trips" | "tours"
+
+  const visibleTabs = TABS.filter(tb => tb.modules.includes(module))
+
+  const handleModuleChange = (nextModule) => {
+    setModule(nextModule)
+    localStorage.setItem("artch.content_module", nextModule)
+    // If the current tab doesn't exist for the newly selected module, jump to Home Page.
+    const stillValid = TABS.find(tb => tb.id === activeTab)?.modules.includes(nextModule)
+    if (!stillValid) navigate("/content/home-page")
+  }
 
   const renderContent = () => {
+    const currentTab = TABS.find(tb => tb.id === activeTab)
+    if (currentTab?.pageKey) {
+      return <GenericPageContent module={module} pageKey={currentTab.pageKey} pageLabel={currentTab.label} />
+    }
     switch (activeTab) {
-      case "posts": return <PostsContent />
+      case "forms": return <FormsContent module={module} />
+      case "posts": return <PostsContent module={module} />
       case "packages": return <PackagesContent />
-      case "reviews": return <ReviewsContent />
+      case "reviews": return <ReviewsContent module={module} />
       case "testimonials": return <TestimonialsContent />
       case "event-categories": return <EventCategoriesContent />
       case "event-offers": return <EventOffersContent />
       case "event-steps": return <EventStepsContent />
-      case "stats": return <StatsContent />
+      case "stats": return <StatsContent module={module} />
       case "page-galleries": return <PageGalleriesContent />
       case "news": return <NewsPage embed={true} />
       default: return null
@@ -1757,8 +2383,22 @@ export default function ContentPage() {
     <DashboardShell>
       <div style={{ display: "flex", width: "100%", minHeight: "calc(100vh - 64px)", background: "#F9FAFB" }}>
         <aside style={{ width: 240, flexShrink: 0, background: C.white, borderRight: `1px solid ${C.border}`, padding: 24, boxSizing: "border-box" }}>
+          {/* Content Module dropdown — selects Trips or Tours; everything below
+              (tabs shown + content within each tab) reacts to this. */}
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ ...s.label, marginBottom: 6 }}>{t("content.content_module", "Content Module")}</label>
+            <select
+              value={module}
+              onChange={e => handleModuleChange(e.target.value)}
+              style={{ ...s.input, height: 40, cursor: "pointer", fontWeight: 600, color: C.primary, borderColor: C.primary }}
+            >
+              <option value="trips">{t("content.trips_module", "Trips Website")}</option>
+              <option value="tours">{t("content.tours_module", "Tours Website")}</option>
+            </select>
+          </div>
+
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-            {TABS.map(tab => {
+            {visibleTabs.map(tab => {
               const active = activeTab === tab.id
               return (
                 <li key={tab.id}>

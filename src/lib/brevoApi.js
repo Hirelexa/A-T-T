@@ -99,6 +99,13 @@ export const brevoContactsApi = {
   deleteList:  (id) => json(`/contacts/lists/${id}`, { method: "DELETE" }),
   addMember:    (listId, contactId) => json(`/contacts/lists/${listId}/members/${contactId}`, { method: "POST" }),
   removeMember: (listId, contactId) => json(`/contacts/lists/${listId}/members/${contactId}`, { method: "DELETE" }),
+  addMembersBulk: (listId, contactIds) => json(`/contacts/lists/${listId}/members/bulk`, { method: "POST", body: JSON.stringify({ contact_ids: contactIds }) }),
+
+  getExternalData:    (contactId) => json(`/contacts/${contactId}/external-data`),
+  updateExternalData: (contactId, data) => json(`/contacts/${contactId}/external-data`, { method: "PUT", body: JSON.stringify(data) }),
+
+  listMessages: (contactId) => json(`/contacts/${contactId}/messages`),
+  sendMessage:  (contactId, data) => json(`/contacts/${contactId}/messages`, { method: "POST", body: JSON.stringify(data) }),
 }
 
 // ── Segments ─────────────────────────────────────────────
