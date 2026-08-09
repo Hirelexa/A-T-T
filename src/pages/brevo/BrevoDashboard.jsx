@@ -1,26 +1,32 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import { useLanguage } from "../../i18n"
 import { brevoDashboardApi } from "../../lib/brevoApi"
-import { Calendar as CalendarIcon, SlidersHorizontal, Users, Inbox, Clock, CheckSquare } from "lucide-react"
+import {
+  Calendar as CalendarIcon,
+  SlidersHorizontal,
+  Users,
+  Inbox,
+  Clock,
+  CheckSquare,
+  EyeOff,
+  Plus,
+  Save,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquare,
+  Mail,
+  UserPlus
+} from "lucide-react"
 
-const s = {
-  container: { display: "flex", flexDirection: "column", gap: 24, fontFamily: "inherit" },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E5E7EB", paddingBottom: 16 },
-  welcome: { margin: 0, fontSize: "1.6rem", fontWeight: 700, color: "#111827" },
-  btnCustomize: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, background: "#F3F4F6", color: "#4B5563", border: "none", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" },
-  grid: { display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 24 },
-  leftCol: { display: "flex", flexDirection: "column", gap: 24 },
-  rightCol: { display: "flex", flexDirection: "column", gap: 24 },
-  card: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.02)" },
-  cardTitle: { margin: "0 0 16px 0", fontSize: "0.95rem", fontWeight: 600, color: "#374151", display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid #F3F4F6", paddingBottom: 10 },
-  statGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 },
-  statItem: { display: "flex", flexDirection: "column", gap: 4 },
-  statLabel: { fontSize: "0.72rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.03em" },
-  statValue: { fontSize: "1.4rem", fontWeight: 700, color: "#111" },
-  link: { color: "#0EA5B7", textDecoration: "none", fontWeight: 600, fontSize: "0.82rem", cursor: "pointer" },
-  progressContainer: { width: "100%", height: 8, background: "#F3F4F6", borderRadius: 4, overflow: "hidden", marginTop: 8 },
-  progressBar: { height: "100%", background: "#0EA5B7", borderRadius: 4 }
+// Simple helper to turn UUID/string IDs into clean 8-digit numeric display IDs
+const getShortNumericId = (id) => {
+  if (!id) return "12345678"
+  let hash = 0
+  for (let i = 0; i < id.length; i++) {
+    hash = id.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return Math.abs((hash % 90000000) + 10000000).toString()
 }
 
 export default function BrevoDashboard() {
@@ -30,7 +36,14 @@ export default function BrevoDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
-  // Calendar & Selected Date State
+  // Edit / Customization Mode
+  const [isEditing, setIsEditing] = useState(false)
+  const [activeWidgets, setActiveWidgets] = useState(() => {
+    const saved = localStorage.getItem("brevo_dashboard_widgets")
+    return saved ? JSON.parse(saved) : { planned: true, contacts: true, campaigns: true }
+  })
+
+  // Calendar Date Navigation
   const [currentDate, setCurrentDate] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState(new Date())
 
@@ -47,39 +60,7 @@ export default function BrevoDashboard() {
     return () => { cancelled = true }
   }, [])
 
-  const formatSentTime = (campaign) => {
-    if (campaign.status === "sent" && campaign.sent_at) {
-      return `${t("brevo.sent_on", "Sent on")} ${new Date(campaign.sent_at).toLocaleString(language)}`
-    } else if (campaign.status === "scheduled" && campaign.scheduled_at) {
-      return `${t("brevo.scheduled_for", "Scheduled for")} ${new Date(campaign.scheduled_at).toLocaleString(language)}`
-    } else {
-      return `${t("brevo.created_on", "Created on")} ${new Date(campaign.created_at).toLocaleString(language)}`
-    }
-  }
-
-  const getMetricsStr = (c) => {
-    if (c.status !== "sent") return "—"
-    const sent = c.sent_count || 0
-    if (sent === 0) return `${t("brevo.open", "Open")}: 0% | ${t("brevo.click", "Click")}: 0%`
-    const openRate = ((c.open_count || 0) / sent) * 100
-    const clickRate = ((c.click_count || 0) / sent) * 100
-    return `${t("brevo.open", "Open")}: ${openRate.toFixed(1)}% | ${t("brevo.click", "Click")}: ${clickRate.toFixed(1)}%`
-  }
-
-  const getStatusBadge = (status) => {
-    if (status === "sent") {
-      return <span style={{ background: "#DCFCE7", color: "#166534", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>{t("brevo.sent_status", "Sent")}</span>
-    } else if (status === "draft") {
-      return <span style={{ background: "#F3F4F6", color: "#4B5563", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>{t("brevo.draft_status", "Draft")}</span>
-    } else if (status === "scheduled") {
-      return <span style={{ background: "#E0F2FE", color: "#0369A1", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>{t("brevo.scheduled_status", "Scheduled")}</span>
-    } else {
-      return <span style={{ background: "#FEE2E2", color: "#991B1B", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600 }}>{status}</span>
-    }
-  }
-
-  // Get campaigns matching a specific day/month/year
-  const getCampaignsForDate = (day, month, year) => {
+  const getCampaignsForDate = useCallback((day, month, year) => {
     if (!data?.recent_campaigns) return []
     return data.recent_campaigns.filter(c => {
       const dateStr = c.sent_at || c.scheduled_at || c.created_at
@@ -87,16 +68,13 @@ export default function BrevoDashboard() {
       const d = new Date(dateStr)
       return d.getDate() === day && d.getMonth() === month && d.getFullYear() === year
     })
-  }
+  }, [data])
 
-  // Calendar Generator helper
   const getDaysInMonth = (date) => {
     const year = date.getFullYear()
     const month = date.getMonth()
-    const firstDayIndex = new Date(year, month, 1).getDay() // 0 = Sun
+    const firstDayIndex = new Date(year, month, 1).getDay()
     const totalDays = new Date(year, month + 1, 0).getDate()
-    
-    // Shift index so Monday is 0
     const startOffset = firstDayIndex === 0 ? 6 : firstDayIndex - 1
     return { startOffset, totalDays }
   }
@@ -114,17 +92,26 @@ export default function BrevoDashboard() {
     }
   }
 
-  if (loading) return <div style={{ padding: 24, color: "#6B7280" }}>{t("brevo.loading_dashboard", "Loading dashboard...")}</div>
-  if (error) return <div style={{ padding: 24, color: "#991B1B" }}>{t("common.error", "Error")}: {error}</div>
+  const toggleWidget = (key, val) => {
+    setActiveWidgets(prev => ({ ...prev, [key]: val }))
+  }
+
+  const handleSaveChanges = () => {
+    localStorage.setItem("brevo_dashboard_widgets", JSON.stringify(activeWidgets))
+    setIsEditing(false)
+  }
+
+  if (loading) return <div className="p-6 text-sm font-semibold text-gray-500">{t("brevo.loading_dashboard", "Loading dashboard...")}</div>
+  if (error) return <div className="p-6 text-sm font-bold text-red-600">{t("common.error", "Error")}: {error}</div>
 
   const { startOffset, totalDays } = getDaysInMonth(currentDate)
   const daysArray = []
   for (let i = 0; i < startOffset; i++) daysArray.push(null)
   for (let i = 1; i <= totalDays; i++) daysArray.push(i)
 
-  const monthName = currentDate.toLocaleString(language, { month: "long", year: "numeric" })
+  const monthName = currentDate.toLocaleString(language || "en", { month: "long", year: "numeric" })
 
-  // Find campaigns for the currently selected date
+  // Planned campaigns for selected date
   const selectedCampaigns = getCampaignsForDate(
     selectedDate.getDate(),
     selectedDate.getMonth(),
@@ -135,220 +122,394 @@ export default function BrevoDashboard() {
                           selectedDate.getMonth() === new Date().getMonth() &&
                           selectedDate.getFullYear() === new Date().getFullYear()
 
-  const plannedHeader = isSelectedToday 
-    ? t("brevo.planned_for_today", "Planned for Today") 
-    : `${t("brevo.planned_for_today", "Planned for")} ${selectedDate.toLocaleDateString(language, { month: "short", day: "numeric", year: "numeric" })}`
+  const plannedHeader = isSelectedToday
+    ? t("brevo.planned_for_today", "Planned for today")
+    : `${t("brevo.planned_for_today", "Planned for")} ${selectedDate.toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })}`
 
   return (
-    <div style={s.container}>
-      {/* Header */}
-      <div style={s.header}>
+    <div className="space-y-6 flex flex-col font-sans text-gray-950 pb-12">
+      {/* Header Banner */}
+      <div className="flex items-center justify-between border-b border-gray-150 pb-5">
         <div>
-          <h1 style={s.welcome}>{t("brevo.hello_admin", "Hello Admin")}</h1>
-          <span style={{ fontSize: "0.85rem", color: "#6B7280" }}>{t("brevo.workspace_welcome", "Welcome to your campaign and audience workspace.")}</span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">
+            {t("brevo.hello_admin", "Hello Admin")}
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {t("brevo.workspace_welcome", "Welcome to your campaign and audience workspace.")}
+          </p>
         </div>
+        <button
+          onClick={() => setIsEditing(!isEditing)}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 border rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
+            isEditing
+              ? "bg-purple-600 border-purple-600 text-white hover:bg-purple-700 shadow-purple-100"
+              : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+          }`}
+        >
+          <SlidersHorizontal size={14} />
+          <span>{isEditing ? t("brevo.editing_mode", "Editing Mode") : t("brevo.customize_dashboard", "Customize dashboard")}</span>
+        </button>
       </div>
 
-      {/* Grid Layout */}
-      <div style={s.grid}>
-        
-        {/* Left Column (Calendar & Recent Campaigns List) */}
-        <div style={s.leftCol}>
-          
-          {/* Calendar Card */}
-          <div style={s.card}>
-            <div style={s.cardTitle}>
-              <CalendarIcon size={16} color="#0EA5B7" />
-              <span>{t("nav.calendar", "Calendar")}</span>
-            </div>
-            
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <span style={{ fontWeight: 700, fontSize: "0.9rem" }}>{monthName}</span>
-              <div style={{ display: "flex", gap: 6 }}>
-                <button onClick={handlePrevMonth} style={{ background: "none", border: "1px solid #E5E7EB", borderRadius: 6, cursor: "pointer", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center" }}>&lt;</button>
-                <button onClick={handleNextMonth} style={{ background: "none", border: "1px solid #E5E7EB", borderRadius: 6, cursor: "pointer", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center" }}>&gt;</button>
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 8, textAlign: "center" }}>
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => (
-                <span key={d} style={{ fontSize: "0.74rem", fontWeight: 600, color: "#6B7280" }}>{d}</span>
-              ))}
-              
-              {daysArray.map((day, idx) => {
-                const isToday = day === activeDay && currentDate.getMonth() === activeMonth && currentDate.getFullYear() === activeYear
-                const isSelected = day === selectedDate.getDate() && 
-                                   currentDate.getMonth() === selectedDate.getMonth() && 
-                                   currentDate.getFullYear() === selectedDate.getFullYear()
-                
-                const dayCampaigns = day ? getCampaignsForDate(day, currentDate.getMonth(), currentDate.getFullYear()) : []
-
-                let bg = "transparent"
-                let color = day ? "#374151" : "transparent"
-                let border = "none"
-
-                if (isToday) {
-                  bg = "#0EA5B7"
-                  color = "#fff"
-                } else if (isSelected) {
-                  bg = "#e0f7fa"
-                  border = "1px solid #0EA5B7"
-                  color = "#006064"
-                }
-
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => handleDayClick(day)}
-                    style={{
-                      height: 38,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "0.82rem",
-                      borderRadius: 6,
-                      background: bg,
-                      color: color,
-                      border: border,
-                      fontWeight: (isToday || isSelected) ? 700 : 500,
-                      cursor: day ? "pointer" : "default",
-                      position: "relative"
-                    }}
+      {/* Customization mode helper banner */}
+      {isEditing && (
+        <div className="bg-purple-50 border border-purple-100 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm animate-fade-in">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-bold text-purple-950">
+              {t("brevo.customization_mode", "Dashboard Customization Mode")}
+            </span>
+            <span className="text-xs text-purple-700/90 font-medium">
+              {t("brevo.customization_banner", "Add or remove widgets, then save your changes to finalize the customization.")}
+            </span>
+            {Object.values(activeWidgets).some(v => !v) && (
+              <div className="flex flex-wrap gap-2 mt-2.5">
+                {!activeWidgets.planned && (
+                  <button
+                    onClick={() => toggleWidget("planned", true)}
+                    className="inline-flex items-center gap-1 px-3 py-1 bg-white border border-purple-200 rounded-full text-xs font-bold text-purple-700 hover:bg-purple-50 transition-colors cursor-pointer"
                   >
-                    <span>{day}</span>
-                    {dayCampaigns.length > 0 && (
-                      <span 
-                        style={{ 
-                          width: 5, 
-                          height: 5, 
-                          borderRadius: "50%", 
-                          background: isToday ? "#fff" : "#0EA5B7", 
-                          position: "absolute", 
-                          bottom: 3 
-                        }} 
-                      />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Your Last Campaigns */}
-          <div style={s.card}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, borderBottom: "1px solid #F3F4F6", paddingBottom: 10 }}>
-              <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", display: "flex", alignItems: "center", gap: 8 }}>
-                <Inbox size={16} color="#0EA5B7" />
-                {t("nav.campaigns", "Your Campaigns")}
-              </span>
-              <span onClick={() => navigate("/brevo/marketing/campaigns")} style={s.link}>{t("brevo.go_to_campaigns", "Go to Campaigns")}</span>
-            </div>
-
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
-              <thead>
-                <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                  <th style={{ textAlign: "left", padding: "8px 10px", color: "#6B7280" }}>{t("brevo.campaign_name", "Campaign Name")}</th>
-                  <th style={{ textAlign: "left", padding: "8px 10px", color: "#6B7280" }}>{t("form.status", "Status")}</th>
-                  <th style={{ textAlign: "left", padding: "8px 10px", color: "#6B7280" }}>{t("brevo.sent_time", "Sent Time")}</th>
-                  <th style={{ textAlign: "right", padding: "8px 10px", color: "#6B7280" }}>{t("brevo.metrics", "Metrics")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!data?.recent_campaigns || data.recent_campaigns.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} style={{ padding: "20px 10px", textAlign: "center", color: "#6B7280" }}>
-                      {t("brevo.no_campaigns", "No campaigns found.")}
-                    </td>
-                  </tr>
-                ) : (
-                  // Display only last 5 in the "recent list" table to keep layout clean, while the calendar gets access to all!
-                  data.recent_campaigns.slice(0, 5).map((c, idx) => (
-                    <tr key={c.id} style={{ borderTop: idx > 0 ? "1px solid #F3F4F6" : "none" }}>
-                      <td style={{ padding: "10px 10px", color: "#374151", fontWeight: 600 }}>{c.name}</td>
-                      <td style={{ padding: "10px 10px" }}>{getStatusBadge(c.status)}</td>
-                      <td style={{ padding: "10px 10px", color: "#6B7280" }}>{formatSentTime(c)}</td>
-                      <td style={{ padding: "10px 10px", textAlign: "right", color: "#111827" }}>
-                        {getMetricsStr(c)}
-                      </td>
-                    </tr>
-                  ))
+                    <Plus size={12} />
+                    <span>{t("brevo.add_calendar", "Add Calendar & Planned")}</span>
+                  </button>
                 )}
-              </tbody>
-            </table>
+                {!activeWidgets.contacts && (
+                  <button
+                    onClick={() => toggleWidget("contacts", true)}
+                    className="inline-flex items-center gap-1 px-3 py-1 bg-white border border-purple-200 rounded-full text-xs font-bold text-purple-700 hover:bg-purple-50 transition-colors cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>{t("brevo.add_contacts", "Add Contacts")}</span>
+                  </button>
+                )}
+                {!activeWidgets.campaigns && (
+                  <button
+                    onClick={() => toggleWidget("campaigns", true)}
+                    className="inline-flex items-center gap-1 px-3 py-1 bg-white border border-purple-200 rounded-full text-xs font-bold text-purple-700 hover:bg-purple-50 transition-colors cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>{t("brevo.add_campaigns", "Add Last Campaigns")}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-
-          {/* Activity count */}
-          <div style={s.card}>
-            <div style={s.cardTitle}>
-              <Clock size={16} color="#0EA5B7" />
-              <span>{t("brevo.automation_activity", "Automation & Transactional Emails Activity")}</span>
-            </div>
-            <p style={{ margin: 0, fontSize: "0.85rem", color: "#4B5563" }}>
-              {t("brevo.automation_runs_text", "Total automated emails processed and sent over the last 7 days:")} <span style={{ fontWeight: 700, color: "#111827" }}>{data.automation_runs_last_30_days + data.transactional_emails_last_30_days} runs</span>
-            </p>
-          </div>
+          <button
+            onClick={handleSaveChanges}
+            className="inline-flex items-center gap-1.5 px-4.5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-md shadow-purple-100 transition-all cursor-pointer playbook-nowrap"
+          >
+            <Save size={14} />
+            <span>{t("brevo.save_changes", "Save changes")}</span>
+          </button>
         </div>
+      )}
 
-        {/* Right Column (Tasks, Contacts Card, Plan Usage) */}
-        <div style={s.rightCol}>
-          
-          {/* Planned for Today / Selected Date */}
-          <div style={s.card}>
-            <div style={s.cardTitle}>
-              <CheckSquare size={16} color="#0EA5B7" />
-              <span>{plannedHeader}</span>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {selectedCampaigns.length === 0 ? (
-                <span style={{ fontSize: "0.85rem", color: "#9CA3AF" }}>{t("brevo.nothing_planned", "Nothing planned for this day")}</span>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {selectedCampaigns.map(c => (
-                    <div key={c.id} style={{ display: "flex", flexDirection: "column", gap: 4, padding: "10px", background: "#F9FAFB", borderRadius: 8, border: "1px solid #E5E7EB" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "160px" }} title={c.name}>{c.name}</span>
-                        {getStatusBadge(c.status)}
-                      </div>
-                      <span style={{ fontSize: "0.74rem", color: "#6B7280" }}>
-                        {c.status === "sent" 
-                          ? t("brevo.sent_at", "Sent at") 
-                          : c.status === "scheduled" 
-                          ? t("brevo.scheduled_at", "Scheduled at") 
-                          : t("brevo.created_at", "Created at")}: {new Date(c.sent_at || c.scheduled_at || c.created_at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  ))}
+      {/* Grid containing active widgets */}
+      <div className="grid grid-cols-1 gap-6">
+
+        {/* 1. CALENDAR & PLANNED FOR TODAY WIDGET */}
+        {activeWidgets.planned && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col lg:flex-row gap-8 relative">
+            
+            {/* Calendar Block (Left Side) */}
+            <div className="flex-1 lg:max-w-sm">
+              <div className="flex items-center justify-between mb-6">
+                <span className="text-sm font-bold text-gray-800">{monthName}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handlePrevMonth}
+                    className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    onClick={handleNextMonth}
+                    className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
                 </div>
-              )}
-              
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid #F3F4F6", paddingTop: 12 }}>
-                <span style={{ fontSize: "0.8rem", color: "#6B7280" }}>{t("brevo.new_contacts_question", "Do you have new contacts to organize?")}</span>
-                <span onClick={() => navigate("/brevo/crm/segments")} style={s.link}>{t("brevo.segment_contacts_link", "→ Segment contacts")}</span>
               </div>
-            </div>
-          </div>
 
-          {/* Your Contacts Card */}
-          <div style={s.card}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, borderBottom: "1px solid #F3F4F6", paddingBottom: 10 }}>
-              <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", display: "flex", alignItems: "center", gap: 8 }}>
-                <Users size={16} color="#0EA5B7" />
-                {t("nav.contacts", "Your Contacts")}
-              </span>
-              <span onClick={() => navigate("/brevo/crm/lists")} style={s.link}>{t("brevo.go_to_contacts", "Go to Contacts")}</span>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div>
-                <span style={{ fontSize: "0.74rem", fontWeight: 600, color: "#9CA3AF" }}>{t("brevo.total_contacts", "TOTAL CONTACTS")}</span>
-                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.6rem", fontWeight: 700 }}>{data.contacts_total}</h3>
+              <div className="grid grid-cols-7 gap-y-2.5 gap-x-2 text-center">
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => (
+                  <span key={d} className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{d}</span>
+                ))}
+
+                {daysArray.map((day, idx) => {
+                  const isToday = day === activeDay && currentDate.getMonth() === activeMonth && currentDate.getFullYear() === activeYear
+                  const isSelected = day === selectedDate.getDate() &&
+                                     currentDate.getMonth() === selectedDate.getMonth() &&
+                                     currentDate.getFullYear() === selectedDate.getFullYear()
+                  
+                  const dayCampaigns = day ? getCampaignsForDate(day, currentDate.getMonth(), currentDate.getFullYear()) : []
+
+                  let baseStyle = "relative h-9 w-9 flex flex-col items-center justify-center text-sm rounded-full transition-all cursor-pointer font-medium "
+                  if (isSelected) {
+                    baseStyle += "bg-[#9890e3] text-white font-bold shadow-md shadow-purple-100"
+                  } else if (isToday) {
+                    baseStyle += "border-2 border-purple-600 text-purple-600 font-bold"
+                  } else {
+                    baseStyle += day ? "text-gray-700 hover:bg-gray-50" : "text-transparent pointer-events-none"
+                  }
+
+                  return (
+                    <div
+                      key={idx}
+                      onClick={() => handleDayClick(day)}
+                      className={baseStyle}
+                    >
+                      <span>{day}</span>
+                      {dayCampaigns.length > 0 && (
+                        <span
+                          className={`absolute bottom-1 w-1 h-1 rounded-full ${isSelected ? "bg-white" : "bg-purple-600"}`}
+                        />
+                      )}
+                    </div>
+                  )
+                })}
               </div>
+            </div>
+
+            {/* Planned for today (Right Side) */}
+            <div className="flex-1 border-t lg:border-t-0 lg:border-l border-gray-100 pt-6 lg:pt-0 lg:pl-8 flex flex-col justify-between">
               <div>
-                <span style={{ fontSize: "0.74rem", fontWeight: 600, color: "#9CA3AF" }}>{t("brevo.new_last_30_days", "NEW (LAST 30 DAYS)")}</span>
-                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.4rem", fontWeight: 700, color: "#10B981" }}>+{data.contacts_new_last_30_days}</h3>
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-base font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+                    <CheckSquare size={18} className="text-purple-600" />
+                    <span>{plannedHeader}</span>
+                  </h3>
+                  {isEditing && (
+                    <button
+                      onClick={() => toggleWidget("planned", false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-full text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                    >
+                      <EyeOff size={13} />
+                      <span>{t("brevo.remove_widget", "Remove widget")}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4 max-h-[280px] overflow-y-auto pr-1">
+                  {selectedCampaigns.length === 0 ? (
+                    <div className="p-6 border border-dashed border-gray-150 rounded-2xl flex items-center justify-center text-sm text-gray-400">
+                      {t("brevo.nothing_planned", "Nothing planned for this day")}
+                    </div>
+                  ) : (
+                    selectedCampaigns.map(c => {
+                      const isWhatsapp = c.name.toLowerCase().includes("whatsapp")
+                      const formattedTime = new Date(c.sent_at || c.scheduled_at || c.created_at).toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })
+                      const metricsSent = c.sent_count || 0
+                      const metricsOpenRate = metricsSent > 0 ? ((c.open_count || 0) / metricsSent) * 100 : 0
+                      const metricsClickRate = metricsSent > 0 ? ((c.click_count || 0) / metricsSent) * 100 : 0
+
+                      return (
+                        <div key={c.id} className="p-4 border border-gray-100 bg-white rounded-2xl shadow-sm hover:shadow-md transition-all">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex flex-col">
+                              <span className="font-bold text-gray-900 text-sm">{c.name}</span>
+                              <span className="text-xs text-gray-400 mt-1">#{getShortNumericId(c.id)} • {c.status === "sent" ? "Sent" : "Scheduled"} on {formattedTime}</span>
+                            </div>
+                            <div className="flex items-center gap-5 text-right">
+                              {c.status === "sent" ? (
+                                <>
+                                  <div className="flex flex-col">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase">Open rate</span>
+                                    <span className="text-xs font-extrabold text-gray-800">{metricsOpenRate.toFixed(1)}%</span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase">Click rate</span>
+                                    <span className="text-xs font-extrabold text-gray-800">{metricsClickRate.toFixed(1)}%</span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase">Conversions</span>
+                                    <span className="text-xs font-extrabold text-gray-800">0</span>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="flex flex-col">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase">Sent</span>
+                                    <span className="text-xs font-extrabold text-gray-800">{metricsSent}</span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase">Read</span>
+                                    <span className="text-xs font-extrabold text-gray-800">{metricsOpenRate.toFixed(1)}%</span>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 mt-3">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                              c.status === "sent" ? "bg-green-50 text-green-700" : "bg-purple-50 text-purple-700"
+                            }`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${c.status === "sent" ? "bg-green-500" : "bg-purple-500"}`} />
+                              <span>{c.status === "sent" ? "Sent" : "Scheduled"}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                              {isWhatsapp ? <MessageSquare size={11} /> : <Mail size={11} />}
+                              <span>{isWhatsapp ? "Whatsapp" : "Email"}</span>
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-gray-100 pt-5 mt-5">
+                <span className="text-xs text-gray-500">{t("brevo.new_contacts_question", "Do you have new contacts to organize?")}</span>
+                <button
+                  onClick={() => navigate("/brevo/crm/segments")}
+                  className="text-xs font-bold text-purple-600 hover:text-purple-700 hover:underline cursor-pointer"
+                >
+                  {t("brevo.segment_contacts_link", "→ Segment contacts")}
+                </button>
               </div>
             </div>
+
           </div>
+        )}
+
+        {/* BOTTOM WIDGETS ROW */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+          {/* 2. YOUR CONTACTS WIDGET */}
+          {activeWidgets.contacts && (
+            <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-6 border-b border-gray-55 pb-4">
+                  <h3 className="text-base font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+                    <Users size={18} className="text-purple-600" />
+                    <span>{t("nav.contacts", "Your contacts")}</span>
+                  </h3>
+                  {isEditing && (
+                    <button
+                      onClick={() => toggleWidget("contacts", false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-full text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                    >
+                      <EyeOff size={13} />
+                      <span>{t("brevo.remove_widget", "Remove widget")}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  {/* Total Contacts Box */}
+                  <div className="flex items-center justify-between p-5 border border-gray-100 rounded-2xl bg-white shadow-sm hover:border-gray-200 transition-colors">
+                    <div>
+                      <h4 className="text-2xl font-extrabold text-gray-900">{data?.contacts_total?.toLocaleString() || "0"}</h4>
+                      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mt-1 block">Total contacts</span>
+                    </div>
+                    <div className="p-3 bg-purple-50 text-purple-600 rounded-xl">
+                      <Users size={20} />
+                    </div>
+                  </div>
+
+                  {/* New Contacts Box */}
+                  <div className="flex items-center justify-between p-5 border border-gray-100 rounded-2xl bg-white shadow-sm hover:border-gray-200 transition-colors">
+                    <div>
+                      <h4 className="text-2xl font-extrabold text-gray-900">{data?.contacts_new_last_30_days?.toLocaleString() || "0"}</h4>
+                      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mt-1 block">New contacts over the last 30 days</span>
+                    </div>
+                    <div className="p-3 bg-green-50 text-green-600 rounded-xl">
+                      <UserPlus size={20} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={() => navigate("/brevo/crm/lists")}
+                className="text-center text-sm font-bold text-purple-600 hover:text-purple-700 transition-colors mt-6 hover:underline cursor-pointer block w-full"
+              >
+                {t("brevo.go_to_contacts", "Go to Contacts")}
+              </button>
+            </div>
+          )}
+
+          {/* 3. YOUR LAST CAMPAIGNS WIDGET */}
+          {activeWidgets.campaigns && (
+            <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-6 border-b border-gray-55 pb-4">
+                  <h3 className="text-base font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+                    <Inbox size={18} className="text-purple-600" />
+                    <span>{t("nav.campaigns", "Your last campaigns")}</span>
+                  </h3>
+                  {isEditing && (
+                    <button
+                      onClick={() => toggleWidget("campaigns", false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-full text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                    >
+                      <EyeOff size={13} />
+                      <span>{t("brevo.remove_widget", "Remove widget")}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
+                  {!data?.recent_campaigns || data.recent_campaigns.length === 0 ? (
+                    <div className="p-6 border border-dashed border-gray-150 rounded-2xl flex items-center justify-center text-sm text-gray-400">
+                      {t("brevo.no_campaigns", "No campaigns found.")}
+                    </div>
+                  ) : (
+                    data.recent_campaigns.slice(0, 3).map(c => {
+                      const isWhatsapp = c.name.toLowerCase().includes("whatsapp")
+                      const formattedTime = new Date(c.sent_at || c.scheduled_at || c.created_at).toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })
+                      const metricsSent = c.sent_count || 0
+                      const metricsOpenRate = metricsSent > 0 ? ((c.open_count || 0) / metricsSent) * 100 : 0
+                      const metricsClickRate = metricsSent > 0 ? ((c.click_count || 0) / metricsSent) * 100 : 0
+
+                      return (
+                        <div key={c.id} className="p-4 border border-gray-100 bg-white rounded-2xl shadow-sm hover:shadow-md transition-all flex justify-between items-start">
+                          <div className="flex flex-col max-w-[55%]">
+                            <span className="font-bold text-gray-900 text-sm overflow-hidden text-overflow-ellipsis whitespace-nowrap block" title={c.name}>{c.name}</span>
+                            <span className="text-xs text-gray-400 mt-1">#{getShortNumericId(c.id)} • Sent on {formattedTime}</span>
+                            
+                            <div className="flex items-center gap-2 mt-2.5">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-50 text-green-700">
+                                <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                                <span>Sent</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">
+                                {isWhatsapp ? <MessageSquare size={9} /> : <Mail size={9} />}
+                                <span>{isWhatsapp ? "Whatsapp" : "Email"}</span>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4 text-right">
+                            <div className="flex flex-col">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase">Open rate</span>
+                              <span className="text-xs font-extrabold text-gray-800">{metricsOpenRate.toFixed(1)}%</span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase">Click rate</span>
+                              <span className="text-xs font-extrabold text-gray-800">{metricsClickRate.toFixed(1)}%</span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase">Conversions</span>
+                              <span className="text-xs font-extrabold text-gray-800">0</span>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+
+              <button
+                onClick={() => navigate("/brevo/marketing/campaigns")}
+                className="text-center text-sm font-bold text-purple-600 hover:text-purple-700 transition-colors mt-6 hover:underline cursor-pointer block w-full"
+              >
+                {t("brevo.go_to_campaigns", "Go to Campaigns")}
+              </button>
+            </div>
+          )}
 
         </div>
 
