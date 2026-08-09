@@ -62,7 +62,7 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Closing Paragraph", type: "textarea" },
-      ], hasItems: true, itemsLabel: "The 4 Trip Images (in display order)", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Label (e.g. \"Image 1\", admin reference only)", image_url: "Image" } },
+      ], hasItems: true, itemsLabel: "The 4 Trip Links (in display order)", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Label (admin reference only)", link_url: "Trip Link" } },
     ],
   },
   services: {
