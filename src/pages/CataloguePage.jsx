@@ -668,6 +668,37 @@ function TripsTab({ showToast }) {
       .catch(e => showToast(e.message, "error"))
   }
 
+  const handleActivate = (id, title, e) => {
+    e.stopPropagation()
+    tripsApi.update(id, { status: "active" })
+      .then(() => {
+        load()
+        showToast("Trip activated")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  const handleDeactivate = (id, title, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Deactivate trip "${title}"? It will be hidden from customers until restored.`)) return
+    tripsApi.update(id, { status: "archived" })
+      .then(() => {
+        load()
+        showToast("Trip deactivated")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  const handleRestore = (id, title, e) => {
+    e.stopPropagation()
+    tripsApi.update(id, { status: "upcoming" })
+      .then(() => {
+        load()
+        showToast("Trip restored")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
   const handleDuplicate = async (trip, e) => {
     e.stopPropagation()
     if (!window.confirm(`Duplicate trip "${trip.title}"? A new draft copy will be created without any participants.`)) return
@@ -809,6 +840,24 @@ function TripsTab({ showToast }) {
             </div>
             <div style={{ flex: 2, color: C.mid }}>{t.destination || "—"}</div>
             <div style={{ flex: 2.5, display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center" }}>
+              {t.status === "archived" ? (
+                <button onClick={(e) => handleRestore(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem", color: C.green, borderColor: C.green }}>
+                  Restore
+                </button>
+              ) : t.status === "active" ? (
+                <button onClick={(e) => handleDeactivate(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem", color: C.red, borderColor: C.red }}>
+                  Deactivate
+                </button>
+              ) : (
+                <>
+                  <button onClick={(e) => handleActivate(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem", color: C.green, borderColor: C.green }}>
+                    Activate
+                  </button>
+                  <button onClick={(e) => handleDeactivate(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem", color: C.red, borderColor: C.red }}>
+                    Deactivate
+                  </button>
+                </>
+              )}
               {t.status !== "past" && (
                 <button onClick={(e) => handleComplete(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem" }}>
                   Complete
