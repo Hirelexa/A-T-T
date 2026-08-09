@@ -236,7 +236,7 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Email", type: "text" },
         { name: "subtitle", label: "Skype", type: "text" },
         { name: "body", label: "Business Hours", type: "text" },
-      ], hasItems: true, itemsLabel: "Phone Numbers", itemFields: ["link_url"], itemFieldLabels: { title: "Country", link_url: "Phone Link (e.g. tel:+34935196690)" } },
+      ], hasItems: true, itemsLabel: "Phone Numbers", itemFields: ["title", "body", "link_url"], itemFieldLabels: { title: "Country", body: "Phone Number", link_url: "Phone Link (e.g. tel:+34935196690)" } },
     ],
   },
   about: {
@@ -333,7 +333,7 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Paragraph", type: "textarea" },
       ] },
-      { key: "principles", label: "Principles Tiles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["body"], itemFieldLabels: { title: "Title", body: "Body Content" } },
+      { key: "principles", label: "Principles Tiles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["title", "body"], itemFieldLabels: { title: "Title", body: "Body Content" } },
       { key: "unicef_main", label: "UNICEF Main Content", fields: [
         { name: "image_url", label: "Main UNICEF Photo (Vertical)", type: "image" },
         { name: "title", label: "Left Content Column", type: "textarea" },
@@ -356,7 +356,7 @@ const TOURS_PAGE_CONFIGS = {
         { name: "image_url", label: "CO2 Footprint Image", type: "image" },
         { name: "body", label: "CO2 Footprint Content", type: "textarea" },
       ] },
-      { key: "co2_table", label: "CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
+      { key: "co2_table", label: "CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
       { key: "co2_projects", label: "CO2 Projects Supported", fields: [], hasItems: true, itemsLabel: "Project Images", itemFields: ["image_url"] },
     ],
   },
@@ -366,7 +366,7 @@ const TOURS_PAGE_CONFIGS = {
       { key: "intro", label: "Intro", fields: [
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
-      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Timeline Categories", itemFields: ["body"], itemFieldLabels: { title: "Category Title", body: "Description (paragraphs split by blank line)" } },
+      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Timeline Categories", itemFields: ["title", "body"], itemFieldLabels: { title: "Category Title", body: "Description (paragraphs split by blank line)" } },
     ],
   },
   "tour-packages": {
@@ -650,7 +650,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         for (const sec of full.sections || []) {
           forms[sec.section_key] = { title: sec.title || "", subtitle: sec.subtitle || "", body: sec.body || "", image_url: sec.image_url || "" }
           for (const item of sec.items || []) {
-            iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", image_url: item.image_url || "", link_url: item.link_url || "" }
+            iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", body: item.body || "", image_url: item.image_url || "", link_url: item.link_url || "" }
           }
         }
         setSectionForms(forms)
