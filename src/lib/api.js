@@ -125,6 +125,9 @@ export const tripsApi = {
   listItinerary:   (id)       => json(`/trips/${id}/itinerary`),
   addItineraryDay: (id, data) => json(`/trips/${id}/itinerary`, { method: "POST", body: JSON.stringify(data) }),
   listCategories:  ()         => json("/trips/categories"),
+  getSummary:      (id)          => json(`/trips/${id}/summary`),
+  getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),
+  getParticipants: (id, search)  => json(`/trips/${id}/participants${search ? `?search=${encodeURIComponent(search)}` : ""}`),
 }
 
 // ── CRM ─────────────────────────────────────────────────
@@ -152,6 +155,7 @@ export const crmApi = {
   addOppTrip:          (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "POST" }),
   removeOppTrip:       (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "DELETE" }),
   listContactTrips:    (contact_id)      => json(`/contacts/${contact_id}/trips`),
+  listTripOpportunities: (trip_id)       => json(`/trips/${trip_id}/opportunities`),
   sendInquiryReply:    (email, subject, body) => json("/inquiries/reply", { method: "POST", body: JSON.stringify({ email, subject, body }) }),
 }
 
