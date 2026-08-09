@@ -7,7 +7,7 @@ import {
   ArrowLeft,
   Users,
   Calendar,
-  DollarSign,
+  Euro,
   Search,
   Mail,
   X,
@@ -59,7 +59,7 @@ const BOOKING_STATUS_COLOR = { pending: "gray", confirmed: "blue", completed: "g
 
 function fmtMoney(n) {
   const v = Number(n || 0)
-  return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `€${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function fmtDate(d) {
@@ -90,9 +90,9 @@ function TripSummaryPanel({ summary }) {
   const tiles = [
     { label: "Participants", value: summary.participant_count ?? 0, icon: Users },
     { label: "Bookings", value: summary.booking_count ?? 0, icon: Briefcase },
-    { label: "Expected Amount", value: fmtMoney(summary.expected_amount), icon: DollarSign },
-    { label: "Amount Paid", value: fmtMoney(summary.amount_paid), icon: DollarSign },
-    { label: "Amount Pending", value: fmtMoney(summary.amount_pending), icon: DollarSign },
+    { label: "Expected Amount", value: fmtMoney(summary.expected_amount), icon: Euro },
+    { label: "Amount Paid", value: fmtMoney(summary.amount_paid), icon: Euro },
+    { label: "Amount Pending", value: fmtMoney(summary.amount_pending), icon: Euro },
   ]
   return (
     <div style={{ ...s.cardFlat, padding: 20, marginBottom: 24, display: "flex", gap: 20, alignItems: "flex-start" }}>
