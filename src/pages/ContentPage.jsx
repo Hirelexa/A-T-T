@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useId } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
@@ -236,7 +236,7 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Email", type: "text" },
         { name: "subtitle", label: "Skype", type: "text" },
         { name: "body", label: "Business Hours", type: "text" },
-      ], hasItems: true, itemsLabel: "Phone Numbers", itemFields: ["link_url"], itemFieldLabels: { title: "Country", link_url: "Phone Link (e.g. tel:+34935196690)" } },
+      ], hasItems: true, itemsLabel: "Phone Numbers", itemFields: ["title", "body", "link_url"], itemFieldLabels: { title: "Country", body: "Phone Number", link_url: "Phone Link (e.g. tel:+34935196690)" } },
     ],
   },
   about: {
@@ -333,7 +333,7 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Paragraph", type: "textarea" },
       ] },
-      { key: "principles", label: "Principles Tiles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["body"], itemFieldLabels: { title: "Title", body: "Body Content" } },
+      { key: "principles", label: "Principles Tiles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["title", "body"], itemFieldLabels: { title: "Title", body: "Body Content" } },
       { key: "unicef_main", label: "UNICEF Main Content", fields: [
         { name: "image_url", label: "Main UNICEF Photo (Vertical)", type: "image" },
         { name: "title", label: "Left Content Column", type: "textarea" },
@@ -356,7 +356,7 @@ const TOURS_PAGE_CONFIGS = {
         { name: "image_url", label: "CO2 Footprint Image", type: "image" },
         { name: "body", label: "CO2 Footprint Content", type: "textarea" },
       ] },
-      { key: "co2_table", label: "CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
+      { key: "co2_table", label: "CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
       { key: "co2_projects", label: "CO2 Projects Supported", fields: [], hasItems: true, itemsLabel: "Project Images", itemFields: ["image_url"] },
     ],
   },
@@ -366,7 +366,7 @@ const TOURS_PAGE_CONFIGS = {
       { key: "intro", label: "Intro", fields: [
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
-      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Timeline Categories", itemFields: ["body"], itemFieldLabels: { title: "Category Title", body: "Description (paragraphs split by blank line)" } },
+      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Timeline Categories", itemFields: ["title", "body"], itemFieldLabels: { title: "Category Title", body: "Description (paragraphs split by blank line)" } },
     ],
   },
   "tour-packages": {
@@ -495,6 +495,7 @@ function fmtDate(d) {
 function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
   const [dragActive, setDragActive] = useState(false)
   const { t } = useLanguage()
+  const inputId = useId()
 
   const handleDrag = (e) => {
     e.preventDefault()
@@ -547,7 +548,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
       onDragOver={handleDrag}
       onDragLeave={handleDrag}
       onDrop={handleDrop}
-      onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()}
+      onClick={() => document.getElementById(inputId).click()}
       onMouseEnter={e => {
         if (!dragActive && !value) {
           e.currentTarget.style.borderColor = C.primary
@@ -563,7 +564,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
     >
       <input 
         type="file" 
-        id={`file-input-${label.replace(/\s+/g, '-')}`}
+        id={inputId}
         accept="image/*,video/*" 
         style={{ display: "none" }} 
         onChange={handleChange} 
@@ -588,7 +589,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
             <img src={value} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
           )}
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
-            <button onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
+            <button onClick={() => document.getElementById(inputId).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
               Change Image
             </button>
             <button onClick={() => onChange(null)} style={{ ...s.btnGhost, background: C.red, color: "#fff", border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
@@ -596,6 +597,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
             </button>
           </div>
         </div>
+
       ) : (
         <div style={{ textAlign: "center", pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={dragActive ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 12, transition: "stroke 0.2s" }}>
@@ -650,7 +652,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         for (const sec of full.sections || []) {
           forms[sec.section_key] = { title: sec.title || "", subtitle: sec.subtitle || "", body: sec.body || "", image_url: sec.image_url || "" }
           for (const item of sec.items || []) {
-            iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", image_url: item.image_url || "", link_url: item.link_url || "" }
+            iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", body: item.body || "", image_url: item.image_url || "", link_url: item.link_url || "" }
           }
         }
         setSectionForms(forms)
