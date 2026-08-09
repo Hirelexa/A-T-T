@@ -1,24 +1,25 @@
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { toursApi, tripsApi, uploadsApi, websiteTripsApi } from "../lib/api"
+import { toursApi, tripsApi, uploadsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
-import { 
-  Plus, 
-  Trash2, 
-  Edit3, 
-  Search, 
-  MapPin, 
-  Calendar, 
-  Clock, 
-  Users, 
+import {
+  Plus,
+  Trash2,
+  Edit3,
+  Search,
+  MapPin,
+  Calendar,
+  Clock,
+  Users,
   CheckCircle,
   Tag,
   AlertCircle,
   Upload,
-  Globe
+  Globe,
+  Copy
 } from "lucide-react"
 
 const C = {
@@ -551,6 +552,31 @@ function DestinationsTab({ showToast }) {
 // ════════════════════════════════════════
 //  TAB 2 — TRIPS
 // ════════════════════════════════════════
+const STATUS_TABS = [
+  { key: "all", label: "All" },
+  { key: "upcoming", label: "Upcoming" },
+  { key: "draft", label: "Draft" },
+  { key: "active", label: "Active" },
+  { key: "past", label: "Past" },
+  { key: "archived", label: "Deactivated" },
+]
+
+const SORT_OPTIONS = [
+  { key: "created-desc", label: "Newest created" },
+  { key: "created-asc", label: "Oldest created" },
+  { key: "name-asc", label: "Name (A–Z)" },
+  { key: "name-desc", label: "Name (Z–A)" },
+  { key: "start-asc", label: "Start date (soonest)" },
+  { key: "start-desc", label: "Start date (latest)" },
+]
+
+function tripStatusBadgeColor(status) {
+  if (status === "active" || status === "upcoming") return "green"
+  if (status === "draft") return "gray"
+  if (status === "archived" || status === "cancelled") return "red"
+  return "blue"
+}
+
 function TripsTab({ showToast }) {
   const { t } = useLanguage()
   const navigate = useNavigate()
@@ -558,30 +584,72 @@ function TripsTab({ showToast }) {
   const [loading, setLoading] = useState(true)
   const [calendarTrip, setCalendarTrip] = useState(null)
   const [searchTerm, setSearchTerm] = useState("")
-
-  const filteredTrips = trips.filter(t => {
-    const term = searchTerm.toLowerCase()
-    return (
-      (t.title && t.title.toLowerCase().includes(term)) ||
-      (t.destination && t.destination.toLowerCase().includes(term)) ||
-      (t.id && String(t.id).toLowerCase().includes(term))
-    )
-  })
+  const [statusTab, setStatusTab] = useState("all")
+  const [sortBy, setSortBy] = useState("created-desc")
+  const [duplicatingId, setDuplicatingId] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
-    websiteTripsApi.list()
-      .then(setTrips)
+    tripsApi.list()
+      .then(data => setTrips((data || []).filter(t => {
+        let tripType = ""
+        if (t.trip_metadata) {
+          try { tripType = (JSON.parse(t.trip_metadata).tripType || "").toLowerCase() } catch { /* ignore */ }
+        }
+        return !tripType || tripType === "trip" || tripType === "both"
+      })))
       .catch(() => setTrips([]))
       .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => { load() }, [load])
 
+  // Stable, human-friendly display ID (TRIP_0001, TRIP_0002, …) derived from creation
+  // order. Purely a UI label — the real UUID (t.id) still drives every API call below.
+  const friendlyIds = useMemo(() => {
+    const sorted = [...trips].sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))
+    const map = new Map()
+    sorted.forEach((trip, i) => map.set(trip.id, `TRIP_${String(i + 1).padStart(4, "0")}`))
+    return map
+  }, [trips])
+
+  const counts = useMemo(() => {
+    const c = { all: trips.length, upcoming: 0, draft: 0, active: 0, past: 0, archived: 0 }
+    trips.forEach(t => { if (c[t.status] !== undefined) c[t.status]++ })
+    return c
+  }, [trips])
+
+  const visibleTrips = useMemo(() => {
+    let list = trips
+    if (statusTab !== "all") list = list.filter(t => t.status === statusTab)
+
+    const term = searchTerm.toLowerCase()
+    if (term) {
+      list = list.filter(t =>
+        (t.title && t.title.toLowerCase().includes(term)) ||
+        (t.destination && t.destination.toLowerCase().includes(term)) ||
+        (friendlyIds.get(t.id) || "").toLowerCase().includes(term) ||
+        (t.id && String(t.id).toLowerCase().includes(term))
+      )
+    }
+
+    const sorted = [...list]
+    switch (sortBy) {
+      case "created-asc": sorted.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)); break
+      case "name-asc": sorted.sort((a, b) => (a.title || "").localeCompare(b.title || "")); break
+      case "name-desc": sorted.sort((a, b) => (b.title || "").localeCompare(a.title || "")); break
+      case "start-asc": sorted.sort((a, b) => new Date(a.start_date || 0) - new Date(b.start_date || 0)); break
+      case "start-desc": sorted.sort((a, b) => new Date(b.start_date || 0) - new Date(a.start_date || 0)); break
+      case "created-desc":
+      default: sorted.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+    }
+    return sorted
+  }, [trips, statusTab, searchTerm, sortBy, friendlyIds])
+
   const handleDelete = (id, title, e) => {
     e.stopPropagation()
     if (!window.confirm(`Delete trip "${title}"? This cannot be undone.`)) return
-    websiteTripsApi.delete(id)
+    tripsApi.delete(id)
       .then(() => {
         load()
         showToast("Trip deleted")
@@ -592,7 +660,7 @@ function TripsTab({ showToast }) {
   const handleComplete = (id, title, e) => {
     e.stopPropagation()
     if (!window.confirm(`Mark trip "${title}" as completed?`)) return
-    websiteTripsApi.complete(id)
+    tripsApi.update(id, { status: "past" })
       .then(() => {
         load()
         showToast("Trip status updated to completed")
@@ -600,12 +668,68 @@ function TripsTab({ showToast }) {
       .catch(e => showToast(e.message, "error"))
   }
 
+  const handleDuplicate = async (trip, e) => {
+    e.stopPropagation()
+    if (!window.confirm(`Duplicate trip "${trip.title}"? A new draft copy will be created without any participants.`)) return
+    setDuplicatingId(trip.id)
+    try {
+      const full = await tripsApi.get(trip.id)
+      const created = await tripsApi.create({
+        title: `${full.title} (Copy)`,
+        destination: full.destination || "",
+        destination_id: full.destination_id || null,
+        description: full.description || "",
+        duration_days: full.duration_days ?? null,
+        min_pax: full.min_pax ?? null,
+        max_pax: full.max_pax ?? null,
+        cover_image: full.cover_image || null,
+        includes: full.includes || null,
+        excludes: full.excludes || null,
+        category: full.category || null,
+        start_date: full.start_date || null,
+        end_date: full.end_date || null,
+        trip_metadata: full.trip_metadata || null,
+        customizable: full.customizable ?? false,
+        duration: full.duration || null,
+        status: "draft",
+      })
+
+      await Promise.all((full.packages || []).map(pkg =>
+        tripsApi.addPackage(created.id, {
+          name: pkg.name, price: pkg.price, type: pkg.type,
+          min_pax: pkg.min_pax, max_pax: pkg.max_pax, description: pkg.description,
+        }).catch(() => {})
+      ))
+      await Promise.all((full.tasks || []).map(task =>
+        tripsApi.addTask(created.id, {
+          title: task.title, description: task.description, is_mandatory: task.is_mandatory,
+        }).catch(() => {})
+      ))
+      const itinerary = await tripsApi.listItinerary(trip.id).catch(() => [])
+      for (const day of (itinerary || [])) {
+        await tripsApi.addItineraryDay(created.id, {
+          day_number: day.day_number, title: day.title, description: day.description, overnight_city: day.overnight_city,
+        }).catch(() => {})
+      }
+
+      load()
+      showToast("Trip duplicated as a new draft")
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setDuplicatingId(null)
+    }
+  }
+
+  const activeTabLabel = STATUS_TABS.find(tab => tab.key === statusTab)?.label
+  const addButtonLabel = statusTab === "all" ? t("actions.create_trip", "Create Trip") : `Add ${activeTabLabel}`
+
   return (
     <div>
       <PageHeader
         title={t("nav.trips", "Trips")}
         subtitle={t("trips.subtitle", "Manage website booking trips and itineraries.")}
-        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> {t("actions.create_trip", "Create Trip")}</button>}
+        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> {addButtonLabel}</button>}
       />
 
       <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
@@ -615,17 +739,44 @@ function TripsTab({ showToast }) {
         </div>
       </div>
 
-      <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
-          <Search size={16} />
-        </span>
-        <input 
-          type="text" 
-          placeholder={t("actions.search_trips", "Search trips...")} 
-          value={searchTerm} 
-          onChange={e => setSearchTerm(e.target.value)} 
-          style={{ ...s.input, paddingLeft: 36 }}
-        />
+      <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20, flexWrap: "wrap" }}>
+        {STATUS_TABS.map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => setStatusTab(tab.key)}
+            style={{
+              padding: "10px 16px",
+              border: "none",
+              borderBottom: statusTab === tab.key ? `2px solid ${C.primary}` : "2px solid transparent",
+              background: "none",
+              color: statusTab === tab.key ? C.primary : C.muted,
+              fontWeight: 600,
+              fontSize: "0.83rem",
+              fontFamily: "inherit",
+              cursor: "pointer",
+            }}
+          >
+            {tab.label} {tab.key !== "all" && <span style={{ color: C.subtle, fontWeight: 500 }}>({counts[tab.key] || 0})</span>}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: 16, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ position: "relative", maxWidth: 320, flex: "1 1 240px" }}>
+          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
+            <Search size={16} />
+          </span>
+          <input
+            type="text"
+            placeholder={t("actions.search_trips", "Search trips...")}
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            style={{ ...s.input, paddingLeft: 36 }}
+          />
+        </div>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ ...s.select, width: 200 }}>
+          {SORT_OPTIONS.map(opt => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
+        </select>
       </div>
 
       <div style={s.cardFlat}>
@@ -634,33 +785,38 @@ function TripsTab({ showToast }) {
           <div style={{ flex: 1.5 }}>{t("table.trip_id", "TRIP ID")}</div>
           <div style={{ flex: 1.5 }}>{t("table.status", "STATUS")}</div>
           <div style={{ flex: 2 }}>{t("table.destination", "DESTINATION")}</div>
-          <div style={{ flex: 2, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
+          <div style={{ flex: 2.5, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
         </div>
 
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading trips…")}</div>
-        ) : filteredTrips.length === 0 ? (
+        ) : visibleTrips.length === 0 ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
             {searchTerm ? t("trips.no_matches", "No trips match your search.") : t("trips.no_found", "No trips found.")}
           </div>
-        ) : filteredTrips.map(t => (
-          <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
+        ) : visibleTrips.map(t => (
+          <div
+            key={t.id}
+            onClick={() => navigate(`/manage-trip/${t.id}`)}
+            style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}
+          >
             <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
-            <div style={{ flex: 1.5, color: C.muted }}>{t.id || "—"}</div>
+            <div style={{ flex: 1.5, color: C.muted }}>{friendlyIds.get(t.id) || "—"}</div>
             <div style={{ flex: 1.5 }}>
-              <span style={s.badge(t.status === "active" ? "green" : t.status === "draft" ? "gray" : "blue")}>
-                {t.status}
+              <span style={s.badge(tripStatusBadgeColor(t.status))}>
+                {t.status === "archived" ? "deactivated" : t.status}
               </span>
             </div>
             <div style={{ flex: 2, color: C.mid }}>{t.destination || "—"}</div>
-            <div style={{ flex: 2, display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center" }}>
+            <div style={{ flex: 2.5, display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center" }}>
               {t.status !== "past" && (
                 <button onClick={(e) => handleComplete(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem" }}>
                   Complete
                 </button>
               )}
+              <button onClick={(e) => handleDuplicate(t, e)} disabled={duplicatingId === t.id} title="Duplicate trip" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0, opacity: duplicatingId === t.id ? 0.5 : 1 }}><Copy size={15} /></button>
               <button onClick={(e) => { e.stopPropagation(); setCalendarTrip(t) }} title="Manage dates" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Calendar size={15} /></button>
-              <button onClick={() => navigate(`/edit-trip/${t.id}`)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+              <button onClick={(e) => { e.stopPropagation(); navigate(`/edit-trip/${t.id}`) }} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
               <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
             </div>
           </div>
