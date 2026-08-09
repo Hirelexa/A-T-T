@@ -12,8 +12,11 @@ import NewsPage from "./NewsPage"
 const TABS = [
   { id: "home-page", label: "Home Page", modules: ["trips", "tours"], pageKey: "home" },
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
-  { id: "about-page", label: "About Page", modules: ["trips"], pageKey: "about" },
+  { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
   { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
+  { id: "tailor-made-page", label: "Tailor Made Tours Page", modules: ["tours"], pageKey: "tailor-made" },
+  { id: "workshops-page", label: "Workshops Page", modules: ["tours"], pageKey: "workshops" },
+  { id: "talks-page", label: "Talks Page", modules: ["tours"], pageKey: "talks" },
   { id: "csr-page", label: "CSR Page", modules: ["tours"], pageKey: "csr" },
   { id: "events-page", label: "Events Page", modules: ["tours"], pageKey: "events" },
   { id: "tour-packages-page", label: "Tour Packages — Page Content", modules: ["tours"], pageKey: "tour-packages" },
@@ -186,11 +189,45 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Headline (use line breaks for multiple lines)", type: "textarea" },
         { name: "subtitle", label: "Subheadline", type: "textarea" },
       ] },
+      { key: "hero_videos", label: "Hero Background Videos", fields: [
+        { name: "image_url", label: "Hero Video 1", type: "image" },
+        { name: "title", label: "Hero Video 2", type: "image" },
+        { name: "subtitle", label: "Hero Video 3", type: "image" },
+      ] },
+      { key: "events", label: "Events Row", fields: [
+        { name: "image_url", label: "Events Row Image", type: "image" },
+        { name: "body", label: "Events Row Description", type: "textarea" },
+      ] },
+      { key: "tours", label: "Tours Row", fields: [
+        { name: "image_url", label: "Tours Row Image", type: "image" },
+        { name: "body", label: "Tours Row Description", type: "textarea" },
+      ] },
+      { key: "trips", label: "Trips Row", fields: [
+        { name: "image_url", label: "Trips Row Image", type: "image" },
+        { name: "body", label: "Trips Row Description", type: "textarea" },
+      ] },
+      { key: "reviews_row", label: "Review Row", fields: [
+        { name: "image_url", label: "Review Row Image", type: "image" },
+        { name: "title", label: "Review 1 Content", type: "textarea" },
+        { name: "subtitle", label: "Review 2 Content", type: "textarea" },
+      ] },
+      { key: "instagram", label: "Instagram Row", fields: [
+        { name: "image_url", label: "Instagram Image", type: "image" },
+      ] },
+      { key: "blog", label: "Blog Row", fields: [
+        { name: "image_url", label: "Blog Row Image", type: "image" },
+        { name: "title", label: "Blog 1 Title", type: "textarea" },
+        { name: "subtitle", label: "Blog 2 Title", type: "textarea" },
+      ] },
     ],
   },
   contact: {
     slug: "contact",
     sections: [
+      { key: "hero", label: "Hero / Header", fields: [
+        { name: "title", label: "Headline (use line breaks for multiple lines)", type: "textarea" },
+        { name: "body", label: "Introduction Text", type: "textarea" },
+      ] },
       { key: "exclusive_box", label: "Exclusive & Private Box", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
@@ -199,7 +236,94 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Email", type: "text" },
         { name: "subtitle", label: "Skype", type: "text" },
         { name: "body", label: "Business Hours", type: "text" },
-      ], hasItems: true, itemsLabel: "Phone Numbers (Title = country, Link URL = tel:…, Body = display text)" },
+      ], hasItems: true, itemsLabel: "Phone Numbers", itemFields: ["link_url"], itemFieldLabels: { title: "Country", link_url: "Phone Link (e.g. tel:+34935196690)" } },
+    ],
+  },
+  about: {
+    slug: "about",
+    sections: [
+      { key: "hero", label: "Hero / Header", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. ABOUT US)", type: "text" },
+        { name: "title", label: "Headline", type: "textarea" },
+        { name: "body", label: "Intro Text", type: "textarea" },
+      ] },
+      { key: "explain", label: "Heading and Content", fields: [
+        { name: "title", label: "Heading", type: "textarea" },
+        { name: "body", label: "Content Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "mission", label: "Our Mission Section", fields: [
+        { name: "title", label: "Heading (e.g. OUR MISSION)", type: "text" },
+      ], hasItems: true, itemsLabel: "Mission Items", itemFields: ["title"], itemFieldLabels: { title: "Mission Bullet Text" } },
+      { key: "gallery", label: "Four Image Uploads", fields: [], hasItems: true, itemsLabel: "Images", itemFields: ["image_url"] },
+    ],
+  },
+  "tailor-made": {
+    slug: "tailor-made",
+    sections: [
+      { key: "hero", label: "Hero / Header", fields: [
+        { name: "title", label: "Headline", type: "text" },
+      ] },
+      { key: "section1", label: "Section 1: Explain Us", fields: [
+        { name: "image_url", label: "Image 1", type: "image" },
+        { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
+      ] },
+      { key: "section2", label: "Section 2: Our Tours & Agency", fields: [
+        { name: "image_url", label: "Image 2", type: "image" },
+        { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
+      ] },
+      { key: "section3", label: "Section 3: Architecture Competitions", fields: [
+        { name: "image_url", label: "Image 3", type: "image" },
+        { name: "title", label: "Section 3 Heading", type: "text" },
+        { name: "body", label: "Section 3 Content", type: "textarea" },
+      ] },
+      { key: "section4", label: "Section 4: Why Choose Us", fields: [
+        { name: "image_url", label: "Image 4", type: "image" },
+        { name: "title", label: "Section 4 Heading", type: "text" },
+      ], hasItems: true, itemsLabel: "Reasons List", itemFields: ["title"], itemFieldLabels: { title: "Reason" } },
+    ],
+  },
+  workshops: {
+    slug: "workshops",
+    sections: [
+      { key: "hero", label: "Hero / Header", fields: [
+        { name: "title", label: "Headline", type: "text" },
+      ] },
+      { key: "section1", label: "Section 1: Explain Us", fields: [
+        { name: "image_url", label: "Image 1", type: "image" },
+        { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
+      ] },
+      { key: "section2", label: "Section 2: Teamwork & Daily Life", fields: [
+        { name: "image_url", label: "Image 2", type: "image" },
+        { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
+      ] },
+      { key: "testimonial", label: "Testimonial", fields: [
+        { name: "body", label: "Testimonial Quote", type: "textarea" },
+        { name: "title", label: "Testimonial Author", type: "text" },
+      ] },
+    ],
+  },
+  talks: {
+    slug: "talks",
+    sections: [
+      { key: "hero", label: "Hero / Header", fields: [
+        { name: "title", label: "Headline", type: "text" },
+      ] },
+      { key: "section1", label: "Section 1: Explain Us", fields: [
+        { name: "image_url", label: "Image 1", type: "image" },
+        { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
+      ] },
+      { key: "section2", label: "Section 2: Seminar & Studio Rooms", fields: [
+        { name: "image_url", label: "Image 2", type: "image" },
+        { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
+      ] },
+      { key: "testimonial1", label: "Testimonial 1", fields: [
+        { name: "body", label: "Testimonial Quote", type: "textarea" },
+        { name: "title", label: "Testimonial Author", type: "text" },
+      ] },
+      { key: "testimonial2", label: "Testimonial 2", fields: [
+        { name: "body", label: "Testimonial Quote", type: "textarea" },
+        { name: "title", label: "Testimonial Author", type: "text" },
+      ] },
     ],
   },
   csr: {
@@ -209,7 +333,31 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Paragraph", type: "textarea" },
       ] },
-      { key: "principles", label: "Principles", fields: [], hasItems: true, itemsLabel: "Principle Tiles (Title + Body)" },
+      { key: "principles", label: "Principles Tiles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["body"], itemFieldLabels: { title: "Title", body: "Body Content" } },
+      { key: "unicef_main", label: "UNICEF Main Content", fields: [
+        { name: "image_url", label: "Main UNICEF Photo (Vertical)", type: "image" },
+        { name: "title", label: "Left Content Column", type: "textarea" },
+        { name: "subtitle", label: "Right Content Column", type: "textarea" },
+        { name: "body", label: "Photo Caption", type: "text" },
+      ] },
+      { key: "unicef_photos", label: "UNICEF Bottom Photos", fields: [
+        { name: "image_url", label: "Bottom Photo 1", type: "image" },
+        { name: "title", label: "Bottom Photo 2", type: "image" },
+      ] },
+      { key: "unicef_stat1", label: "UNICEF Stat 1", fields: [
+        { name: "title", label: "Value (e.g. 28.5M)", type: "text" },
+        { name: "subtitle", label: "Label (e.g. Children reached since 2005)", type: "text" },
+      ] },
+      { key: "unicef_stat2", label: "UNICEF Stat 2", fields: [
+        { name: "title", label: "Value (e.g. 13)", type: "text" },
+        { name: "subtitle", label: "Label (e.g. African countries...)", type: "text" },
+      ] },
+      { key: "co2_main", label: "CO2 Footprint Main", fields: [
+        { name: "image_url", label: "CO2 Footprint Image", type: "image" },
+        { name: "body", label: "CO2 Footprint Content", type: "textarea" },
+      ] },
+      { key: "co2_table", label: "CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
+      { key: "co2_projects", label: "CO2 Projects Supported", fields: [], hasItems: true, itemsLabel: "Project Images", itemFields: ["image_url"] },
     ],
   },
   events: {
@@ -218,7 +366,7 @@ const TOURS_PAGE_CONFIGS = {
       { key: "intro", label: "Intro", fields: [
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
-      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Title = category, Body = paragraphs (blank line between each)" },
+      { key: "timeline", label: "Timeline Categories", fields: [], hasItems: true, itemsLabel: "Timeline Categories", itemFields: ["body"], itemFieldLabels: { title: "Category Title", body: "Description (paragraphs split by blank line)" } },
     ],
   },
   "tour-packages": {
@@ -416,7 +564,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
       <input 
         type="file" 
         id={`file-input-${label.replace(/\s+/g, '-')}`}
-        accept="image/*" 
+        accept="image/*,video/*" 
         style={{ display: "none" }} 
         onChange={handleChange} 
         disabled={uploading} 
@@ -434,7 +582,11 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
         </div>
       ) : value ? (
         <div style={{ width: "100%", position: "relative", borderRadius: 8, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center" }} onClick={e => e.stopPropagation()}>
-          <img src={value} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
+          {value.toLowerCase().includes(".mp4") || value.toLowerCase().includes(".mov") || value.toLowerCase().includes(".webm") ? (
+            <video src={value} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: 8, display: "block" }} />
+          ) : (
+            <img src={value} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
+          )}
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
             <button onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
               Change Image
@@ -656,8 +808,12 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                   const fieldLabel = (name, fallback) => (cfgSec.itemFieldLabels && cfgSec.itemFieldLabels[name]) || fallback
                   return (
                     <div key={item.id} style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
-                      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                        <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fieldLabel("title", "Title")} />
+                      <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
+                        {(!itemFields.includes("title") && module === "tours") ? (
+                          <span style={{ flex: 1, fontSize: "0.74rem", fontWeight: 600, color: C.subtle, paddingLeft: 4 }}>Item #{idx + 1}</span>
+                        ) : (
+                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fieldLabel("title", "Title")} />
+                        )}
                         <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={s.btnIcon} title="Move up">↑</button>
                         <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={s.btnIcon} title="Move down">↓</button>
                       </div>
@@ -718,7 +874,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 // ════════════════════════════════════════
 //  FORMS (dynamic form builder — Tours website contact-style forms)
 // ════════════════════════════════════════
-const FIELD_TYPES = ["text", "email", "tel", "number", "textarea", "select", "checkbox"]
+const FIELD_TYPES = ["text", "email", "tel", "number", "date", "textarea", "select", "checkbox"]
 
 function FormsContent({ module }) {
   const { t } = useLanguage()

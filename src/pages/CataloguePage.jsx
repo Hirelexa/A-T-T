@@ -152,6 +152,13 @@ function RichTextEditor({ value, onChange, placeholder }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <style>{`
+        .rte-content, .rte-content *:not(a) {
+          color: #1f2937 !important;
+          background-color: transparent !important;
+        }
+        .rte-content a {
+          color: #0ea5b7 !important;
+        }
         .rte-content ul {
           list-style-type: disc !important;
           padding-left: 24px !important;

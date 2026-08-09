@@ -4,7 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import { 
-  DollarSign, 
+  Euro, 
   MapPin, 
   Compass, 
   Calendar, 
@@ -276,7 +276,7 @@ export default function DashboardPage() {
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#ECFDF5", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
-                <DollarSign size={22} />
+                <Euro size={22} />
               </div>
             </motion.div>
 
