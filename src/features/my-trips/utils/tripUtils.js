@@ -47,13 +47,13 @@ export function formatDateShort(dateStr) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
-export function formatPrice(price, currency = 'USD') {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: 0 }).format(price)
+export function formatPrice(price, currency = 'EUR') {
+  return new Intl.NumberFormat('en-IE', { style: 'currency', currency, minimumFractionDigits: 0 }).format(price)
 }
 
-export function formatRevenue(revenue, currency = 'USD') {
-  if (!revenue) return '$0'
-  if (revenue >= 1000) return `$${(revenue / 1000).toFixed(1)}k`
+export function formatRevenue(revenue, currency = 'EUR') {
+  if (!revenue) return '€0'
+  if (revenue >= 1000) return `€${(revenue / 1000).toFixed(1)}k`
   return formatPrice(revenue, currency)
 }
 

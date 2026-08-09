@@ -4,14 +4,13 @@ import { DashboardShell } from "../components/DashboardShell"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import { 
-  DollarSign, 
+  Euro, 
   MapPin, 
   Compass, 
   Calendar, 
   Users, 
   CreditCard, 
-  ArrowUpRight, 
-  TrendingUp,
+  ArrowUpRight,
   Inbox,
   AlertCircle,
   Plus,
@@ -31,10 +30,26 @@ export default function DashboardPage() {
     confirmed_bookings: 0,
     pending_bookings: 0,
     cancelled_bookings: 0,
+    completed_bookings: 0,
+    scheduled_bookings: 0,
     total_revenue: 0,
+    total_revenue_eur: 0,
     total_contacts: 0,
     total_tours: 0,
-    total_trips: 0
+    total_trips: 0,
+    active_trips: 0,
+    total_destinations: 0,
+    trip_destinations: 0,
+    tour_destinations: 0,
+    trip_bookings: 0,
+    tour_bookings: 0
+  })
+  const [revenueStats, setRevenueStats] = useState({
+    total_eur: 0,
+    daily_eur: 0,
+    monthly_eur: 0,
+    yearly_eur: 0,
+    monthly_series: []
   })
   const [tours, setTours] = useState([])
   const [trips, setTrips] = useState([])
@@ -52,8 +67,9 @@ export default function DashboardPage() {
     async function loadDashboardData() {
       setLoading(true)
       try {
-        const [statsData, toursData, tripsData, paymentsData, destData, contactsData, inquiriesData, itDocsData, libBlocksData] = await Promise.all([
+        const [statsData, revenueData, toursData, tripsData, paymentsData, destData, contactsData, inquiriesData, itDocsData, libBlocksData] = await Promise.all([
           analyticsApi.dashboard().catch(() => ({})),
+          analyticsApi.revenue().catch(() => ({})),
           toursApi.list(0, 5).catch(() => []),
           tripsApi.list(0, 5).catch(() => []),
           paymentsApi.list(0, 100).catch(() => []),
@@ -70,10 +86,26 @@ export default function DashboardPage() {
           confirmed_bookings: statsData?.confirmed_bookings || 0,
           pending_bookings: statsData?.pending_bookings || 0,
           cancelled_bookings: statsData?.cancelled_bookings || 0,
+          completed_bookings: statsData?.completed_bookings || 0,
+          scheduled_bookings: statsData?.scheduled_bookings || 0,
           total_revenue: statsData?.total_revenue || 0,
+          total_revenue_eur: statsData?.total_revenue_eur || 0,
           total_contacts: statsData?.total_contacts || 0,
           total_tours: statsData?.total_tours || 0,
-          total_trips: statsData?.total_trips || 0
+          total_trips: statsData?.total_trips || 0,
+          active_trips: statsData?.active_trips || 0,
+          total_destinations: statsData?.total_destinations || 0,
+          trip_destinations: statsData?.trip_destinations || 0,
+          tour_destinations: statsData?.tour_destinations || 0,
+          trip_bookings: statsData?.trip_bookings || 0,
+          tour_bookings: statsData?.tour_bookings || 0
+        })
+        setRevenueStats({
+          total_eur: revenueData?.total_eur || 0,
+          daily_eur: revenueData?.daily_eur || 0,
+          monthly_eur: revenueData?.monthly_eur || 0,
+          yearly_eur: revenueData?.yearly_eur || 0,
+          monthly_series: Array.isArray(revenueData?.monthly_series) ? revenueData.monthly_series : []
         })
 
         setTours(Array.isArray(toursData) ? toursData : [])
@@ -94,46 +126,21 @@ export default function DashboardPage() {
   }, [])
 
   // Formatting helpers
-  const formatCurrency = (val) => {
-    return new Intl.NumberFormat("en-US", {
+  const formatCurrency = (val, currency = "EUR") => {
+    return new Intl.NumberFormat("en-IE", {
       style: "currency",
-      currency: "USD",
+      currency: currency || "EUR",
       maximumFractionDigits: 0
     }).format(val || 0)
   }
 
   // --- SVG Area Trend Chart configuration ---
-  // Group payments by month (last 6 months) dynamically from the database
-  const getMonthlyRevenue = () => {
-    const monthlySums = { Jan: 0, Feb: 0, Mar: 0, Apr: 0, May: 0, Jun: 0, Jul: 0, Aug: 0, Sep: 0, Oct: 0, Nov: 0, Dec: 0 }
-    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    
-    // Get last 6 months in chronological order
-    const last6Months = []
-    const today = new Date()
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1)
-      last6Months.push(monthNames[d.getMonth()])
-    }
+  // Last 6 months of EUR revenue, aggregated server-side from the full payments
+  // table (not sliced from a fetched page), keyed by year-month so it can't
+  // collide across years.
+  const chartMonths = revenueStats.monthly_series.map(m => m.label)
+  const chartValues = revenueStats.monthly_series.map(m => m.total)
 
-    payments.forEach(p => {
-      if (p.status === "completed" && p.amount && p.created_at) {
-        const d = new Date(p.created_at)
-        const mName = monthNames[d.getMonth()]
-        if (monthlySums[mName] !== undefined) {
-          monthlySums[mName] += p.amount
-        }
-      }
-    })
-
-    return {
-      labels: last6Months,
-      values: last6Months.map(m => monthlySums[m])
-    }
-  }
-
-  const { labels: chartMonths, values: chartValues } = getMonthlyRevenue()
-  
   // Calculate dynamic coordinates for SVG Area
   const chartWidth = 500
   const chartHeight = 150
@@ -156,15 +163,26 @@ export default function DashboardPage() {
     : ""
 
   // --- Donut Chart calculation ---
-  const bookingTotal = stats.confirmed_bookings + stats.pending_bookings + stats.cancelled_bookings
-  const confirmedPct = bookingTotal > 0 ? (stats.confirmed_bookings / bookingTotal) * 100 : 0
+  // Distribution buckets per backend status: Scheduled (confirmed, departure ahead),
+  // Completed (confirmed + departed, or explicitly completed), Pending, Cancelled.
+  const bookingTotal = stats.scheduled_bookings + stats.completed_bookings + stats.pending_bookings + stats.cancelled_bookings
+  const scheduledPct = bookingTotal > 0 ? (stats.scheduled_bookings / bookingTotal) * 100 : 0
+  const completedPct = bookingTotal > 0 ? (stats.completed_bookings / bookingTotal) * 100 : 0
   const pendingPct = bookingTotal > 0 ? (stats.pending_bookings / bookingTotal) * 100 : 0
   const cancelledPct = bookingTotal > 0 ? (stats.cancelled_bookings / bookingTotal) * 100 : 0
 
   const circumference = 2 * Math.PI * 35 // r = 35 -> circ ~ 219.9
-  const stroke1 = bookingTotal > 0 ? circumference * (confirmedPct / 100) : 0
-  const stroke2 = bookingTotal > 0 ? circumference * (pendingPct / 100) : 0
-  const stroke3 = bookingTotal > 0 ? circumference * (cancelledPct / 100) : 0
+  const stroke1 = bookingTotal > 0 ? circumference * (scheduledPct / 100) : 0
+  const stroke2 = bookingTotal > 0 ? circumference * (completedPct / 100) : 0
+  const stroke3 = bookingTotal > 0 ? circumference * (pendingPct / 100) : 0
+  const stroke4 = bookingTotal > 0 ? circumference * (cancelledPct / 100) : 0
+
+  // Only real, dated departures are shown here — items without a known date are excluded
+  // rather than displayed with invented placeholder details.
+  const upcomingDepartures = [...tours, ...trips]
+    .filter(item => item.departure_date || item.start_date)
+    .sort((a, b) => new Date(a.departure_date || a.start_date) - new Date(b.departure_date || b.start_date))
+    .slice(0, 4)
 
   return (
     <DashboardShell>
@@ -252,13 +270,13 @@ export default function DashboardPage() {
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                 <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.revenue", "Total Revenue")}</span>
-                <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{formatCurrency(stats.total_revenue)}</span>
-                <span style={{ fontSize: "0.75rem", color: "#10B981", display: "flex", alignItems: "center", gap: 4, fontWeight: 500 }}>
-                  <TrendingUp size={14} /> +12.4% {t("dashboard.vs_last_month", "vs last month")}
+                <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{formatCurrency(revenueStats.total_eur)}</span>
+                <span style={{ fontSize: "0.75rem", color: "#4B5563", display: "flex", alignItems: "center", gap: 4, fontWeight: 500 }}>
+                  {t("dashboard.today_label", "Today")} {formatCurrency(revenueStats.daily_eur)} · {t("dashboard.month_label", "This month")} {formatCurrency(revenueStats.monthly_eur)}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#ECFDF5", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
-                <DollarSign size={22} />
+                <Euro size={22} />
               </div>
             </motion.div>
 
@@ -268,10 +286,10 @@ export default function DashboardPage() {
               style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", justifyContent: "space-between", position: "relative", overflow: "hidden", transition: "all 0.2s" }}
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.bookings", "Active Bookings")}</span>
+                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.bookings", "Total Bookings")}</span>
                 <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{stats.total_bookings}</span>
                 <span style={{ fontSize: "0.75rem", color: "#4B5563" }}>
-                  {stats.confirmed_bookings} {t("dashboard.confirmed_lower", "confirmed")} · {stats.pending_bookings} {t("dashboard.pending_lower", "pending")}
+                  {stats.trip_bookings} {t("dashboard.trip_bookings_lower", "trip bookings")} · {stats.tour_bookings} {t("dashboard.tour_bookings_lower", "tour bookings")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center", color: "#3B82F6" }}>
@@ -286,9 +304,9 @@ export default function DashboardPage() {
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                 <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("nav.destinations", "Destinations")}</span>
-                <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{destinations.length}</span>
+                <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{stats.total_destinations}</span>
                 <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
-                  {t("dashboard.active_cities", "Active travel cities in catalog")}
+                  {stats.trip_destinations} {t("dashboard.trip_destinations_lower", "trip destinations")} · {stats.tour_destinations} {t("dashboard.tour_destinations_lower", "tour destinations")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#FDF2F8", display: "flex", alignItems: "center", justifyContent: "center", color: "#EC4899" }}>
@@ -302,10 +320,10 @@ export default function DashboardPage() {
               style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, display: "flex", justifyContent: "space-between", position: "relative", overflow: "hidden", transition: "all 0.2s" }}
             >
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.active_trips", "Active Departures")}</span>
-                <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{(tours.length + trips.length)}</span>
+                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("dashboard.active_trips", "Active Trips")}</span>
+                <span style={{ fontSize: "1.75rem", fontWeight: 700, color: "#111827", margin: "8px 0" }}>{stats.active_trips}</span>
                 <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
-                  {tours.length} {t("dashboard.custom_tours", "custom tours")} · {trips.length} {t("dashboard.itineraries_lower", "itineraries")}
+                  {t("dashboard.active_trips_desc", "Trips currently marked active")}
                 </span>
               </div>
               <div style={{ width: 48, height: 48, borderRadius: 10, background: "#F5F3FF", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
@@ -324,11 +342,8 @@ export default function DashboardPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.revenue_analytics", "Revenue Analytics")}</h3>
-                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.revenue_desc", "Gross sales trend (historical targets vs actuals)")}</span>
+                <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.revenue_desc", "Monthly revenue trend (last 6 months, EUR)")}</span>
               </div>
-              <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}>
-                {t("dashboard.monthly_projection", "Monthly projection")} <ArrowUpRight size={16} />
-              </span>
             </div>
 
             <div style={{ position: "relative", flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -412,26 +427,33 @@ export default function DashboardPage() {
                     />
                   ) : (
                     <>
-                      {/* Confirmed segment */}
-                      <circle 
-                        cx="50" cy="50" r="35" 
-                        fill="none" stroke="#10B981" strokeWidth="12" 
-                        strokeDasharray={`${stroke1} ${circumference - stroke1}`} 
+                      {/* Scheduled segment */}
+                      <circle
+                        cx="50" cy="50" r="35"
+                        fill="none" stroke="#10B981" strokeWidth="12"
+                        strokeDasharray={`${stroke1} ${circumference - stroke1}`}
                         strokeDashoffset="0"
                       />
-                      {/* Pending segment */}
-                      <circle 
-                        cx="50" cy="50" r="35" 
-                        fill="none" stroke="#F59E0B" strokeWidth="12" 
-                        strokeDasharray={`${stroke2} ${circumference - stroke2}`} 
+                      {/* Completed segment */}
+                      <circle
+                        cx="50" cy="50" r="35"
+                        fill="none" stroke="#3B82F6" strokeWidth="12"
+                        strokeDasharray={`${stroke2} ${circumference - stroke2}`}
                         strokeDashoffset={-stroke1}
                       />
-                      {/* Cancelled segment */}
-                      <circle 
-                        cx="50" cy="50" r="35" 
-                        fill="none" stroke="#EF4444" strokeWidth="12" 
-                        strokeDasharray={`${stroke3} ${circumference - stroke3}`} 
+                      {/* Pending segment */}
+                      <circle
+                        cx="50" cy="50" r="35"
+                        fill="none" stroke="#F59E0B" strokeWidth="12"
+                        strokeDasharray={`${stroke3} ${circumference - stroke3}`}
                         strokeDashoffset={-(stroke1 + stroke2)}
+                      />
+                      {/* Cancelled segment */}
+                      <circle
+                        cx="50" cy="50" r="35"
+                        fill="none" stroke="#EF4444" strokeWidth="12"
+                        strokeDasharray={`${stroke4} ${circumference - stroke4}`}
+                        strokeDashoffset={-(stroke1 + stroke2 + stroke3)}
                       />
                     </>
                   )}
@@ -450,8 +472,15 @@ export default function DashboardPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#10B981" }} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>{t("dashboard.confirmed_status", "Confirmed")}</span>
-                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.confirmed_bookings} {t("dashboard.bookings_status_label", "bookings")} ({confirmedPct.toFixed(0)}%)</span>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>{t("dashboard.scheduled_status", "Scheduled")}</span>
+                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.scheduled_bookings} {t("dashboard.bookings_status_label", "bookings")} ({scheduledPct.toFixed(0)}%)</span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#3B82F6" }} />
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#4B5563" }}>{t("dashboard.completed_status", "Completed")}</span>
+                    <span style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{stats.completed_bookings} {t("dashboard.bookings_status_label", "bookings")} ({completedPct.toFixed(0)}%)</span>
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -484,39 +513,45 @@ export default function DashboardPage() {
             <p style={{ margin: "0 0 20px 0", fontSize: "0.78rem", color: "#9CA3AF" }}>{t("dashboard.scheduled_desc", "Active custom tours and published scheduled trips in rotation")}</p>
             
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {tours.length === 0 && trips.length === 0 ? (
+              {upcomingDepartures.length === 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 0", color: "#9CA3AF" }}>
                   <Inbox size={32} strokeWidth={1.5} style={{ marginBottom: 8 }} />
-                  <span style={{ fontSize: "0.85rem" }}>{t("dashboard.no_tours", "No tours or itineraries found.")}</span>
+                  <span style={{ fontSize: "0.85rem" }}>{t("dashboard.no_tours", "No scheduled departures found.")}</span>
                 </div>
               ) : (
-                [...tours, ...trips].slice(0, 4).map((item, idx) => (
-                  <div 
-                    key={idx} 
-                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", border: "1px solid #E5E7EB", borderRadius: 10, background: "#fff" }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                      <div style={{ width: 44, height: 44, borderRadius: 8, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
-                        {item.cover_image ? (
-                          <img src={item.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        ) : (
-                          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem", background: "#F3F4F6", color: "#9CA3AF" }}>✈</div>
-                        )}
+                upcomingDepartures
+                  .map((item, idx) => {
+                    const title = item.title || item.trip_title || t("dashboard.untitled_departure", "Untitled Departure")
+                    const destination = item.destination || item.trip_destination
+                    const departureDate = item.departure_date || item.start_date
+                    return (
+                      <div
+                        key={idx}
+                        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", border: "1px solid #E5E7EB", borderRadius: 10, background: "#fff" }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                          <div style={{ width: 44, height: 44, borderRadius: 8, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+                            {item.cover_image ? (
+                              <img src={item.cover_image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            ) : (
+                              <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem", background: "#F3F4F6", color: "#9CA3AF" }}>✈</div>
+                            )}
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column" }}>
+                            <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>{title}</span>
+                            <span style={{ fontSize: "0.75rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 4 }}>
+                              {destination ? `📍 ${destination} · ` : ""}{departureDate ? new Date(departureDate).toLocaleDateString() : t("dashboard.date_tbd", "Date TBD")}
+                            </span>
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                          <span style={{ fontSize: "0.7rem", fontWeight: 600, background: item.status === "Published" || item.status === "Active" || item.status === "scheduled" ? "#DCFCE7" : "#F3F4F6", color: item.status === "Published" || item.status === "Active" || item.status === "scheduled" ? "#16A34A" : "#4B5563", padding: "4px 8px", borderRadius: 6 }}>
+                            {item.status || t("dashboard.draft_status", "Draft")}
+                          </span>
+                        </div>
                       </div>
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>{item.title || t("dashboard.custom_outbound", "Custom Outbound Trip")}</span>
-                        <span style={{ fontSize: "0.75rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 4 }}>
-                          📍 {item.destination || "Hyderabad"} · {item.duration_days || 5} {t("dashboard.days_label", "Days")}
-                        </span>
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ fontSize: "0.7rem", fontWeight: 600, background: item.status === "Published" || item.status === "Active" ? "#DCFCE7" : "#F3F4F6", color: item.status === "Published" || item.status === "Active" ? "#16A34A" : "#4B5563", padding: "4px 8px", borderRadius: 6 }}>
-                        {item.status || t("dashboard.draft_status", "Draft")}
-                      </span>
-                    </div>
-                  </div>
-                ))
+                    )
+                  })
               )}
             </div>
           </div>
@@ -545,7 +580,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                      <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#10B981" }}>+{formatCurrency(p.amount)}</span>
+                      <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#10B981" }}>+{formatCurrency(p.amount, p.currency)}</span>
                       <span style={{ fontSize: "0.62rem", color: p.status === "completed" ? "#16A34A" : "#F59E0B", fontWeight: 600, textTransform: "uppercase" }}>{p.status || t("dashboard.pending_status", "Pending")}</span>
                     </div>
                   </div>
@@ -578,7 +613,7 @@ export default function DashboardPage() {
                         <UserCheck size={14} />
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{c.name}</span>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || c.email}</span>
                         <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{c.email}</span>
                       </div>
                     </div>

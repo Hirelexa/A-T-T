@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { crmApi, inquiriesApi } from "../../lib/api"
+import { brevoContactsApi } from "../../lib/brevoApi"
 import { subscribeRealtime } from "../../lib/realtime"
 
 function Badge({ label, color = "gray" }) {
@@ -65,6 +66,8 @@ export default function BrevoInquiriesPage() {
   const [replySuccess, setReplySuccess] = useState(false)
   const [replyError, setReplyError] = useState(null)
   const [editingInquiry, setEditingInquiry] = useState(null)
+  const [thread, setThread] = useState([])
+  const [threadLoading, setThreadLoading] = useState(false)
 
   const fetchInquiries = useCallback(() => {
     setInquiriesLoading(true)
@@ -96,6 +99,14 @@ export default function BrevoInquiriesPage() {
     setReplySending(false)
     setReplySuccess(false)
     setReplyError(null)
+    setThread([])
+    if (inquiry.brevoContactId) {
+      setThreadLoading(true)
+      brevoContactsApi.listMessages(inquiry.brevoContactId)
+        .then(setThread)
+        .catch(() => setThread([]))
+        .finally(() => setThreadLoading(false))
+    }
   }
 
   const handleSendInquiryReply = async () => {
@@ -110,6 +121,20 @@ export default function BrevoInquiriesPage() {
       setReplySuccess(true)
       await inquiriesApi.update(selectedInquiry.id, "responded")
       setSelectedInquiry(prev => prev ? { ...prev, status: "responded" } : null)
+      // Record on the contact's conversation thread too, if this inquiry is linked to one.
+      if (selectedInquiry.brevoContactId) {
+        try {
+          const msg = await brevoContactsApi.sendMessage(selectedInquiry.brevoContactId, {
+            inquiry_ref: `${selectedInquiry.source === "trip" ? "trip" : "tours"}:${selectedInquiry.id}`,
+            subject: replySubject,
+            body: replyBody,
+            already_sent: true,
+          })
+          setThread(prev => [...prev, msg])
+        } catch (threadErr) {
+          console.error("Failed to record reply on contact thread:", threadErr)
+        }
+      }
       fetchInquiries()
     } catch (err) {
       console.error(err)
@@ -501,13 +526,41 @@ export default function BrevoInquiriesPage() {
                 </div>
               </div>
 
+              {/* Conversation thread — replies already sent to this contact */}
+              {selectedInquiry.brevoContactId && (
+                <div className="pt-4 border-t border-gray-100">
+                  <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                    <Inbox size={14} className="text-gray-400" />
+                    <span>{t("inquiries.conversation", "Conversation")}</span>
+                  </h4>
+                  {threadLoading ? (
+                    <div className="text-xs text-gray-400 italic">Loading…</div>
+                  ) : thread.length === 0 ? (
+                    <div className="text-xs text-gray-400 italic">No replies sent yet</div>
+                  ) : (
+                    <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                      {thread.map(m => (
+                        <div key={m.id} className={`rounded-lg p-2.5 text-xs border ${m.direction === "outbound" ? "bg-teal-50/50 border-teal-100 ml-6" : "bg-gray-50 border-gray-150 mr-6"}`}>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-bold text-gray-700">{m.direction === "outbound" ? "You" : selectedInquiry.name}</span>
+                            <span className="text-[10px] text-gray-400">{m.created_at ? new Date(m.created_at).toLocaleString() : ""}</span>
+                          </div>
+                          {m.subject && <div className="font-semibold text-gray-600 mb-0.5">{m.subject}</div>}
+                          <div className="text-gray-700 whitespace-pre-wrap">{m.body}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Send email reply Section */}
               <div className="pt-4 border-t border-gray-100">
                 <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                   <MessageSquare size={14} className="text-[#0EA5B7]" />
                   <span>{t("inquiries.send_email_reply", "Send Email Reply")}</span>
                 </h4>
-                
+
                 {replySuccess ? (
                   <div className="bg-green-50 border border-green-150 rounded-xl p-4 text-green-800 text-xs sm:text-sm flex items-center gap-3">
                     <CheckCircle className="text-green-500 shrink-0" size={18} />

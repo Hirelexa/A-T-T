@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
+import { inquiriesApi } from "../../lib/api"
 import { subscribeRealtime } from "../../lib/realtime"
 
 const PAGE_SIZE = 10
@@ -596,7 +597,43 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
 
 function ContactViewModal({ contact, lists, onClose }) {
   const contactLists = lists.filter(l => contact.list_ids?.includes(l.id))
-  
+
+  const [externalData, setExternalData] = useState(null)
+  const [editingExternal, setEditingExternal] = useState(false)
+  const [externalForm, setExternalForm] = useState({})
+  const [savingExternal, setSavingExternal] = useState(false)
+  const [linkedInquiries, setLinkedInquiries] = useState([])
+  const [loadingInquiries, setLoadingInquiries] = useState(true)
+
+  useEffect(() => {
+    brevoContactsApi.getExternalData(contact.id).then(d => {
+      setExternalData(d)
+      setExternalForm({
+        passport_number: d?.passport_number || "",
+        passport_expiry: d?.passport_expiry || "",
+        nationality: d?.nationality || "",
+        document_type: d?.document_type || "",
+        notes: d?.notes || "",
+      })
+    }).catch(() => {})
+
+    setLoadingInquiries(true)
+    inquiriesApi.byContact(contact.id).then(setLinkedInquiries).catch(() => setLinkedInquiries([])).finally(() => setLoadingInquiries(false))
+  }, [contact.id])
+
+  const saveExternalData = async () => {
+    setSavingExternal(true)
+    try {
+      const saved = await brevoContactsApi.updateExternalData(contact.id, externalForm)
+      setExternalData(saved)
+      setEditingExternal(false)
+    } catch (e) {
+      // stays in edit mode so the admin can retry
+    } finally {
+      setSavingExternal(false)
+    }
+  }
+
   // Format Name safely
   const firstName = contact.first_name || contact.attributes?.NOMBRE || ""
   const lastName = contact.last_name || contact.attributes?.SURNAME || ""
@@ -703,10 +740,107 @@ function ContactViewModal({ contact, lists, onClose }) {
           </div>
         </div>
 
+        {/* External / Travel Documents — admin-entered, e.g. passport info */}
+        <div className="pt-4 border-t border-gray-100">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wide flex items-center gap-1.5">
+              <FileText size={14} className="text-gray-400" />
+              <span>External / Travel Documents</span>
+            </h4>
+            {!editingExternal && (
+              <button
+                onClick={() => setEditingExternal(true)}
+                className="text-[11px] font-bold text-[#0EA5B7] hover:text-[#0c8f9f] cursor-pointer"
+              >
+                {externalData ? "Edit" : "Add"}
+              </button>
+            )}
+          </div>
+
+          {editingExternal ? (
+            <div className="bg-gray-50/50 border border-gray-150 rounded-xl p-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <input type="text" placeholder="Passport number" value={externalForm.passport_number}
+                  onChange={e => setExternalForm(f => ({ ...f, passport_number: e.target.value }))}
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                <input type="text" placeholder="Passport expiry (YYYY-MM-DD)" value={externalForm.passport_expiry}
+                  onChange={e => setExternalForm(f => ({ ...f, passport_expiry: e.target.value }))}
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                <input type="text" placeholder="Nationality" value={externalForm.nationality}
+                  onChange={e => setExternalForm(f => ({ ...f, nationality: e.target.value }))}
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                <input type="text" placeholder="Document type" value={externalForm.document_type}
+                  onChange={e => setExternalForm(f => ({ ...f, document_type: e.target.value }))}
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+              </div>
+              <textarea placeholder="Notes" value={externalForm.notes}
+                onChange={e => setExternalForm(f => ({ ...f, notes: e.target.value }))}
+                rows={2}
+                className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] resize-none" />
+              <div className="flex justify-end gap-2 pt-1">
+                <button onClick={() => setEditingExternal(false)} className="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer">Cancel</button>
+                <button onClick={saveExternalData} disabled={savingExternal} className="px-3 py-1.5 bg-[#0EA5B7] text-white text-xs font-semibold rounded-lg hover:bg-[#0c8f9f] disabled:opacity-60 cursor-pointer">
+                  {savingExternal ? "Saving…" : "Save"}
+                </button>
+              </div>
+            </div>
+          ) : externalData ? (
+            <div className="bg-gray-50/50 border border-gray-150 rounded-xl p-3 divide-y divide-gray-100 font-medium">
+              <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+                <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Passport Number</span>
+                <span className="text-gray-800">{externalData.passport_number || "—"}</span>
+              </div>
+              <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+                <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Passport Expiry</span>
+                <span className="text-gray-800">{externalData.passport_expiry || "—"}</span>
+              </div>
+              <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+                <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Nationality</span>
+                <span className="text-gray-800">{externalData.nationality || "—"}</span>
+              </div>
+              <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+                <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Document Type</span>
+                <span className="text-gray-800">{externalData.document_type || "—"}</span>
+              </div>
+              <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+                <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Notes</span>
+                <span className="text-gray-800 break-words whitespace-pre-wrap">{externalData.notes || "—"}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-gray-400 italic">No external data on file</div>
+          )}
+        </div>
+
+        {/* Inquiries linked to this contact */}
+        <div className="pt-4 border-t border-gray-100">
+          <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+            <Mail size={14} className="text-gray-400" />
+            <span>Inquiries from this contact</span>
+          </h4>
+          {loadingInquiries ? (
+            <div className="text-xs text-gray-400 italic">Loading…</div>
+          ) : linkedInquiries.length === 0 ? (
+            <div className="text-xs text-gray-400 italic">No linked inquiries</div>
+          ) : (
+            <ul className="divide-y divide-gray-100 bg-gray-50/50 border border-gray-150 rounded-xl overflow-hidden">
+              {linkedInquiries.map(i => (
+                <li key={i.id} className="px-3 py-2 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-gray-800">{i.formType || i.source}</div>
+                    <div className="text-[11px] text-gray-500 truncate max-w-[280px]">{i.message}</div>
+                  </div>
+                  <span className="text-[10px] text-gray-400 whitespace-nowrap">{i.createdAt ? new Date(i.createdAt).toLocaleDateString() : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         {/* Modal footer Close */}
         <div className="pt-3 border-t border-gray-100 flex justify-end">
-          <button 
-            onClick={onClose} 
+          <button
+            onClick={onClose}
             className="px-5 py-2 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg transition-colors cursor-pointer"
           >
             Close

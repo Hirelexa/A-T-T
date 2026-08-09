@@ -315,9 +315,9 @@ function BookingsReport({ bookings, analytics, loading }) {
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
         <SummaryCard label={t("reports.total_bookings", "Total Bookings")}   value={summary.total} />
         <SummaryCard label={t("status.confirmed", "Confirmed")}        value={summary.confirmed} color="#22C55E" />
-        <SummaryCard label={t("dashboard.total_revenue", "Total Revenue")}    value={fmt(summary.revenue)} />
-        <SummaryCard label={t("reports.paid_amount", "Paid Amount")}      value={fmt(summary.paid)} color="#0EA5B7" />
-        <SummaryCard label={t("reports.balance_due", "Balance Due")}      value={fmt(summary.due)} color="#F97316" />
+        <SummaryCard label={t("dashboard.total_revenue", "Total Revenue")}    value={fmt(summary.revenue, "EUR")} />
+        <SummaryCard label={t("reports.paid_amount", "Paid Amount")}      value={fmt(summary.paid, "EUR")} color="#0EA5B7" />
+        <SummaryCard label={t("reports.balance_due", "Balance Due")}      value={fmt(summary.due, "EUR")} color="#F97316" />
       </div>
       <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
       <PaginatedTable
@@ -771,7 +771,7 @@ export default function ReportsPage() {
               {[
                 { label: t("nav.trips", "Trips"),    val: data.analytics.total_trips    ?? "—" },
                 { label: t("nav.bookings", "Bookings"), val: data.analytics.total_bookings ?? "—" },
-                { label: t("dashboard.revenue", "Revenue"),  val: data.analytics.total_revenue != null ? `$${Number(data.analytics.total_revenue).toLocaleString()}` : "—" },
+                { label: t("dashboard.revenue", "Revenue"),  val: data.analytics.total_revenue != null ? `€${Number(data.analytics.total_revenue).toLocaleString()}` : "—" },
                 { label: t("nav.contacts", "Contacts"), val: data.analytics.total_contacts ?? "—" },
               ].map(s => (
                 <div key={s.label}>
