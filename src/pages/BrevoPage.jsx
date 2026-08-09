@@ -70,7 +70,7 @@ export default function BrevoPage() {
   const renderContent = () => {
     if (activeSection.id === "dashboard") return <BrevoDashboard />
     if (activeSection.id === "inquiries") return <BrevoInquiriesPage />
-    if (activeSection.id === "contacts") return <BrevoContactsPage />
+    if (activeSection.id === "contacts") return <BrevoContactsPage contactId={tabParam} />
     if (activeSection.id === "crm") {
       if (activeTab === "segments") return <BrevoSegmentsPage />
       return <BrevoContactsListsPage />
