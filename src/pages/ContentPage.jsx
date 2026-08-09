@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useId } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
@@ -495,6 +495,7 @@ function fmtDate(d) {
 function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
   const [dragActive, setDragActive] = useState(false)
   const { t } = useLanguage()
+  const inputId = useId()
 
   const handleDrag = (e) => {
     e.preventDefault()
@@ -547,7 +548,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
       onDragOver={handleDrag}
       onDragLeave={handleDrag}
       onDrop={handleDrop}
-      onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()}
+      onClick={() => document.getElementById(inputId).click()}
       onMouseEnter={e => {
         if (!dragActive && !value) {
           e.currentTarget.style.borderColor = C.primary
@@ -563,7 +564,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
     >
       <input 
         type="file" 
-        id={`file-input-${label.replace(/\s+/g, '-')}`}
+        id={inputId}
         accept="image/*,video/*" 
         style={{ display: "none" }} 
         onChange={handleChange} 
@@ -588,7 +589,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
             <img src={value} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
           )}
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
-            <button onClick={() => document.getElementById(`file-input-${label.replace(/\s+/g, '-')}`).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
+            <button onClick={() => document.getElementById(inputId).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
               Change Image
             </button>
             <button onClick={() => onChange(null)} style={{ ...s.btnGhost, background: C.red, color: "#fff", border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
@@ -596,6 +597,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
             </button>
           </div>
         </div>
+
       ) : (
         <div style={{ textAlign: "center", pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={dragActive ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 12, transition: "stroke 0.2s" }}>
