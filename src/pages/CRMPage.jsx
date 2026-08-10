@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
 import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, toursApi, siteStatsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
+import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
 import CalendarSection from "../components/CalendarSection"
 import ItinerariesPage from "./ItinerariesPage"
 import NewsPage from "./NewsPage"
@@ -2195,8 +2196,17 @@ export default function CRMPage() {
                           <td style={{ padding: "14px 24px", color: "#4B5563", fontWeight: 600 }}>{t.title}</td>
                           <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.dates || "—"}</td>
                           <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.duration || "—"}</td>
-                          <td style={{ padding: "14px 24px", color: "#4B5563" }}>{t.price || "—"}</td>
-                          <td style={{ padding: "14px 24px" }}><Badge label={t.status === "past" || t.status === "archived" ? "completed" : (t.status || "—")} color={t.status === "upcoming" || t.status === "active" ? "green" : t.status === "draft" ? "yellow" : t.status === "cancelled" ? "red" : (t.status === "past" || t.status === "archived") ? "blue" : "gray"} /></td>
+                          <td style={{ padding: "14px 24px" }}>
+                            {(() => {
+                              const eff = getEffectiveTripStatus(t)
+                              return (
+                                <Badge
+                                  label={eff === "archived" ? "deactivated" : eff}
+                                  color={eff === "active" || eff === "upcoming" ? "green" : eff === "draft" ? "yellow" : (eff === "archived" || eff === "deactivated" || eff === "cancelled") ? "red" : eff === "past" ? "blue" : "gray"}
+                                />
+                              )
+                            })()}
+                          </td>
                           <td style={{ padding: "14px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
                             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                               <button onClick={() => openWebsiteTrip(t)} title="View" style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", padding: 0 }}><Eye size={16} /></button>

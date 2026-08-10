@@ -5,6 +5,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, tripsApi, uploadsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
+import { getEffectiveTripStatus, resolveTripDates } from "../features/my-trips/utils/tripUtils"
 import {
   Plus,
   Trash2,
@@ -573,8 +574,9 @@ const SORT_OPTIONS = [
 function tripStatusBadgeColor(status) {
   if (status === "active" || status === "upcoming") return "green"
   if (status === "draft") return "gray"
-  if (status === "archived" || status === "cancelled") return "red"
-  return "blue"
+  if (status === "archived" || status === "deactivated" || status === "cancelled") return "red"
+  if (status === "past") return "blue"
+  return "gray"
 }
 
 function TripsTab({ showToast }) {
@@ -590,14 +592,38 @@ function TripsTab({ showToast }) {
 
   const load = useCallback(() => {
     setLoading(true)
-    tripsApi.list()
-      .then(data => setTrips((data || []).filter(t => {
-        let tripType = ""
-        if (t.trip_metadata) {
-          try { tripType = (JSON.parse(t.trip_metadata).tripType || "").toLowerCase() } catch { /* ignore */ }
-        }
-        return !tripType || tripType === "trip" || tripType === "both"
-      })))
+    Promise.all([
+      tripsApi.list(0, 2000),
+      toursApi.list(0, 2000).catch(() => [])
+    ])
+      .then(([tripsData, toursData]) => {
+        const toursByTrip = {}
+        ;(toursData || []).forEach(tour => {
+          if (tour.trip_id) {
+            toursByTrip[tour.trip_id] = toursByTrip[tour.trip_id] || []
+            toursByTrip[tour.trip_id].push(tour)
+          }
+        })
+
+        const mapped = (tripsData || [])
+          .filter(t => {
+            let tripType = ""
+            if (t.trip_metadata) {
+              try { tripType = (JSON.parse(t.trip_metadata).tripType || "").toLowerCase() } catch { /* ignore */ }
+            }
+            return !tripType || tripType === "trip" || tripType === "both"
+          })
+          .map(t => {
+            const { startDate, endDate } = resolveTripDates(t, toursByTrip[t.id])
+            return {
+              ...t,
+              start_date: t.start_date || startDate,
+              end_date: t.end_date || endDate,
+              tours: toursByTrip[t.id] || []
+            }
+          })
+        setTrips(mapped)
+      })
       .catch(() => setTrips([]))
       .finally(() => setLoading(false))
   }, [])
@@ -615,13 +641,18 @@ function TripsTab({ showToast }) {
 
   const counts = useMemo(() => {
     const c = { all: trips.length, upcoming: 0, draft: 0, active: 0, past: 0, archived: 0 }
-    trips.forEach(t => { if (c[t.status] !== undefined) c[t.status]++ })
+    trips.forEach(t => {
+      const effective = getEffectiveTripStatus(t)
+      if (c[effective] !== undefined) c[effective]++
+    })
     return c
   }, [trips])
 
   const visibleTrips = useMemo(() => {
     let list = trips
-    if (statusTab !== "all") list = list.filter(t => t.status === statusTab)
+    if (statusTab !== "all") {
+      list = list.filter(t => getEffectiveTripStatus(t) === statusTab)
+    }
 
     const term = searchTerm.toLowerCase()
     if (term) {
@@ -657,13 +688,23 @@ function TripsTab({ showToast }) {
       .catch(e => showToast(e.message, "error"))
   }
 
-  const handleComplete = (id, title, e) => {
+  const handleDeactivate = (id, title, e) => {
     e.stopPropagation()
-    if (!window.confirm(`Mark trip "${title}" as completed?`)) return
-    tripsApi.update(id, { status: "past" })
+    if (!window.confirm(`Deactivate trip "${title}"? It will be hidden from customers until restored.`)) return
+    tripsApi.update(id, { status: "archived" })
       .then(() => {
         load()
-        showToast("Trip status updated to completed")
+        showToast("Trip deactivated")
+      })
+      .catch(e => showToast(e.message, "error"))
+  }
+
+  const handleRestore = (id, title, e) => {
+    e.stopPropagation()
+    tripsApi.update(id, { status: "upcoming" })
+      .then(() => {
+        load()
+        showToast("Trip restored")
       })
       .catch(e => showToast(e.message, "error"))
   }
@@ -795,34 +836,48 @@ function TripsTab({ showToast }) {
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
             {searchTerm ? t("trips.no_matches", "No trips match your search.") : t("trips.no_found", "No trips found.")}
           </div>
-        ) : visibleTrips.map(t => (
-          <div
-            key={t.id}
-            onClick={() => navigate(`/manage-trip/${t.id}`)}
-            style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}
-          >
-            <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
-            <div style={{ flex: 1.5, color: C.muted }}>{friendlyIds.get(t.id) || "—"}</div>
-            <div style={{ flex: 1.5 }}>
-              <span style={s.badge(tripStatusBadgeColor(t.status))}>
-                {t.status === "archived" ? "deactivated" : t.status}
-              </span>
+        ) : visibleTrips.map(t => {
+          const effectiveStatus = getEffectiveTripStatus(t)
+          return (
+            <div
+              key={t.id}
+              onClick={() => navigate(`/manage-trip/${t.id}`)}
+              style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}
+            >
+              <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
+              <div style={{ flex: 1.5, color: C.muted }}>{friendlyIds.get(t.id) || "—"}</div>
+              <div style={{ flex: 1.5 }}>
+                <span style={s.badge(tripStatusBadgeColor(effectiveStatus))}>
+                  {effectiveStatus === "archived" ? "deactivated" : effectiveStatus}
+                </span>
+              </div>
+              <div style={{ flex: 2, color: C.mid }}>
+                <div style={{ fontWeight: 500 }}>{t.destination || "—"}</div>
+                {t.start_date && (
+                  <div style={{ fontSize: "0.74rem", color: C.subtle, marginTop: 2 }}>
+                    {new Date(t.start_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    {t.end_date ? ` – ${new Date(t.end_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: 2.5, display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center" }}>
+                {effectiveStatus === "archived" ? (
+                  <button onClick={(e) => handleRestore(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem", color: C.green, borderColor: C.green }}>
+                    Restore
+                  </button>
+                ) : (effectiveStatus === "active" || effectiveStatus === "upcoming") ? (
+                  <button onClick={(e) => handleDeactivate(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem", color: C.red, borderColor: C.red }}>
+                    Deactivate
+                  </button>
+                ) : null}
+                <button onClick={(e) => handleDuplicate(t, e)} disabled={duplicatingId === t.id} title="Duplicate trip" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0, opacity: duplicatingId === t.id ? 0.5 : 1 }}><Copy size={15} /></button>
+                <button onClick={(e) => { e.stopPropagation(); setCalendarTrip(t) }} title="Manage dates" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Calendar size={15} /></button>
+                <button onClick={(e) => { e.stopPropagation(); navigate(`/edit-trip/${t.id}`) }} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+                <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
+              </div>
             </div>
-            <div style={{ flex: 2, color: C.mid }}>{t.destination || "—"}</div>
-            <div style={{ flex: 2.5, display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center" }}>
-
-              {t.status !== "past" && (
-                <button onClick={(e) => handleComplete(t.id, t.title, e)} style={{ ...s.btnSecondary, height: 28, padding: "0 10px", fontSize: "0.74rem" }}>
-                  Complete
-                </button>
-              )}
-              <button onClick={(e) => handleDuplicate(t, e)} disabled={duplicatingId === t.id} title="Duplicate trip" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0, opacity: duplicatingId === t.id ? 0.5 : 1 }}><Copy size={15} /></button>
-              <button onClick={(e) => { e.stopPropagation(); setCalendarTrip(t) }} title="Manage dates" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Calendar size={15} /></button>
-              <button onClick={(e) => { e.stopPropagation(); navigate(`/edit-trip/${t.id}`) }} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
-              <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {calendarTrip && (
