@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react"
+import { useNavigate } from "react-router-dom"
 import { 
   Plus, 
   Trash2, 
@@ -16,7 +17,12 @@ import {
   Filter,
   CheckCircle,
   XCircle,
-  FileText
+  FileText,
+  ArrowLeft,
+  MoreVertical,
+  ChevronDown,
+  ChevronRight,
+  User
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
@@ -64,8 +70,9 @@ function Toast({ toast }) {
   )
 }
 
-export default function BrevoContactsPage() {
+export default function BrevoContactsPage({ contactId }) {
   const { t } = useLanguage()
+  const navigate = useNavigate()
   const [lists, setLists] = useState([])
   const [contacts, setContacts] = useState([])
   const [contactsTotal, setContactsTotal] = useState(0)
@@ -111,7 +118,27 @@ export default function BrevoContactsPage() {
     }
   }, [page, listFilter, searchQuery])
 
-  useEffect(() => { loadLists() }, [loadLists])
+    // Backend fetch contactId details
+  useEffect(() => {
+    if (contactId) {
+      setLoading(true)
+      brevoContactsApi.get(contactId)
+        .then(data => {
+          setViewingContact(data)
+        })
+        .catch(err => {
+          showToast("Failed to load contact: " + err.message, "error")
+          navigate("/brevo/contacts")
+        })
+        .finally(() => {
+          setLoading(false)
+        })
+    } else {
+      setViewingContact(null)
+    }
+  }, [contactId])
+
+useEffect(() => { loadLists() }, [loadLists])
   useEffect(() => { loadContacts() }, [loadContacts])
 
   // Live updates: a new "Get in Touch" submission upserts into brevo.contacts
@@ -150,6 +177,22 @@ export default function BrevoContactsPage() {
   }
 
   const totalPages = Math.max(1, Math.ceil(contactsTotal / PAGE_SIZE))
+
+  if (viewingContact) {
+    return (
+      <ContactDetailView
+        contact={viewingContact}
+        lists={lists}
+        onClose={() => setViewingContact(null)}
+        onRefreshContact={async () => {
+          try {
+            const data = await brevoContactsApi.get(viewingContact.id)
+            setViewingContact(data)
+          } catch {}
+        }}
+      />
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -315,19 +358,13 @@ export default function BrevoContactsPage() {
                     <td className="py-4 px-4 text-right pr-6">
                       <div className="flex justify-end gap-1.5">
                         <button 
-                          onClick={() => setViewingContact(c)} 
+                          onClick={() => navigate(`/brevo/contacts/${c.id}`)} 
                           className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
                           title="View Details (with Description)"
                         >
                           <Eye size={16} />
                         </button>
-                        <button 
-                          onClick={() => { setEditingContact(c); setShowContactModal(true); }} 
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
-                          title="Edit"
-                        >
-                          <Edit size={16} />
-                        </button>
+
                         <button 
                           onClick={() => handleDelete(c.id, c.email)} 
                           className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
@@ -848,5 +885,591 @@ function ContactViewModal({ contact, lists, onClose }) {
         </div>
       </div>
     </Modal>
+  )
+}
+
+
+function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
+  const { t } = useLanguage()
+  const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState("activity") // "activity" | "emails" | "trips"
+  const [expanded, setExpanded] = useState({
+    overview: true,
+    details: true,
+    trips: false,
+    additional: true
+  })
+
+  // Edit Mode States
+  const [editingDetails, setEditingDetails] = useState(false)
+  const [detailsForm, setDetailsForm] = useState({
+    first_name: contact.first_name || "",
+    last_name: contact.last_name || "",
+    phone: contact.phone || "",
+    company_name: contact.attributes?.company_name || "",
+    address_line_1: contact.attributes?.address_line_1 || "",
+    address_line_2: contact.attributes?.address_line_2 || "",
+    postal_code: contact.attributes?.postal_code || "",
+    city: contact.attributes?.city || "",
+    state_region: contact.attributes?.state_region || "",
+    country: contact.attributes?.country || ""
+  })
+
+  const [editingOverview, setEditingOverview] = useState(false)
+  const [overviewForm, setOverviewForm] = useState({
+    status: contact.status || "subscribed"
+  })
+
+  const [editingAdditional, setEditingAdditional] = useState(false)
+  const [additionalForm, setAdditionalForm] = useState({
+    preferred_activities: contact.attributes?.preferred_activities || "",
+    preferred_communication_method: contact.attributes?.preferred_communication_method || "",
+    preferred_destinations: contact.attributes?.preferred_destinations || ""
+  })
+
+  // Sync state if contact changes
+  useEffect(() => {
+    setDetailsForm({
+      first_name: contact.first_name || "",
+      last_name: contact.last_name || "",
+      phone: contact.phone || "",
+      company_name: contact.attributes?.company_name || "",
+      address_line_1: contact.attributes?.address_line_1 || "",
+      address_line_2: contact.attributes?.address_line_2 || "",
+      postal_code: contact.attributes?.postal_code || "",
+      city: contact.attributes?.city || "",
+      state_region: contact.attributes?.state_region || "",
+      country: contact.attributes?.country || ""
+    })
+    setOverviewForm({
+      status: contact.status || "subscribed"
+    })
+    setAdditionalForm({
+      preferred_activities: contact.attributes?.preferred_activities || "",
+      preferred_communication_method: contact.attributes?.preferred_communication_method || "",
+      preferred_destinations: contact.attributes?.preferred_destinations || ""
+    })
+  }, [contact])
+
+  const saveDetails = async () => {
+    try {
+      const payload = {
+        first_name: detailsForm.first_name,
+        last_name: detailsForm.last_name,
+        phone: detailsForm.phone,
+        attributes: {
+          ...contact.attributes,
+          company_name: detailsForm.company_name,
+          address_line_1: detailsForm.address_line_1,
+          address_line_2: detailsForm.address_line_2,
+          postal_code: detailsForm.postal_code,
+          city: detailsForm.city,
+          state_region: detailsForm.state_region,
+          country: detailsForm.country
+        }
+      }
+      await brevoContactsApi.update(contact.id, payload)
+      setEditingDetails(false)
+      if (onRefreshContact) onRefreshContact()
+    } catch (e) {
+      alert("Failed to save contact details: " + e.message)
+    }
+  }
+
+  const saveOverview = async () => {
+    try {
+      const payload = {
+        status: overviewForm.status
+      }
+      await brevoContactsApi.update(contact.id, payload)
+      setEditingOverview(false)
+      if (onRefreshContact) onRefreshContact()
+    } catch (e) {
+      alert("Failed to save overview: " + e.message)
+    }
+  }
+
+  const saveAdditional = async () => {
+    try {
+      const payload = {
+        attributes: {
+          ...contact.attributes,
+          preferred_activities: additionalForm.preferred_activities,
+          preferred_communication_method: additionalForm.preferred_communication_method,
+          preferred_destinations: additionalForm.preferred_destinations
+        }
+      }
+      await brevoContactsApi.update(contact.id, payload)
+      setEditingAdditional(false)
+      if (onRefreshContact) onRefreshContact()
+    } catch (e) {
+      alert("Failed to save additional info: " + e.message)
+    }
+  }
+
+  // Format Name safely
+  const firstName = contact.first_name || contact.attributes?.NOMBRE || ""
+  const lastName = contact.last_name || contact.attributes?.SURNAME || ""
+  const fullName = [firstName, lastName].filter(Boolean).join(" ") || "Unnamed Contact"
+
+  // Get initials
+  const getInitials = () => {
+    if (firstName && lastName) return `${firstName[0]}${lastName[0]}`.toUpperCase()
+    if (firstName) return firstName[0].toUpperCase()
+    if (contact.email) return contact.email[0].toUpperCase()
+    return "C"
+  }
+
+  const toggleSection = (sec) => {
+    setExpanded(prev => ({ ...prev, [sec]: !prev[sec] }))
+  }
+
+  return (
+    <div className="flex bg-white min-h-[85vh] border border-gray-200 rounded-xl overflow-hidden font-sans">
+      
+      {/* Left Sidebar Profile Section */}
+      <div className="w-[340px] border-r border-gray-200 flex flex-col bg-gray-50/15 overflow-y-auto">
+        
+        {/* Back Link */}
+        <div className="px-6 py-4 border-b border-gray-100">
+          <button
+            onClick={() => navigate("/brevo/contacts")}
+            className="flex items-center gap-1.5 text-gray-500 hover:text-cyan-600 font-semibold text-xs cursor-pointer bg-transparent border-none outline-none"
+          >
+            <ArrowLeft size={16} />
+            <span className="text-cyan-600 hover:underline">Contacts</span>
+          </button>
+        </div>
+
+        {/* Profile Card Header */}
+        <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center font-bold text-teal-700 text-xs shadow-sm shrink-0">
+              {getInitials()}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-gray-900 truncate">{fullName}</h2>
+              <p className="text-gray-500 text-xs truncate">{contact.email}</p>
+            </div>
+          </div>
+          <button className="p-1.5 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50 transition-colors">
+            <MoreVertical size={16} />
+          </button>
+        </div>
+
+        {/* Accordions */}
+        <div className="flex-1 divide-y divide-gray-100 text-xs font-semibold text-gray-700">
+          
+          {/* Overview Accordion */}
+          <div>
+            <div className="w-full px-6 py-3.5 flex items-center justify-between hover:bg-gray-50/50">
+              <button
+                onClick={() => toggleSection("overview")}
+                className="flex items-center gap-2 text-left flex-1 bg-transparent border-none outline-none cursor-pointer"
+              >
+                {expanded.overview ? <ChevronDown size={14} className="text-gray-400" /> : <ChevronRight size={14} className="text-gray-400" />}
+                <span className="font-bold text-gray-900">Overview</span>
+              </button>
+              {!editingOverview && (
+                <button
+                  onClick={() => { setEditingOverview(true); setExpanded(p => ({ ...p, overview: true })); }}
+                  className="text-[11px] font-bold text-[#0EA5B7] hover:underline cursor-pointer bg-transparent border-none outline-none"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+            {expanded.overview && (
+              <div className="px-6 pb-4 space-y-2 text-gray-600 font-medium">
+                {editingOverview ? (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Status</label>
+                      <select
+                        value={overviewForm.status}
+                        onChange={e => setOverviewForm(prev => ({ ...prev, status: e.target.value }))}
+                        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#0EA5B7]"
+                      >
+                        <option value="subscribed">Subscribed</option>
+                        <option value="unsubscribed">Unsubscribed</option>
+                      </select>
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <button onClick={() => setEditingOverview(false)} className="px-2 py-1 text-[10px] font-semibold border border-gray-200 rounded hover:bg-gray-50">Cancel</button>
+                      <button onClick={saveOverview} className="px-2.5 py-1 text-[10px] font-semibold bg-[#0EA5B7] text-white rounded hover:bg-[#0c8f9f]">Save</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Status</span>
+                      <span className="text-gray-800 uppercase text-[10px] font-bold">{contact.status || "—"}</span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Number of Trips</span>
+                      <span className="text-gray-800">—</span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Type</span>
+                      <span className="text-gray-800">—</span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Amount Booked</span>
+                      <span className="text-gray-800">—</span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Last Booked at</span>
+                      <span className="text-gray-800">—</span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Created at</span>
+                      <span className="text-gray-800">{contact.created_at ? new Date(contact.created_at).toLocaleDateString() : "2026-08-08"}</span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-400">Source</span>
+                      <span className="text-gray-800">WeTravel CRM</span>
+                    </div>
+                    <div className="flex justify-between py-0.5 items-center">
+                      <span className="text-gray-400">Tags</span>
+                      <button className="text-[10px] text-cyan-600 font-bold border border-cyan-150 px-1.5 py-0.5 rounded hover:bg-cyan-50/50">+ Add tag</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Contact Details Accordion */}
+          <div>
+            <div className="w-full px-6 py-3.5 flex items-center justify-between hover:bg-gray-50/50">
+              <button
+                onClick={() => toggleSection("details")}
+                className="flex items-center gap-2 text-left flex-1 bg-transparent border-none outline-none cursor-pointer"
+              >
+                {expanded.details ? <ChevronDown size={14} className="text-gray-400" /> : <ChevronRight size={14} className="text-gray-400" />}
+                <span className="font-bold text-gray-900">Contact Details</span>
+              </button>
+              {!editingDetails && (
+                <button
+                  onClick={() => { setEditingDetails(true); setExpanded(p => ({ ...p, details: true })); }}
+                  className="text-[11px] font-bold text-[#0EA5B7] hover:underline cursor-pointer bg-transparent border-none outline-none"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+            {expanded.details && (
+              <div className="px-6 pb-4 space-y-2.5 text-gray-600 font-medium">
+                {editingDetails ? (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">First Name</label>
+                      <input type="text" value={detailsForm.first_name} onChange={e => setDetailsForm(prev => ({ ...prev, first_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Last Name</label>
+                      <input type="text" value={detailsForm.last_name} onChange={e => setDetailsForm(prev => ({ ...prev, last_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Phone Number</label>
+                      <input type="text" value={detailsForm.phone} onChange={e => setDetailsForm(prev => ({ ...prev, phone: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Company Name</label>
+                      <input type="text" value={detailsForm.company_name} onChange={e => setDetailsForm(prev => ({ ...prev, company_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Address Line 1</label>
+                      <input type="text" value={detailsForm.address_line_1} onChange={e => setDetailsForm(prev => ({ ...prev, address_line_1: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Address Line 2</label>
+                      <input type="text" value={detailsForm.address_line_2} onChange={e => setDetailsForm(prev => ({ ...prev, address_line_2: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Postal Code</label>
+                      <input type="text" value={detailsForm.postal_code} onChange={e => setDetailsForm(prev => ({ ...prev, postal_code: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">City</label>
+                      <input type="text" value={detailsForm.city} onChange={e => setDetailsForm(prev => ({ ...prev, city: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">State/Region</label>
+                      <input type="text" value={detailsForm.state_region} onChange={e => setDetailsForm(prev => ({ ...prev, state_region: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Country</label>
+                      <input type="text" value={detailsForm.country} onChange={e => setDetailsForm(prev => ({ ...prev, country: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <button onClick={() => setEditingDetails(false)} className="px-2 py-1 text-[10px] font-semibold border border-gray-200 rounded hover:bg-gray-50">Cancel</button>
+                      <button onClick={saveDetails} className="px-2.5 py-1 text-[10px] font-semibold bg-[#0EA5B7] text-white rounded hover:bg-[#0c8f9f]">Save</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">First Name</span>
+                      <span className="text-gray-800">{contact.first_name || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Last Name</span>
+                      <span className="text-gray-800">{contact.last_name || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Emails</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-gray-800">{contact.email}</span>
+                        <span className="bg-cyan-50 border border-cyan-100 text-cyan-700 text-[9px] font-bold px-1.5 py-0.2 rounded">Primary</span>
+                      </div>
+                      <button className="text-[10px] text-cyan-600 font-bold mt-1 inline-flex items-center gap-0.5 hover:underline">+ Add email</button>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Phone Number</span>
+                      <span className="text-gray-800">{contact.phone || contact.attributes?.LANDLINE_PHONE || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Company Name</span>
+                      <span className="text-gray-800">{contact.attributes?.company_name || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Address Line 1</span>
+                      <span className="text-gray-800">{contact.attributes?.address_line_1 || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Address Line 2</span>
+                      <span className="text-gray-800">{contact.attributes?.address_line_2 || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Address: Postal Code</span>
+                      <span className="text-gray-800">{contact.attributes?.postal_code || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Address: City</span>
+                      <span className="text-gray-800">{contact.attributes?.city || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Address: State/Region</span>
+                      <span className="text-gray-800">{contact.attributes?.state_region || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Address: Country</span>
+                      <span className="text-gray-800">{contact.attributes?.country || "—"}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Interested Trips Accordion */}
+          <div>
+            <div className="w-full px-6 py-3.5 flex items-center justify-between hover:bg-gray-50/50">
+              <button
+                onClick={() => toggleSection("trips")}
+                className="flex items-center gap-2 text-left flex-1 bg-transparent border-none outline-none cursor-pointer"
+              >
+                {expanded.trips ? <ChevronDown size={14} className="text-gray-400" /> : <ChevronRight size={14} className="text-gray-400" />}
+                <span className="font-bold text-gray-900">Interested Trips</span>
+              </button>
+            </div>
+            {expanded.trips && (
+              <div className="px-6 pb-4 space-y-2.5 text-gray-500 font-medium italic">
+                No trips yet
+              </div>
+            )}
+          </div>
+
+          {/* Additional Information Accordion */}
+          <div>
+            <div className="w-full px-6 py-3.5 flex items-center justify-between hover:bg-gray-50/50">
+              <button
+                onClick={() => toggleSection("additional")}
+                className="flex items-center gap-2 text-left flex-1 bg-transparent border-none outline-none cursor-pointer"
+              >
+                {expanded.additional ? <ChevronDown size={14} className="text-gray-400" /> : <ChevronRight size={14} className="text-gray-400" />}
+                <span className="font-bold text-gray-900">Additional Information</span>
+              </button>
+              {!editingAdditional && (
+                <button
+                  onClick={() => { setEditingAdditional(true); setExpanded(p => ({ ...p, additional: true })); }}
+                  className="text-[11px] font-bold text-[#0EA5B7] hover:underline cursor-pointer bg-transparent border-none outline-none"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+            {expanded.additional && (
+              <div className="px-6 pb-4 space-y-2.5 text-gray-600 font-medium">
+                {editingAdditional ? (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Preferred Activities</label>
+                      <input type="text" value={additionalForm.preferred_activities} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_activities: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Preferred Communication Method</label>
+                      <input type="text" value={additionalForm.preferred_communication_method} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_communication_method: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-gray-400 font-bold uppercase">Preferred Destinations</label>
+                      <input type="text" value={additionalForm.preferred_destinations} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_destinations: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <button onClick={() => setEditingAdditional(false)} className="px-2 py-1 text-[10px] font-semibold border border-gray-200 rounded hover:bg-gray-50">Cancel</button>
+                      <button onClick={saveAdditional} className="px-2.5 py-1 text-[10px] font-semibold bg-[#0EA5B7] text-white rounded hover:bg-[#0c8f9f]">Save</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Preferred Activities</span>
+                      <span className="text-gray-800">{contact.attributes?.preferred_activities || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Preferred Communication Method</span>
+                      <span className="text-gray-800">{contact.attributes?.preferred_communication_method || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block mb-0.5">Preferred Destinations</span>
+                      <span className="text-gray-800">{contact.attributes?.preferred_destinations || "—"}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* Right Work Pane Section */}
+      <div className="flex-1 flex flex-col bg-white">
+        
+        {/* Navigation Tabs */}
+        <div className="flex border-b border-gray-100 px-8 bg-gray-50/30">
+          <button
+            onClick={() => setActiveTab("activity")}
+            className={`px-5 py-4.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeTab === "activity"
+                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                : "border-transparent text-gray-400 hover:text-gray-600"
+            }`}
+          >
+            Activity
+          </button>
+          <button
+            onClick={() => setActiveTab("emails")}
+            className={`px-5 py-4.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeTab === "emails"
+                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                : "border-transparent text-gray-400 hover:text-gray-600"
+            }`}
+          >
+            Emails
+          </button>
+          <button
+            onClick={() => setActiveTab("trips")}
+            className={`px-5 py-4.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeTab === "trips"
+                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                : "border-transparent text-gray-400 hover:text-gray-600"
+            }`}
+          >
+            Trips
+          </button>
+        </div>
+
+        {/* Tab Content Area */}
+        <div className="flex-1 p-8 overflow-y-auto">
+          
+          {activeTab === "activity" && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Activity</h3>
+                <button className="px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 flex items-center gap-1.5">
+                  <span>Actions</span>
+                  <ChevronDown size={12} />
+                </button>
+              </div>
+
+              {/* Timeline list */}
+              <div className="relative border-l border-gray-200 ml-4 pl-6 pb-6 space-y-8 text-xs font-semibold text-gray-700">
+                <div className="relative">
+                  {/* Timeline avatar node */}
+                  <div className="absolute -left-[37px] top-0 w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-gray-400 shadow-sm">
+                    <User size={14} />
+                  </div>
+                  <div className="flex items-start justify-between gap-4 pt-1.5">
+                    <div>
+                      <span className="font-bold text-gray-800">Contact created</span> by Akarsh B (Organizer) from WeTravel CRM
+                    </div>
+                    <span className="text-[10px] text-gray-400 font-semibold whitespace-nowrap">Yesterday at 13:48</span>
+                  </div>
+                </div>
+              </div>
+              <div className="text-center text-[11px] text-gray-400 font-semibold pt-4">
+                No more activities
+              </div>
+            </div>
+          )}
+
+          {activeTab === "emails" && (
+            <div className="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto">
+              <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 mb-4 border border-gray-150">
+                <Mail size={20} />
+              </div>
+              <h3 className="text-sm font-bold text-gray-700 mb-1">No emails yet</h3>
+              <p className="text-xs text-gray-400 mb-6 font-semibold leading-relaxed">
+                Connect multiple email accounts to send, receive & track emails directly.
+              </p>
+              <div className="space-y-2.5 w-full">
+                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer bg-white transition-colors">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v3.92h6.69a5.74 5.74 0 0 1-2.49 3.77v3.13h3.99c2.34-2.16 3.68-5.32 3.68-8.75z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.97-1.08 7.96-2.91l-3.99-3.13c-1.11.75-2.53 1.19-3.97 1.19-3.05 0-5.64-2.06-6.56-4.83H1.36v3.23C3.34 21.6 7.42 24 12 24z" />
+                    <path fill="#FBBC05" d="M5.44 14.32a7.18 7.18 0 0 1 0-4.64V6.45H1.36a11.94 11.94 0 0 0 0 11.1l4.08-3.23z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.42 0 3.34 2.4 1.36 6.45l4.08 3.23c.92-2.77 3.51-4.83 6.56-4.83z" />
+                  </svg>
+                  <span>Continue with Google</span>
+                </button>
+                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer bg-white transition-colors">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 23 23">
+                    <path fill="#f35325" d="M0 0h11v11H0z" />
+                    <path fill="#81bc06" d="M12 0h11v11H12z" />
+                    <path fill="#05a6f0" d="M0 12h11v11H0z" />
+                    <path fill="#ffba08" d="M12 12h11v11H12z" />
+                  </svg>
+                  <span>Continue with Microsoft</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-gray-400 font-semibold mt-6">
+                Don't see your email provider? <button className="text-cyan-600 font-bold hover:underline cursor-pointer bg-transparent border-none">Let us know</button>
+              </p>
+            </div>
+          )}
+
+          {activeTab === "trips" && (
+            <div className="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto">
+              {/* Checklist / Map icon */}
+              <div className="mb-4">
+                <svg className="w-20 h-20 text-gray-300" viewBox="0 0 100 100" fill="none">
+                  <rect x="25" y="15" width="50" height="70" rx="4" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" />
+                  <path d="M35 30h30M35 45h30M35 60h20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="70" cy="70" r="12" fill="#EBF8FF" stroke="#3182CE" strokeWidth="2" />
+                  <path d="M70 65v10M65 70h10" stroke="#3182CE" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </div>
+              <h3 className="text-sm font-bold text-gray-700 mb-1">Contact has not been on a trip yet</h3>
+            </div>
+          )}
+
+        </div>
+
+      </div>
+
+    </div>
   )
 }

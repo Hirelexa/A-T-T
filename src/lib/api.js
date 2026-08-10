@@ -457,7 +457,9 @@ const TOURS_SERVICE_BASE = import.meta.env.VITE_TOURS_API_BASE_URL || "http://lo
 
 async function toursRequest(path, options = {}) {
   const headers = { ...options.headers }
-  headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = headers["Content-Type"] || "application/json"
+  }
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
@@ -724,7 +726,7 @@ export const uploadsApi = {
   upload: async (file) => {
     const formData = new FormData()
     formData.append("file", file)
-    const res = await request("/upload", { method: "POST", body: formData })
+    const res = await toursRequest("/uploads/image", { method: "POST", body: formData })
     if (!res.ok) throw new Error("Upload failed")
     const data = await res.json()
     if (data && data.url) {

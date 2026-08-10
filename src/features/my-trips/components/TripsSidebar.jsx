@@ -6,6 +6,7 @@ import { TAG_COLORS } from '../utils/tripUtils'
 
 const NAV_ITEMS = [
   { view: 'upcoming',    label: 'Upcoming Trips' },
+  { view: 'active',      label: 'Active Trips' },
   { view: 'past',        label: 'Past Trips' },
   { view: 'draft',       label: 'Draft Trips' },
   { view: 'deactivated', label: 'Deactivated Trips' },
@@ -27,7 +28,7 @@ export default function TripsSidebar() {
       {/* Navigation */}
       <nav style={{ padding: '24px 0', flex: 1 }}>
         {NAV_ITEMS.map(({ view, label }) => {
-          const active = currentView === view || (view === 'upcoming' && currentView === 'upcoming')
+          const active = currentView === view
           const count = counts[view] || (view === 'joined' ? 1 : 0) // Mocking the "1" for joined
           return (
             <button

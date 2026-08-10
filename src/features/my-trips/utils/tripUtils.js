@@ -1,9 +1,138 @@
 export const STATUS_CONFIG = {
   upcoming:    { label: 'Upcoming',    color: '#000', bg: '#EEF2FF', dot: '#000' },
-  past:        { label: 'Completed',   color: '#16A34A', bg: '#DCFCE7', dot: '#16A34A' },
+  active:      { label: 'Active',      color: '#16A34A', bg: '#DCFCE7', dot: '#16A34A' },
+  past:        { label: 'Past',        color: '#2563EB', bg: '#DBEAFE', dot: '#2563EB' },
   draft:       { label: 'Draft',       color: '#D97706', bg: '#FEF3C7', dot: '#D97706' },
   deactivated: { label: 'Deactivated', color: '#E8554A', bg: '#FEE2E2', dot: '#E8554A' },
-  archived:    { label: 'Archived',    color: '#6B7280', bg: '#F3F4F6', dot: '#6B7280' },
+  archived:    { label: 'Deactivated', color: '#E8554A', bg: '#FEE2E2', dot: '#E8554A' },
+}
+
+const MONTH_NAMES = {
+  january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+  may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+}
+
+/**
+ * Extracts and normalizes start and end dates from trip database fields,
+ * associated scheduled tours, and trip_metadata fields.
+ */
+export function resolveTripDates(trip, tripTours = []) {
+  if (!trip) return { startDate: null, endDate: null }
+  let startDate = trip.start_date || trip.startDate || null
+  let endDate = trip.end_date || trip.endDate || null
+
+  const scheduledTours = (tripTours || trip.tours || []).filter(tour => tour && tour.departure_date && tour.status !== 'cancelled')
+  if (!startDate && scheduledTours.length > 0) {
+    scheduledTours.sort((a,b) => new Date(a.departure_date) - new Date(b.departure_date))
+    startDate = scheduledTours[0].departure_date
+    endDate = scheduledTours[0].return_date || startDate
+  }
+
+  if ((!startDate || !endDate) && trip.trip_metadata) {
+    try {
+      const meta = typeof trip.trip_metadata === 'string' ? JSON.parse(trip.trip_metadata) : trip.trip_metadata
+      if (!startDate && meta.departure_date) startDate = meta.departure_date
+      if (!endDate && meta.return_date) endDate = meta.return_date
+
+      const depText = meta.departure_text || meta.departure_time_text
+      const retText = meta.return_time_text
+
+      if (!startDate && depText) {
+        const cleanDep = String(depText).replace(/(\d+)(st|nd|rd|th)/i, '$1').replace(/from\s+/i, '').trim()
+        const cleanRet = retText ? String(retText).replace(/(\d+)(st|nd|rd|th)/i, '$1').replace(/to\s+/i, '').trim() : null
+
+        const currentYear = new Date().getFullYear()
+        let d = new Date(cleanDep)
+        if (isNaN(d.getTime())) {
+          d = new Date(cleanDep + ' ' + currentYear)
+        }
+        if (!isNaN(d.getTime())) {
+          startDate = d.toISOString()
+        }
+
+        if (cleanRet) {
+          let r = new Date(cleanRet)
+          if (isNaN(r.getTime())) {
+            r = new Date(cleanRet + ' ' + currentYear)
+          }
+          if (!isNaN(r.getTime())) {
+            endDate = r.toISOString()
+          }
+        }
+      }
+
+      if (!startDate && Array.isArray(meta.months) && meta.months.length > 0) {
+        const firstMonth = String(meta.months[0]).toLowerCase()
+        if (MONTH_NAMES[firstMonth] !== undefined) {
+          const currentYear = new Date().getFullYear()
+          const monthIdx = MONTH_NAMES[firstMonth]
+          startDate = new Date(Date.UTC(currentYear, monthIdx, 1)).toISOString()
+          const lastMonth = String(meta.months[meta.months.length - 1]).toLowerCase()
+          const lastMonthIdx = MONTH_NAMES[lastMonth] !== undefined ? MONTH_NAMES[lastMonth] : monthIdx
+          endDate = new Date(Date.UTC(currentYear, lastMonthIdx + 1, 0, 23, 59, 59)).toISOString()
+        }
+      }
+    } catch(e){}
+  }
+
+  return { startDate, endDate }
+}
+
+/**
+ * Resolves the real-time lifecycle status of a trip:
+ * - 'draft': If status is draft
+ * - 'archived' (Deactivated): If manually deactivated / archived / cancelled
+ * - 'past': If end date has passed (today > end_date)
+ * - 'active': If current date is between start date and end date (start_date <= today <= end_date) or scheduled in current month
+ * - 'upcoming': If start date is in the future (today < start_date) or dates are not set yet
+ */
+export function getEffectiveTripStatus(trip, tripTours = []) {
+  if (!trip) return 'draft'
+  const rawStatus = (trip.status || '').toLowerCase()
+
+  if (rawStatus === 'draft') return 'draft'
+  if (rawStatus === 'archived' || rawStatus === 'deactivated' || rawStatus === 'cancelled') {
+    return 'archived'
+  }
+
+  const { startDate, endDate } = resolveTripDates(trip, tripTours)
+
+  if (!startDate) {
+    return 'upcoming'
+  }
+
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth()
+  const todayStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
+  const startDateStr = startDate.slice(0, 10)
+  const endDateStr = endDate ? endDate.slice(0, 10) : startDateStr
+
+  const startD = new Date(startDate)
+
+  // Naturally completed: today > endDate
+  if (endDateStr && todayStr > endDateStr) {
+    return 'past'
+  }
+
+  // Active if:
+  // 1. Current date is between start and end date (start_date <= today <= end_date)
+  // 2. OR the departure is in the current month (start date year === currentYear && start date month === currentMonth)
+  const isThisMonth = (startD.getFullYear() === currentYear && startD.getMonth() === currentMonth)
+  const isOngoing = (todayStr >= startDateStr && todayStr <= endDateStr)
+
+  if (isOngoing || isThisMonth) {
+    return 'active'
+  }
+
+  // If in future/next months:
+  if (todayStr < startDateStr) {
+    return 'upcoming'
+  }
+
+  return 'upcoming'
 }
 
 export const SORT_OPTIONS = [
@@ -81,8 +210,11 @@ export function getAvailabilityColor(trip) {
 }
 
 export function getDaysUntilDeparture(startDate) {
-  const today = new Date('2025-06-10') // mock today
+  if (!startDate) return null
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
   const departure = new Date(startDate)
+  departure.setHours(0, 0, 0, 0)
   const diff = Math.ceil((departure - today) / (1000 * 60 * 60 * 24))
   return diff
 }
