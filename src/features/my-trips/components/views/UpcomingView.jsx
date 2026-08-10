@@ -37,9 +37,9 @@ const EmptyUpcoming = forwardRef(function EmptyUpcoming({ onCreateTrip }, ref) {
 
 export default function UpcomingView() {
   const navigate = useNavigate()
-  const { getFilteredTrips, viewMode, setViewMode, getCounts } = useTripsStore()
+  const { currentView, getFilteredTrips, viewMode, setViewMode } = useTripsStore()
   const trips = getFilteredTrips()
-  const count = getCounts().upcoming
+  const title = currentView === 'active' ? 'Active Trips' : 'Upcoming Trips'
 
   return (
     <div>
@@ -47,7 +47,7 @@ export default function UpcomingView() {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h1 style={{ margin: 0, fontFamily: 'inherit', fontSize: '1.4rem', fontWeight: 600, color: '#374151', letterSpacing: '-0.01em' }}>
-          Upcoming Trips
+          {title}
         </h1>
         
         <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', height: 40, background: '#fff' }}>

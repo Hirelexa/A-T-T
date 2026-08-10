@@ -87,6 +87,12 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
       { label: 'Deactivate', fn: () => { setOpen(false); setDialog('deactivate') } },
       { label: 'Delete', fn: () => { setOpen(false); setDialog('delete') }, danger: true },
     ],
+    active: [
+      { label: 'Duplicate', fn: () => { setOpen(false); setDialog('duplicate') } },
+      { label: 'Change Owner', fn: () => { setOpen(false); setDialog('changeOwner') } },
+      { label: 'Deactivate', fn: () => { setOpen(false); setDialog('deactivate') } },
+      { label: 'Delete', fn: () => { setOpen(false); setDialog('delete') }, danger: true },
+    ],
     past: [
       { label: 'Duplicate', fn: () => { setOpen(false); setDialog('duplicate') } },
       { label: 'Archive', fn: () => { archiveTrip(tripId); setCurrentView('archived'); setOpen(false) } },
