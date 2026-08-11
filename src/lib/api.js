@@ -465,8 +465,10 @@ async function toursRequest(path, options = {}) {
 
   const lang = localStorage.getItem("app_lang") || "en"
   let urlPath = path
-  const separator = urlPath.includes("?") ? "&" : "?"
-  urlPath = `${urlPath}${separator}lang=${lang}`
+  if (!urlPath.includes("lang=")) {
+    const separator = urlPath.includes("?") ? "&" : "?"
+    urlPath = `${urlPath}${separator}lang=${lang}`
+  }
 
   let res = await fetch(`${TOURS_SERVICE_BASE}${urlPath}`, { ...options, headers })
   return res
@@ -692,10 +694,10 @@ export const pageGalleriesApi = {
 // ── CMS Pages (generic page/section content — Tours website) ────
 export const toursCmsPagesApi = {
   listPages:     ()                       => toursJson("/cms/pages"),
-  getPage:       (slug)                   => toursJson(`/cms/pages/${slug}`),
-  updateSection: (slug, sectionKey, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}`, { method: "PUT", body: JSON.stringify(data) }),
-  createItem:    (slug, sectionKey, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items`, { method: "POST", body: JSON.stringify(data) }),
-  updateItem:    (slug, sectionKey, itemId, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "PUT", body: JSON.stringify(data) }),
+  getPage:       (slug, lang)             => toursJson(`/cms/pages/${slug}${lang ? `?lang=${lang}` : ""}`),
+  updateSection: (slug, sectionKey, data, lang) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
+  createItem:    (slug, sectionKey, data, lang) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateItem:    (slug, sectionKey, itemId, data, lang) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteItem:    (slug, sectionKey, itemId) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
 }
 
