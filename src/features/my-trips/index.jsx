@@ -20,6 +20,7 @@ function MainContent() {
 
   const views = {
     upcoming:    <UpcomingView />,
+    active:      <UpcomingView />,
     past:        <PastView />,
     draft:       <DraftView />,
     deactivated: <DeactivatedView />,

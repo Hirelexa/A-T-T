@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { tripsApi, fixImageUrl } from '../../../lib/api'
+import { tripsApi, toursApi, fixImageUrl } from '../../../lib/api'
+import { getEffectiveTripStatus, resolveTripDates } from '../utils/tripUtils'
 
 let nextId = 36
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
@@ -72,21 +73,14 @@ function buildTripPayload(wizardData, status = 'draft') {
   }
 }
 
-function mapApiTrip(t) {
-  let meta = {}
-  if (t.trip_metadata) {
-    try { meta = JSON.parse(t.trip_metadata) } catch { /* ignore */ }
-  }
+function mapApiTrip(t, tripTours = []) {
+  const { startDate, endDate } = resolveTripDates(t, tripTours)
+  const meta = typeof t.trip_metadata === 'string'
+    ? (() => { try { return JSON.parse(t.trip_metadata) } catch { return {} } })()
+    : (t.trip_metadata || {})
 
-  // Restore includedItems: prefer metadata array, fall back to parsing the includes string
-  const includedItems = meta.includedItems?.length
-    ? meta.includedItems
-    : (t.includes || '').split(',').map(s => s.trim()).filter(Boolean).map((label, i) => ({ id: `inc-${i}`, label }))
-
-  const notIncludedItems = meta.notIncludedItems?.length
-    ? meta.notIncludedItems
-    : (t.excludes || '').split(',').map(s => s.trim()).filter(Boolean).map((label, i) => ({ id: `exc-${i}`, label }))
-
+  const includedItems = meta.includedItems || []
+  const notIncludedItems = meta.notIncludedItems || []
   const rawGallery = meta.gallery?.length
     ? meta.gallery
     : (t.cover_image ? [t.cover_image] : [])
@@ -117,9 +111,9 @@ function mapApiTrip(t) {
     title: t.title || 'Untitled',
     destination: t.destination || '',
     destinationId: t.destination_id || null,
-    status: t.status || 'draft',
-    startDate: t.start_date ? t.start_date.slice(0, 10) : '',
-    endDate: t.end_date ? t.end_date.slice(0, 10) : '',
+    status: getEffectiveTripStatus(t, tripTours),
+    startDate: startDate ? startDate.slice(0, 10) : '',
+    endDate: endDate ? endDate.slice(0, 10) : '',
     duration: t.duration_days || 0,
     price: 0,
     currency: 'USD',
@@ -193,21 +187,47 @@ const useTripsStore = create((set, get) => ({
   isLoading: false,
   apiError: null,
 
-  /* ─────────────────────────────────────────
-     API INIT
-  ───────────────────────────────────────── */
   initFromAPI: async () => {
     set({ isLoading: true })
     try {
-      const data = await tripsApi.list()
-      if (Array.isArray(data)) {
-        set({ trips: data.map(mapApiTrip) })
+      const [tripsData, toursData] = await Promise.all([
+        tripsApi.list(0, 2000),
+        toursApi.list(0, 2000).catch(() => [])
+      ])
+      const toursByTrip = {}
+      ;(toursData || []).forEach(tour => {
+        if (tour.trip_id) {
+          toursByTrip[tour.trip_id] = toursByTrip[tour.trip_id] || []
+          toursByTrip[tour.trip_id].push(tour)
+        }
+      })
+      if (Array.isArray(tripsData)) {
+        set({ trips: tripsData.map(t => mapApiTrip(t, toursByTrip[t.id])) })
       }
     } catch {
       // keep empty on error
     } finally {
       set({ isLoading: false })
     }
+  },
+
+  fetchTripsFromAPI: async () => {
+    try {
+      const [tripsData, toursData] = await Promise.all([
+        tripsApi.list(0, 2000),
+        toursApi.list(0, 2000).catch(() => [])
+      ])
+      const toursByTrip = {}
+      ;(toursData || []).forEach(tour => {
+        if (tour.trip_id) {
+          toursByTrip[tour.trip_id] = toursByTrip[tour.trip_id] || []
+          toursByTrip[tour.trip_id].push(tour)
+        }
+      })
+      if (Array.isArray(tripsData)) {
+        set({ trips: tripsData.map(t => mapApiTrip(t, toursByTrip[t.id])) })
+      }
+    } catch {}
   },
 
   /* ─────────────────────────────────────────
@@ -217,16 +237,22 @@ const useTripsStore = create((set, get) => ({
     const { trips } = get()
     return {
       upcoming:    trips.filter(t => t.status === 'upcoming').length,
+      active:      trips.filter(t => t.status === 'active').length,
       past:        trips.filter(t => t.status === 'past').length,
       draft:       trips.filter(t => t.status === 'draft').length,
-      deactivated: trips.filter(t => t.status === 'deactivated').length,
-      archived:    trips.filter(t => t.status === 'archived').length,
+      deactivated: trips.filter(t => t.status === 'deactivated' || t.status === 'archived').length,
+      archived:    trips.filter(t => t.status === 'archived' || t.status === 'deactivated').length,
     }
   },
 
   getFilteredTrips: () => {
     const { trips, currentView, searchQuery, sortBy, selectedTags } = get()
-    let list = trips.filter(t => t.status === currentView)
+    let list = trips.filter(t => {
+      if (currentView === 'deactivated' || currentView === 'archived') {
+        return t.status === 'deactivated' || t.status === 'archived'
+      }
+      return t.status === currentView
+    })
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()

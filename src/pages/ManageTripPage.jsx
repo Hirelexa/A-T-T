@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
+import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
 import {
   ArrowLeft,
   Users,
@@ -102,7 +103,9 @@ function TripSummaryPanel({ summary }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <h1 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 700, color: C.dark }}>{summary.title}</h1>
-          <span style={s.badge(summary.status === "active" ? "green" : summary.status === "cancelled" ? "red" : "blue")}>{summary.status}</span>
+          <span style={s.badge(getEffectiveTripStatus(summary) === "active" || getEffectiveTripStatus(summary) === "upcoming" ? "green" : getEffectiveTripStatus(summary) === "archived" || getEffectiveTripStatus(summary) === "cancelled" ? "red" : "blue")}>
+            {getEffectiveTripStatus(summary) === "archived" ? "deactivated" : getEffectiveTripStatus(summary)}
+          </span>
         </div>
         <div style={{ color: C.muted, fontSize: "0.82rem", marginBottom: 16 }}>
           Trip ID: {summary.id} · {summary.destination || "—"} · {fmtDate(summary.start_date)} – {fmtDate(summary.end_date)}
