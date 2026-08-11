@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useId } from "react"
+import { useState, useEffect, useCallback, useId, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
@@ -14,6 +14,7 @@ const TABS = [
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
   { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
+  { id: "tours-landing-page", label: "Tours Landing Page", modules: ["tours"], pageKey: "tours" },
   { id: "tailor-made-page", label: "Tailor Made Tours Page", modules: ["tours"], pageKey: "tailor-made" },
   { id: "workshops-page", label: "Workshops Page", modules: ["tours"], pageKey: "workshops" },
   { id: "talks-page", label: "Talks Page", modules: ["tours"], pageKey: "talks" },
@@ -191,9 +192,9 @@ const TOURS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Subheadline", type: "textarea" },
       ] },
       { key: "hero_videos", label: "Hero Background Videos", fields: [
-        { name: "image_url", label: "Hero Video 1", type: "image" },
-        { name: "title", label: "Hero Video 2", type: "image" },
-        { name: "subtitle", label: "Hero Video 3", type: "image" },
+        { name: "image_url", label: "Hero Video 1", type: "video" },
+        { name: "title", label: "Hero Video 2", type: "video" },
+        { name: "subtitle", label: "Hero Video 3", type: "video" },
       ] },
       { key: "events", label: "Events Row", fields: [
         { name: "image_url", label: "Events Row Image", type: "image" },
@@ -219,6 +220,31 @@ const TOURS_PAGE_CONFIGS = {
         { name: "image_url", label: "Blog Row Image", type: "image" },
         { name: "title", label: "Blog 1 Title", type: "textarea" },
         { name: "subtitle", label: "Blog 2 Title", type: "textarea" },
+      ] },
+    ],
+  },
+  tours: {
+    slug: "tours",
+    sections: [
+      { key: "hero", label: "Hero Page Header", fields: [
+        { name: "title", label: "Page Title", type: "text" },
+        { name: "body", label: "Page Intro Description", type: "textarea" },
+      ] },
+      { key: "tailor_made", label: "Tailor Made Tours Bento Box", fields: [
+        { name: "title", label: "Badge text", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+      ] },
+      { key: "packages", label: "Tour Packages Bento Box", fields: [
+        { name: "title", label: "Badge text", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+      ] },
+      { key: "workshops", label: "Workshops Bento Box", fields: [
+        { name: "title", label: "Badge text", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+      ] },
+      { key: "talks", label: "Talks Bento Box", fields: [
+        { name: "title", label: "Badge text", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
       ] },
     ],
   },
@@ -493,9 +519,20 @@ function fmtDate(d) {
   try { return new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) } catch { return "—" }
 }
 
-function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
+function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVideo = false, module }) {
   const [dragActive, setDragActive] = useState(false)
   const { t } = useLanguage()
+
+  const resolvedValue = useMemo(() => {
+    if (!value) return "";
+    if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("data:")) {
+      return value;
+    }
+    // relative asset paths need to point to the correct frontend module port
+    const prefix = module === "tours" ? "http://localhost:5174" : "http://localhost:5173";
+    return `${prefix}${value.startsWith("/") ? "" : "/"}${value}`;
+  }, [value, module]);
+
   // Must be unique per instance, not derived from `label` — multiple
   // dropzones on one page (e.g. repeated items) commonly share the same
   // label, and a duplicate DOM id makes getElementById always resolve to
@@ -571,7 +608,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
       <input 
         type="file" 
         id={inputId}
-        accept="image/*,video/*" 
+        accept={isVideo ? "video/*" : "image/*,video/*"}
         style={{ display: "none" }} 
         onChange={handleChange} 
         disabled={uploading} 
@@ -585,18 +622,20 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
               100% { transform: rotate(360deg); }
             }
           `}} />
-          <span style={{ fontSize: "0.8rem", color: C.muted, fontWeight: 600, fontFamily: "inherit" }}>Uploading cover image...</span>
+          <span style={{ fontSize: "0.8rem", color: C.muted, fontWeight: 600, fontFamily: "inherit" }}>
+            {isVideo ? "Uploading cover video..." : "Uploading cover image..."}
+          </span>
         </div>
-      ) : value ? (
+      ) : resolvedValue ? (
         <div style={{ width: "100%", position: "relative", borderRadius: 8, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center" }} onClick={e => e.stopPropagation()}>
-          {value.toLowerCase().includes(".mp4") || value.toLowerCase().includes(".mov") || value.toLowerCase().includes(".webm") ? (
-            <video src={value} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: 8, display: "block" }} />
+          {resolvedValue.toLowerCase().includes(".mp4") || resolvedValue.toLowerCase().includes(".mov") || resolvedValue.toLowerCase().includes(".webm") ? (
+            <video src={resolvedValue} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: 8, display: "block" }} />
           ) : (
-            <img src={value} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
+            <img src={resolvedValue} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
           )}
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
             <button onClick={() => document.getElementById(inputId).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
-              Change Image
+              {isVideo ? "Change Video" : "Change Image"}
             </button>
             <button onClick={() => onChange(null)} style={{ ...s.btnGhost, background: C.red, color: "#fff", border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
               Remove
@@ -612,21 +651,19 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: dragActive ? C.primary : C.dark, marginBottom: 4, transition: "color 0.2s" }}>
-            Drag & drop your cover image here
+            Drag & drop your cover {isVideo ? "video" : "image"} here
           </div>
           <div style={{ fontSize: "0.75rem", color: C.muted, fontWeight: 500 }}>
             or <span style={{ color: C.primary, fontWeight: 700 }}>browse your device</span>
           </div>
           <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 8, letterSpacing: "0.02em" }}>
-            Supports JPG, PNG, WEBP (Max 20MB)
+            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB)" : "Supports JPG, PNG, WEBP (Max 20MB)"}
           </div>
         </div>
       )}
     </div>
   )
 }
-
-
 
 // ════════════════════════════════════════
 //  PAGES (generic page/section content — Trips & Tours websites)
@@ -637,6 +674,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
   const api = module === "trips" ? cmsPagesApi : toursCmsPagesApi
   const config = (module === "trips" ? TRIPS_PAGE_CONFIGS : TOURS_PAGE_CONFIGS)[pageKey]
 
+  const [selectedLang, setSelectedLang] = useState("ENG")
   const [page, setPage] = useState(null)
   const [loading, setLoading] = useState(true)
   const [sectionForms, setSectionForms] = useState({})
@@ -650,7 +688,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
   const load = useCallback(() => {
     setLoading(true)
-    api.getPage(config.slug)
+    api.getPage(config.slug, module === "tours" ? selectedLang : undefined)
       .then(full => {
         setPage(full)
         const forms = {}
@@ -666,7 +704,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
       })
       .catch(() => setPage({ slug: config.slug, sections: [] }))
       .finally(() => setLoading(false))
-  }, [api, config.slug])
+  }, [api, config.slug, selectedLang, module])
 
   useEffect(() => { load() }, [load])
 
@@ -682,7 +720,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
     const allowedNames = cfgSec ? cfgSec.fields.map(f => f.name) : Object.keys(form)
     const payload = {}
     for (const name of allowedNames) payload[name] = form[name]
-    api.updateSection(config.slug, sectionKey, payload)
+    api.updateSection(config.slug, sectionKey, payload, module === "tours" ? selectedLang : undefined)
       .then(() => { showToast("Saved"); load() })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingKey(null))
@@ -698,7 +736,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
   const handleAddItem = (sectionKey) => {
     setAddingItemKey(sectionKey)
-    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 })
+    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 }, module === "tours" ? selectedLang : undefined)
       .then(() => { load(); showToast("Item added") })
       .catch(e => showToast(e.message, false))
       .finally(() => setAddingItemKey(null))
@@ -706,7 +744,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
   const handleSaveItem = (sectionKey, itemId) => {
     setSavingItemId(itemId)
-    api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId])
+    api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId], module === "tours" ? selectedLang : undefined)
       .then(() => showToast("Item saved"))
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingItemId(null))
@@ -725,8 +763,8 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
     const a = items[index]
     const b = items[targetIndex]
     Promise.all([
-      api.updateItem(config.slug, sectionKey, a.id, { sort_order: b.sort_order }),
-      api.updateItem(config.slug, sectionKey, b.id, { sort_order: a.sort_order }),
+      api.updateItem(config.slug, sectionKey, a.id, { sort_order: b.sort_order }, module === "tours" ? selectedLang : undefined),
+      api.updateItem(config.slug, sectionKey, b.id, { sort_order: a.sort_order }, module === "tours" ? selectedLang : undefined),
     ])
       .then(load)
       .catch(e => showToast(e.message, false))
@@ -742,6 +780,40 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         subtitle={t("content.page_content_subtitle", `Edit the exact fields used on the ${module === "trips" ? "Trips" : "Tours"} website's ${pageLabel}.`)}
       />
 
+      {module === "tours" && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, background: "#f5f5f7", padding: "12px 16px", borderRadius: 8, border: "1px solid #e5e5ea" }}>
+          <span style={{ fontSize: "0.75rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
+          <div style={{ display: "flex", gap: 6 }}>
+            {[
+              { code: "ENG", label: "English" },
+              { code: "ESP", label: "Spanish" },
+              { code: "FRA", label: "French" },
+              { code: "PORT", label: "Portuguese" },
+              { code: "CAT", label: "Catalan" }
+            ].map(lang => (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => setSelectedLang(lang.code)}
+                style={{
+                  padding: "5px 12px",
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  borderRadius: 6,
+                  border: "none",
+                  cursor: "pointer",
+                  transition: "background 0.2s, color 0.2s",
+                  background: selectedLang === lang.code ? "#FF6B5A" : "#e5e5ea",
+                  color: selectedLang === lang.code ? "#ffffff" : "#48484a"
+                }}
+              >
+                {lang.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
       ) : config.sections.map(cfgSec => {
@@ -754,29 +826,31 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
             {cfgSec.fields.map(f => (
               <Field key={f.name} label={f.label}>
-                {f.type === "image" ? (
+                {(f.type === "image" || f.type === "video") ? (
                   <ImageDropzone
                     value={form[f.name]}
+                    module={module}
                     onChange={(val) => {
                       if (val instanceof File) {
                         setUploadingKey(cfgSec.key)
                         uploadsApi.upload(val)
                           .then(res => {
                             updateSectionField(cfgSec.key, f.name, res.url)
-                            // Images save immediately on upload — no separate "Save" click
-                            // needed, so a selected image can never be lost by forgetting it.
-                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url })
+                            // Images/videos save immediately on upload — no separate "Save" click
+                            // needed, so a selected image/video can never be lost by forgetting it.
+                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, module === "tours" ? selectedLang : undefined)
                           })
-                          .then(() => { showToast("Image uploaded and saved"); load() })
+                          .then(() => { showToast(f.type === "video" ? "Video uploaded and saved" : "Image uploaded and saved"); load() })
                           .catch(err => showToast(err.message || "Upload failed", false))
                           .finally(() => setUploadingKey(null))
                       } else {
                         updateSectionField(cfgSec.key, f.name, "")
-                        api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }).then(load).catch(() => {})
+                        api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, module === "tours" ? selectedLang : undefined).then(load).catch(() => {})
                       }
                     }}
                     uploading={uploadingKey === cfgSec.key}
                     label={f.label}
+                    isVideo={f.type === "video"}
                   />
                 ) : f.type === "textarea" ? (
                   <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
@@ -838,6 +912,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                         <div style={{ marginBottom: 8 }}>
                           <ImageDropzone
                             value={iform.image_url}
+                            module={module}
                             onChange={(val) => {
                               if (val instanceof File) {
                                 setUploadingItemId(item.id)
@@ -846,14 +921,14 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                                     updateItemField(item.id, "image_url", res.url)
                                     // Images save immediately on upload — no separate "Save"
                                     // click needed, so a selected image can never be lost.
-                                    return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url })
+                                    return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url }, module === "tours" ? selectedLang : undefined)
                                   })
                                   .then(() => { showToast("Image uploaded and saved"); load() })
                                   .catch(err => showToast(err.message || "Upload failed", false))
                                   .finally(() => setUploadingItemId(null))
                               } else {
                                 updateItemField(item.id, "image_url", "")
-                                api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }).then(load).catch(() => {})
+                                api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }, module === "tours" ? selectedLang : undefined).then(load).catch(() => {})
                               }
                             }}
                             uploading={uploadingItemId === item.id}
@@ -1292,6 +1367,7 @@ function PostsContent({ module }) {
         <Field label={t("form.cover_image", "Cover Image")}>
           <ImageDropzone 
             value={toursForm.image_url} 
+            module="tours"
             onChange={(val) => {
               if (val instanceof File) {
                 setUploadingToursImage(true)
@@ -1337,6 +1413,7 @@ function PostsContent({ module }) {
         <Field label={t("form.cover_image", "Cover Image")}>
           <ImageDropzone 
             value={tripsForm.cover_image} 
+            module="trips"
             onChange={(val) => {
               if (val instanceof File) {
                 setUploadingTripsImage(true)
