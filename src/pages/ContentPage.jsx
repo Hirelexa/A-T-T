@@ -191,9 +191,9 @@ const TOURS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Subheadline", type: "textarea" },
       ] },
       { key: "hero_videos", label: "Hero Background Videos", fields: [
-        { name: "image_url", label: "Hero Video 1", type: "image" },
-        { name: "title", label: "Hero Video 2", type: "image" },
-        { name: "subtitle", label: "Hero Video 3", type: "image" },
+        { name: "image_url", label: "Hero Video 1", type: "video" },
+        { name: "title", label: "Hero Video 2", type: "video" },
+        { name: "subtitle", label: "Hero Video 3", type: "video" },
       ] },
       { key: "events", label: "Events Row", fields: [
         { name: "image_url", label: "Events Row Image", type: "image" },
@@ -493,7 +493,7 @@ function fmtDate(d) {
   try { return new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) } catch { return "—" }
 }
 
-function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
+function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVideo = false }) {
   const [dragActive, setDragActive] = useState(false)
   const { t } = useLanguage()
   // Must be unique per instance, not derived from `label` — multiple
@@ -571,7 +571,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
       <input 
         type="file" 
         id={inputId}
-        accept="image/*,video/*" 
+        accept={isVideo ? "video/*" : "image/*,video/*"}
         style={{ display: "none" }} 
         onChange={handleChange} 
         disabled={uploading} 
@@ -585,7 +585,9 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
               100% { transform: rotate(360deg); }
             }
           `}} />
-          <span style={{ fontSize: "0.8rem", color: C.muted, fontWeight: 600, fontFamily: "inherit" }}>Uploading cover image...</span>
+          <span style={{ fontSize: "0.8rem", color: C.muted, fontWeight: 600, fontFamily: "inherit" }}>
+            {isVideo ? "Uploading cover video..." : "Uploading cover image..."}
+          </span>
         </div>
       ) : value ? (
         <div style={{ width: "100%", position: "relative", borderRadius: 8, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center" }} onClick={e => e.stopPropagation()}>
@@ -596,7 +598,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
           )}
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
             <button onClick={() => document.getElementById(inputId).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
-              Change Image
+              {isVideo ? "Change Video" : "Change Image"}
             </button>
             <button onClick={() => onChange(null)} style={{ ...s.btnGhost, background: C.red, color: "#fff", border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
               Remove
@@ -612,21 +614,19 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image" }) {
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: dragActive ? C.primary : C.dark, marginBottom: 4, transition: "color 0.2s" }}>
-            Drag & drop your cover image here
+            Drag & drop your cover {isVideo ? "video" : "image"} here
           </div>
           <div style={{ fontSize: "0.75rem", color: C.muted, fontWeight: 500 }}>
             or <span style={{ color: C.primary, fontWeight: 700 }}>browse your device</span>
           </div>
           <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 8, letterSpacing: "0.02em" }}>
-            Supports JPG, PNG, WEBP (Max 20MB)
+            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB)" : "Supports JPG, PNG, WEBP (Max 20MB)"}
           </div>
         </div>
       )}
     </div>
   )
 }
-
-
 
 // ════════════════════════════════════════
 //  PAGES (generic page/section content — Trips & Tours websites)
@@ -754,7 +754,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
             {cfgSec.fields.map(f => (
               <Field key={f.name} label={f.label}>
-                {f.type === "image" ? (
+                {(f.type === "image" || f.type === "video") ? (
                   <ImageDropzone
                     value={form[f.name]}
                     onChange={(val) => {
@@ -763,11 +763,11 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                         uploadsApi.upload(val)
                           .then(res => {
                             updateSectionField(cfgSec.key, f.name, res.url)
-                            // Images save immediately on upload — no separate "Save" click
-                            // needed, so a selected image can never be lost by forgetting it.
+                            // Images/videos save immediately on upload — no separate "Save" click
+                            // needed, so a selected image/video can never be lost by forgetting it.
                             return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url })
                           })
-                          .then(() => { showToast("Image uploaded and saved"); load() })
+                          .then(() => { showToast(f.type === "video" ? "Video uploaded and saved" : "Image uploaded and saved"); load() })
                           .catch(err => showToast(err.message || "Upload failed", false))
                           .finally(() => setUploadingKey(null))
                       } else {
@@ -777,6 +777,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                     }}
                     uploading={uploadingKey === cfgSec.key}
                     label={f.label}
+                    isVideo={f.type === "video"}
                   />
                 ) : f.type === "textarea" ? (
                   <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
