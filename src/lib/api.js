@@ -703,10 +703,10 @@ export const toursCmsPagesApi = {
 
 // ── CMS Forms (dynamic form builder — Tours website) ────
 export const cmsFormsApi = {
-  listForms:   ()                    => toursJson("/cms/forms"),
-  getForm:     (formKey)             => toursJson(`/cms/forms/${formKey}`),
-  createField: (formKey, data)       => toursJson(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
-  updateField: (formKey, fieldId, data) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  listForms:   (lang)                    => toursJson(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)             => toursJson(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  createField: (formKey, data, lang)       => toursJson(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data, lang) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteField: (formKey, fieldId)    => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
