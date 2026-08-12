@@ -14,7 +14,6 @@ const TABS = [
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
   { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
-  { id: "tours-landing-page", label: "Tours Landing Page", modules: ["tours"], pageKey: "tours" },
   { id: "tailor-made-page", label: "Tailor Made Tours Page", modules: ["tours"], pageKey: "tailor-made" },
   { id: "workshops-page", label: "Workshops Page", modules: ["tours"], pageKey: "workshops" },
   { id: "talks-page", label: "Talks Page", modules: ["tours"], pageKey: "talks" },
@@ -972,21 +971,24 @@ function FormsContent({ module }) {
   const [addingField, setAddingField] = useState(false)
   const [newField, setNewField] = useState({ name: "", label: "", field_type: "text", required: false })
   const [toast, showToast, closeToast] = useToast()
+  
+  // State for active translation language in Tours module
+  const [selectedLang, setSelectedLang] = useState("ENG")
 
   const load = useCallback(() => {
     setLoading(true)
-    api.listForms()
+    api.listForms(selectedLang)
       .then(res => setForms(Array.isArray(res) ? res : res?.data || []))
       .catch(() => setForms([]))
       .finally(() => setLoading(false))
-  }, [api])
+  }, [api, selectedLang])
 
   useEffect(() => { load() }, [load])
   useEffect(() => { setOpenForm(null) }, [module])
 
   const openFormEditor = (formKey) => {
     setOpening(true)
-    api.getForm(formKey)
+    api.getForm(formKey, selectedLang)
       .then(full => {
         setOpenForm(full)
         const forms_ = {}
@@ -1001,6 +1003,13 @@ function FormsContent({ module }) {
 
   const refreshOpenForm = () => { if (openForm) openFormEditor(openForm.form_key) }
 
+  // Reload open form if language changes
+  useEffect(() => {
+    if (openForm) {
+      openFormEditor(openForm.form_key)
+    }
+  }, [selectedLang])
+
   const updateFieldForm = (fieldId, key, value) => {
     setFieldForms(p => ({ ...p, [fieldId]: { ...p[fieldId], [key]: value } }))
   }
@@ -1014,7 +1023,7 @@ function FormsContent({ module }) {
       required: form.required,
       options: form.field_type === "select" ? form.options.split(",").map(o => o.trim()).filter(Boolean) : null,
     }
-    api.updateField(openForm.form_key, fieldId, payload)
+    api.updateField(openForm.form_key, fieldId, payload, selectedLang)
       .then(() => showToast("Field saved"))
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingFieldId(null))
@@ -1032,8 +1041,8 @@ function FormsContent({ module }) {
     if (targetIndex < 0 || targetIndex >= fields.length) return
     const a = fields[index], b = fields[targetIndex]
     Promise.all([
-      api.updateField(openForm.form_key, a.id, { sort_order: b.sort_order }),
-      api.updateField(openForm.form_key, b.id, { sort_order: a.sort_order }),
+      api.updateField(openForm.form_key, a.id, { sort_order: b.sort_order }, selectedLang),
+      api.updateField(openForm.form_key, b.id, { sort_order: a.sort_order }, selectedLang),
     ]).then(refreshOpenForm).catch(e => showToast(e.message, false))
   }
 
@@ -1043,7 +1052,7 @@ function FormsContent({ module }) {
       return
     }
     setAddingField(true)
-    api.createField(openForm.form_key, { ...newField, sort_order: 999 })
+    api.createField(openForm.form_key, { ...newField, sort_order: 999 }, selectedLang)
       .then(() => { refreshOpenForm(); setNewField({ name: "", label: "", field_type: "text", required: false }); showToast("Field added") })
       .catch(e => showToast(e.message, false))
       .finally(() => setAddingField(false))
@@ -1056,6 +1065,40 @@ function FormsContent({ module }) {
         title={t("nav.forms", "Forms")}
         subtitle={t("content.forms_subtitle", "Manage the fields shown on the Tours website's contact-style forms — add, edit, reorder, or remove a field and it updates the live site immediately.")}
       />
+
+      {module !== "trips" && (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 20 }}>
+          <span style={{ fontSize: "0.7rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
+          <div style={{ display: "flex", gap: 6 }}>
+            {[
+              { code: "ENG", label: "English" },
+              { code: "ESP", label: "Spanish" },
+              { code: "FRA", label: "French" },
+              { code: "PORT", label: "Portuguese" },
+              { code: "CAT", label: "Catalan" }
+            ].map(lang => (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => setSelectedLang(lang.code)}
+                style={{
+                  padding: "5px 12px",
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  borderRadius: 6,
+                  border: "none",
+                  cursor: "pointer",
+                  transition: "background 0.2s",
+                  background: selectedLang === lang.code ? C.primary : C.bg,
+                  color: selectedLang === lang.code ? C.bg : C.muted
+                }}
+              >
+                {lang.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
