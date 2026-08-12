@@ -30,7 +30,7 @@ async function request(path, options = {}) {
 
   const lang = localStorage.getItem("app_lang") || "en"
   let urlPath = path
-  if (lang) {
+  if (lang && !urlPath.includes("lang=")) {
     const separator = urlPath.includes("?") ? "&" : "?"
     urlPath = `${urlPath}${separator}lang=${lang}`
   }
@@ -398,23 +398,22 @@ export const contentApi = {
   getPost:     (slug)       => json(`/cms/posts/${slug}`),
   updatePost:  (slug, data) => json(`/cms/posts/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
 }
-
 // ── CMS Pages (generic page/section content — Trips website) ────
 export const cmsPagesApi = {
   listPages:     ()                          => json("/cms/pages"),
-  getPage:       (slug)                      => json(`/cms/pages/${slug}`),
-  updateSection: (slug, sectionKey, data)    => json(`/cms/pages/${slug}/sections/${sectionKey}`, { method: "PUT", body: JSON.stringify(data) }),
-  createItem:    (slug, sectionKey, data)    => json(`/cms/pages/${slug}/sections/${sectionKey}/items`, { method: "POST", body: JSON.stringify(data) }),
-  updateItem:    (slug, sectionKey, itemId, data) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "PUT", body: JSON.stringify(data) }),
+  getPage:       (slug, lang)                => json(`/cms/pages/${slug}${lang ? `?lang=${lang}` : ""}`),
+  updateSection: (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
+  createItem:    (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateItem:    (slug, sectionKey, itemId, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteItem:    (slug, sectionKey, itemId)  => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────
 export const tripsCmsFormsApi = {
-  listForms:   ()                    => json("/cms/forms"),
-  getForm:     (formKey)             => json(`/cms/forms/${formKey}`),
-  createField: (formKey, data)       => json(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
-  updateField: (formKey, fieldId, data) => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  listForms:   (lang)                    => json(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)             => json(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  createField: (formKey, data, lang)       => json(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data, lang) => json(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteField: (formKey, fieldId)    => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
@@ -465,8 +464,10 @@ async function toursRequest(path, options = {}) {
 
   const lang = localStorage.getItem("app_lang") || "en"
   let urlPath = path
-  const separator = urlPath.includes("?") ? "&" : "?"
-  urlPath = `${urlPath}${separator}lang=${lang}`
+  if (!urlPath.includes("lang=")) {
+    const separator = urlPath.includes("?") ? "&" : "?"
+    urlPath = `${urlPath}${separator}lang=${lang}`
+  }
 
   let res = await fetch(`${TOURS_SERVICE_BASE}${urlPath}`, { ...options, headers })
   return res
@@ -692,19 +693,19 @@ export const pageGalleriesApi = {
 // ── CMS Pages (generic page/section content — Tours website) ────
 export const toursCmsPagesApi = {
   listPages:     ()                       => toursJson("/cms/pages"),
-  getPage:       (slug)                   => toursJson(`/cms/pages/${slug}`),
-  updateSection: (slug, sectionKey, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}`, { method: "PUT", body: JSON.stringify(data) }),
-  createItem:    (slug, sectionKey, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items`, { method: "POST", body: JSON.stringify(data) }),
-  updateItem:    (slug, sectionKey, itemId, data) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "PUT", body: JSON.stringify(data) }),
+  getPage:       (slug, lang)             => toursJson(`/cms/pages/${slug}${lang ? `?lang=${lang}` : ""}`),
+  updateSection: (slug, sectionKey, data, lang) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
+  createItem:    (slug, sectionKey, data, lang) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateItem:    (slug, sectionKey, itemId, data, lang) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteItem:    (slug, sectionKey, itemId) => toursJson(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
 }
 
 // ── CMS Forms (dynamic form builder — Tours website) ────
 export const cmsFormsApi = {
-  listForms:   ()                    => toursJson("/cms/forms"),
-  getForm:     (formKey)             => toursJson(`/cms/forms/${formKey}`),
-  createField: (formKey, data)       => toursJson(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
-  updateField: (formKey, fieldId, data) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  listForms:   (lang)                    => toursJson(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)             => toursJson(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  createField: (formKey, data, lang)       => toursJson(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data, lang) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteField: (formKey, fieldId)    => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
