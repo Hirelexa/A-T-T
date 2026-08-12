@@ -685,9 +685,14 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
   const [uploadingItemId, setUploadingItemId] = useState(null)
   const [toast, showToast, closeToast] = useToast()
 
+  // Reset language selection when module switches to prevent cross-module leaks
+  useEffect(() => {
+    setSelectedLang("ENG")
+  }, [module])
+
   const load = useCallback(() => {
     setLoading(true)
-    api.getPage(config.slug, module === "tours" ? selectedLang : undefined)
+    api.getPage(config.slug, selectedLang)
       .then(full => {
         setPage(full)
         const forms = {}
@@ -719,7 +724,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
     const allowedNames = cfgSec ? cfgSec.fields.map(f => f.name) : Object.keys(form)
     const payload = {}
     for (const name of allowedNames) payload[name] = form[name]
-    api.updateSection(config.slug, sectionKey, payload, module === "tours" ? selectedLang : undefined)
+    api.updateSection(config.slug, sectionKey, payload, selectedLang)
       .then(() => { showToast("Saved"); load() })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingKey(null))
@@ -735,7 +740,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
   const handleAddItem = (sectionKey) => {
     setAddingItemKey(sectionKey)
-    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 }, module === "tours" ? selectedLang : undefined)
+    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 }, selectedLang)
       .then(() => { load(); showToast("Item added") })
       .catch(e => showToast(e.message, false))
       .finally(() => setAddingItemKey(null))
@@ -743,7 +748,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
   const handleSaveItem = (sectionKey, itemId) => {
     setSavingItemId(itemId)
-    api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId], module === "tours" ? selectedLang : undefined)
+    api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId], selectedLang)
       .then(() => showToast("Item saved"))
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingItemId(null))
@@ -762,8 +767,8 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
     const a = items[index]
     const b = items[targetIndex]
     Promise.all([
-      api.updateItem(config.slug, sectionKey, a.id, { sort_order: b.sort_order }, module === "tours" ? selectedLang : undefined),
-      api.updateItem(config.slug, sectionKey, b.id, { sort_order: a.sort_order }, module === "tours" ? selectedLang : undefined),
+      api.updateItem(config.slug, sectionKey, a.id, { sort_order: b.sort_order }, selectedLang),
+      api.updateItem(config.slug, sectionKey, b.id, { sort_order: a.sort_order }, selectedLang),
     ])
       .then(load)
       .catch(e => showToast(e.message, false))
@@ -779,39 +784,44 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         subtitle={t("content.page_content_subtitle", `Edit the exact fields used on the ${module === "trips" ? "Trips" : "Tours"} website's ${pageLabel}.`)}
       />
 
-      {module === "tours" && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, background: "#f5f5f7", padding: "12px 16px", borderRadius: 8, border: "1px solid #e5e5ea" }}>
-          <span style={{ fontSize: "0.75rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
-          <div style={{ display: "flex", gap: 6 }}>
-            {[
-              { code: "ENG", label: "English" },
-              { code: "ESP", label: "Spanish" },
-              { code: "FRA", label: "French" },
-              { code: "PORT", label: "Portuguese" },
-              { code: "CAT", label: "Catalan" }
-            ].map(lang => (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => setSelectedLang(lang.code)}
-                style={{
-                  padding: "5px 12px",
-                  fontSize: "0.75rem",
-                  fontWeight: 700,
-                  borderRadius: 6,
-                  border: "none",
-                  cursor: "pointer",
-                  transition: "background 0.2s, color 0.2s",
-                  background: selectedLang === lang.code ? "#FF6B5A" : "#e5e5ea",
-                  color: selectedLang === lang.code ? "#ffffff" : "#48484a"
-                }}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, background: "#f5f5f7", padding: "12px 16px", borderRadius: 8, border: "1px solid #e5e5ea" }}>
+        <span style={{ fontSize: "0.75rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
+        <div style={{ display: "flex", gap: 6 }}>
+          {(module === "tours"
+            ? [
+                { code: "ENG", label: "English" },
+                { code: "ESP", label: "Spanish" },
+                { code: "FRA", label: "French" },
+                { code: "PORT", label: "Portuguese" },
+                { code: "CAT", label: "Catalan" }
+              ]
+            : [
+                { code: "ENG", label: "English" },
+                { code: "ESP", label: "Spanish" },
+                { code: "FRA", label: "French" }
+              ]
+          ).map(lang => (
+            <button
+              key={lang.code}
+              type="button"
+              onClick={() => setSelectedLang(lang.code)}
+              style={{
+                padding: "5px 12px",
+                fontSize: "0.75rem",
+                fontWeight: 700,
+                borderRadius: 6,
+                border: "none",
+                cursor: "pointer",
+                transition: "background 0.2s, color 0.2s",
+                background: selectedLang === lang.code ? "#FF6B5A" : "#e5e5ea",
+                color: selectedLang === lang.code ? "#ffffff" : "#48484a"
+              }}
+            >
+              {lang.label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
 
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
@@ -837,14 +847,14 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                             updateSectionField(cfgSec.key, f.name, res.url)
                             // Images/videos save immediately on upload — no separate "Save" click
                             // needed, so a selected image/video can never be lost by forgetting it.
-                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, module === "tours" ? selectedLang : undefined)
+                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, selectedLang)
                           })
                           .then(() => { showToast(f.type === "video" ? "Video uploaded and saved" : "Image uploaded and saved"); load() })
                           .catch(err => showToast(err.message || "Upload failed", false))
                           .finally(() => setUploadingKey(null))
                       } else {
                         updateSectionField(cfgSec.key, f.name, "")
-                        api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, module === "tours" ? selectedLang : undefined).then(load).catch(() => {})
+                        api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, selectedLang).then(load).catch(() => {})
                       }
                     }}
                     uploading={uploadingKey === cfgSec.key}
@@ -920,14 +930,14 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                                     updateItemField(item.id, "image_url", res.url)
                                     // Images save immediately on upload — no separate "Save"
                                     // click needed, so a selected image can never be lost.
-                                    return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url }, module === "tours" ? selectedLang : undefined)
+                                    return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url }, selectedLang)
                                   })
                                   .then(() => { showToast("Image uploaded and saved"); load() })
                                   .catch(err => showToast(err.message || "Upload failed", false))
                                   .finally(() => setUploadingItemId(null))
                               } else {
                                 updateItemField(item.id, "image_url", "")
-                                api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }, module === "tours" ? selectedLang : undefined).then(load).catch(() => {})
+                                api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }, selectedLang).then(load).catch(() => {})
                               }
                             }}
                             uploading={uploadingItemId === item.id}
@@ -966,13 +976,11 @@ function FormsContent({ module }) {
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(null)
   const [opening, setOpening] = useState(false)
-  const [fieldForms, setFieldForms] = useState({}) // field_id -> form state
+  const [fieldForms, setFieldForms] = useState({})
   const [savingFieldId, setSavingFieldId] = useState(null)
   const [addingField, setAddingField] = useState(false)
   const [newField, setNewField] = useState({ name: "", label: "", field_type: "text", required: false })
   const [toast, showToast, closeToast] = useToast()
-  
-  // State for active translation language in Tours module
   const [selectedLang, setSelectedLang] = useState("ENG")
 
   const load = useCallback(() => {
@@ -984,18 +992,26 @@ function FormsContent({ module }) {
   }, [api, selectedLang])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { setOpenForm(null) }, [module])
+  useEffect(() => {
+    setOpenForm(null)
+    setSelectedLang("ENG")
+  }, [module])
 
   const openFormEditor = (formKey) => {
     setOpening(true)
     api.getForm(formKey, selectedLang)
-      .then(full => {
-        setOpenForm(full)
-        const forms_ = {}
-        for (const f of full.fields || []) {
-          forms_[f.id] = { label: f.label, field_type: f.field_type, required: f.required, options: (f.options || []).join(", ") }
-        }
-        setFieldForms(forms_)
+      .then(res => {
+        setOpenForm(res)
+        const initialFieldForms = {}
+        res.fields.forEach(f => {
+          initialFieldForms[f.id] = {
+            label: f.label,
+            field_type: f.field_type,
+            required: f.required,
+            options: f.options ? f.options.join("\n") : ""
+          }
+        })
+        setFieldForms(initialFieldForms)
       })
       .catch(e => showToast(e.message, false))
       .finally(() => setOpening(false))
@@ -1003,11 +1019,8 @@ function FormsContent({ module }) {
 
   const refreshOpenForm = () => { if (openForm) openFormEditor(openForm.form_key) }
 
-  // Reload open form if language changes
   useEffect(() => {
-    if (openForm) {
-      openFormEditor(openForm.form_key)
-    }
+    if (openForm) openFormEditor(openForm.form_key)
   }, [selectedLang])
 
   const updateFieldForm = (fieldId, key, value) => {
@@ -1021,62 +1034,82 @@ function FormsContent({ module }) {
       label: form.label,
       field_type: form.field_type,
       required: form.required,
-      options: form.field_type === "select" ? form.options.split(",").map(o => o.trim()).filter(Boolean) : null,
+      options: form.options ? form.options.split("\n").map(o => o.trim()).filter(Boolean) : null
     }
     api.updateField(openForm.form_key, fieldId, payload, selectedLang)
-      .then(() => showToast("Field saved"))
+      .then(() => { showToast("Field updated"); refreshOpenForm() })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingFieldId(null))
   }
 
   const handleDeleteField = (fieldId) => {
-    if (!window.confirm("Delete this field? It will disappear from the live form immediately.")) return
+    if (!window.confirm("Delete this field? This cannot be undone.")) return
     api.deleteField(openForm.form_key, fieldId)
-      .then(() => { refreshOpenForm(); showToast("Field deleted") })
+      .then(() => { showToast("Field deleted"); refreshOpenForm() })
       .catch(e => showToast(e.message, false))
   }
 
   const handleMoveField = (fields, index, direction) => {
     const targetIndex = index + direction
     if (targetIndex < 0 || targetIndex >= fields.length) return
-    const a = fields[index], b = fields[targetIndex]
+    const a = fields[index]
+    const b = fields[targetIndex]
     Promise.all([
       api.updateField(openForm.form_key, a.id, { sort_order: b.sort_order }, selectedLang),
       api.updateField(openForm.form_key, b.id, { sort_order: a.sort_order }, selectedLang),
-    ]).then(refreshOpenForm).catch(e => showToast(e.message, false))
+    ])
+      .then(() => { refreshOpenForm() })
+      .catch(e => showToast(e.message, false))
   }
 
   const handleAddField = () => {
-    if (!newField.name.trim() || !newField.label.trim()) {
-      showToast("Field name and label are required", false)
+    if (!newField.name || !newField.label) {
+      showToast("Key and label are required", false)
       return
     }
     setAddingField(true)
     api.createField(openForm.form_key, { ...newField, sort_order: 999 }, selectedLang)
-      .then(() => { refreshOpenForm(); setNewField({ name: "", label: "", field_type: "text", required: false }); showToast("Field added") })
+      .then(() => {
+        showToast("Field added")
+        setNewField({ name: "", label: "", field_type: "text", required: false })
+        refreshOpenForm()
+      })
       .catch(e => showToast(e.message, false))
       .finally(() => setAddingField(false))
   }
 
-  return (
-    <div style={{ maxWidth: 900 }}>
-      <Toast {...toast} onClose={closeToast} />
-      <PageHeader
-        title={t("nav.forms", "Forms")}
-        subtitle={t("content.forms_subtitle", "Manage the fields shown on the Tours website's contact-style forms — add, edit, reorder, or remove a field and it updates the live site immediately.")}
-      />
+  if (openForm) {
+    return (
+      <div>
+        <Toast {...toast} onClose={closeToast} />
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
+          <button onClick={() => setOpenForm(null)} style={{ background: "none", border: "none", color: C.primary, fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: "0.85rem" }}>
+            &larr; {t("actions.back", "Back")}
+          </button>
+          <div style={{ width: 1, height: 16, background: C.border }} />
+          <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: C.dark, margin: 0 }}>{openForm.title}</h2>
+          <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "2px 8px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, color: C.muted, textTransform: "uppercase" }}>
+            {openForm.form_key}
+          </span>
+        </div>
 
-      {module !== "trips" && (
         <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 20 }}>
           <span style={{ fontSize: "0.7rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
           <div style={{ display: "flex", gap: 6 }}>
-            {[
-              { code: "ENG", label: "English" },
-              { code: "ESP", label: "Spanish" },
-              { code: "FRA", label: "French" },
-              { code: "PORT", label: "Portuguese" },
-              { code: "CAT", label: "Catalan" }
-            ].map(lang => (
+            {(module === "tours"
+              ? [
+                  { code: "ENG", label: "English" },
+                  { code: "ESP", label: "Spanish" },
+                  { code: "FRA", label: "French" },
+                  { code: "PORT", label: "Portuguese" },
+                  { code: "CAT", label: "Catalan" }
+                ]
+              : [
+                  { code: "ENG", label: "English" },
+                  { code: "ESP", label: "Spanish" },
+                  { code: "FRA", label: "French" }
+                ]
+            ).map(lang => (
               <button
                 key={lang.code}
                 type="button"
@@ -1098,7 +1131,156 @@ function FormsContent({ module }) {
             ))}
           </div>
         </div>
-      )}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 680, marginBottom: 32 }}>
+          {openForm.fields.map((f, idx) => {
+            const fForm = fieldForms[f.id] || { label: "", field_type: "text", required: false, options: "" }
+            const showOptions = ["select", "radio", "checkbox-group"].includes(fForm.field_type)
+            return (
+              <div key={f.id} style={{ ...s.card, display: "flex", flexDirection: "column", gap: 12, borderLeft: `4px solid ${C.primary}` }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontWeight: 800, fontSize: "0.82rem", color: C.dark }}>{f.name}</span>
+                    <span style={{ fontSize: "0.68rem", color: C.muted }}>({f.field_type})</span>
+                  </div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button disabled={idx === 0} onClick={() => handleMoveField(openForm.fields, idx, -1)} style={{ background: "none", border: "none", padding: 4, cursor: "pointer", color: idx === 0 ? C.border : C.mid }}>&uarr;</button>
+                    <button disabled={idx === openForm.fields.length - 1} onClick={() => handleMoveField(openForm.fields, idx, 1)} style={{ background: "none", border: "none", padding: 4, cursor: "pointer", color: idx === openForm.fields.length - 1 ? C.border : C.mid }}>&darr;</button>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <Field label={t("content.field_label", "Label")}>
+                    <input type="text" style={s.input} value={fForm.label} onChange={e => updateFieldForm(f.id, "label", e.target.value)} />
+                  </Field>
+                  {selectedLang === "ENG" ? (
+                    <Field label={t("content.field_type", "Type")}>
+                      <select style={s.input} value={fForm.field_type} onChange={e => updateFieldForm(f.id, "field_type", e.target.value)}>
+                        <option value="text">Text</option>
+                        <option value="textarea">Text Area</option>
+                        <option value="email">Email</option>
+                        <option value="tel">Telephone / Phone</option>
+                        <option value="number">Number</option>
+                        <option value="select">Dropdown Select</option>
+                        <option value="checkbox">Single Checkbox</option>
+                      </select>
+                    </Field>
+                  ) : (
+                    <Field label={t("content.field_type", "Type")}>
+                      <input type="text" style={{ ...s.input, background: "#f5f5f7", color: C.muted }} value={fForm.field_type} disabled />
+                    </Field>
+                  )}
+                </div>
+
+                {showOptions && (
+                  <Field label={t("content.options_one_per_line", "Options (one per line)")}>
+                    <textarea style={{ ...s.textarea, minHeight: 60 }} value={fForm.options} onChange={e => updateFieldForm(f.id, "options", e.target.value)} placeholder="e.g. Tours&#10;Workshops" />
+                  </Field>
+                )}
+
+                {selectedLang === "ENG" && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" id={`req-${f.id}`} checked={fForm.required} onChange={e => updateFieldForm(f.id, "required", e.target.checked)} />
+                    <label htmlFor={`req-${f.id}`} style={{ fontSize: "0.75rem", fontWeight: 600, color: C.mid }}>Required field</label>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+                  <button onClick={() => handleDeleteField(f.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 700, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+                  <button onClick={() => handleSaveField(f.id)} disabled={savingFieldId === f.id} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
+                    {savingFieldId === f.id ? t("actions.saving", "Saving…") : t("actions.save", "Save Field")}
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {selectedLang === "ENG" && (
+          <div style={{ ...s.card, maxWidth: 680, background: "#f5f5f7", border: `1px dashed ${C.border}` }}>
+            <h3 style={{ fontSize: "0.85rem", fontWeight: 800, color: C.dark, marginTop: 0, marginBottom: 12 }}>Add New Field</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+              <Field label="Key (e.g. 'firstName')">
+                <input type="text" style={s.input} value={newField.name} onChange={e => setNewField(p => ({ ...p, name: e.target.value }))} />
+              </Field>
+              <Field label="Label (e.g. 'First name')">
+                <input type="text" style={s.input} value={newField.label} onChange={e => setNewField(p => ({ ...p, label: e.target.value }))} />
+              </Field>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12, alignItems: "center" }}>
+              <Field label="Type">
+                <select style={s.input} value={newField.field_type} onChange={e => setNewField(p => ({ ...p, field_type: e.target.value }))}>
+                  <option value="text">Text</option>
+                  <option value="textarea">Text Area</option>
+                  <option value="email">Email</option>
+                  <option value="tel">Telephone / Phone</option>
+                  <option value="number">Number</option>
+                  <option value="select">Dropdown Select</option>
+                  <option value="checkbox">Single Checkbox</option>
+                </select>
+              </Field>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 16 }}>
+                <input type="checkbox" id="new-req" checked={newField.required} onChange={e => setNewField(p => ({ ...p, required: e.target.checked }))} />
+                <label htmlFor="new-req" style={{ fontSize: "0.75rem", fontWeight: 600, color: C.mid }}>Required</label>
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button onClick={handleAddField} disabled={addingField} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
+                {addingField ? "Adding…" : "Add Field"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title={t("nav.forms", "Forms")}
+        subtitle={t("content.forms_subtitle", `Manage the fields shown on the ${module === "trips" ? "Trips" : "Tours"} website's contact-style forms — add, edit, reorder, or remove a field and it updates the live site immediately.`)}
+      />
+
+      <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 20 }}>
+        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
+        <div style={{ display: "flex", gap: 6 }}>
+          {(module === "tours"
+            ? [
+                { code: "ENG", label: "English" },
+                { code: "ESP", label: "Spanish" },
+                { code: "FRA", label: "French" },
+                { code: "PORT", label: "Portuguese" },
+                { code: "CAT", label: "Catalan" }
+              ]
+            : [
+                { code: "ENG", label: "English" },
+                { code: "ESP", label: "Spanish" },
+                { code: "FRA", label: "French" }
+              ]
+          ).map(lang => (
+            <button
+              key={lang.code}
+              type="button"
+              onClick={() => setSelectedLang(lang.code)}
+              style={{
+                padding: "5px 12px",
+                fontSize: "0.75rem",
+                fontWeight: 700,
+                borderRadius: 6,
+                border: "none",
+                cursor: "pointer",
+                transition: "background 0.2s",
+                background: selectedLang === lang.code ? C.primary : C.bg,
+                color: selectedLang === lang.code ? C.bg : C.muted
+              }}
+            >
+              {lang.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
