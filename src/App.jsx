@@ -31,7 +31,8 @@ export default function App() {
         <Route path="/signup" element={<Navigate to="/" replace />} />
 
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-        <Route path="/itineraries" element={<Navigate to="/crm/itineraries" replace />} />
+        <Route path="/library/:tab?" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/itineraries" element={<Navigate to="/library/itineraries" replace />} />
         <Route path="/crm/news" element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
         <Route path="/crm/reviews" element={<ProtectedRoute><ReviewsPage /></ProtectedRoute>} />
         <Route path="/crm/blog-posts" element={<ProtectedRoute><BlogPostsPage /></ProtectedRoute>} />
