@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
+import ItineraryEditor, { getDefaultSections } from "../components/ItineraryEditor"
 import SmartImportModal from "../features/itineraries/components/SmartImportModal"
-import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check } from "lucide-react"
+import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser } from "lucide-react"
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 
@@ -35,6 +36,24 @@ function formatDateRange(startIso, endIso) {
     return `${months[start.getMonth()]} ${start.getDate()} - ${end.getDate()}, ${start.getFullYear()}`
   }
   return `${months[start.getMonth()]} ${start.getDate()} - ${months[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}`
+}
+
+function getBlockImage(block) {
+  const type = block?.block_type || "custom"
+  const images = {
+    accommodation: "/csr/sustainable-travel-5.jpg",
+    activity: "/csr/sustainable-travel-3.jpg",
+    meal: "/travel-services.jpg",
+    transport: "/contact/client-1.jpg",
+    flight: "/heroes/hero-booking.jpg",
+    information: "/rotterdam-cube-houses.jpg",
+    text: "/rotterdam-cube-houses.jpg",
+    highlight: "/csr/sustainable-travel-5.jpg",
+    image: "/csr/sustainable-travel-3.jpg",
+    bookingButton: "/heroes/hero-booking.jpg",
+    custom: "/rotterdam-cube-houses.jpg"
+  }
+  return images[type] || images.custom
 }
 
 const s = {
@@ -198,7 +217,8 @@ function OwnerAvatar({ initial }) {
   )
 }
 
-function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment }) {
+function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment, onRowClick }) {
+  const navigate = useNavigate()
   const [hovered, setHovered] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
@@ -209,6 +229,7 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
 
   return (
     <motion.tr
+      onClick={() => onRowClick && onRowClick(row)}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
@@ -217,6 +238,7 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
         transition: "all 0.2s ease", position: "relative", zIndex: showActions ? 10 : 1,
         backgroundColor: hovered ? "#F9FAFB" : "transparent",
         boxShadow: hovered ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
+        cursor: "pointer"
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -231,13 +253,13 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
         </div>
       </td>
       <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer_name || ""}</td>
-      <td style={{ padding: "16px 24px", position: "relative", zIndex: showActions ? 10 : 1 }}>
+      <td style={{ padding: "16px 24px", position: "relative", zIndex: showActions ? 10 : 1 }} onClick={e => e.stopPropagation()}>
         <StatusDropdown currentStatus={row.status} onStatusChange={(st) => onStatusChange(row.id, st)} />
       </td>
-      <td style={{ padding: "16px 24px" }}>
+      <td style={{ padding: "16px 24px" }} onClick={e => e.stopPropagation()}>
         <OwnerAvatar initial={row.owner_initial} />
       </td>
-      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", position: "relative", zIndex: showActions ? 20 : 1 }}>
+      <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit", position: "relative", zIndex: showActions ? 20 : 1 }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 32 }}>
           <span style={{ transition: "opacity 0.2s", opacity: showActions ? 0 : 1 }}>{formatUpdated(row.updated_at || row.created_at)}</span>
           <div style={{
@@ -255,6 +277,7 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
             <ThreeDotsMenu 
               onOpenChange={setMenuOpen}
               options={[
+                { label: "📄 Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
                 row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
                 { label: "Duplicate", onClick: () => onDuplicate(row.id) },
                 { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
@@ -397,15 +420,111 @@ function FiltersPopover({ filters, onApply }) {
 const BLOCK_TYPES = [
   { value: "accommodation", label: "Accommodation", color: "#3B82F6", bg: "#EFF6FF" },
   { value: "activity",      label: "Activity",      color: "#10B981", bg: "#ECFDF5" },
-  { value: "pricing",       label: "Pricing",       color: "#8B5CF6", bg: "#F5F3FF" },
-  { value: "contact",       label: "Contact",       color: "#6B7280", bg: "#F9FAFB" },
-  { value: "location",      label: "Location",      color: "#F97316", bg: "#FFF7ED" },
-  { value: "overview",      label: "Overview",      color: "#0EA5B7", bg: "#E0F2FE" },
-  { value: "custom",        label: "Custom",        color: "#9CA3AF", bg: "#F3F4F6" },
+  { value: "meal",          label: "Meal",          color: "#D97706", bg: "#FEF3C7" },
+  { value: "transport",     label: "Transport",     color: "#4F46E5", bg: "#EEF2FF" },
+  { value: "flight",        label: "Flight",        color: "#0EA5B7", bg: "#ECFEFF" },
+  { value: "information",   label: "Information",   color: "#2563EB", bg: "#EFF6FF" },
+  { value: "text",          label: "Text",          color: "#6B7280", bg: "#F3F4F6" },
+  { value: "highlight",     label: "Highlight",     color: "#EF4444", bg: "#FEF2F2" },
+  { value: "image",         label: "Image",         color: "#8B5CF6", bg: "#F5F3FF" },
+  { value: "bookingButton", label: "Booking Button", color: "#EC4899", bg: "#FDF2F8" }
 ]
 
+const ALL_ICONS_BY_CATEGORY = {
+  Activity: [
+    { name: "camera", label: "📷" },
+    { name: "binoculars", label: "🔭" },
+    { name: "ticket", label: "🎫" },
+    { name: "bicycle", label: "🚲" },
+    { name: "users", label: "👥" },
+    { name: "ski", label: "🎿" },
+    { name: "attraction", label: "🏛️" },
+    { name: "graduation", label: "🎓" },
+    { name: "golf", label: "⛳" },
+    { name: "pray", label: "🙏" },
+    { name: "music", label: "🎵" },
+    { name: "soccer", label: "⚽" },
+    { name: "football", label: "🏈" },
+    { name: "hiking", label: "🥾" },
+    { name: "mountain", label: "🏔️" },
+    { name: "chef", label: "🧑‍🍳" },
+    { name: "yoga", label: "🧘" },
+    { name: "spa", label: "🧴" },
+    { name: "beach", label: "🏖️" },
+    { name: "swimming", label: "🏊" },
+    { name: "snorkeling", label: "🤿" },
+    { name: "surfing", label: "🏄" },
+    { name: "kayaking", label: "🛶" },
+    { name: "boat", label: "⛵" },
+    { name: "leaf", label: "🍃" },
+    { name: "sledding", label: "🛷" },
+    { name: "campfire", label: "🔥" },
+    { name: "palette", label: "🎨" },
+    { name: "dumbbell", label: "🏋️" },
+    { name: "archery", label: "🏹" },
+    { name: "horse", label: "🐎" },
+    { name: "running", label: "🏃" }
+  ],
+  General: [
+    { name: "compass", label: "🧭" },
+    { name: "book", label: "📖" },
+    { name: "location", label: "📍" },
+    { name: "weather", label: "☁️" },
+    { name: "check", label: "✔️" },
+    { name: "x", label: "❌" },
+    { name: "info", label: "ℹ️" },
+    { name: "warning", label: "⚠️" },
+    { name: "megaphone", label: "📢" },
+    { name: "lightbulb", label: "💡" },
+    { name: "userCircle", label: "👤" },
+    { name: "accessibility", label: "♿" },
+    { name: "mail", label: "✉️" },
+    { name: "facebook", label: "ⓕ" },
+    { name: "instagram", label: "📸" },
+    { name: "whatsapp", label: "💬" }
+  ],
+  Accommodation: [
+    { name: "bed", label: "🛏️" },
+    { name: "home", label: "🏠" },
+    { name: "building", label: "🏢" },
+    { name: "tent", label: "⛺" }
+  ],
+  Meal: [
+    { name: "utensils", label: "🍴" },
+    { name: "riceBowl", label: "🥣" },
+    { name: "coffee", label: "☕" },
+    { name: "wine", label: "🍷" },
+    { name: "cocktail", label: "🍸" },
+    { name: "beer", label: "🍺" },
+    { name: "pizza", label: "🍕" },
+    { name: "burger", label: "🍔" }
+  ],
+  Transport: [
+    { name: "car", label: "🚗" },
+    { name: "bus", label: "🚌" },
+    { name: "train", label: "🚆" },
+    { name: "ship", label: "🚢" },
+    { name: "taxi", label: "🚕" },
+    { name: "motorcycle", label: "🏍️" },
+    { name: "helicopter", label: "🚁" },
+    { name: "path", label: "〰️" }
+  ],
+  Flight: [
+    { name: "airplane", label: "✈️" },
+    { name: "takeoff", label: "🛫" },
+    { name: "landing", label: "🬛" },
+    { name: "globe", label: "🌐" }
+  ]
+}
+
 function blockTypeMeta(value) {
-  return BLOCK_TYPES.find(t => t.value === value) || BLOCK_TYPES[BLOCK_TYPES.length - 1]
+  const found = BLOCK_TYPES.find(t => t.value === value)
+  if (found) return found
+  if (value === "pricing") return { value: "pricing", label: "Pricing", color: "#8B5CF6", bg: "#F5F3FF" }
+  if (value === "contact") return { value: "contact", label: "Contact", color: "#6B7280", bg: "#F9FAFB" }
+  if (value === "location") return { value: "location", label: "Location", color: "#F97316", bg: "#FFF7ED" }
+  if (value === "overview") return { value: "overview", label: "Overview", color: "#0EA5B7", bg: "#E0F2FE" }
+  return { value: "custom", label: "Custom", color: "#9CA3AF", bg: "#F3F4F6" }
 }
 
 function TypeBadge({ type, small }) {
@@ -450,10 +569,10 @@ function CopyButton({ content }) {
 
 function BlockFormModal({ block, onClose, onSave }) {
   const { t } = useLanguage()
-  const isEdit = !!block
+  const isEdit = !!block && !block.isNew
   const [form, setForm] = useState({
     name: block?.name || "",
-    block_type: block?.block_type || "custom",
+    block_type: block?.block_type || "accommodation",
     content: block?.content || "",
   })
   const [saving, setSaving] = useState(false)
@@ -1359,6 +1478,7 @@ function RecordPaymentModal({ doc, onClose, onConfirm }) {
 }
 
 function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment }) {
+  const navigate = useNavigate()
   const [hovered, setHovered] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
   const dateLabel = dateRange || formatUpdated(row.created_at)
@@ -1387,6 +1507,7 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
         <div onClick={e => e.stopPropagation()}>
           <ThreeDotsMenu options={[
             { label: "Edit",      onClick: () => onEdit(row) },
+            { label: "📄 Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
             row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
             { label: "Duplicate", onClick: () => onDuplicate(row.id) },
             { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
@@ -1408,22 +1529,1585 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
   )
 }
 
+function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
+  const { t } = useLanguage()
+
+  // Parse initial content
+  const getInitialForm = useCallback(() => {
+    let initialForm = {
+      title: block.name || "Untitled Block",
+      subtitle: "",
+      headline: "",
+      image: getBlockImage(block),
+      items: []
+    }
+    try {
+      if (block.content) {
+        const parsed = JSON.parse(block.content)
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          initialForm = { ...initialForm, ...parsed }
+        } else {
+          initialForm.headline = block.content
+        }
+      }
+    } catch (e) {
+      initialForm.headline = block.content
+    }
+    return initialForm
+  }, [block])
+
+  const [form, setForm] = useState(getInitialForm)
+  const [editMode, setEditMode] = useState("section") // "section" or "item"
+  const [activeItemIndex, setActiveItemIndex] = useState(null)
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [isMoreIconsOpen, setIsMoreIconsOpen] = useState(false)
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingImage(true)
+    try {
+      const res = await itineraryDocsApi.upload(file)
+      if (res && res.url) {
+        updateForm({ image: res.url })
+      }
+    } catch (err) {
+      console.error("Image upload failed:", err)
+      alert("Failed to upload image. Please try again.")
+    } finally {
+      setUploadingImage(false)
+    }
+  }
+
+  // History for undo/redo
+  const [history, setHistory] = useState([getInitialForm()])
+  const [historyIndex, setHistoryIndex] = useState(0)
+
+  const updateForm = (updates) => {
+    const nextForm = { ...form, ...updates }
+    setForm(nextForm)
+    
+    const nextHistory = history.slice(0, historyIndex + 1)
+    nextHistory.push(nextForm)
+    setHistory(nextHistory)
+    setHistoryIndex(nextHistory.length - 1)
+  }
+
+  const undo = () => {
+    if (historyIndex > 0) {
+      const idx = historyIndex - 1
+      setHistoryIndex(idx)
+      setForm(history[idx])
+    }
+  }
+
+  const redo = () => {
+    if (historyIndex < history.length - 1) {
+      const idx = historyIndex + 1
+      setHistoryIndex(idx)
+      setForm(history[idx])
+    }
+  }
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey;
+      const isRedoShift = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey;
+      const isRedoY = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y";
+
+      if (isUndo) {
+        e.preventDefault();
+        undo();
+      } else if (isRedoShift || isRedoY) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [historyIndex, history])
+
+  const ROW1_TYPES = [
+    { type: "accommodation", label: "Accommodation", icon: "🏨" },
+    { type: "activity", label: "Activity", icon: "🎫" },
+    { type: "meal", label: "Meal", icon: "🍽️" },
+    { type: "transport", label: "Transport", icon: "🚗" },
+    { type: "flight", label: "Flight", icon: "✈️" },
+    { type: "information", label: "Information", icon: "ℹ️" },
+  ]
+
+  const ROW2_TYPES = [
+    { type: "text", label: "Text", icon: "📄" },
+    { type: "highlight", label: "Highlight", icon: "⚠️" },
+    { type: "image", label: "Image", icon: "🖼️" },
+    { type: "bookingButton", label: "Booking Button", icon: "🔘" },
+  ]
+
+  const getSelectableIconsForType = (itemType) => {
+    switch (itemType) {
+      case "accommodation":
+        return [
+          { name: "bed", label: "🛏️" },
+          { name: "home", label: "🏠" },
+          { name: "building", label: "🏢" },
+          { name: "tent", label: "⛺" }
+        ]
+      case "activity":
+        return [
+          { name: "camera", label: "📷" },
+          { name: "binoculars", label: "🔭" },
+          { name: "ticket", label: "🎫" },
+          { name: "bicycle", label: "🚲" },
+          { name: "group", label: "👥" },
+          { name: "ski", label: "🎿" },
+          { name: "attraction", label: "🏛️" }
+        ]
+      case "meal":
+        return [
+          { name: "utensils", label: "🍴" },
+          { name: "food", label: "🍔" },
+          { name: "coffee", label: "☕" },
+          { name: "wine", label: "🍷" },
+          { name: "glass", label: "🍸" },
+          { name: "beer", label: "🍺" },
+          { name: "pizza", label: "🍕" }
+        ]
+      case "transport":
+        return [
+          { name: "car", label: "🚗" },
+          { name: "bus", label: "🚌" },
+          { name: "train", label: "🚆" },
+          { name: "boat", label: "🚢" },
+          { name: "taxi", label: "🚕" },
+          { name: "motorcycle", label: "🏍️" }
+        ]
+      case "flight":
+        return [
+          { name: "airplane", label: "✈️" },
+          { name: "takeoff", label: "🛫" },
+          { name: "landing", label: "🬛" },
+          { name: "globe", label: "🌐" }
+        ]
+      case "information":
+        return [
+          { name: "compass", label: "🧭" },
+          { name: "book", label: "📖" },
+          { name: "location", label: "📍" },
+          { name: "weather", label: "☁️" },
+          { name: "check", label: "✔️" },
+          { name: "x", label: "❌" },
+          { name: "info", label: "ℹ️" }
+        ]
+      default:
+        return []
+    }
+  }
+
+  const getDefaultIconForType = (itemType) => {
+    const list = getSelectableIconsForType(itemType)
+    return list.length > 0 ? list[0].name : "info"
+  }
+
+  const handleSelectItemType = (itemType) => {
+    const newItem = {
+      id: "item-" + Math.random().toString(36).substring(2, 9),
+      type: itemType,
+      title: itemType.charAt(0).toUpperCase() + itemType.slice(1),
+      icon: getDefaultIconForType(itemType),
+      description: "",
+      images: [],
+      // Accom:
+      address: "",
+      checkInDate: "",
+      checkInTime: "",
+      checkInHideDate: false,
+      checkOutDate: "",
+      checkOutTime: "",
+      checkOutHideDate: false,
+      roomType: "",
+      phone: "",
+      website: "",
+      // Activity / Meal:
+      date: "",
+      time: "",
+      hideDate: false,
+      duration: "",
+      // Transport:
+      depAddress: "",
+      depDate: "",
+      depTime: "",
+      depHideDate: false,
+      arrAddress: "",
+      arrDate: "",
+      arrTime: "",
+      arrHideDate: false,
+      // Flight:
+      airline: "",
+      flightNumber: "",
+      depAirportCode: "",
+      depAirportName: "",
+      arrAirportCode: "",
+      arrAirportName: "",
+      // Booking button:
+      buttonText: "Book Now",
+      buttonUrl: "",
+      // Highlight:
+      highlightText: "",
+      linkTitle: "",
+      linkUrl: ""
+    }
+
+    const currentItems = form.items || []
+    updateForm({ items: [...currentItems, newItem] })
+    setActiveItemIndex(currentItems.length)
+    setEditMode("item")
+    setIsAddModalOpen(false)
+  }
+
+  const deleteItem = (idx) => {
+    const nextItems = (form.items || []).filter((_, i) => i !== idx)
+    updateForm({ items: nextItems })
+    if (activeItemIndex === idx) {
+      setActiveItemIndex(null)
+      setEditMode("section")
+    } else if (activeItemIndex > idx) {
+      setActiveItemIndex(activeItemIndex - 1)
+    }
+  }
+
+  const moveItem = (idx, dir) => {
+    const nextItems = [...(form.items || [])]
+    const targetIdx = idx + dir
+    if (targetIdx < 0 || targetIdx >= nextItems.length) return
+    const temp = nextItems[idx]
+    nextItems[idx] = nextItems[targetIdx]
+    nextItems[targetIdx] = temp
+    updateForm({ items: nextItems })
+    if (activeItemIndex === idx) setActiveItemIndex(targetIdx)
+    else if (activeItemIndex === targetIdx) setActiveItemIndex(idx)
+  }
+
+  const duplicateItem = (idx) => {
+    const nextItems = [...(form.items || [])]
+    const targetItem = nextItems[idx]
+    const duplicated = {
+      ...targetItem,
+      id: "item-" + Math.random().toString(36).substring(2, 9),
+      title: targetItem.title ? `${targetItem.title} Copy` : "Copy Item"
+    }
+    nextItems.splice(idx + 1, 0, duplicated)
+    updateForm({ items: nextItems })
+  }
+
+  const clearItem = (idx) => {
+    if (confirm("Are you sure you want to clear this item's content?")) {
+      const nextItems = [...(form.items || [])]
+      const currentItem = nextItems[idx]
+      nextItems[idx] = {
+        id: currentItem.id,
+        type: currentItem.type,
+        title: currentItem.title || `Untitled ${currentItem.type}`,
+        icon: currentItem.icon,
+        description: "",
+        address: "",
+        phone: "",
+        website: "",
+        checkInDate: "",
+        checkInTime: "",
+        checkOutDate: "",
+        checkOutTime: "",
+        roomType: "",
+        airline: "",
+        flightNumber: "",
+        depAirportCode: "",
+        depAirportName: "",
+        depDate: "",
+        depTime: "",
+        arrAirportCode: "",
+        arrAirportName: "",
+        arrDate: "",
+        arrTime: "",
+        buttonText: "",
+        buttonUrl: "",
+        highlightText: "",
+        highlightColor: ""
+      }
+      updateForm({ items: nextItems })
+      if (activeItemIndex === idx) {
+        // refresh edit pane
+        setActiveItemIndex(null)
+        setTimeout(() => setActiveItemIndex(idx), 50)
+      }
+    }
+  }
+
+  const clearBlockContent = () => {
+    if (confirm("Are you sure you want to clear this block's content?")) {
+      updateForm({
+        subtitle: "",
+        headline: "",
+        image: "",
+        items: []
+      })
+    }
+  }
+
+  const handleSave = () => {
+    onSave(form)
+  }
+
+  const getIconEmoji = (name) => {
+    const mapping = {
+      bed: "🛏️", home: "🏠", building: "🏢", tent: "⛺",
+      camera: "📷", binoculars: "🔭", ticket: "🎫", bicycle: "🚲", group: "👥", ski: "🎿", attraction: "🏛️",
+      utensils: "🍴", food: "🍔", coffee: "☕", wine: "🍷", glass: "🍸", beer: "🍺", pizza: "🍕",
+      car: "🚗", bus: "🚌", train: "🚆", boat: "🚢", taxi: "🚕", motorcycle: "🏍️",
+      airplane: "✈️", takeoff: "🛫", landing: "🬛", globe: "🌐",
+      compass: "🧭", book: "📖", location: "📍", weather: "☁️", check: "✔️", x: "❌", info: "ℹ️",
+      pricing: "🏷️"
+    }
+    return mapping[name] || name
+  }
+
+  const renderDescriptionContent = (text, title = "") => {
+    if (!text) return null
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean)
+    const isBulleted = lines.some(l => l.startsWith("•") || l.startsWith("-") || l.startsWith("*"))
+    const isList = isBulleted || title.toLowerCase().includes("inclusion") || title.toLowerCase().includes("exclusion")
+    
+    if (isList) {
+      return (
+        <ul style={{ margin: 0, paddingLeft: 20, color: "#4B5563", lineHeight: 1.7, fontFamily: "inherit" }}>
+          {lines.map((line, i) => {
+            const cleanLine = line.replace(/^[•\-\*]\s*/, "")
+            return <li key={i} style={{ marginBottom: 6 }}>{cleanLine}</li>
+          })}
+        </ul>
+      )
+    }
+    return <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, color: "#4B5563" }}>{text}</div>
+  }
+
+  const sidebarInputStyle = {
+    width: "100%", height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB",
+    borderRadius: 8, fontFamily: "inherit", fontSize: "0.88rem", color: "#374151",
+    outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
+  }
+
+  const fieldLabelStyle = {
+    display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#4B5563", marginBottom: 6
+  }
+
+  const twoColGridStyle = {
+    display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12
+  }
+
+  const hideToggleStyle = {
+    float: "right", color: "#0EA5B7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
+  }
+
+  const searchBtnStyle = {
+    width: "100%", height: 40, border: "1.5px solid #E5E7EB", borderRadius: 8,
+    background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
+    cursor: "pointer", outline: "none", display: "flex", alignItems: "center", justifyContent: "center",
+    transition: "background 0.2s"
+  }
+
+  const iconBtnStyle = {
+    width: 32, height: 32, borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff",
+    cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+    color: "#6B7280", transition: "background 0.2s"
+  }
+
+  const renderDynamicPreview = (item) => {
+    switch (item.type) {
+      case "accommodation":
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
+            {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>🏨 Room type: {item.roomType}</div>}
+            <div style={twoColGridStyle}>
+              {!item.checkInHideDate && item.checkInDate && (
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {item.checkInDate} {item.checkInTime ? `@ ${item.checkInTime}` : ""}</div>
+              )}
+              {!item.checkOutHideDate && item.checkOutDate && (
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {item.checkOutDate} {item.checkOutTime ? `@ ${item.checkOutTime}` : ""}</div>
+              )}
+            </div>
+            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#0EA5B7" }}>🔗 {item.website}</div>}
+          </div>
+        )
+      case "activity":
+      case "meal":
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
+            <div style={twoColGridStyle}>
+              {!item.hideDate && item.date && (
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📅 Date: {item.date} {item.time ? `@ ${item.time}` : ""}</div>
+              )}
+              {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>⏳ Duration: {item.duration}</div>}
+            </div>
+            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#0EA5B7" }}>🔗 {item.website}</div>}
+          </div>
+        )
+      case "transport":
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8, borderLeft: "2px solid #E5E7EB", paddingLeft: 12 }}>
+            <div>
+              <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Departure</div>
+              {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.depAddress}</div>}
+              {!item.depHideDate && item.depDate && (
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.depDate} {item.depTime ? `@ ${item.depTime}` : ""}</div>
+              )}
+            </div>
+            <div>
+              <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Arrival</div>
+              {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.arrAddress}</div>}
+              {!item.arrHideDate && item.arrDate && (
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.arrDate} {item.arrTime ? `@ ${item.arrTime}` : ""}</div>
+              )}
+            </div>
+          </div>
+        )
+      case "flight":
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
+            {(item.airline || item.flightNumber) && (
+              <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#111827" }}>
+                ✈ {item.airline} {item.flightNumber}
+              </div>
+            )}
+            <div style={twoColGridStyle}>
+              <div>
+                <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase" }}>Takeoff</div>
+                <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{item.depAirportCode}</div>
+                {item.depAirportName && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depAirportName}</div>}
+                {!item.depHideDate && item.depDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depDate} {item.depTime ? `@ ${item.depTime}` : ""}</div>}
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase" }}>Landing</div>
+                <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{item.arrAirportCode}</div>
+                {item.arrAirportName && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrAirportName}</div>}
+                {!item.arrHideDate && item.arrDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrDate} {item.arrTime ? `@ ${item.arrTime}` : ""}</div>}
+              </div>
+            </div>
+          </div>
+        )
+      case "bookingButton":
+        return (
+          <div style={{ marginTop: 12 }}>
+            <a 
+              href={item.buttonUrl || "#"} 
+              target="_blank" 
+              rel="noreferrer" 
+              style={{
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                height: 42, padding: "0 24px", background: "#0EA5B7", color: "#fff",
+                borderRadius: 8, fontWeight: 600, fontSize: "0.9rem", textDecoration: "none"
+              }}
+            >
+              {item.buttonText || "Book Now"}
+            </a>
+          </div>
+        )
+      case "highlight":
+        return (
+          <div style={{ display: "flex", gap: 12, padding: "16px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, color: "#78350F", fontSize: "0.85rem", marginTop: 12 }}>
+            <span>⚠️</span>
+            <div style={{ lineHeight: 1.5, fontFamily: "inherit" }}>{item.highlightText}</div>
+          </div>
+        )
+      default:
+        return null
+    }
+  }
+
+  const renderDynamicItemFields = (item, updateItem) => {
+    const selectableIcons = getSelectableIconsForType(item.type)
+    
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        {/* Icon selector if applicable */}
+        {selectableIcons.length > 0 && (
+          <div style={{ position: "relative" }}>
+            <label style={fieldLabelStyle}>Icon</label>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              {selectableIcons.map(ic => (
+                <button
+                  key={ic.name}
+                  type="button"
+                  onClick={() => updateItem({ icon: ic.name })}
+                  style={{
+                    width: 36, height: 36, borderRadius: "50%",
+                    border: item.icon === ic.name ? "2px solid #1E293B" : "1px solid #E2E8F0",
+                    background: "#fff",
+                    color: "#475569",
+                    fontSize: "1rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                    outline: "none"
+                  }}
+                >
+                  {ic.label}
+                </button>
+              ))}
+              <span 
+                onClick={() => setIsMoreIconsOpen(prev => !prev)}
+                style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748B", cursor: "pointer", marginLeft: 6 }}
+              >
+                More ⋁
+              </span>
+            </div>
+
+            {/* Expanded Icons Popover Menu */}
+            {isMoreIconsOpen && (
+              <div style={{
+                position: "absolute", left: 0, right: 0, top: 64, zIndex: 100,
+                background: "#fff", border: "1px solid #E2E8F0", borderRadius: 8,
+                boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)", padding: 16,
+                maxHeight: 300, overflowY: "auto"
+              }}>
+                {Object.entries(ALL_ICONS_BY_CATEGORY).map(([category, itemsList]) => (
+                  <div key={category} style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>{category}</div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>
+                      {itemsList.map(ic => (
+                        <button
+                          key={ic.name}
+                          type="button"
+                          onClick={() => {
+                            updateItem({ icon: ic.name })
+                            setIsMoreIconsOpen(false)
+                          }}
+                          style={{
+                            width: 32, height: 32, borderRadius: "50%",
+                            border: item.icon === ic.name ? "2px solid #1E293B" : "1px solid #E2E8F0",
+                            background: "#fff",
+                            color: "#475569",
+                            fontSize: "0.95rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                            outline: "none"
+                          }}
+                        >
+                          {ic.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Dynamic type fields */}
+        {(() => {
+          switch (item.type) {
+            case "accommodation":
+              return (
+                <>
+                  <div>
+                    <button type="button" style={searchBtnStyle}>{t("crm.search_and_add_accommodation", "Search and Add Accommodation")}</button>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Title</label>
+                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Address</label>
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={hideToggleStyle}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Check in time</label>
+                      <input type="time" value={item.checkInTime || ""} onChange={e => updateItem({ checkInTime: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={hideToggleStyle}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Check out time</label>
+                      <input type="time" value={item.checkOutTime || ""} onChange={e => updateItem({ checkOutTime: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Room type</label>
+                    <input value={item.roomType || ""} onChange={e => updateItem({ roomType: e.target.value })} style={sidebarInputStyle} placeholder="Enter room type" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Phone number</label>
+                    <input value={item.phone || ""} onChange={e => updateItem({ phone: e.target.value })} style={sidebarInputStyle} placeholder="Enter phone number" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Website</label>
+                    <input value={item.website || ""} onChange={e => updateItem({ website: e.target.value })} style={sidebarInputStyle} placeholder="Enter website" />
+                  </div>
+                </>
+              )
+            case "activity":
+              return (
+                <>
+                  <div>
+                    <button type="button" style={searchBtnStyle}>Search and Add Attraction</button>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Title</label>
+                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Address</label>
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Time</label>
+                      <input type="time" value={item.time || ""} onChange={e => updateItem({ time: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Duration</label>
+                    <input value={item.duration || ""} onChange={e => updateItem({ duration: e.target.value })} style={sidebarInputStyle} placeholder="e.g. 1 hour 30 minutes, 30-60 minutes" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Phone number</label>
+                    <input value={item.phone || ""} onChange={e => updateItem({ phone: e.target.value })} style={sidebarInputStyle} placeholder="Enter phone number" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Website</label>
+                    <input value={item.website || ""} onChange={e => updateItem({ website: e.target.value })} style={sidebarInputStyle} placeholder="Enter website" />
+                  </div>
+                </>
+              )
+            case "meal":
+              return (
+                <>
+                  <div>
+                    <button type="button" style={searchBtnStyle}>Search and Add Restaurant</button>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Title</label>
+                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Address</label>
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Time</label>
+                      <input type="time" value={item.time || ""} onChange={e => updateItem({ time: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Phone number</label>
+                    <input value={item.phone || ""} onChange={e => updateItem({ phone: e.target.value })} style={sidebarInputStyle} placeholder="Enter phone number" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Website</label>
+                    <input value={item.website || ""} onChange={e => updateItem({ website: e.target.value })} style={sidebarInputStyle} placeholder="Enter website" />
+                  </div>
+                </>
+              )
+            case "transport":
+              return (
+                <>
+                  <div>
+                    <label style={fieldLabelStyle}>Title</label>
+                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  </div>
+                  <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827" }}>Departure Point</div>
+                  <div>
+                    <label style={fieldLabelStyle}>Departure Address</label>
+                    <input value={item.depAddress || ""} onChange={e => updateItem({ depAddress: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Departure Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Departure Time</label>
+                      <input type="time" value={item.depTime || ""} onChange={e => updateItem({ depTime: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                  
+                  <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827", marginTop: 10 }}>Arrival Point</div>
+                  <div>
+                    <label style={fieldLabelStyle}>Destination Address</label>
+                    <input value={item.arrAddress || ""} onChange={e => updateItem({ arrAddress: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Arrival Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Arrival Time</label>
+                      <input type="time" value={item.arrTime || ""} onChange={e => updateItem({ arrTime: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                </>
+              )
+            case "flight":
+              return (
+                <>
+                  <div>
+                    <button type="button" style={searchBtnStyle}>Search and Add Flight</button>
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Title</label>
+                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Airline</label>
+                      <input value={item.airline || ""} onChange={e => updateItem({ airline: e.target.value })} style={sidebarInputStyle} placeholder="Airline name" />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Flight Number</label>
+                      <input value={item.flightNumber || ""} onChange={e => updateItem({ flightNumber: e.target.value })} style={sidebarInputStyle} placeholder="e.g. AA123" />
+                    </div>
+                  </div>
+                  
+                  <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827" }}>Departure Flight Info</div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Dep Airport Code</label>
+                      <input value={item.depAirportCode || ""} onChange={e => updateItem({ depAirportCode: e.target.value })} style={sidebarInputStyle} placeholder="e.g. JFK" />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Dep Airport Name</label>
+                      <input value={item.depAirportName || ""} onChange={e => updateItem({ depAirportName: e.target.value })} style={sidebarInputStyle} placeholder="Airport name" />
+                    </div>
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Dep Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Dep Time</label>
+                      <input type="time" value={item.depTime || ""} onChange={e => updateItem({ depTime: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827", marginTop: 10 }}>Arrival Flight Info</div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Arr Airport Code</label>
+                      <input value={item.arrAirportCode || ""} onChange={e => updateItem({ arrAirportCode: e.target.value })} style={sidebarInputStyle} placeholder="e.g. IST" />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Arr Airport Name</label>
+                      <input value={item.arrAirportName || ""} onChange={e => updateItem({ arrAirportName: e.target.value })} style={sidebarInputStyle} placeholder="Airport name" />
+                    </div>
+                  </div>
+                  <div style={twoColGridStyle}>
+                    <div>
+                      <label style={fieldLabelStyle}>Arr Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                    <div>
+                      <label style={fieldLabelStyle}>Arr Time</label>
+                      <input type="time" value={item.arrTime || ""} onChange={e => updateItem({ arrTime: e.target.value })} style={sidebarInputStyle} />
+                    </div>
+                  </div>
+                </>
+              )
+            case "bookingButton":
+              return (
+                <>
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                      <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>Button label</label>
+                      <span style={{ fontSize: "0.78rem", color: "#94A3B8" }}>{62 - (item.buttonText || "Book Now").length}</span>
+                    </div>
+                    <input 
+                      value={item.buttonText || "Book Now"} 
+                      onChange={e => updateItem({ buttonText: e.target.value.slice(0, 62) })} 
+                      style={sidebarInputStyle} 
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
+                      <span>Connect trip</span>
+                      <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Connect this button to one of your active trips on WeTravel">i</span>
+                    </label>
+                    <div style={{ border: "1.5px solid #FFC2C2", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "#FEF2F2", textAlign: "center" }}>
+                      <span style={{ fontSize: "0.85rem", color: "#64748B", fontWeight: 500 }}>No connected trip</span>
+                      <button 
+                        type="button" 
+                        style={{ 
+                          background: "#2D3748", color: "#fff", border: "none", borderRadius: 6, 
+                          padding: "8px 16px", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" 
+                        }}
+                      >
+                        Connect Now
+                      </button>
+                    </div>
+                    <div style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: 6, fontWeight: 500 }}>
+                      Connect your trip to activate the booking button.
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
+                      <span>Highlight color</span>
+                      <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Customize the background color accent of this button">i</span>
+                    </label>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, ...sidebarInputStyle, padding: "0 10px", background: "#fff", cursor: "pointer" }}>
+                      <div style={{ width: 18, height: 18, borderRadius: "50%", background: item.highlightColor || "#334155", border: "1px solid #CBD5E1" }} />
+                      <span style={{ fontSize: "0.85rem", color: "#374151" }}>{item.highlightColor || "#334155"}</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={fieldLabelStyle}>Button text</label>
+                    <select 
+                      value={item.buttonTextTheme || "Light"} 
+                      onChange={e => updateItem({ buttonTextTheme: e.target.value })} 
+                      style={{ ...sidebarInputStyle, appearance: "none", backgroundImage: "url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')", backgroundRepeat: "no-repeat", backgroundPosition: "right 14px top 50%", backgroundSize: "10px auto" }}
+                    >
+                      <option value="Light">Light</option>
+                      <option value="Dark">Dark</option>
+                    </select>
+                  </div>
+                </>
+              )
+            case "highlight":
+              return (
+                <div>
+                  <label style={fieldLabelStyle}>Color</label>
+                  <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                    {[
+                      { hex: "#F1F5F9", name: "gray" },
+                      { hex: "#E0F2FE", name: "blue" },
+                      { hex: "#DCFCE7", name: "green" },
+                      { hex: "#FEF9C3", name: "yellow" },
+                      { hex: "#FCE7F3", name: "pink" },
+                      { hex: "#FFFFFF", name: "white" }
+                    ].map(col => {
+                      const isActive = (item.highlightColor || "#F1F5F9") === col.hex;
+                      return (
+                        <div
+                          key={col.hex}
+                          onClick={() => updateItem({ highlightColor: col.hex })}
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: "50%",
+                            background: col.hex,
+                            border: isActive ? "2px solid #0EA5B7" : "1.5px solid #CBD5E1",
+                            cursor: "pointer",
+                            transition: "all 0.15s"
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )
+            case "text":
+            case "image":
+            case "information":
+              return null
+            default:
+              return (
+                <div>
+                  <label style={fieldLabelStyle}>Title</label>
+                  <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                </div>
+              )
+          }
+        })()}
+
+        {/* Common fields: Description */}
+        {item.type !== "image" && item.type !== "bookingButton" && (
+          <div>
+            <label style={fieldLabelStyle}>{item.type === "text" ? "Text" : "Description"}</label>
+            {/* Format text simulated toolbar */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F1F5F9", border: "1px solid #E2E8F0", borderBottom: "none", borderTopLeftRadius: 8, borderTopRightRadius: 8, padding: "6px 12px" }}>
+              <div style={{ display: "flex", gap: 12, color: "#475569", fontSize: "0.9rem", fontWeight: 600 }}>
+                <span style={{ cursor: "pointer" }} title="Bold">B</span>
+                <span style={{ cursor: "pointer", fontStyle: "italic" }} title="Italic">I</span>
+                <span style={{ cursor: "pointer", textDecoration: "underline" }} title="Underline">U</span>
+                <span style={{ cursor: "pointer", textDecoration: "line-through" }} title="Strikethrough">S</span>
+                <span style={{ cursor: "pointer" }} title="Bulleted List">☷</span>
+                <span style={{ cursor: "pointer" }} title="Numbered List">🔢</span>
+                <span style={{ cursor: "pointer" }} title="Insert Link">🔗</span>
+                <span style={{ cursor: "pointer" }} title="Emoji">😊</span>
+              </div>
+              <button style={{ height: 26, padding: "0 10px", background: "#8B5CF6", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
+                AI ✨
+              </button>
+            </div>
+            <textarea 
+              value={item.description || item.highlightText || ""} 
+              onChange={e => updateItem({ description: e.target.value, highlightText: e.target.value })} 
+              style={{ ...sidebarInputStyle, height: 140, borderTopLeftRadius: 0, borderTopRightRadius: 0, resize: "vertical", padding: 10 }}
+              placeholder={item.type === "highlight" ? "Callout highlight message..." : "Enter details..."}
+            />
+          </div>
+        )}
+
+        {/* Image Upload box */}
+        {(item.type === "accommodation" || item.type === "transport" || item.type === "flight" || item.type === "image") && (
+          <div>
+            <label style={fieldLabelStyle}>Image(s)</label>
+            <div style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", background: "#FAFBFD" }}>
+              <span style={{ fontSize: "1.5rem", color: "#64748B" }}>+</span>
+              <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>Add image</span>
+            </div>
+            <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
+            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#0EA5B7", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const renderSectionEditor = () => {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>{t("crm.edit_section", "Edit section")}</h3>
+        
+        {/* Title */}
+        <div>
+          <label style={fieldLabelStyle}>Title</label>
+          <input 
+            value={form.title} 
+            onChange={e => updateForm({ title: e.target.value })} 
+            style={sidebarInputStyle}
+          />
+        </div>
+
+        {/* Subtitle */}
+        <div>
+          <label style={fieldLabelStyle}>Subtitle</label>
+          <input 
+            value={form.subtitle} 
+            onChange={e => updateForm({ subtitle: e.target.value })} 
+            style={sidebarInputStyle}
+          />
+        </div>
+
+        {/* Headline */}
+        <div>
+          <label style={fieldLabelStyle}>Headline</label>
+          <textarea 
+            value={form.headline} 
+            onChange={e => updateForm({ headline: e.target.value })} 
+            style={{ ...sidebarInputStyle, height: 80, resize: "vertical", padding: 10 }}
+          />
+        </div>
+
+        {/* Image */}
+        <div>
+          <label style={fieldLabelStyle}>Main Image URL</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input 
+              value={form.image} 
+              onChange={e => updateForm({ image: e.target.value })} 
+              style={{ ...sidebarInputStyle, flex: 1, minWidth: 0 }}
+              placeholder="/heroes/hero-booking.jpg"
+            />
+            <input 
+              type="file" 
+              accept="image/*" 
+              onChange={handleImageUpload} 
+              style={{ display: "none" }} 
+              id="block-section-image-upload" 
+            />
+            <label 
+              htmlFor="block-section-image-upload" 
+              style={{
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                height: 42, padding: "0 16px", border: "1.5px solid #E5E7EB", borderRadius: 8,
+                background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
+                cursor: "pointer", whiteSpace: "nowrap"
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "#E5E7EB"}
+              onMouseLeave={e => e.currentTarget.style.background = "#F9FAFB"}
+            >
+              📁 Upload
+            </label>
+          </div>
+          {uploadingImage && (
+            <div style={{ fontSize: "0.75rem", color: "#6B7280", marginTop: 4 }}>Uploading cover image...</div>
+          )}
+        </div>
+
+        {/* Items list */}
+        <div>
+          <label style={fieldLabelStyle}>Item(s)</label>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {(form.items || []).map((item, idx) => (
+              <div key={item.id || idx} style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, border: "1px solid #E5E7EB", borderRadius: 6, background: "#F9FAFB" }}>
+                <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "#374151", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {item.title || "Untitled Item"}
+                </span>
+                <button onClick={() => moveItem(idx, -1)} disabled={idx === 0} style={iconBtnStyle}><ArrowUp size={14} /></button>
+                <button onClick={() => moveItem(idx, 1)} disabled={idx === (form.items || []).length - 1} style={iconBtnStyle}><ArrowDown size={14} /></button>
+                <button onClick={() => { setEditMode("item"); setActiveItemIndex(idx) }} style={iconBtnStyle}><Pencil size={14} /></button>
+                <button onClick={() => deleteItem(idx)} style={{ ...iconBtnStyle, color: "#EF4444" }}><Trash2 size={14} /></button>
+              </div>
+            ))}
+          </div>
+          <button 
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            style={{ 
+              width: "100%", height: 72, border: "1px dashed #E5E7EB", borderRadius: 8, 
+              background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", 
+              justifyContent: "center", gap: 6, cursor: "pointer", transition: "all 0.2s", marginTop: 12
+            }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7" }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB" }}
+          >
+            <div style={{ border: "1px solid #94A3B8", borderRadius: 4, width: 20, height: 20, display: "flex", alignItems: "center", justifyContent: "center", color: "#64748B" }}>
+              <Plus size={12} strokeWidth={2.5} />
+            </div>
+            <span style={{ fontSize: "0.78rem", fontWeight: 500, color: "#64748B", fontFamily: "inherit" }}>Add item</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const renderItemEditor = () => {
+    const item = (form.items || [])[activeItemIndex]
+    if (!item) return null
+
+    const updateItem = (updates) => {
+      const nextItems = [...(form.items || [])]
+      nextItems[activeItemIndex] = { ...item, ...updates }
+      updateForm({ items: nextItems })
+    }
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid #F3F4F6", paddingBottom: 14, marginBottom: 4 }}>
+          <button onClick={() => { setEditMode("section"); setActiveItemIndex(null) }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#6B7280" }}>
+            <CornerDownLeft size={18} />
+          </button>
+          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>Edit item</h3>
+        </div>
+
+        {renderDynamicItemFields(item, updateItem)}
+
+        <button 
+          onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
+          style={{ width: "100%", marginTop: 12, height: 40, background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+        >
+          Done
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "#F3F4F6", zIndex: 1000, display: "flex", flexDirection: "column", fontFamily: "inherit" }}>
+      {/* Top bar */}
+      <div style={{ height: 64, background: "#1F2937", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", color: "#fff", borderBottom: "1px solid #374151", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontFamily: "inherit", fontSize: "0.9rem" }}>
+            <X size={20} /> {t("actions.close", "Close")}
+          </button>
+          <div style={{ width: 1, height: 24, background: "#4B5563" }} />
+          <button onClick={undo} disabled={historyIndex <= 0} style={{ opacity: historyIndex <= 0 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Undo size={18} />
+          </button>
+          <button onClick={redo} disabled={historyIndex >= history.length - 1} style={{ opacity: historyIndex >= history.length - 1 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Redo size={18} />
+          </button>
+        </div>
+        <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{block.name}</div>
+        <button onClick={handleSave} style={{ background: "#0EA5B7", border: "none", color: "#fff", height: 38, padding: "0 20px", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem" }}>
+          {t("actions.done", "Done")}
+        </button>
+      </div>
+
+      {/* Split workspace */}
+      <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+        {/* Left pane: Live preview */}
+        <div style={{ flex: 1, overflowY: "auto", padding: 40, display: "flex", justifyContent: "center", alignItems: "flex-start", background: "#E5E7EB" }}>
+          <div style={{ width: "100%", maxWidth: 1000, background: "#fff", borderRadius: 12, boxShadow: "0 4px 24px rgba(0,0,0,0.06)", overflow: "hidden", display: "flex", minHeight: 600 }}>
+            {/* Left cover image & title overlay (exactly like itinerary section split preview) */}
+            <div 
+              onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
+              style={{ 
+                width: "40%", 
+                background: "#E6F3F5", 
+                padding: "60px 40px", 
+                display: "flex", 
+                flexDirection: "column", 
+                justifyContent: "space-between",
+                borderRight: "1px solid #E2E8F0",
+                backgroundImage: form.image ? `url(${form.image})` : "none",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                position: "relative",
+                color: form.image ? "#fff" : "#334155",
+                cursor: "pointer",
+                boxSizing: "border-box",
+                minHeight: 600,
+                outline: editMode === "section" ? "2.5px solid #00A6C4" : "none",
+                outlineOffset: "-2.5px"
+              }}
+            >
+              {form.image && (
+                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 1 }} />
+              )}
+              {/* Floating vertical control toolbar for main block in library */}
+              {editMode === "section" && (
+                <div 
+                  style={{
+                    position: "absolute",
+                    right: -16,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    zIndex: 100,
+                    display: "flex",
+                    flexDirection: "column",
+                    background: "#fff",
+                    border: "1.5px solid #E2E8F0",
+                    borderRadius: 8,
+                    padding: "8px 4px",
+                    gap: 12,
+                    alignItems: "center",
+                    boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
+                    width: 32,
+                    boxSizing: "border-box"
+                  }} 
+                  onClick={e => e.stopPropagation()}
+                >
+                  <button 
+                    disabled={true} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#CBD5E1",
+                      cursor: "not-allowed",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      outline: "none"
+                    }}
+                    title="Move Up (Disabled)"
+                  >
+                    <ArrowUp size={16} strokeWidth={2.5} />
+                  </button>
+                  <button 
+                    disabled={true} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#CBD5E1",
+                      cursor: "not-allowed",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      outline: "none"
+                    }}
+                    title="Move Down (Disabled)"
+                  >
+                    <ArrowDown size={16} strokeWidth={2.5} />
+                  </button>
+                  <button 
+                    onClick={() => onDuplicate && onDuplicate()} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#475569",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      transition: "all 0.15s",
+                      outline: "none"
+                    }}
+                    title="Duplicate Block"
+                  >
+                    <Copy size={16} strokeWidth={2.2} />
+                  </button>
+                  <button 
+                    onClick={clearBlockContent} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#475569",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      transition: "all 0.15s",
+                      outline: "none"
+                    }}
+                    title="Clear block content"
+                  >
+                    <Eraser size={16} strokeWidth={2} />
+                  </button>
+                  <button 
+                    onClick={() => onDelete && onDelete()} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#EF4444",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      transition: "all 0.15s",
+                      outline: "none"
+                    }}
+                    title="Delete Block"
+                  >
+                    <Trash2 size={16} strokeWidth={2.2} />
+                  </button>
+                </div>
+              )}
+              <div style={{ position: "relative", zIndex: 2 }}>
+                <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 300, textTransform: "uppercase", letterSpacing: "0.1em", lineHeight: 1.3 }}>
+                  {form.title || "Untitled Block"}
+                </h2>
+                {form.subtitle && (
+                  <p style={{ margin: "10px 0 0", fontSize: "0.85rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: form.image ? "#E2E8F0" : "#0EA5B7" }}>
+                    {form.subtitle}
+                  </p>
+                )}
+              </div>
+              <div style={{ position: "relative", zIndex: 2, fontSize: "0.8rem", opacity: 0.8, fontWeight: 500 }}>
+                {t("crm.click_to_edit_section", "Click cover to edit Section Info")}
+              </div>
+            </div>
+
+            {/* Right content area */}
+            <div style={{ width: "60%", padding: "48px 40px", display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
+              {/* Headline */}
+              {form.headline && (
+                <div 
+                  onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
+                  style={{ cursor: "pointer", padding: "8px", borderRadius: 6, border: "2px dashed transparent", marginBottom: 24, transition: "border-color 0.2s" }}
+                  onMouseEnter={e => e.currentTarget.style.borderColor = "#0EA5B7"}
+                  onMouseLeave={e => e.currentTarget.style.borderColor = "transparent"}
+                >
+                  <p style={{ margin: 0, fontSize: "1.08rem", color: "#374151", lineHeight: 1.6 }}>
+                    {form.headline}
+                  </p>
+                </div>
+              )}
+
+              {/* List Items */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+                {(form.items || []).map((item, idx) => {
+                  const isItemActive = editMode === "item" && activeItemIndex === idx;
+                  return (
+                    <div 
+                      key={item.id || idx}
+                      onClick={() => { setEditMode("item"); setActiveItemIndex(idx) }}
+                      style={{ 
+                        cursor: "pointer", 
+                        padding: "16px", 
+                        borderRadius: 8, 
+                        border: isItemActive ? "2.5px solid #00A6C4" : "1.5px solid #E5E7EB", 
+                        background: isItemActive ? "#F0FDFA" : "transparent", 
+                        transition: "all 0.2s",
+                        position: "relative"
+                      }}
+                      onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#0EA5B7" }}
+                      onMouseLeave={e => { if (!isItemActive) e.currentTarget.style.borderColor = "transparent" }}
+                    >
+                      {/* Floating vertical control toolbar for item (Move Up, Move Down, Duplicate, Clear, Delete) */}
+                      {isItemActive && (
+                        <div 
+                          style={{
+                            position: "absolute",
+                            right: -16,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            zIndex: 100,
+                            display: "flex",
+                            flexDirection: "column",
+                            background: "#fff",
+                            border: "1.5px solid #E2E8F0",
+                            borderRadius: 8,
+                            padding: "8px 4px",
+                            gap: 12,
+                            alignItems: "center",
+                            boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
+                            width: 32,
+                            boxSizing: "border-box"
+                          }} 
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <button 
+                            onClick={() => moveItem(idx, -1)} 
+                            disabled={idx === 0} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: idx === 0 ? "#CBD5E1" : "#475569",
+                              cursor: idx === 0 ? "not-allowed" : "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Move Up"
+                          >
+                            <ArrowUp size={16} strokeWidth={2.5} />
+                          </button>
+                          <button 
+                            onClick={() => moveItem(idx, 1)} 
+                            disabled={idx === (form.items || []).length - 1} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: idx === (form.items || []).length - 1 ? "#CBD5E1" : "#475569",
+                              cursor: idx === (form.items || []).length - 1 ? "not-allowed" : "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Move Down"
+                          >
+                            <ArrowDown size={16} strokeWidth={2.5} />
+                          </button>
+                          <button 
+                            onClick={() => duplicateItem(idx)} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#475569",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Duplicate"
+                          >
+                            <Copy size={16} strokeWidth={2.2} />
+                          </button>
+                          <button 
+                            onClick={() => clearItem(idx)} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#475569",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Clear content"
+                          >
+                            <Eraser size={16} strokeWidth={2} />
+                          </button>
+                          <button 
+                            onClick={() => deleteItem(idx)} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#EF4444",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Delete"
+                          >
+                            <Trash2 size={16} strokeWidth={2.2} />
+                          </button>
+                        </div>
+                      )}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827", fontSize: "1.05rem", marginBottom: 8 }}>
+                        <span style={{ fontSize: "1.1rem" }}>{getIconEmoji(item.icon)}</span>
+                        <span>{item.title}</span>
+                      </div>
+                      {renderDescriptionContent(item.description, item.title)}
+                      {renderDynamicPreview(item)}
+                    </div>
+                  )
+                })}
+
+                {/* Add Item canvas trigger box */}
+                <button 
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setIsAddModalOpen(true) }}
+                  style={{ 
+                    width: "100%", height: 38, border: "1.5px dashed #0EA5B7", borderRadius: 8, 
+                    background: "#fff", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", 
+                    fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", 
+                    gap: 6, marginTop: 8 
+                  }}
+                >
+                  <Plus size={16} /> Add Item
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right pane: Sidebar panel */}
+        <div style={{ width: 420, borderLeft: "1px solid #E5E7EB", background: "#fff", display: "flex", flexDirection: "column", overflowY: "auto", padding: 24, flexShrink: 0 }}>
+          {editMode === "section" ? renderSectionEditor() : renderItemEditor()}
+        </div>
+      </div>
+
+      {/* Add Item Centered Modal */}
+      {isAddModalOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
+          <div style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 720, padding: "28px 32px", overflow: "hidden", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.15)", position: "relative" }}>
+            {/* Modal Header */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+              <span style={{ fontWeight: 600, color: "#1E293B", fontSize: "1.05rem", fontFamily: "inherit" }}>Add item</span>
+              <button onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Search Bar */}
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ position: "relative" }}>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }}>🔍</span>
+                <input 
+                  placeholder="Search library items" 
+                  style={{ width: "100%", height: 42, paddingLeft: 40, paddingRight: 14, border: "1.5px solid #E2E8F0", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} 
+                />
+              </div>
+            </div>
+
+            {/* Grid of Types */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", rowGap: 28, columnGap: 12, paddingBottom: 12 }}>
+              {[
+                { value: "accommodation", label: "Accommodation", icon: <Bed size={26} strokeWidth={1.5} /> },
+                { value: "activity",      label: "Activity",      icon: <Camera size={26} strokeWidth={1.5} /> },
+                { value: "meal",          label: "Meal",          icon: <Utensils size={26} strokeWidth={1.5} /> },
+                { value: "transport",     label: "Transport",     icon: <Car size={26} strokeWidth={1.5} /> },
+                { value: "flight",        label: "Flight",        icon: <Plane size={26} strokeWidth={1.5} /> },
+                { value: "information",   label: "Information",   icon: <Info size={26} strokeWidth={1.5} /> },
+                { value: "text",          label: "Text",          icon: <span style={{ fontSize: "1.45rem", fontWeight: 700, fontFamily: "sans-serif" }}>Aa</span> },
+                { value: "highlight",     label: "Highlight",     icon: <Megaphone size={26} strokeWidth={1.5} /> },
+                { value: "image",         label: "Image",         icon: <Image size={26} strokeWidth={1.5} /> },
+                { value: "bookingButton", label: "Booking Button", icon: <MousePointer size={26} strokeWidth={1.5} /> }
+              ].map(type => (
+                <button
+                  key={type.value}
+                  type="button"
+                  onClick={() => handleSelectItemType(type.value)}
+                  style={{
+                    border: "none", background: "transparent", cursor: "pointer", outline: "none",
+                    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                    gap: 12, padding: "8px 4px", borderRadius: 8, transition: "transform 0.15s, color 0.15s",
+                    color: "#475569"
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.color = "#0EA5B7"
+                    e.currentTarget.style.transform = "scale(1.05)"
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.color = "#475569"
+                    e.currentTarget.style.transform = "scale(1)"
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 32 }}>
+                    {type.icon}
+                  </div>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "inherit", textAlign: "center", whiteSpace: "nowrap", fontFamily: "inherit" }}>
+                    {type.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const { t } = useLanguage()
   const navigate = useNavigate()
+  const { tab, id } = useParams()
   const [activeCategory, setActiveCategory] = useState("itineraries")
+  const [isAddBlockTypeModalOpen, setAddBlockTypeModalOpen] = useState(false)
 
   useEffect(() => {
-    if (embed && embeddedTab) {
-      setActiveCategory(embeddedTab)
+    if (embed) {
+      if (embeddedTab) {
+        setActiveCategory(embeddedTab)
+      }
+    } else if (tab) {
+      if (tab === "library") {
+        navigate("/library/library")
+      } else if (["itineraries", "archived"].includes(tab)) {
+        setActiveCategory(tab)
+      }
+    } else {
+      const path = window.location.pathname
+      if (path.startsWith("/library/library") || path.includes("/editor/library")) {
+        navigate("/library/library")
+      } else if (path.startsWith("/library/archived") || path.startsWith("/archived-itineraries")) {
+        setActiveCategory("archived")
+      } else {
+        setActiveCategory("itineraries")
+      }
     }
-  }, [embed, embeddedTab])
+  }, [embed, embeddedTab, tab, navigate])
 
   const [view, setView] = useState("list")
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [editItinerary, setEditItinerary] = useState(null)
   const [viewItinerary, setViewItinerary] = useState(null)
+  const [activeItinerary, setActiveItinerary] = useState(null)
   const [recordPaymentDoc, setRecordPaymentDoc] = useState(null)
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1438,6 +3122,41 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const [libTypeFilter, setLibTypeFilter] = useState("")
   const [blockFormModal, setBlockFormModal] = useState(null) // null | "new" | block-object
   const [previewBlock, setPreviewBlock] = useState(null)
+  const [editingBlock, setEditingBlock] = useState(null)
+
+  useEffect(() => {
+    if (id) {
+      const isLibraryEditor = window.location.pathname.includes("/editor/library");
+      if (isLibraryEditor) {
+        const fetchOneBlock = async () => {
+          try {
+            const block = await libraryBlocksApi.get(id)
+            if (block) {
+              setEditingBlock(block)
+            }
+          } catch (e) {
+            console.error("Failed to fetch library block for editing by id", e)
+          }
+        }
+        fetchOneBlock()
+      } else {
+        const fetchOneItinerary = async () => {
+          try {
+            const doc = await itineraryDocsApi.get(id)
+            if (doc) {
+              setActiveItinerary(doc)
+            }
+          } catch (e) {
+            console.error("Failed to fetch itinerary for editing by id", e)
+          }
+        }
+        fetchOneItinerary()
+      }
+    } else {
+      setEditingBlock(null)
+      setActiveItinerary(null)
+    }
+  }, [id])
 
   const fetchDocs = useCallback(async () => {
     setLoading(true)
@@ -1496,7 +3215,22 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       const doc = await itineraryDocsApi.create(formData)
       setDocs(prev => [doc, ...prev])
       setIsCreateModalOpen(false)
+      navigate(`/i/editor/itenary/${doc.id}`)
     } catch (e) { console.error("Failed to create", e) }
+  }
+
+  const handleQuickCreate = async () => {
+    try {
+      const doc = await itineraryDocsApi.create({
+        name: "Untitled Itinerary",
+        status: "Draft",
+        description: JSON.stringify(getDefaultSections())
+      })
+      setDocs(prev => [doc, ...prev])
+      navigate(`/i/editor/itenary/${doc.id}`)
+    } catch (e) {
+      console.error("Failed to quickly create itinerary", e)
+    }
   }
 
   const handleUpdate = async (id, formData) => {
@@ -1540,6 +3274,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       } else {
         const created = await libraryBlocksApi.create(formData)
         setBlocks(prev => [created, ...prev])
+        navigate(`/i/editor/library/${created.id}`)
       }
       setBlockFormModal(null)
     } catch (e) { console.error("Failed to save block", e) }
@@ -1589,8 +3324,9 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const visibleItineraries = applyFilters(itineraryDocs)
 
   const CATEGORIES = [
-    { id: "itineraries", label: "Itineraries", count: itineraryDocs.length },
-    { id: "library",     label: "Library",     count: libraryDocs.length || null },
+    { id: "itineraries", label: t("nav.itineraries", "Itineraries"), count: itineraryDocs.length },
+    { id: "library",     label: t("nav.library", "Library"),     count: libraryDocs.length || null },
+    { id: "archived",    label: t("nav.archived_itineraries", "Archived Itineraries"), count: archivedDocs.length },
   ]
 
   const cardGroups = [
@@ -1598,6 +3334,19 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
     { title: "Shared",    color: "#F97316", bg: "#FFF7ED" },
     { title: "Confirmed", color: "#22C55E", bg: "#DCFCE7" },
   ]
+
+  if (activeItinerary) {
+    return (
+      <ItineraryEditor 
+        itinerary={activeItinerary}
+        onClose={() => {
+          fetchDocs()
+          navigate("/library/itineraries")
+        }}
+        currentUser={currentUser}
+      />
+    )
+  }
 
   const content = (
     <div style={{ display: "flex", flex: 1, minWidth: 0, overflow: "hidden", height: "100%" }}>
@@ -1611,7 +3360,13 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
               return (
                 <li key={cat.id}>
                   <button
-                    onClick={() => setActiveCategory(cat.id)}
+                    onClick={() => {
+                      if (!embed) {
+                        navigate(`/library/${cat.id}`)
+                      } else {
+                        setActiveCategory(cat.id)
+                      }
+                    }}
                     style={s.sidebarBtn(active)}
                     onMouseEnter={e => { if (!active) e.currentTarget.style.color = "#111827" }}
                     onMouseLeave={e => { if (!active) e.currentTarget.style.color = "#4B5563" }}
@@ -1636,20 +3391,6 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
               <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.itineraries", "Itineraries")}</h1>
-              <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
-                <button
-                  onClick={() => setView("list")}
-                  style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "list" ? "#0EA5B7" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}
-                >
-                  <span>☷</span> {t("crm.list_view", "List view")}
-                </button>
-                <button
-                  onClick={() => setView("card")}
-                  style={{ padding: "0 16px", height: 38, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "card" ? "#0EA5B7" : "#fff", color: view === "card" ? "#fff" : "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}
-                >
-                  <span>◫</span> {t("crm.card_view", "Card view")}
-                </button>
-              </div>
             </div>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
@@ -1667,13 +3408,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <button
-                  onClick={() => setIsImportModalOpen(true)}
-                  style={{ height: 42, padding: "0 20px", border: "1.5px solid #D946EF", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#D946EF", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
-                >
-                  <span>✨</span> {t("crm.smart_import", "Smart Import")}
-                </button>
-                <button
-                  onClick={() => setIsCreateModalOpen(true)}
+                  onClick={handleQuickCreate}
                   style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
                 >
                   + {t("crm.create_new_itinerary", "Create New Itinerary")}
@@ -1719,7 +3454,8 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                           onDuplicate={handleDuplicate}
                           onArchive={handleArchive}
                           onDelete={handleDelete}
-                          onEdit={setEditItinerary}
+                          onEdit={(doc) => navigate(`/i/editor/itenary/${doc.id}`)}
+                          onRowClick={(doc) => navigate(`/i/editor/itenary/${doc.id}`)}
                           onView={setViewItinerary}
                           onRecordPayment={setRecordPaymentDoc}
                         />
@@ -1769,46 +3505,26 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
               <div>
                 <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.library", "Library")}</h1>
-                <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "#9CA3AF", fontFamily: "inherit" }}>
-                  {t("crm.library_subtitle", "Reusable content blocks — write once, insert into any itinerary")}
-                </p>
               </div>
-              <button
-                onClick={() => setBlockFormModal("new")}
-                style={{ height: 42, padding: "0 20px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
+              <button 
+                onClick={() => setAddBlockTypeModalOpen(true)}
+                style={{ height: 40, padding: "0 18px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", transition: "background 0.2s" }}
+                onMouseEnter={e => e.currentTarget.style.background = "#0C8E9E"}
+                onMouseLeave={e => e.currentTarget.style.background = "#0EA5B7"}
               >
-                + {t("crm.new_block", "New Block")}
+                <span>+</span> {t("crm.create_block", "Create Block")}
               </button>
             </div>
 
-            {/* Search + type filter */}
-            <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
-              <div style={{ position: "relative", flex: 1, maxWidth: 340 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
-                <input
-                  value={libSearch}
-                  onChange={e => setLibSearch(e.target.value)}
-                  placeholder={t("crm.search_blocks_placeholder", "Search blocks...")}
-                  style={{ width: "100%", height: 40, paddingLeft: 38, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
-                />
-              </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button
-                  onClick={() => setLibTypeFilter("")}
-                  style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${!libTypeFilter ? "#0EA5B7" : "#E5E7EB"}`, background: !libTypeFilter ? "#E0F2FE" : "#fff", color: !libTypeFilter ? "#0EA5B7" : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
-                >
-                  {t("crm.all", "All")}
-                </button>
-                {BLOCK_TYPES.map(bt => (
-                  <button
-                    key={bt.value}
-                    onClick={() => setLibTypeFilter(libTypeFilter === bt.value ? "" : bt.value)}
-                    style={{ height: 40, padding: "0 14px", borderRadius: 8, border: `1.5px solid ${libTypeFilter === bt.value ? bt.color : "#E5E7EB"}`, background: libTypeFilter === bt.value ? bt.bg : "#fff", color: libTypeFilter === bt.value ? bt.color : "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", transition: "all 0.15s" }}
-                  >
-                    {t("crm.block_type_" + bt.value, bt.label)}
-                  </button>
-                ))}
-              </div>
+            {/* Search */}
+            <div style={{ position: "relative", marginBottom: 24 }}>
+              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+              <input
+                value={libSearch}
+                onChange={e => setLibSearch(e.target.value)}
+                placeholder={t("crm.search_library_placeholder", "Search for library contents")}
+                style={{ width: "100%", height: 44, paddingLeft: 40, paddingRight: 14, border: "1.5px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.9rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }}
+              />
             </div>
 
             {blocksLoading ? (
@@ -1817,79 +3533,106 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: "2rem", marginBottom: 12 }}>📚</div>
                 <p style={{ fontFamily: "inherit", fontWeight: 600, color: "#4B5563", margin: "0 0 6px" }}>
-                  {libSearch || libTypeFilter ? t("crm.no_blocks_match", "No blocks match your search.") : t("crm.library_empty", "Your library is empty.")}
+                  {t("crm.no_library_found", "No library contents found.")}
                 </p>
-                <p style={{ fontFamily: "inherit", fontSize: "0.85rem", color: "#9CA3AF", margin: 0 }}>
-                  {!libSearch && !libTypeFilter && t("crm.create_first_block_info", "Create your first reusable block to get started.")}
-                </p>
-                {!libSearch && !libTypeFilter && (
-                  <button
-                    onClick={() => setBlockFormModal("new")}
-                    style={{ marginTop: 20, height: 40, padding: "0 20px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
-                  >
-                    + {t("crm.new_block", "New Block")}
-                  </button>
-                )}
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
-                {filteredBlocks.map(block => {
-                  const meta = blockTypeMeta(block.block_type)
-                  return (
-                    <motion.div
-                      key={block.id}
-                      initial={{ opacity: 0, y: 15 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.25 }}
-                      style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, overflow: "hidden", display: "flex", flexDirection: "column", transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)", cursor: "pointer" }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.boxShadow = "0 12px 28px rgba(0,0,0,0.12)"
-                        e.currentTarget.style.transform = "translateY(-6px)"
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,0,0,0.05)"
-                        e.currentTarget.style.transform = "translateY(0)"
-                      }}
-                      onClick={() => setPreviewBlock(block)}
-                    >
-                      {/* Card top stripe */}
-                      <div style={{ height: 4, background: meta.color, flexShrink: 0 }} />
-
-                      <div style={{ padding: "16px 16px 12px", flex: 1 }}>
-                        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 8 }}>
-                          <TypeBadge type={block.block_type} small />
-                          <div onClick={e => e.stopPropagation()}>
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "inherit" }}>
+                  <thead>
+                    <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                      <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#4B5563", fontSize: "0.85rem" }}>
+                        {t("crm.internal_name", "Internal name")}
+                      </th>
+                      <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#4B5563", fontSize: "0.85rem" }}>
+                        {t("crm.last_updated", "Last Updated")}
+                      </th>
+                      <th style={{ padding: "16px 24px", textAlign: "right" }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredBlocks.map((block, i) => (
+                      <tr 
+                        key={block.id} 
+                        style={{ borderBottom: i === filteredBlocks.length - 1 ? "none" : "1px solid #E5E7EB", background: "#fff", cursor: "pointer", transition: "background 0.2s" }}
+                        onClick={() => navigate(`/i/editor/library/${block.id}`)}
+                        onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+                        onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                      >
+                        <td style={{ padding: "12px 24px", display: "flex", alignItems: "center" }}>
+                          <img src={getBlockImage(block)} style={{ width: 80, height: 48, borderRadius: 6, objectFit: "cover", marginRight: 16 }} />
+                          <span style={{ fontWeight: 500, color: "#374151", fontSize: "0.9rem" }}>{block.name}</span>
+                        </td>
+                        <td style={{ padding: "12px 24px", color: "#6B7280", fontSize: "0.85rem" }}>
+                          {formatUpdated(block.updated_at || block.created_at)}
+                        </td>
+                        <td style={{ padding: "12px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
                             <ThreeDotsMenu options={[
-                              { label: t("actions.edit", "Edit"),      onClick: () => setBlockFormModal(block) },
+                              { label: t("actions.edit", "Edit"),      onClick: () => navigate(`/i/editor/library/${block.id}`) },
                               { label: t("crm.duplicate", "Duplicate"), onClick: () => handleBlockDuplicate(block.id) },
                               { label: t("crm.delete", "Delete"),    onClick: () => handleBlockDelete(block.id), danger: true },
                             ]} />
                           </div>
-                        </div>
-
-                        <h3 style={{ margin: "8px 0 6px", fontSize: "0.9rem", fontWeight: 600, color: "#111827", fontFamily: "inherit", lineHeight: 1.4 }}>
-                          {block.name}
-                        </h3>
-
-                        <p style={{ margin: 0, fontSize: "0.8rem", color: "#6B7280", fontFamily: "inherit", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                          {block.content || <em style={{ color: "#D1D5DB" }}>{t("crm.no_content_yet", "No content yet")}</em>}
-                        </p>
-                      </div>
-
-                      {/* Card footer */}
-                      <div style={{ padding: "10px 16px", borderTop: "1px solid #F3F4F6", display: "flex", alignItems: "center", justifyContent: "space-between" }}
-                        onClick={e => e.stopPropagation()}
-                      >
-                        <span style={{ fontSize: "0.72rem", color: "#9CA3AF", fontFamily: "inherit" }}>
-                          {t("crm.updated", "Updated")} {formatUpdated(block.updated_at || block.created_at)}
-                        </span>
-                        <CopyButton content={block.content} />
-                      </div>
-                    </motion.div>
-                  )
-                })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
+          </>
+        )}
+
+        {/* ── ARCHIVED TAB ── */}
+        {activeCategory === "archived" && (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>
+                {t("nav.archived_itineraries", "Archived Itineraries")}
+              </h1>
+            </div>
+
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+              {loading ? (
+                <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, height: 200, fontFamily: "inherit" }}>
+                  {t("crm.loading", "Loading...")}
+                </div>
+              ) : archivedDocs.length === 0 ? (
+                <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, height: 200, fontFamily: "inherit" }}>
+                  {t("crm.no_archived_found", "No archived itineraries found.")}
+                </div>
+              ) : (
+                <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "inherit" }}>
+                  <thead>
+                    <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                      {["Name", "Last Updated", ""].map(h => {
+                        const headerTranslations = {
+                          "Name": t("crm.itinerary_name", "Name"),
+                          "Last Updated": t("crm.last_updated", "Last Updated")
+                        }
+                        return (
+                          <th key={h} style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem" }}>
+                            {headerTranslations[h] || h}
+                          </th>
+                        )
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archivedDocs.map((row, i) => (
+                      <ArchivedListRow
+                        key={row.id}
+                        row={row}
+                        isLast={i === archivedDocs.length - 1}
+                        onUnarchive={handleUnarchive}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </>
         )}
 
@@ -1926,6 +3669,75 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
             onConfirm={handleRecordPaymentConfirm}
           />
         )}
+        {isAddBlockTypeModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+            style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.3)", backdropFilter: "blur(4px)", zIndex: 1050, display: "flex", alignItems: "center", justifyContent: "center" }}
+            onClick={e => { if (e.target === e.currentTarget) setAddBlockTypeModalOpen(false) }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.18 }}
+              style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 720, padding: "28px 32px", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.15)", position: "relative" }}
+            >
+              {/* Close Button */}
+              <button 
+                onClick={() => setAddBlockTypeModalOpen(false)}
+                style={{ position: "absolute", right: 24, top: 24, border: "none", background: "none", cursor: "pointer", color: "#64748B" }}
+              >
+                <X size={20} />
+              </button>
+
+              <h3 style={{ margin: "0 0 28px 0", fontSize: "1.05rem", fontWeight: 600, color: "#1E293B", fontFamily: "inherit" }}>Add item</h3>
+
+              {/* Grid of Types */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", rowGap: 28, columnGap: 12, paddingBottom: 12 }}>
+                {[
+                  { value: "accommodation", label: "Accommodation", icon: <Bed size={26} strokeWidth={1.5} /> },
+                  { value: "activity",      label: "Activity",      icon: <Camera size={26} strokeWidth={1.5} /> },
+                  { value: "meal",          label: "Meal",          icon: <Utensils size={26} strokeWidth={1.5} /> },
+                  { value: "transport",     label: "Transport",     icon: <Car size={26} strokeWidth={1.5} /> },
+                  { value: "flight",        label: "Flight",        icon: <Plane size={26} strokeWidth={1.5} /> },
+                  { value: "information",   label: "Information",   icon: <Info size={26} strokeWidth={1.5} /> },
+                  { value: "text",          label: "Text",          icon: <span style={{ fontSize: "1.45rem", fontWeight: 700, fontFamily: "sans-serif" }}>Aa</span> },
+                  { value: "highlight",     label: "Highlight",     icon: <Megaphone size={26} strokeWidth={1.5} /> },
+                  { value: "image",         label: "Image",         icon: <Image size={26} strokeWidth={1.5} /> },
+                  { value: "bookingButton", label: "Booking Button", icon: <MousePointer size={26} strokeWidth={1.5} /> }
+                ].map(type => (
+                  <button
+                    key={type.value}
+                    type="button"
+                    onClick={() => {
+                      setBlockFormModal({ isNew: true, block_type: type.value, name: "", content: "" })
+                      setAddBlockTypeModalOpen(false)
+                    }}
+                    style={{
+                      border: "none", background: "transparent", cursor: "pointer", outline: "none",
+                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                      gap: 12, padding: "8px 4px", borderRadius: 8, transition: "transform 0.15s, color 0.15s",
+                      color: "#475569"
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.color = "#0EA5B7"
+                      e.currentTarget.style.transform = "scale(1.05)"
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.color = "#475569"
+                      e.currentTarget.style.transform = "scale(1)"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 32 }}>
+                      {type.icon}
+                    </div>
+                    <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "inherit", textAlign: "center", whiteSpace: "nowrap", fontFamily: "inherit" }}>
+                      {type.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
         {blockFormModal && (
           <BlockFormModal
             block={blockFormModal === "new" ? null : blockFormModal}
@@ -1938,6 +3750,34 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
             block={previewBlock}
             onClose={() => setPreviewBlock(null)}
             onEdit={(b) => setBlockFormModal(b)}
+          />
+        )}
+        {editingBlock && (
+          <BlockSplitEditor
+            block={editingBlock}
+            onClose={() => navigate("/library/library")}
+            onSave={async (updatedData) => {
+              setBlocks(prev => prev.map(b => b.id === editingBlock.id ? { ...b, content: JSON.stringify(updatedData) } : b))
+              try {
+                await libraryBlocksApi.update(editingBlock.id, {
+                  content: JSON.stringify(updatedData)
+                })
+              } catch (e) {
+                console.error("Failed to save block content in split editor", e)
+                fetchBlocks()
+              }
+              navigate("/library/library")
+            }}
+            onDuplicate={async () => {
+              await handleBlockDuplicate(editingBlock.id)
+              navigate("/library/library")
+            }}
+            onDelete={async () => {
+              if (confirm("Are you sure you want to delete this block?")) {
+                await handleBlockDelete(editingBlock.id)
+                navigate("/library/library")
+              }
+            }}
           />
         )}
       </AnimatePresence>

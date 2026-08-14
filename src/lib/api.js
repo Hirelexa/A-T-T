@@ -437,6 +437,13 @@ export const itineraryDocsApi = {
   update:    (id, data)    => json(`/itinerary-docs/${id}`,      { method: "PUT",    body: JSON.stringify(data) }),
   delete:    (id)          => json(`/itinerary-docs/${id}`,      { method: "DELETE" }),
   duplicate: (id)          => json(`/itinerary-docs/${id}/duplicate`, { method: "POST" }),
+  upload: async (file) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    const res = await request("/upload", { method: "POST", body: formData })
+    if (!res.ok) throw new Error("Upload failed")
+    return res.json()
+  }
 }
 
 // ── Library Blocks ──────────────────────────────────────
