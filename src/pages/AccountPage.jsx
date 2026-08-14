@@ -17,6 +17,35 @@ const CATEGORIES = [
   { id: "widgets", label: "Website Widgets" },
 ]
 
+const CATEGORY_ROLES = {
+  "profile": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
+  "bookings": ["admin", "manager", "customer"],
+  "partner-hub": ["admin", "manager", "supplier"],
+  "trust": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
+  "reviews": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
+  "references": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
+  "team": ["admin", "manager"],
+  "payment-settings": ["admin", "manager"],
+  "discounts": ["admin", "manager"],
+  "notifications": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
+  "crm-email": ["admin", "manager", "staff"],
+  "widgets": ["admin", "manager"],
+}
+
+function AccessDeniedCard({ category }) {
+  return (
+    <div style={{ background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 8, padding: "52px 24px", textAlign: "center" }}>
+      <div style={{ fontSize: "2.4rem", marginBottom: 12 }}>🔒</div>
+      <div style={{ fontWeight: 700, color: "#111827", fontSize: "1.1rem", marginBottom: 8, fontFamily: "inherit" }}>
+        Access Restricted
+      </div>
+      <div style={{ fontSize: "0.85rem", color: "#6B7280", maxWidth: 440, margin: "0 auto", lineHeight: 1.6, fontFamily: "inherit" }}>
+        You do not have role permissions to access the <strong>{category}</strong> settings on your account. Please contact an administrator if you require access.
+      </div>
+    </div>
+  )
+}
+
 // ─── Design tokens ────────────────────────────────────────
 const C = {
   primary: "#0EA5B7", primaryHover: "#0C8FA0",
@@ -197,10 +226,10 @@ function ProfileContent() {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 32, width: '100%' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, width: '100%' }}>
       <Toast {...toast} onClose={closeToast} />
       
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: '1 1 300px', minWidth: 0 }}>
         <PageHeader title="Profile" subtitle="Manage your personal information and account security." />
 
         {/* Identity card */}
@@ -248,7 +277,7 @@ function ProfileContent() {
       </div>
 
       {/* Side Tips Card */}
-      <div style={{ width: 280, flexShrink: 0, marginTop: 70 }}>
+      <div style={{ width: 280, maxWidth: '100%', flexShrink: 0, marginTop: 0 }}>
         <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: 24, background: C.white }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: C.mid, fontWeight: 600, fontFamily: 'inherit' }}>Your Profile</h4>
@@ -1646,13 +1675,27 @@ function BookingsContent() {
 //  MAIN PAGE
 // ════════════════════════════════════════
 export default function AccountPage() {
+  const user = authApi.getUser()
+  const userRole = (user?.role || "admin").toLowerCase()
+
+  const isPermitted = (catId) => {
+    const allowed = CATEGORY_ROLES[catId]
+    return !allowed || userRole === "admin" || allowed.includes(userRole)
+  }
+
+  const permittedCategories = CATEGORIES.filter(cat => isPermitted(cat.id))
+
   const [activeCategory, setActiveCategory] = useState(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get("crm")) return "crm-email"
-    return "profile"
+    if (params.get("crm") && isPermitted("crm-email")) return "crm-email"
+    return permittedCategories[0]?.id || "profile"
   })
 
   const renderContent = () => {
+    if (!isPermitted(activeCategory)) {
+      const label = CATEGORIES.find(c => c.id === activeCategory)?.label || activeCategory
+      return <AccessDeniedCard category={label} />
+    }
     switch (activeCategory) {
       case "profile": return <ProfileContent />
       case "bookings": return <BookingsContent />
@@ -1673,13 +1716,13 @@ export default function AccountPage() {
   return (
     <DashboardShell>
       <div style={{ width: '100%', height: '100%', overflowY: 'auto', background: C.white }}>
-        <div className="account-container" style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', gap: 40, alignItems: 'flex-start', padding: '40px 20px 80px' }}>
+        <div className="account-container" style={{ maxWidth: 1160, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start', padding: '40px 20px 80px' }}>
           
           {/* Left Navigation */}
-          <div style={{ width: 220, flexShrink: 0 }}>
+          <div style={{ width: 220, minWidth: 200, flexShrink: 0 }}>
             <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.subtle, letterSpacing: "0.08em", padding: "0 14px 12px", fontFamily: "inherit" }}>ACCOUNT</div>
             <nav style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 32 }}>
-              {CATEGORIES.map(cat => {
+              {permittedCategories.map(cat => {
                 const active = activeCategory === cat.id
                 return (
                   <button key={cat.id} onClick={() => setActiveCategory(cat.id)} style={{
@@ -1704,7 +1747,7 @@ export default function AccountPage() {
           </div>
 
           {/* Main Content Area */}
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, minWidth: 280, display: 'flex', flexDirection: 'column' }}>
             {renderContent()}
           </div>
 
