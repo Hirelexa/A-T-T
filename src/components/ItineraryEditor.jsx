@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { 
   X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, 
-  CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check,
+  CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
   Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search
 } from "lucide-react"
 import { itineraryDocsApi } from "../lib/api"
@@ -193,6 +193,15 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [editingItemIndex, setEditingItemIndex] = useState(null) // index inside section.items
   const [isAddSectionModalOpen, setIsAddSectionModalOpen] = useState(false)
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false)
+
+  useEffect(() => {
+    if (window.location.search.includes("print=true")) {
+      const timer = setTimeout(() => {
+        window.print()
+      }, 1200)
+      return () => clearTimeout(timer)
+    }
+  }, [])
   const [isMoreIconsOpen, setIsMoreIconsOpen] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
 
@@ -255,6 +264,24 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       autoSave(history[idx][0], history[idx][1])
     }
   }
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey;
+      const isRedoShift = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey;
+      const isRedoY = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y";
+
+      if (isUndo) {
+        e.preventDefault();
+        undo();
+      } else if (isRedoShift || isRedoY) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [historyIndex, history])
 
   // Debounced auto-save
   const timerRef = useRef(null)
@@ -325,6 +352,95 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     nextSections[idx] = nextSections[targetIdx]
     nextSections[targetIdx] = temp
     updateState(nextSections)
+  }
+
+  const clearSection = (secId) => {
+    if (confirm("Are you sure you want to clear this section's content?")) {
+      const nextSections = sections.map(s => {
+        if (s.id === secId) {
+          return {
+            ...s,
+            subtitle: "",
+            headline: "",
+            image: "",
+            items: [],
+            inclusions: [],
+            exclusions: []
+          }
+        }
+        return s
+      })
+      updateState(nextSections)
+      if (editingSection?.id === secId) {
+        setEditingSection(nextSections.find(s => s.id === secId))
+      }
+    }
+  }
+
+  const duplicateItem = (secId, itemIdx) => {
+    const nextSections = sections.map(s => {
+      if (s.id === secId) {
+        const nextItems = [...(s.items || [])]
+        const targetItem = nextItems[itemIdx]
+        const duplicated = {
+          ...targetItem,
+          id: "item-" + Math.random().toString(36).substring(2, 9),
+          title: targetItem.title ? `${targetItem.title} Copy` : "Copy Item"
+        }
+        nextItems.splice(itemIdx + 1, 0, duplicated)
+        return { ...s, items: nextItems }
+      }
+      return s
+    })
+    updateState(nextSections)
+  }
+
+  const clearItem = (secId, itemIdx) => {
+    if (confirm("Are you sure you want to clear this item's content?")) {
+      const nextSections = sections.map(s => {
+        if (s.id === secId) {
+          const nextItems = [...(s.items || [])]
+          const currentItem = nextItems[itemIdx]
+          nextItems[itemIdx] = {
+            id: currentItem.id,
+            type: currentItem.type,
+            title: currentItem.title || `Untitled ${currentItem.type}`,
+            icon: currentItem.icon,
+            description: "",
+            address: "",
+            phone: "",
+            website: "",
+            checkInDate: "",
+            checkInTime: "",
+            checkOutDate: "",
+            checkOutTime: "",
+            roomType: "",
+            airline: "",
+            flightNumber: "",
+            depAirportCode: "",
+            depAirportName: "",
+            depDate: "",
+            depTime: "",
+            arrAirportCode: "",
+            arrAirportName: "",
+            arrDate: "",
+            arrTime: "",
+            buttonText: "",
+            buttonUrl: "",
+            highlightText: "",
+            highlightColor: ""
+          }
+          return { ...s, items: nextItems }
+        }
+        return s
+      })
+      updateState(nextSections)
+      if (editingItemSectionId === secId && editingItemIndex === itemIdx) {
+        // force refresh edit panel
+        setEditingItemIndex(null)
+        setTimeout(() => setEditingItemIndex(itemIdx), 50)
+      }
+    }
   }
 
   // Item Operations
@@ -710,22 +826,136 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           minHeight: 400,
           position: "relative",
           cursor: "pointer",
-          outline: isSelected ? "2.5px solid #3B82F6" : "none",
+          outline: isSelected ? "2.5px solid #00A6C4" : "none",
           outlineOffset: "-2.5px"
         }}
         className="itinerary-section"
       >
-        {/* Floating Toolbar */}
-        <div style={{ position: "absolute", left: 12, top: 12, display: "flex", flexDirection: "column", gap: 6, zIndex: 10 }} onClick={e => e.stopPropagation()}>
-          <button onClick={() => moveSection(idx, -1)} disabled={idx === 0} style={iconBtnStyle}><ArrowUp size={14} /></button>
-          <button onClick={() => moveSection(idx, 1)} disabled={idx === sections.length - 1} style={iconBtnStyle}><ArrowDown size={14} /></button>
-          <button onClick={() => duplicateSection(sec)} style={iconBtnStyle}><Copy size={14} /></button>
-          <button onClick={() => { setEditingSection(sec); setEditingItemIndex(null) }} style={iconBtnStyle}><Pencil size={14} /></button>
-          <button onClick={() => deleteSection(sec.id)} style={{ ...iconBtnStyle, color: "#EF4444" }}><Trash2 size={14} /></button>
-        </div>
+        {/* Floating vertical control toolbar (Move Up, Move Down, Duplicate, Clear, Delete) */}
+        {isSelected && (
+          <div 
+            style={{
+              position: "absolute",
+              right: -16,
+              top: "50%",
+              transform: "translateY(-50%)",
+              zIndex: 100,
+              display: "flex",
+              flexDirection: "column",
+              background: "#fff",
+              border: "1.5px solid #E2E8F0",
+              borderRadius: 8,
+              padding: "8px 4px",
+              gap: 12,
+              alignItems: "center",
+              boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
+              width: 32,
+              boxSizing: "border-box"
+            }} 
+            onClick={e => e.stopPropagation()}
+          >
+            <button 
+              onClick={() => moveSection(idx, -1)} 
+              disabled={idx === 0} 
+              style={{
+                background: "transparent",
+                border: "none",
+                color: idx === 0 ? "#CBD5E1" : "#475569",
+                cursor: idx === 0 ? "not-allowed" : "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 4,
+                transition: "all 0.15s",
+                outline: "none"
+              }}
+              title="Move Up"
+            >
+              <ArrowUp size={16} strokeWidth={2.5} />
+            </button>
+            <button 
+              onClick={() => moveSection(idx, 1)} 
+              disabled={idx === sections.length - 1} 
+              style={{
+                background: "transparent",
+                border: "none",
+                color: idx === sections.length - 1 ? "#CBD5E1" : "#475569",
+                cursor: idx === sections.length - 1 ? "not-allowed" : "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 4,
+                transition: "all 0.15s",
+                outline: "none"
+              }}
+              title="Move Down"
+            >
+              <ArrowDown size={16} strokeWidth={2.5} />
+            </button>
+            <button 
+              onClick={() => duplicateSection(sec)} 
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#475569",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 4,
+                transition: "all 0.15s",
+                outline: "none"
+              }}
+              title="Duplicate"
+            >
+              <Copy size={16} strokeWidth={2.2} />
+            </button>
+            <button 
+              onClick={() => clearSection(sec.id)} 
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#475569",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 4,
+                transition: "all 0.15s",
+                outline: "none"
+              }}
+              title="Clear content"
+            >
+              <Eraser size={16} strokeWidth={2} />
+            </button>
+            <button 
+              onClick={() => deleteSection(sec.id)} 
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#EF4444",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 4,
+                transition: "all 0.15s",
+                outline: "none"
+              }}
+              title="Delete"
+            >
+              <Trash2 size={16} strokeWidth={2.2} />
+            </button>
+          </div>
+        )}
 
         {/* Left Side (50%) */}
-        <div style={{ width: "40%", background: leftBg, padding: 48, display: "flex", flexDirection: "column", justifyContent: "flex-end", borderRight: "1px solid #E5E7EB" }}>
+        <div style={{ width: "40%", background: leftBg, padding: 48, display: "flex", flexDirection: "column", justifyContent: "flex-start", borderRight: "1px solid #E5E7EB" }}>
           <div style={{ fontSize: "0.85rem", color: "#F97316", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 8 }}>{sec.subtitle || ""}</div>
           <h2 style={{ fontSize: "2rem", fontWeight: 300, color: "#111827", margin: 0, textTransform: "uppercase", letterSpacing: "0.05em" }}>{sec.title}</h2>
         </div>
@@ -804,31 +1034,154 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           {/* Content section items */}
           {sec.type !== "overview" && sec.type !== "map" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              {(sec.items || []).map((item, itemIdx) => (
-                <div 
-                  key={item.id || itemIdx}
-                  onClick={(e) => { e.stopPropagation(); setEditingItemSectionId(sec.id); setEditingItemIndex(itemIdx); setEditingSection(null) }}
-                  style={{ padding: 16, border: "1.5px solid #E5E7EB", borderRadius: 8, cursor: "pointer", transition: "border-color 0.2s" }}
-                  onMouseEnter={e => e.currentTarget.style.borderColor = "#0EA5B7"}
-                  onMouseLeave={e => e.currentTarget.style.borderColor = "#E5E7EB"}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827" }}>
+              {(sec.items || []).map((item, itemIdx) => {
+                const isItemActive = editingItemSectionId === sec.id && editingItemIndex === itemIdx;
+                return (
+                  <div 
+                    key={item.id || itemIdx}
+                    onClick={(e) => { e.stopPropagation(); setEditingItemSectionId(sec.id); setEditingItemIndex(itemIdx); setEditingSection(null) }}
+                    style={{ 
+                      padding: 16, 
+                      border: isItemActive ? "2.5px solid #00A6C4" : "1.5px solid #E5E7EB", 
+                      borderRadius: 8, 
+                      cursor: "pointer", 
+                      transition: "all 0.2s",
+                      position: "relative"
+                    }}
+                    onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#0EA5B7" }}
+                    onMouseLeave={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#E5E7EB" }}
+                  >
+                    {/* Floating vertical control toolbar for item (Move Up, Move Down, Duplicate, Clear, Delete) */}
+                    {isItemActive && (
+                      <div 
+                        style={{
+                          position: "absolute",
+                          right: -16,
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          zIndex: 100,
+                          display: "flex",
+                          flexDirection: "column",
+                          background: "#fff",
+                          border: "1.5px solid #E2E8F0",
+                          borderRadius: 8,
+                          padding: "8px 4px",
+                          gap: 12,
+                          alignItems: "center",
+                          boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
+                          width: 32,
+                          boxSizing: "border-box"
+                        }} 
+                        onClick={e => e.stopPropagation()}
+                      >
+                        <button 
+                          onClick={() => moveItem(sec.id, itemIdx, -1)} 
+                          disabled={itemIdx === 0} 
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: itemIdx === 0 ? "#CBD5E1" : "#475569",
+                            cursor: itemIdx === 0 ? "not-allowed" : "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: 4,
+                            borderRadius: 4,
+                            transition: "all 0.15s",
+                            outline: "none"
+                          }}
+                          title="Move Up"
+                        >
+                          <ArrowUp size={16} strokeWidth={2.5} />
+                        </button>
+                        <button 
+                          onClick={() => moveItem(sec.id, itemIdx, 1)} 
+                          disabled={itemIdx === (sec.items || []).length - 1} 
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: itemIdx === (sec.items || []).length - 1 ? "#CBD5E1" : "#475569",
+                            cursor: itemIdx === (sec.items || []).length - 1 ? "not-allowed" : "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: 4,
+                            borderRadius: 4,
+                            transition: "all 0.15s",
+                            outline: "none"
+                          }}
+                          title="Move Down"
+                        >
+                          <ArrowDown size={16} strokeWidth={2.5} />
+                        </button>
+                        <button 
+                          onClick={() => duplicateItem(sec.id, itemIdx)} 
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "#475569",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: 4,
+                            borderRadius: 4,
+                            transition: "all 0.15s",
+                            outline: "none"
+                          }}
+                          title="Duplicate"
+                        >
+                          <Copy size={16} strokeWidth={2.2} />
+                        </button>
+                        <button 
+                          onClick={() => clearItem(sec.id, itemIdx)} 
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "#475569",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: 4,
+                            borderRadius: 4,
+                            transition: "all 0.15s",
+                            outline: "none"
+                          }}
+                          title="Clear content"
+                        >
+                          <Eraser size={16} strokeWidth={2} />
+                        </button>
+                        <button 
+                          onClick={() => deleteItem(sec.id, itemIdx)} 
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "#EF4444",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: 4,
+                            borderRadius: 4,
+                            transition: "all 0.15s",
+                            outline: "none"
+                          }}
+                          title="Delete"
+                        >
+                          <Trash2 size={16} strokeWidth={2.2} />
+                        </button>
+                      </div>
+                    )}
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827", marginBottom: 8 }}>
                       <span>{getIconEmoji(item.icon)}</span>
                       <span>{item.title}</span>
                     </div>
-                    {/* Item controls */}
-                    <div style={{ display: "flex", gap: 4 }} onClick={e => e.stopPropagation()}>
-                      <button onClick={() => moveItem(sec.id, itemIdx, -1)} disabled={itemIdx === 0} style={iconBtnStyle}><ArrowUp size={12} /></button>
-                      <button onClick={() => moveItem(sec.id, itemIdx, 1)} disabled={itemIdx === (sec.items || []).length - 1} style={iconBtnStyle}><ArrowDown size={12} /></button>
-                      <button onClick={() => { setEditingItemSectionId(sec.id); setEditingItemIndex(itemIdx); setEditingSection(null) }} style={iconBtnStyle}><Pencil size={12} /></button>
-                      <button onClick={() => deleteItem(sec.id, itemIdx)} style={{ ...iconBtnStyle, color: "#EF4444" }}><Trash2 size={12} /></button>
-                    </div>
+                    {renderDescriptionContent(item.description, item.title)}
+                    {renderDynamicPreview(item)}
                   </div>
-                  {renderDescriptionContent(item.description, item.title)}
-                  {renderDynamicPreview(item)}
-                </div>
-              ))}
+                )
+              })}
               <button 
                 onClick={(e) => { e.stopPropagation(); setEditingItemSectionId(sec.id); setIsAddItemModalOpen(true) }}
                 style={{ height: 38, border: "1.5px dashed #0EA5B7", background: "#fff", color: "#0EA5B7", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 8 }}
@@ -1646,8 +1999,51 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "#F3F4F6", zIndex: 1000, display: "flex", flexDirection: "column", fontFamily: "inherit" }}>
+      <style>{`
+        @media print {
+          body {
+            background: #fff !important;
+            color: #000 !important;
+          }
+          .no-print, 
+          div[style*="height: 64"], 
+          div[style*="height: 50"], 
+          div[style*="width: 420"],
+          button,
+          .floating-actions-toolbar {
+            display: none !important;
+          }
+          div[style*="position: fixed"] {
+            position: static !important;
+            height: auto !important;
+            width: auto !important;
+            display: block !important;
+            background: #fff !important;
+            z-index: auto !important;
+          }
+          #itinerary-print-area {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            background: #fff !important;
+            overflow: visible !important;
+            display: block !important;
+          }
+          div[style*="outline"] {
+            outline: none !important;
+          }
+          .itinerary-section {
+            border: none !important;
+            box-shadow: none !important;
+            margin-bottom: 0 !important;
+            page-break-inside: avoid;
+            page-break-after: auto;
+          }
+        }
+      `}</style>
       {/* Top bar */}
-      <div style={{ height: 64, background: "#1F2937", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", color: "#fff", borderBottom: "1px solid #374151", flexShrink: 0 }}>
+      <div className="no-print" style={{ height: 64, background: "#1F2937", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", color: "#fff", borderBottom: "1px solid #374151", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontFamily: "inherit", fontSize: "0.9rem" }}>
             <ChevronLeft size={20} /> Back
@@ -1687,7 +2083,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       </div>
 
       {/* Horizontal Navigation Bar */}
-      <div style={{ height: 50, background: "#fff", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", flexShrink: 0, fontFamily: "inherit" }}>
+      <div className="no-print" style={{ height: 50, background: "#fff", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", flexShrink: 0, fontFamily: "inherit" }}>
         {/* Tabs */}
         <div style={{ display: "flex", gap: 24, overflowX: "auto", whiteSpace: "nowrap", height: "100%", alignItems: "center" }}>
           {sections.map(sec => (
@@ -1722,7 +2118,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} title="Mobile View">📱</span>
           <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} title="Feedback">💬</span>
-          <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} title="Export PDF">📄</span>
+          <span 
+            onClick={() => window.print()} 
+            style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} 
+            title="Export PDF"
+          >
+            📄
+          </span>
           <button style={{ height: 32, padding: "0 16px", background: "#BFDBFE", border: "none", color: "#1E3A8A", borderRadius: 6, fontWeight: 700, fontSize: "0.8rem", cursor: "pointer", fontFamily: "inherit" }}>
             Book Now
           </button>
@@ -1733,14 +2135,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         
         {/* Content Workspace (Center) */}
-        <div style={{ flex: 1, overflowY: "auto", background: "#F3F4F6" }}>
+        <div id="itinerary-print-area" style={{ flex: 1, overflowY: "auto", background: "#F3F4F6" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             {sections.map((sec, idx) => (
               <React.Fragment key={sec.id}>
                 {renderSectionVisual(sec, idx)}
                 
                 {/* Centered Add Section Divider */}
-                <div style={{ height: 48, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div className="no-print" style={{ height: 48, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <div style={{ position: "absolute", left: 40, right: 40, height: 1, background: "#E5E7EB", zIndex: 1 }} />
                   <button 
                     onClick={() => {
@@ -1766,7 +2168,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         {/* Sidebar Editors (Right side) */}
         {(editingSection || (editingItemSectionId !== null && editingItemIndex !== null)) && (
-          <div style={{ width: 420, borderLeft: "1px solid #E5E7EB", background: "#fff", display: "flex", flexDirection: "column", overflowY: "auto", padding: 24, flexShrink: 0 }}>
+          <div className="no-print" style={{ width: 420, borderLeft: "1px solid #E5E7EB", background: "#fff", display: "flex", flexDirection: "column", overflowY: "auto", padding: 24, flexShrink: 0 }}>
             {editingSection ? renderSectionEditorContent() : renderItemEditorContent()}
           </div>
         )}

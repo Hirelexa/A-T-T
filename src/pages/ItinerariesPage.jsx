@@ -4,7 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import ItineraryEditor, { getDefaultSections } from "../components/ItineraryEditor"
 import SmartImportModal from "../features/itineraries/components/SmartImportModal"
-import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer } from "lucide-react"
+import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser } from "lucide-react"
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 
@@ -218,6 +218,7 @@ function OwnerAvatar({ initial }) {
 }
 
 function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment, onRowClick }) {
+  const navigate = useNavigate()
   const [hovered, setHovered] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
@@ -276,6 +277,7 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
             <ThreeDotsMenu 
               onOpenChange={setMenuOpen}
               options={[
+                { label: "📄 Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
                 row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
                 { label: "Duplicate", onClick: () => onDuplicate(row.id) },
                 { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
@@ -427,6 +429,93 @@ const BLOCK_TYPES = [
   { value: "image",         label: "Image",         color: "#8B5CF6", bg: "#F5F3FF" },
   { value: "bookingButton", label: "Booking Button", color: "#EC4899", bg: "#FDF2F8" }
 ]
+
+const ALL_ICONS_BY_CATEGORY = {
+  Activity: [
+    { name: "camera", label: "📷" },
+    { name: "binoculars", label: "🔭" },
+    { name: "ticket", label: "🎫" },
+    { name: "bicycle", label: "🚲" },
+    { name: "users", label: "👥" },
+    { name: "ski", label: "🎿" },
+    { name: "attraction", label: "🏛️" },
+    { name: "graduation", label: "🎓" },
+    { name: "golf", label: "⛳" },
+    { name: "pray", label: "🙏" },
+    { name: "music", label: "🎵" },
+    { name: "soccer", label: "⚽" },
+    { name: "football", label: "🏈" },
+    { name: "hiking", label: "🥾" },
+    { name: "mountain", label: "🏔️" },
+    { name: "chef", label: "🧑‍🍳" },
+    { name: "yoga", label: "🧘" },
+    { name: "spa", label: "🧴" },
+    { name: "beach", label: "🏖️" },
+    { name: "swimming", label: "🏊" },
+    { name: "snorkeling", label: "🤿" },
+    { name: "surfing", label: "🏄" },
+    { name: "kayaking", label: "🛶" },
+    { name: "boat", label: "⛵" },
+    { name: "leaf", label: "🍃" },
+    { name: "sledding", label: "🛷" },
+    { name: "campfire", label: "🔥" },
+    { name: "palette", label: "🎨" },
+    { name: "dumbbell", label: "🏋️" },
+    { name: "archery", label: "🏹" },
+    { name: "horse", label: "🐎" },
+    { name: "running", label: "🏃" }
+  ],
+  General: [
+    { name: "compass", label: "🧭" },
+    { name: "book", label: "📖" },
+    { name: "location", label: "📍" },
+    { name: "weather", label: "☁️" },
+    { name: "check", label: "✔️" },
+    { name: "x", label: "❌" },
+    { name: "info", label: "ℹ️" },
+    { name: "warning", label: "⚠️" },
+    { name: "megaphone", label: "📢" },
+    { name: "lightbulb", label: "💡" },
+    { name: "userCircle", label: "👤" },
+    { name: "accessibility", label: "♿" },
+    { name: "mail", label: "✉️" },
+    { name: "facebook", label: "ⓕ" },
+    { name: "instagram", label: "📸" },
+    { name: "whatsapp", label: "💬" }
+  ],
+  Accommodation: [
+    { name: "bed", label: "🛏️" },
+    { name: "home", label: "🏠" },
+    { name: "building", label: "🏢" },
+    { name: "tent", label: "⛺" }
+  ],
+  Meal: [
+    { name: "utensils", label: "🍴" },
+    { name: "riceBowl", label: "🥣" },
+    { name: "coffee", label: "☕" },
+    { name: "wine", label: "🍷" },
+    { name: "cocktail", label: "🍸" },
+    { name: "beer", label: "🍺" },
+    { name: "pizza", label: "🍕" },
+    { name: "burger", label: "🍔" }
+  ],
+  Transport: [
+    { name: "car", label: "🚗" },
+    { name: "bus", label: "🚌" },
+    { name: "train", label: "🚆" },
+    { name: "ship", label: "🚢" },
+    { name: "taxi", label: "🚕" },
+    { name: "motorcycle", label: "🏍️" },
+    { name: "helicopter", label: "🚁" },
+    { name: "path", label: "〰️" }
+  ],
+  Flight: [
+    { name: "airplane", label: "✈️" },
+    { name: "takeoff", label: "🛫" },
+    { name: "landing", label: "🬛" },
+    { name: "globe", label: "🌐" }
+  ]
+}
 
 function blockTypeMeta(value) {
   const found = BLOCK_TYPES.find(t => t.value === value)
@@ -1389,6 +1478,7 @@ function RecordPaymentModal({ doc, onClose, onConfirm }) {
 }
 
 function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdit, onView, onRecordPayment }) {
+  const navigate = useNavigate()
   const [hovered, setHovered] = useState(false)
   const dateRange = formatDateRange(row.start_date, row.end_date)
   const dateLabel = dateRange || formatUpdated(row.created_at)
@@ -1417,6 +1507,7 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
         <div onClick={e => e.stopPropagation()}>
           <ThreeDotsMenu options={[
             { label: "Edit",      onClick: () => onEdit(row) },
+            { label: "📄 Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
             row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
             { label: "Duplicate", onClick: () => onDuplicate(row.id) },
             { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
@@ -1438,7 +1529,7 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
   )
 }
 
-function BlockSplitEditor({ block, onClose, onSave }) {
+function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
   const { t } = useLanguage()
 
   // Parse initial content
@@ -1469,6 +1560,25 @@ function BlockSplitEditor({ block, onClose, onSave }) {
   const [editMode, setEditMode] = useState("section") // "section" or "item"
   const [activeItemIndex, setActiveItemIndex] = useState(null)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [isMoreIconsOpen, setIsMoreIconsOpen] = useState(false)
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingImage(true)
+    try {
+      const res = await itineraryDocsApi.upload(file)
+      if (res && res.url) {
+        updateForm({ image: res.url })
+      }
+    } catch (err) {
+      console.error("Image upload failed:", err)
+      alert("Failed to upload image. Please try again.")
+    } finally {
+      setUploadingImage(false)
+    }
+  }
 
   // History for undo/redo
   const [history, setHistory] = useState([getInitialForm()])
@@ -1499,6 +1609,24 @@ function BlockSplitEditor({ block, onClose, onSave }) {
       setForm(history[idx])
     }
   }
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey;
+      const isRedoShift = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey;
+      const isRedoY = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y";
+
+      if (isUndo) {
+        e.preventDefault();
+        undo();
+      } else if (isRedoShift || isRedoY) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [historyIndex, history])
 
   const ROW1_TYPES = [
     { type: "accommodation", label: "Accommodation", icon: "🏨" },
@@ -1658,6 +1786,71 @@ function BlockSplitEditor({ block, onClose, onSave }) {
     updateForm({ items: nextItems })
     if (activeItemIndex === idx) setActiveItemIndex(targetIdx)
     else if (activeItemIndex === targetIdx) setActiveItemIndex(idx)
+  }
+
+  const duplicateItem = (idx) => {
+    const nextItems = [...(form.items || [])]
+    const targetItem = nextItems[idx]
+    const duplicated = {
+      ...targetItem,
+      id: "item-" + Math.random().toString(36).substring(2, 9),
+      title: targetItem.title ? `${targetItem.title} Copy` : "Copy Item"
+    }
+    nextItems.splice(idx + 1, 0, duplicated)
+    updateForm({ items: nextItems })
+  }
+
+  const clearItem = (idx) => {
+    if (confirm("Are you sure you want to clear this item's content?")) {
+      const nextItems = [...(form.items || [])]
+      const currentItem = nextItems[idx]
+      nextItems[idx] = {
+        id: currentItem.id,
+        type: currentItem.type,
+        title: currentItem.title || `Untitled ${currentItem.type}`,
+        icon: currentItem.icon,
+        description: "",
+        address: "",
+        phone: "",
+        website: "",
+        checkInDate: "",
+        checkInTime: "",
+        checkOutDate: "",
+        checkOutTime: "",
+        roomType: "",
+        airline: "",
+        flightNumber: "",
+        depAirportCode: "",
+        depAirportName: "",
+        depDate: "",
+        depTime: "",
+        arrAirportCode: "",
+        arrAirportName: "",
+        arrDate: "",
+        arrTime: "",
+        buttonText: "",
+        buttonUrl: "",
+        highlightText: "",
+        highlightColor: ""
+      }
+      updateForm({ items: nextItems })
+      if (activeItemIndex === idx) {
+        // refresh edit pane
+        setActiveItemIndex(null)
+        setTimeout(() => setActiveItemIndex(idx), 50)
+      }
+    }
+  }
+
+  const clearBlockContent = () => {
+    if (confirm("Are you sure you want to clear this block's content?")) {
+      updateForm({
+        subtitle: "",
+        headline: "",
+        image: "",
+        items: []
+      })
+    }
   }
 
   const handleSave = () => {
@@ -1840,26 +2033,71 @@ function BlockSplitEditor({ block, onClose, onSave }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {/* Icon selector if applicable */}
         {selectableIcons.length > 0 && (
-          <div>
+          <div style={{ position: "relative" }}>
             <label style={fieldLabelStyle}>Icon</label>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {selectableIcons.map(ic => (
                 <button
                   key={ic.name}
                   type="button"
                   onClick={() => updateItem({ icon: ic.name })}
                   style={{
-                    width: 40, height: 40, borderRadius: "50%", border: "1px solid #E5E7EB",
-                    background: item.icon === ic.name ? "#E0F2FE" : "#fff",
-                    color: item.icon === ic.name ? "#0EA5B7" : "#4B5563",
-                    fontSize: "1.1rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                    width: 36, height: 36, borderRadius: "50%",
+                    border: item.icon === ic.name ? "2px solid #1E293B" : "1px solid #E2E8F0",
+                    background: "#fff",
+                    color: "#475569",
+                    fontSize: "1rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
                     outline: "none"
                   }}
                 >
                   {ic.label}
                 </button>
               ))}
+              <span 
+                onClick={() => setIsMoreIconsOpen(prev => !prev)}
+                style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748B", cursor: "pointer", marginLeft: 6 }}
+              >
+                More ⋁
+              </span>
             </div>
+
+            {/* Expanded Icons Popover Menu */}
+            {isMoreIconsOpen && (
+              <div style={{
+                position: "absolute", left: 0, right: 0, top: 64, zIndex: 100,
+                background: "#fff", border: "1px solid #E2E8F0", borderRadius: 8,
+                boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)", padding: 16,
+                maxHeight: 300, overflowY: "auto"
+              }}>
+                {Object.entries(ALL_ICONS_BY_CATEGORY).map(([category, itemsList]) => (
+                  <div key={category} style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>{category}</div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>
+                      {itemsList.map(ic => (
+                        <button
+                          key={ic.name}
+                          type="button"
+                          onClick={() => {
+                            updateItem({ icon: ic.name })
+                            setIsMoreIconsOpen(false)
+                          }}
+                          style={{
+                            width: 32, height: 32, borderRadius: "50%",
+                            border: item.icon === ic.name ? "2px solid #1E293B" : "1px solid #E2E8F0",
+                            background: "#fff",
+                            color: "#475569",
+                            fontSize: "0.95rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                            outline: "none"
+                          }}
+                        >
+                          {ic.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -2096,27 +2334,100 @@ function BlockSplitEditor({ block, onClose, onSave }) {
               return (
                 <>
                   <div>
-                    <label style={fieldLabelStyle}>Button Text</label>
-                    <input value={item.buttonText || "Book Now"} onChange={e => updateItem({ buttonText: e.target.value })} style={sidebarInputStyle} />
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                      <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>Button label</label>
+                      <span style={{ fontSize: "0.78rem", color: "#94A3B8" }}>{62 - (item.buttonText || "Book Now").length}</span>
+                    </div>
+                    <input 
+                      value={item.buttonText || "Book Now"} 
+                      onChange={e => updateItem({ buttonText: e.target.value.slice(0, 62) })} 
+                      style={sidebarInputStyle} 
+                    />
                   </div>
+
                   <div>
-                    <label style={fieldLabelStyle}>Button URL</label>
-                    <input value={item.buttonUrl || ""} onChange={e => updateItem({ buttonUrl: e.target.value })} style={sidebarInputStyle} placeholder="https://..." />
+                    <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
+                      <span>Connect trip</span>
+                      <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Connect this button to one of your active trips on WeTravel">i</span>
+                    </label>
+                    <div style={{ border: "1.5px solid #FFC2C2", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "#FEF2F2", textAlign: "center" }}>
+                      <span style={{ fontSize: "0.85rem", color: "#64748B", fontWeight: 500 }}>No connected trip</span>
+                      <button 
+                        type="button" 
+                        style={{ 
+                          background: "#2D3748", color: "#fff", border: "none", borderRadius: 6, 
+                          padding: "8px 16px", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" 
+                        }}
+                      >
+                        Connect Now
+                      </button>
+                    </div>
+                    <div style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: 6, fontWeight: 500 }}>
+                      Connect your trip to activate the booking button.
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
+                      <span>Highlight color</span>
+                      <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Customize the background color accent of this button">i</span>
+                    </label>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, ...sidebarInputStyle, padding: "0 10px", background: "#fff", cursor: "pointer" }}>
+                      <div style={{ width: 18, height: 18, borderRadius: "50%", background: item.highlightColor || "#334155", border: "1px solid #CBD5E1" }} />
+                      <span style={{ fontSize: "0.85rem", color: "#374151" }}>{item.highlightColor || "#334155"}</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={fieldLabelStyle}>Button text</label>
+                    <select 
+                      value={item.buttonTextTheme || "Light"} 
+                      onChange={e => updateItem({ buttonTextTheme: e.target.value })} 
+                      style={{ ...sidebarInputStyle, appearance: "none", backgroundImage: "url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')", backgroundRepeat: "no-repeat", backgroundPosition: "right 14px top 50%", backgroundSize: "10px auto" }}
+                    >
+                      <option value="Light">Light</option>
+                      <option value="Dark">Dark</option>
+                    </select>
                   </div>
                 </>
               )
             case "highlight":
               return (
-                <>
-                  <div>
-                    <label style={fieldLabelStyle}>Highlight Text</label>
-                    <textarea value={item.highlightText || ""} onChange={e => updateItem({ highlightText: e.target.value })} style={{ ...sidebarInputStyle, height: 100, padding: 10 }} placeholder="Callout highlight message..." />
+                <div>
+                  <label style={fieldLabelStyle}>Color</label>
+                  <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                    {[
+                      { hex: "#F1F5F9", name: "gray" },
+                      { hex: "#E0F2FE", name: "blue" },
+                      { hex: "#DCFCE7", name: "green" },
+                      { hex: "#FEF9C3", name: "yellow" },
+                      { hex: "#FCE7F3", name: "pink" },
+                      { hex: "#FFFFFF", name: "white" }
+                    ].map(col => {
+                      const isActive = (item.highlightColor || "#F1F5F9") === col.hex;
+                      return (
+                        <div
+                          key={col.hex}
+                          onClick={() => updateItem({ highlightColor: col.hex })}
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: "50%",
+                            background: col.hex,
+                            border: isActive ? "2px solid #0EA5B7" : "1.5px solid #CBD5E1",
+                            cursor: "pointer",
+                            transition: "all 0.15s"
+                          }}
+                        />
+                      );
+                    })}
                   </div>
-                </>
+                </div>
               )
             case "text":
             case "image":
             case "information":
+              return null
             default:
               return (
                 <div>
@@ -2128,15 +2439,44 @@ function BlockSplitEditor({ block, onClose, onSave }) {
         })()}
 
         {/* Common fields: Description */}
-        {item.type !== "highlight" && (
+        {item.type !== "image" && item.type !== "bookingButton" && (
           <div>
-            <label style={fieldLabelStyle}>Description / Bullets</label>
+            <label style={fieldLabelStyle}>{item.type === "text" ? "Text" : "Description"}</label>
+            {/* Format text simulated toolbar */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F1F5F9", border: "1px solid #E2E8F0", borderBottom: "none", borderTopLeftRadius: 8, borderTopRightRadius: 8, padding: "6px 12px" }}>
+              <div style={{ display: "flex", gap: 12, color: "#475569", fontSize: "0.9rem", fontWeight: 600 }}>
+                <span style={{ cursor: "pointer" }} title="Bold">B</span>
+                <span style={{ cursor: "pointer", fontStyle: "italic" }} title="Italic">I</span>
+                <span style={{ cursor: "pointer", textDecoration: "underline" }} title="Underline">U</span>
+                <span style={{ cursor: "pointer", textDecoration: "line-through" }} title="Strikethrough">S</span>
+                <span style={{ cursor: "pointer" }} title="Bulleted List">☷</span>
+                <span style={{ cursor: "pointer" }} title="Numbered List">🔢</span>
+                <span style={{ cursor: "pointer" }} title="Insert Link">🔗</span>
+                <span style={{ cursor: "pointer" }} title="Emoji">😊</span>
+              </div>
+              <button style={{ height: 26, padding: "0 10px", background: "#8B5CF6", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
+                AI ✨
+              </button>
+            </div>
             <textarea 
-              value={item.description || ""} 
-              onChange={e => updateItem({ description: e.target.value })} 
-              style={{ ...sidebarInputStyle, height: 160, resize: "vertical", padding: 10 }}
-              placeholder="Enter details..."
+              value={item.description || item.highlightText || ""} 
+              onChange={e => updateItem({ description: e.target.value, highlightText: e.target.value })} 
+              style={{ ...sidebarInputStyle, height: 140, borderTopLeftRadius: 0, borderTopRightRadius: 0, resize: "vertical", padding: 10 }}
+              placeholder={item.type === "highlight" ? "Callout highlight message..." : "Enter details..."}
             />
+          </div>
+        )}
+
+        {/* Image Upload box */}
+        {(item.type === "accommodation" || item.type === "transport" || item.type === "flight" || item.type === "image") && (
+          <div>
+            <label style={fieldLabelStyle}>Image(s)</label>
+            <div style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", background: "#FAFBFD" }}>
+              <span style={{ fontSize: "1.5rem", color: "#64748B" }}>+</span>
+              <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>Add image</span>
+            </div>
+            <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
+            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#0EA5B7", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
           </div>
         )}
       </div>
@@ -2181,12 +2521,37 @@ function BlockSplitEditor({ block, onClose, onSave }) {
         {/* Image */}
         <div>
           <label style={fieldLabelStyle}>Main Image URL</label>
-          <input 
-            value={form.image} 
-            onChange={e => updateForm({ image: e.target.value })} 
-            style={sidebarInputStyle}
-            placeholder="/heroes/hero-booking.jpg"
-          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <input 
+              value={form.image} 
+              onChange={e => updateForm({ image: e.target.value })} 
+              style={{ ...sidebarInputStyle, flex: 1, minWidth: 0 }}
+              placeholder="/heroes/hero-booking.jpg"
+            />
+            <input 
+              type="file" 
+              accept="image/*" 
+              onChange={handleImageUpload} 
+              style={{ display: "none" }} 
+              id="block-section-image-upload" 
+            />
+            <label 
+              htmlFor="block-section-image-upload" 
+              style={{
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                height: 42, padding: "0 16px", border: "1.5px solid #E5E7EB", borderRadius: 8,
+                background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
+                cursor: "pointer", whiteSpace: "nowrap"
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "#E5E7EB"}
+              onMouseLeave={e => e.currentTarget.style.background = "#F9FAFB"}
+            >
+              📁 Upload
+            </label>
+          </div>
+          {uploadingImage && (
+            <div style={{ fontSize: "0.75rem", color: "#6B7280", marginTop: 4 }}>Uploading cover image...</div>
+          )}
         </div>
 
         {/* Items list */}
@@ -2206,10 +2571,20 @@ function BlockSplitEditor({ block, onClose, onSave }) {
             ))}
           </div>
           <button 
+            type="button"
             onClick={() => setIsAddModalOpen(true)}
-            style={{ width: "100%", marginTop: 12, height: 38, border: "1px dashed #E5E7EB", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontFamily: "inherit" }}
+            style={{ 
+              width: "100%", height: 72, border: "1px dashed #E5E7EB", borderRadius: 8, 
+              background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", 
+              justifyContent: "center", gap: 6, cursor: "pointer", transition: "all 0.2s", marginTop: 12
+            }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7" }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB" }}
           >
-            <Plus size={16} /> Add Item
+            <div style={{ border: "1px solid #94A3B8", borderRadius: 4, width: 20, height: 20, display: "flex", alignItems: "center", justifyContent: "center", color: "#64748B" }}>
+              <Plus size={12} strokeWidth={2.5} />
+            </div>
+            <span style={{ fontSize: "0.78rem", fontWeight: 500, color: "#64748B", fontFamily: "inherit" }}>Add item</span>
           </button>
         </div>
       </div>
@@ -2274,36 +2649,167 @@ function BlockSplitEditor({ block, onClose, onSave }) {
         {/* Left pane: Live preview */}
         <div style={{ flex: 1, overflowY: "auto", padding: 40, display: "flex", justifyContent: "center", alignItems: "flex-start", background: "#E5E7EB" }}>
           <div style={{ width: "100%", maxWidth: 1000, background: "#fff", borderRadius: 12, boxShadow: "0 4px 24px rgba(0,0,0,0.06)", overflow: "hidden", display: "flex", minHeight: 600 }}>
-            {/* Left cover image */}
+            {/* Left cover image & title overlay (exactly like itinerary section split preview) */}
             <div 
               onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
-              style={{ width: "40%", position: "relative", cursor: "pointer", borderRight: "1px solid #E5E7EB", transition: "all 0.2s" }}
+              style={{ 
+                width: "40%", 
+                background: "#E6F3F5", 
+                padding: "60px 40px", 
+                display: "flex", 
+                flexDirection: "column", 
+                justifyContent: "space-between",
+                borderRight: "1px solid #E2E8F0",
+                backgroundImage: form.image ? `url(${form.image})` : "none",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                position: "relative",
+                color: form.image ? "#fff" : "#334155",
+                cursor: "pointer",
+                boxSizing: "border-box",
+                minHeight: 600,
+                outline: editMode === "section" ? "2.5px solid #00A6C4" : "none",
+                outlineOffset: "-2.5px"
+              }}
             >
-              <img src={form.image || "/heroes/hero-booking.jpg"} style={{ width: "100%", height: "100%", objectFit: "cover", minHeight: 600 }} />
-              <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, background: "rgba(0,0,0,0.6)", color: "#fff", padding: "12px", textAlign: "center", fontSize: "0.8rem", fontWeight: 600 }}>
+              {form.image && (
+                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 1 }} />
+              )}
+              {/* Floating vertical control toolbar for main block in library */}
+              {editMode === "section" && (
+                <div 
+                  style={{
+                    position: "absolute",
+                    right: -16,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    zIndex: 100,
+                    display: "flex",
+                    flexDirection: "column",
+                    background: "#fff",
+                    border: "1.5px solid #E2E8F0",
+                    borderRadius: 8,
+                    padding: "8px 4px",
+                    gap: 12,
+                    alignItems: "center",
+                    boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
+                    width: 32,
+                    boxSizing: "border-box"
+                  }} 
+                  onClick={e => e.stopPropagation()}
+                >
+                  <button 
+                    disabled={true} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#CBD5E1",
+                      cursor: "not-allowed",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      outline: "none"
+                    }}
+                    title="Move Up (Disabled)"
+                  >
+                    <ArrowUp size={16} strokeWidth={2.5} />
+                  </button>
+                  <button 
+                    disabled={true} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#CBD5E1",
+                      cursor: "not-allowed",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      outline: "none"
+                    }}
+                    title="Move Down (Disabled)"
+                  >
+                    <ArrowDown size={16} strokeWidth={2.5} />
+                  </button>
+                  <button 
+                    onClick={() => onDuplicate && onDuplicate()} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#475569",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      transition: "all 0.15s",
+                      outline: "none"
+                    }}
+                    title="Duplicate Block"
+                  >
+                    <Copy size={16} strokeWidth={2.2} />
+                  </button>
+                  <button 
+                    onClick={clearBlockContent} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#475569",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      transition: "all 0.15s",
+                      outline: "none"
+                    }}
+                    title="Clear block content"
+                  >
+                    <Eraser size={16} strokeWidth={2} />
+                  </button>
+                  <button 
+                    onClick={() => onDelete && onDelete()} 
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#EF4444",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 4,
+                      borderRadius: 4,
+                      transition: "all 0.15s",
+                      outline: "none"
+                    }}
+                    title="Delete Block"
+                  >
+                    <Trash2 size={16} strokeWidth={2.2} />
+                  </button>
+                </div>
+              )}
+              <div style={{ position: "relative", zIndex: 2 }}>
+                <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 300, textTransform: "uppercase", letterSpacing: "0.1em", lineHeight: 1.3 }}>
+                  {form.title || "Untitled Block"}
+                </h2>
+                {form.subtitle && (
+                  <p style={{ margin: "10px 0 0", fontSize: "0.85rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: form.image ? "#E2E8F0" : "#0EA5B7" }}>
+                    {form.subtitle}
+                  </p>
+                )}
+              </div>
+              <div style={{ position: "relative", zIndex: 2, fontSize: "0.8rem", opacity: 0.8, fontWeight: 500 }}>
                 {t("crm.click_to_edit_section", "Click cover to edit Section Info")}
               </div>
             </div>
 
             {/* Right content area */}
-            <div style={{ width: "60%", padding: "48px 40px", display: "flex", flexDirection: "column" }}>
-              {/* Title & Subtitle */}
-              <div 
-                onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
-                style={{ cursor: "pointer", padding: "8px", borderRadius: 6, border: "2px dashed transparent", marginBottom: 20, transition: "border-color 0.2s" }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = "#0EA5B7"}
-                onMouseLeave={e => e.currentTarget.style.borderColor = "transparent"}
-              >
-                <h1 style={{ margin: 0, fontSize: "1.9rem", fontWeight: 700, color: "#111827", textTransform: "uppercase", letterSpacing: "0.025em" }}>
-                  {form.title}
-                </h1>
-                {form.subtitle && (
-                  <p style={{ margin: "6px 0 0", fontSize: "0.88rem", color: "#F97316", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    {form.subtitle}
-                  </p>
-                )}
-              </div>
-
+            <div style={{ width: "60%", padding: "48px 40px", display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
               {/* Headline */}
               {form.headline && (
                 <div 
@@ -2320,22 +2826,169 @@ function BlockSplitEditor({ block, onClose, onSave }) {
 
               {/* List Items */}
               <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-                {(form.items || []).map((item, idx) => (
-                  <div 
-                    key={item.id || idx}
-                    onClick={() => { setEditMode("item"); setActiveItemIndex(idx) }}
-                    style={{ cursor: "pointer", padding: "16px", borderRadius: 8, border: activeItemIndex === idx ? "2px solid #0EA5B7" : "2px dashed transparent", background: activeItemIndex === idx ? "#F0FDFA" : "transparent", transition: "all 0.2s" }}
-                    onMouseEnter={e => { if (activeItemIndex !== idx) e.currentTarget.style.borderColor = "#0EA5B7" }}
-                    onMouseLeave={e => { if (activeItemIndex !== idx) e.currentTarget.style.borderColor = "transparent" }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827", fontSize: "1.05rem", marginBottom: 8 }}>
-                      <span style={{ fontSize: "1.1rem" }}>{getIconEmoji(item.icon)}</span>
-                      <span>{item.title}</span>
+                {(form.items || []).map((item, idx) => {
+                  const isItemActive = editMode === "item" && activeItemIndex === idx;
+                  return (
+                    <div 
+                      key={item.id || idx}
+                      onClick={() => { setEditMode("item"); setActiveItemIndex(idx) }}
+                      style={{ 
+                        cursor: "pointer", 
+                        padding: "16px", 
+                        borderRadius: 8, 
+                        border: isItemActive ? "2.5px solid #00A6C4" : "1.5px solid #E5E7EB", 
+                        background: isItemActive ? "#F0FDFA" : "transparent", 
+                        transition: "all 0.2s",
+                        position: "relative"
+                      }}
+                      onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#0EA5B7" }}
+                      onMouseLeave={e => { if (!isItemActive) e.currentTarget.style.borderColor = "transparent" }}
+                    >
+                      {/* Floating vertical control toolbar for item (Move Up, Move Down, Duplicate, Clear, Delete) */}
+                      {isItemActive && (
+                        <div 
+                          style={{
+                            position: "absolute",
+                            right: -16,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            zIndex: 100,
+                            display: "flex",
+                            flexDirection: "column",
+                            background: "#fff",
+                            border: "1.5px solid #E2E8F0",
+                            borderRadius: 8,
+                            padding: "8px 4px",
+                            gap: 12,
+                            alignItems: "center",
+                            boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
+                            width: 32,
+                            boxSizing: "border-box"
+                          }} 
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <button 
+                            onClick={() => moveItem(idx, -1)} 
+                            disabled={idx === 0} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: idx === 0 ? "#CBD5E1" : "#475569",
+                              cursor: idx === 0 ? "not-allowed" : "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Move Up"
+                          >
+                            <ArrowUp size={16} strokeWidth={2.5} />
+                          </button>
+                          <button 
+                            onClick={() => moveItem(idx, 1)} 
+                            disabled={idx === (form.items || []).length - 1} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: idx === (form.items || []).length - 1 ? "#CBD5E1" : "#475569",
+                              cursor: idx === (form.items || []).length - 1 ? "not-allowed" : "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Move Down"
+                          >
+                            <ArrowDown size={16} strokeWidth={2.5} />
+                          </button>
+                          <button 
+                            onClick={() => duplicateItem(idx)} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#475569",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Duplicate"
+                          >
+                            <Copy size={16} strokeWidth={2.2} />
+                          </button>
+                          <button 
+                            onClick={() => clearItem(idx)} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#475569",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Clear content"
+                          >
+                            <Eraser size={16} strokeWidth={2} />
+                          </button>
+                          <button 
+                            onClick={() => deleteItem(idx)} 
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#EF4444",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 4,
+                              borderRadius: 4,
+                              transition: "all 0.15s",
+                              outline: "none"
+                            }}
+                            title="Delete"
+                          >
+                            <Trash2 size={16} strokeWidth={2.2} />
+                          </button>
+                        </div>
+                      )}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827", fontSize: "1.05rem", marginBottom: 8 }}>
+                        <span style={{ fontSize: "1.1rem" }}>{getIconEmoji(item.icon)}</span>
+                        <span>{item.title}</span>
+                      </div>
+                      {renderDescriptionContent(item.description, item.title)}
+                      {renderDynamicPreview(item)}
                     </div>
-                    {renderDescriptionContent(item.description, item.title)}
-                    {renderDynamicPreview(item)}
-                  </div>
-                ))}
+                  )
+                })}
+
+                {/* Add Item canvas trigger box */}
+                <button 
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setIsAddModalOpen(true) }}
+                  style={{ 
+                    width: "100%", height: 38, border: "1.5px dashed #0EA5B7", borderRadius: 8, 
+                    background: "#fff", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", 
+                    fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", 
+                    gap: 6, marginTop: 8 
+                  }}
+                >
+                  <Plus size={16} /> Add Item
+                </button>
               </div>
             </div>
           </div>
@@ -2350,58 +3003,67 @@ function BlockSplitEditor({ block, onClose, onSave }) {
       {/* Add Item Centered Modal */}
       {isAddModalOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
-          <div style={{ background: "#fff", borderRadius: 12, width: 480, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)" }}>
+          <div style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 720, padding: "28px 32px", overflow: "hidden", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.15)", position: "relative" }}>
             {/* Modal Header */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 24px", borderBottom: "1px solid #F3F4F6" }}>
-              <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Add item</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+              <span style={{ fontWeight: 600, color: "#1E293B", fontSize: "1.05rem", fontFamily: "inherit" }}>Add item</span>
               <button onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
                 <X size={20} />
               </button>
             </div>
-            {/* Modal Body */}
-            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
-              {/* Row 1 */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
-                {ROW1_TYPES.map(rt => (
-                  <button 
-                    key={rt.type} 
-                    onClick={() => handleSelectItemType(rt.type)}
-                    style={{
-                      height: 80, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff",
-                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                      gap: 6, cursor: "pointer", fontFamily: "inherit"
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7"; e.currentTarget.style.background = "#F0FDFA" }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
-                  >
-                    <span style={{ fontSize: "1.5rem" }}>{rt.icon}</span>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#4B5563" }}>{rt.label}</span>
-                  </button>
-                ))}
-              </div>
-              
-              {/* Divider */}
-              <div style={{ height: 1, background: "#E5E7EB" }} />
 
-              {/* Row 2 */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
-                {ROW2_TYPES.map(rt => (
-                  <button 
-                    key={rt.type} 
-                    onClick={() => handleSelectItemType(rt.type)}
-                    style={{
-                      height: 80, border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff",
-                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                      gap: 6, cursor: "pointer", fontFamily: "inherit"
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7"; e.currentTarget.style.background = "#F0FDFA" }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
-                  >
-                    <span style={{ fontSize: "1.5rem" }}>{rt.icon}</span>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#4B5563" }}>{rt.label}</span>
-                  </button>
-                ))}
+            {/* Search Bar */}
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ position: "relative" }}>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }}>🔍</span>
+                <input 
+                  placeholder="Search library items" 
+                  style={{ width: "100%", height: 42, paddingLeft: 40, paddingRight: 14, border: "1.5px solid #E2E8F0", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} 
+                />
               </div>
+            </div>
+
+            {/* Grid of Types */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", rowGap: 28, columnGap: 12, paddingBottom: 12 }}>
+              {[
+                { value: "accommodation", label: "Accommodation", icon: <Bed size={26} strokeWidth={1.5} /> },
+                { value: "activity",      label: "Activity",      icon: <Camera size={26} strokeWidth={1.5} /> },
+                { value: "meal",          label: "Meal",          icon: <Utensils size={26} strokeWidth={1.5} /> },
+                { value: "transport",     label: "Transport",     icon: <Car size={26} strokeWidth={1.5} /> },
+                { value: "flight",        label: "Flight",        icon: <Plane size={26} strokeWidth={1.5} /> },
+                { value: "information",   label: "Information",   icon: <Info size={26} strokeWidth={1.5} /> },
+                { value: "text",          label: "Text",          icon: <span style={{ fontSize: "1.45rem", fontWeight: 700, fontFamily: "sans-serif" }}>Aa</span> },
+                { value: "highlight",     label: "Highlight",     icon: <Megaphone size={26} strokeWidth={1.5} /> },
+                { value: "image",         label: "Image",         icon: <Image size={26} strokeWidth={1.5} /> },
+                { value: "bookingButton", label: "Booking Button", icon: <MousePointer size={26} strokeWidth={1.5} /> }
+              ].map(type => (
+                <button
+                  key={type.value}
+                  type="button"
+                  onClick={() => handleSelectItemType(type.value)}
+                  style={{
+                    border: "none", background: "transparent", cursor: "pointer", outline: "none",
+                    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                    gap: 12, padding: "8px 4px", borderRadius: 8, transition: "transform 0.15s, color 0.15s",
+                    color: "#475569"
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.color = "#0EA5B7"
+                    e.currentTarget.style.transform = "scale(1.05)"
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.color = "#475569"
+                    e.currentTarget.style.transform = "scale(1)"
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 32 }}>
+                    {type.icon}
+                  </div>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "inherit", textAlign: "center", whiteSpace: "nowrap", fontFamily: "inherit" }}>
+                    {type.label}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -2413,7 +3075,7 @@ function BlockSplitEditor({ block, onClose, onSave }) {
 export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const { t } = useLanguage()
   const navigate = useNavigate()
-  const { tab } = useParams()
+  const { tab, id } = useParams()
   const [activeCategory, setActiveCategory] = useState("itineraries")
   const [isAddBlockTypeModalOpen, setAddBlockTypeModalOpen] = useState(false)
 
@@ -2423,20 +3085,22 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         setActiveCategory(embeddedTab)
       }
     } else if (tab) {
-      if (["library", "itineraries", "archived"].includes(tab)) {
+      if (tab === "library") {
+        navigate("/library/library")
+      } else if (["itineraries", "archived"].includes(tab)) {
         setActiveCategory(tab)
       }
     } else {
       const path = window.location.pathname
-      if (path.startsWith("/library")) {
-        setActiveCategory("library")
-      } else if (path.startsWith("/itineraries")) {
-        setActiveCategory("itineraries")
-      } else if (path.startsWith("/archived-itineraries")) {
+      if (path.startsWith("/library/library") || path.includes("/editor/library")) {
+        navigate("/library/library")
+      } else if (path.startsWith("/library/archived") || path.startsWith("/archived-itineraries")) {
         setActiveCategory("archived")
+      } else {
+        setActiveCategory("itineraries")
       }
     }
-  }, [embed, embeddedTab, tab])
+  }, [embed, embeddedTab, tab, navigate])
 
   const [view, setView] = useState("list")
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
@@ -2459,6 +3123,40 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const [blockFormModal, setBlockFormModal] = useState(null) // null | "new" | block-object
   const [previewBlock, setPreviewBlock] = useState(null)
   const [editingBlock, setEditingBlock] = useState(null)
+
+  useEffect(() => {
+    if (id) {
+      const isLibraryEditor = window.location.pathname.includes("/editor/library");
+      if (isLibraryEditor) {
+        const fetchOneBlock = async () => {
+          try {
+            const block = await libraryBlocksApi.get(id)
+            if (block) {
+              setEditingBlock(block)
+            }
+          } catch (e) {
+            console.error("Failed to fetch library block for editing by id", e)
+          }
+        }
+        fetchOneBlock()
+      } else {
+        const fetchOneItinerary = async () => {
+          try {
+            const doc = await itineraryDocsApi.get(id)
+            if (doc) {
+              setActiveItinerary(doc)
+            }
+          } catch (e) {
+            console.error("Failed to fetch itinerary for editing by id", e)
+          }
+        }
+        fetchOneItinerary()
+      }
+    } else {
+      setEditingBlock(null)
+      setActiveItinerary(null)
+    }
+  }, [id])
 
   const fetchDocs = useCallback(async () => {
     setLoading(true)
@@ -2517,7 +3215,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       const doc = await itineraryDocsApi.create(formData)
       setDocs(prev => [doc, ...prev])
       setIsCreateModalOpen(false)
-      setActiveItinerary(doc)
+      navigate(`/i/editor/itenary/${doc.id}`)
     } catch (e) { console.error("Failed to create", e) }
   }
 
@@ -2529,7 +3227,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         description: JSON.stringify(getDefaultSections())
       })
       setDocs(prev => [doc, ...prev])
-      setActiveItinerary(doc)
+      navigate(`/i/editor/itenary/${doc.id}`)
     } catch (e) {
       console.error("Failed to quickly create itinerary", e)
     }
@@ -2576,6 +3274,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       } else {
         const created = await libraryBlocksApi.create(formData)
         setBlocks(prev => [created, ...prev])
+        navigate(`/i/editor/library/${created.id}`)
       }
       setBlockFormModal(null)
     } catch (e) { console.error("Failed to save block", e) }
@@ -2641,8 +3340,8 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       <ItineraryEditor 
         itinerary={activeItinerary}
         onClose={() => {
-          setActiveItinerary(null)
           fetchDocs()
+          navigate("/library/itineraries")
         }}
         currentUser={currentUser}
       />
@@ -2755,8 +3454,8 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                           onDuplicate={handleDuplicate}
                           onArchive={handleArchive}
                           onDelete={handleDelete}
-                          onEdit={setActiveItinerary}
-                          onRowClick={setActiveItinerary}
+                          onEdit={(doc) => navigate(`/i/editor/itenary/${doc.id}`)}
+                          onRowClick={(doc) => navigate(`/i/editor/itenary/${doc.id}`)}
                           onView={setViewItinerary}
                           onRecordPayment={setRecordPaymentDoc}
                         />
@@ -2856,7 +3555,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                       <tr 
                         key={block.id} 
                         style={{ borderBottom: i === filteredBlocks.length - 1 ? "none" : "1px solid #E5E7EB", background: "#fff", cursor: "pointer", transition: "background 0.2s" }}
-                        onClick={() => setEditingBlock(block)}
+                        onClick={() => navigate(`/i/editor/library/${block.id}`)}
                         onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
                         onMouseLeave={e => e.currentTarget.style.background = "#fff"}
                       >
@@ -2870,7 +3569,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                         <td style={{ padding: "12px 24px", textAlign: "right" }} onClick={e => e.stopPropagation()}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
                             <ThreeDotsMenu options={[
-                              { label: t("actions.edit", "Edit"),      onClick: () => setEditingBlock(block) },
+                              { label: t("actions.edit", "Edit"),      onClick: () => navigate(`/i/editor/library/${block.id}`) },
                               { label: t("crm.duplicate", "Duplicate"), onClick: () => handleBlockDuplicate(block.id) },
                               { label: t("crm.delete", "Delete"),    onClick: () => handleBlockDelete(block.id), danger: true },
                             ]} />
@@ -3056,7 +3755,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         {editingBlock && (
           <BlockSplitEditor
             block={editingBlock}
-            onClose={() => setEditingBlock(null)}
+            onClose={() => navigate("/library/library")}
             onSave={async (updatedData) => {
               setBlocks(prev => prev.map(b => b.id === editingBlock.id ? { ...b, content: JSON.stringify(updatedData) } : b))
               try {
@@ -3067,7 +3766,17 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                 console.error("Failed to save block content in split editor", e)
                 fetchBlocks()
               }
-              setEditingBlock(null)
+              navigate("/library/library")
+            }}
+            onDuplicate={async () => {
+              await handleBlockDuplicate(editingBlock.id)
+              navigate("/library/library")
+            }}
+            onDelete={async () => {
+              if (confirm("Are you sure you want to delete this block?")) {
+                await handleBlockDelete(editingBlock.id)
+                navigate("/library/library")
+              }
             }}
           />
         )}

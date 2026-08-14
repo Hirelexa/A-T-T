@@ -4,6 +4,7 @@ import ProtectedRoute from "./components/ProtectedRoute"
 
 import DashboardPage from "./pages/DashboardPage"
 import ItinerariesPage from "./pages/ItinerariesPage"
+import LibraryPage from "./pages/LibraryPage"
 import CRMPage from "./pages/CRMPage"
 import BrevoPage from "./pages/BrevoPage"
 import PaymentsPage from "./pages/PaymentsPage"
@@ -31,7 +32,14 @@ export default function App() {
         <Route path="/signup" element={<Navigate to="/" replace />} />
 
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+        <Route path="/library/library" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
+        <Route path="/library/itineraries" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/library/archived" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
         <Route path="/library/:tab?" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/i/editor/library/:id" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
+        <Route path="//i/editor/library/:id" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
+        <Route path="/i/editor/itenary/:id" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/i/editor/itinerary/:id" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
         <Route path="/itineraries" element={<Navigate to="/library/itineraries" replace />} />
         <Route path="/crm/news" element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
         <Route path="/crm/reviews" element={<ProtectedRoute><ReviewsPage /></ProtectedRoute>} />
