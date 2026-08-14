@@ -168,15 +168,24 @@ export const crmCalendarApi = {
 
 // ── Payments ────────────────────────────────────────────
 export const paymentsApi = {
-  list:              (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
-  get:               (id)        => json(`/payments/${id}`),
-  createManual:      (data)      => json("/payments/manual", { method: "POST", body: JSON.stringify(data) }),
-  refund:            (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
-  downloadInvoice:   (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
-  stripeCreateIntent:(data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
-  paypalCreateOrder: (data)      => json("/payments/paypal/create-order",   { method: "POST", body: JSON.stringify(data) }),
-  paypalCapture:     (data)      => json("/payments/paypal/capture",        { method: "POST", body: JSON.stringify(data) }),
-  validateDiscount:  (code)      => json("/payments/discounts/validate",    { method: "POST", body: JSON.stringify({ code }) }),
+  list:                 (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
+  get:                  (id)        => json(`/payments/${id}`),
+  createManual:         (data)      => json("/payments/manual", { method: "POST", body: JSON.stringify(data) }),
+  refund:               (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
+  downloadInvoice:      (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
+  stripeCreateIntent:   (data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
+  paypalCreateOrder:    (data)      => json("/payments/paypal/create-order",   { method: "POST", body: JSON.stringify(data) }),
+  paypalCapture:        (data)      => json("/payments/paypal/capture",        { method: "POST", body: JSON.stringify(data) }),
+  validateDiscount:     (code)      => json("/payments/discounts/validate",    { method: "POST", body: JSON.stringify({ code }) }),
+  // Admin Endpoints
+  getBalance:           ()          => json("/payments/admin/balance"),
+  listBusinessPayments: (skip = 0, limit = 200) => json(`/payments/admin/business-payments?skip=${skip}&limit=${limit}`),
+  listPayoutAccounts:   (skip = 0, limit = 100) => json(`/payments/admin/payout-accounts?skip=${skip}&limit=${limit}`),
+  createPayoutAccount:  (data)      => json("/payments/admin/payout-accounts", { method: "POST", body: JSON.stringify(data) }),
+  listPayouts:          (skip = 0, limit = 100) => json(`/payments/admin/payouts`, { method: "GET" }),
+  createPayout:         (data)      => json("/payments/admin/payouts", { method: "POST", body: JSON.stringify(data) }),
+  listVirtualCards:     (skip = 0, limit = 100) => json(`/payments/admin/wetravel-cards?skip=${skip}&limit=${limit}`),
+  createVirtualCard:    (data)      => json("/payments/admin/wetravel-cards", { method: "POST", body: JSON.stringify(data) }),
 }
 
 // ── Bookings ────────────────────────────────────────────
