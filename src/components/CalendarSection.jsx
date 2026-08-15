@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trash2 } from "lucide-react"
+import { Trash2, ChevronLeft, ChevronRight } from "lucide-react"
 import { toursApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 
@@ -87,6 +87,15 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
         <div>
           <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: "0 0 8px 0" }}>{t("nav.calendar", "Calendar")}</h1>
           <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: "#6B7280" }}>{t("crm.calendar_subtitle", "Shows each trip's real scheduled departures — the same dates that power \"Scheduled Open Travel Packages\" on the public trips site. Adding or removing a date here updates the trip's live availability.")}</p>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button onClick={() => setYear(y => y - 1)} title="Previous year" style={{ width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, color: "#4B5563", cursor: "pointer" }}>
+            <ChevronLeft size={16} />
+          </button>
+          <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "#374151", minWidth: 48, textAlign: "center" }}>{year}</span>
+          <button onClick={() => setYear(y => y + 1)} title="Next year" style={{ width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, color: "#4B5563", cursor: "pointer" }}>
+            <ChevronRight size={16} />
+          </button>
         </div>
       </div>
 

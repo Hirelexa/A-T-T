@@ -9,8 +9,8 @@ const C = {
   green: "#22C55E", red: "#EF4444",
 }
 
-// backend/app/models.py — UserRole enum
-const USER_ROLES = ["admin", "customer", "guide", "supplier"]
+// backend/we_travel_service/app/models.py — UserRole enum
+const USER_ROLES = ["admin", "manager", "staff", "guide", "supplier", "customer"]
 
 const th = { padding: "14px 20px", textAlign: "left", fontWeight: 600, color: C.muted, fontSize: "0.78rem", letterSpacing: "0.03em", fontFamily: "inherit" }
 const td = { padding: "16px 20px", fontFamily: "inherit" }
@@ -29,6 +29,8 @@ function RoleBadge({ role }) {
   const { t } = useLanguage()
   const map = {
     admin:    { bg: "#FEE2E2", color: "#DC2626", label: t("users.role_admin", "Admin") },
+    manager:  { bg: "#EDE9FE", color: "#6D28D9", label: t("users.role_manager", "Manager") },
+    staff:    { bg: "#F3F4F6", color: "#374151", label: t("users.role_staff", "Staff") },
     customer: { bg: "#E0F2FE", color: "#075985", label: t("users.role_customer", "Customer") },
     guide:    { bg: "#DCFCE7", color: "#16A34A", label: t("users.role_guide", "Guide") },
     supplier: { bg: "#FEF9C3", color: "#78350F", label: t("users.role_supplier", "Supplier") },
@@ -46,7 +48,7 @@ export default function UsersAdminPage() {
   const [loading, setLoading] = useState(false)
 
   const [editingUser, setEditingUser] = useState(null)
-  const [form, setForm] = useState({ full_name: "", role: "customer", is_active: true })
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", phone: "", role: "customer", is_active: true, country: "", job_title: "" })
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState("")
 
@@ -71,13 +73,23 @@ export default function UsersAdminPage() {
   }, [admin, fetchUsers])
 
   const openCreate = () => {
-    setForm({ email: "", password: "", full_name: "", role: "customer", is_active: true })
+    setForm({ email: "", password: "", first_name: "", last_name: "", phone: "", role: "customer", is_active: true, country: "", job_title: "" })
     setFormError("")
     setEditingUser({ id: "new" })
   }
 
   const openEdit = (u) => {
-    setForm({ email: u.email || "", password: "", full_name: u.full_name || "", role: u.role, is_active: u.is_active })
+    setForm({
+      email: u.email || "",
+      password: "",
+      first_name: u.first_name || "",
+      last_name: u.last_name || "",
+      phone: u.phone || "",
+      role: u.role,
+      is_active: u.is_active,
+      country: u.country || "",
+      job_title: u.job_title || "",
+    })
     setFormError("")
     setEditingUser(u)
   }
@@ -89,9 +101,13 @@ export default function UsersAdminPage() {
       usersApi.create({
         email: form.email.trim(),
         password: form.password,
-        full_name: form.full_name.trim() || undefined,
+        first_name: form.first_name.trim() || undefined,
+        last_name: form.last_name.trim() || undefined,
+        phone: form.phone.trim() || undefined,
         role: form.role,
         is_active: form.is_active,
+        country: form.country.trim() || undefined,
+        job_title: form.job_title.trim() || undefined,
       })
         .then(newUser => {
           setUsers(us => [...us, newUser])
@@ -102,9 +118,13 @@ export default function UsersAdminPage() {
         .finally(() => setSaving(false))
     } else {
       usersApi.update(editingUser.id, {
-        full_name: form.full_name.trim() || undefined,
+        first_name: form.first_name.trim() || undefined,
+        last_name: form.last_name.trim() || undefined,
+        phone: form.phone.trim() || undefined,
         is_active: form.is_active,
         role: form.role,
+        country: form.country.trim() || undefined,
+        job_title: form.job_title.trim() || undefined,
       })
         .then(updated => {
           setUsers(us => us.map(u => u.id === editingUser.id ? { ...u, ...updated } : u))
@@ -144,6 +164,8 @@ export default function UsersAdminPage() {
 
   const roleLabels = {
     admin: t("users.role_admin", "Admin"),
+    manager: t("users.role_manager", "Manager"),
+    staff: t("users.role_staff", "Staff"),
     customer: t("users.role_customer", "Customer"),
     guide: t("users.role_guide", "Guide"),
     supplier: t("users.role_supplier", "Supplier")
@@ -260,9 +282,31 @@ export default function UsersAdminPage() {
                 </>
               )}
 
+              <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={label}>{t("form.first_name", "First Name")}</label>
+                  <input value={form.first_name} onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} style={input} placeholder={t("form.first_name", "First Name")} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={label}>{t("form.last_name", "Last Name")}</label>
+                  <input value={form.last_name} onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} style={input} placeholder={t("form.last_name", "Last Name")} />
+                </div>
+              </div>
+
               <div style={{ marginBottom: 16 }}>
-                <label style={label}>{t("users.full_name", "Full Name")}</label>
-                <input value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} style={input} placeholder={t("users.name_placeholder", "Full name")} />
+                <label style={label}>{t("form.phone_number", "Phone Number")}</label>
+                <input type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} style={input} placeholder={t("users.phone_placeholder", "+1 555 123 4567")} />
+              </div>
+
+              <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={label}>{t("form.country", "Country")}</label>
+                  <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} style={input} placeholder={t("users.country_placeholder", "Country of residence")} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={label}>{t("users.job_title", "Job Title")}</label>
+                  <input value={form.job_title} onChange={e => setForm(f => ({ ...f, job_title: e.target.value }))} style={input} placeholder={t("users.job_title_placeholder", "e.g. Operations Manager")} />
+                </div>
               </div>
 
               <div style={{ marginBottom: 16 }}>

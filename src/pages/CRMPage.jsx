@@ -4,10 +4,9 @@ import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Settings, Info, Calendar as CalendarIcon, Search, Lock, GripVertical, Pencil, Trash2, Menu, MoreVertical, Eye, CheckCircle, X } from "lucide-react"
-import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, toursApi, siteStatsApi } from "../lib/api"
+import { crmApi, tripsApi, inquiriesApi, websiteTripsApi, siteStatsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
-import CalendarSection from "../components/CalendarSection"
 import ItinerariesPage from "./ItinerariesPage"
 import NewsPage from "./NewsPage"
 import ReviewsPage from "./ReviewsPage"
@@ -17,7 +16,6 @@ const CATEGORIES = [
   { id: "contacts",      label: "Contacts" },
   { id: "opportunities", label: "Opportunities" },
   { id: "inquiries",     label: "Inquiries" },
-  { id: "calendar",      label: "Calendar" },
   { id: "itineraries",   label: "Itineraries" },
   { id: "library",       label: "Library" },
 ]
@@ -394,34 +392,13 @@ export default function CRMPage() {
   }, [filteredWebsiteTrips, websiteTripsPage])
 
   useEffect(() => {
-    if (activeCategory === "website-trips" || activeCategory === "calendar") {
+    if (activeCategory === "website-trips") {
       fetchWebsiteTrips()
     }
   }, [activeCategory, fetchWebsiteTrips])
 
-  const [allTours, setAllTours] = useState([])
-  const [allToursLoading, setAllToursLoading] = useState(false)
-
-  const fetchAllTours = useCallback(() => {
-    setAllToursLoading(true)
-    // Real Tour rows (Manage Dates) — the same data that powers "Scheduled Open
-    // Travel Packages" on the public trips site — not the separate calendar-events
-    // table, so a date set here always reflects what a trip actually has scheduled.
-    toursApi.list(0, 500)
-      .then(rows => setAllTours(Array.isArray(rows) ? rows : []))
-      .catch(() => setAllTours([]))
-      .finally(() => setAllToursLoading(false))
-  }, [])
-
-  useEffect(() => {
-    if (activeCategory === "calendar") {
-      fetchAllTours()
-    }
-  }, [activeCategory, fetchAllTours])
-
-  // Live updates: a new "Get in Touch" submission, booking, or calendar event
-  // (or a change made by another admin user) shows up here instantly, without
-  // a manual refresh.
+  // Live updates: a new "Get in Touch" submission, booking (or a change made by
+  // another admin user) shows up here instantly, without a manual refresh.
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
       if (event_type === "contact.created" || event_type === "contact.updated") {
@@ -429,12 +406,10 @@ export default function CRMPage() {
         if (activeCategory === "inquiries") fetchInquiries()
       } else if (event_type === "booking.created" || event_type === "booking.updated") {
         fetchData()
-      } else if (event_type === "calendar_event.created" || event_type === "calendar_event.deleted") {
-        if (activeCategory === "calendar") fetchAllTours()
       }
     })
     return unsubscribe
-  }, [activeCategory, fetchInquiries, fetchAllTours])
+  }, [activeCategory, fetchInquiries])
 
   const openWebsiteTrip = (trip) => {
     setSelectedWebsiteTrip(trip)
@@ -2260,13 +2235,6 @@ export default function CRMPage() {
             )}
           </div>
 
-        ) : activeCategory === "calendar" ? (
-          <CalendarSection
-            trips={websiteTrips}
-            tours={allTours}
-            loading={websiteTripsLoading || allToursLoading}
-            onChange={fetchAllTours}
-          />
         ) : activeCategory === "itineraries" || activeCategory === "library" ? (
           <ItinerariesPage embed={true} embeddedTab={activeCategory} />
         ) : (
