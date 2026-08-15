@@ -30,7 +30,7 @@ async function request(path, options = {}) {
 
   const lang = localStorage.getItem("app_lang") || "en"
   let urlPath = path
-  if (lang) {
+  if (lang && !urlPath.includes("lang=")) {
     const separator = urlPath.includes("?") ? "&" : "?"
     urlPath = `${urlPath}${separator}lang=${lang}`
   }
@@ -168,15 +168,24 @@ export const crmCalendarApi = {
 
 // ── Payments ────────────────────────────────────────────
 export const paymentsApi = {
-  list:              (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
-  get:               (id)        => json(`/payments/${id}`),
-  createManual:      (data)      => json("/payments/manual", { method: "POST", body: JSON.stringify(data) }),
-  refund:            (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
-  downloadInvoice:   (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
-  stripeCreateIntent:(data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
-  paypalCreateOrder: (data)      => json("/payments/paypal/create-order",   { method: "POST", body: JSON.stringify(data) }),
-  paypalCapture:     (data)      => json("/payments/paypal/capture",        { method: "POST", body: JSON.stringify(data) }),
-  validateDiscount:  (code)      => json("/payments/discounts/validate",    { method: "POST", body: JSON.stringify({ code }) }),
+  list:                 (skip = 0, limit = 200) => json(`/payments?skip=${skip}&limit=${limit}`),
+  get:                  (id)        => json(`/payments/${id}`),
+  createManual:         (data)      => json("/payments/manual", { method: "POST", body: JSON.stringify(data) }),
+  refund:               (data)      => json("/payments/stripe/refund",         { method: "POST", body: JSON.stringify(data) }),
+  downloadInvoice:      (bookingId) => request(`/payments/invoices/${bookingId}/pdf`),
+  stripeCreateIntent:   (data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
+  paypalCreateOrder:    (data)      => json("/payments/paypal/create-order",   { method: "POST", body: JSON.stringify(data) }),
+  paypalCapture:        (data)      => json("/payments/paypal/capture",        { method: "POST", body: JSON.stringify(data) }),
+  validateDiscount:     (code)      => json("/payments/discounts/validate",    { method: "POST", body: JSON.stringify({ code }) }),
+  // Admin Endpoints
+  getBalance:           ()          => json("/payments/admin/balance"),
+  listBusinessPayments: (skip = 0, limit = 200) => json(`/payments/admin/business-payments?skip=${skip}&limit=${limit}`),
+  listPayoutAccounts:   (skip = 0, limit = 100) => json(`/payments/admin/payout-accounts?skip=${skip}&limit=${limit}`),
+  createPayoutAccount:  (data)      => json("/payments/admin/payout-accounts", { method: "POST", body: JSON.stringify(data) }),
+  listPayouts:          (skip = 0, limit = 100) => json(`/payments/admin/payouts`, { method: "GET" }),
+  createPayout:         (data)      => json("/payments/admin/payouts", { method: "POST", body: JSON.stringify(data) }),
+  listVirtualCards:     (skip = 0, limit = 100) => json(`/payments/admin/wetravel-cards?skip=${skip}&limit=${limit}`),
+  createVirtualCard:    (data)      => json("/payments/admin/wetravel-cards", { method: "POST", body: JSON.stringify(data) }),
 }
 
 // ── Bookings ────────────────────────────────────────────
@@ -398,23 +407,22 @@ export const contentApi = {
   getPost:     (slug)       => json(`/cms/posts/${slug}`),
   updatePost:  (slug, data) => json(`/cms/posts/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
 }
-
 // ── CMS Pages (generic page/section content — Trips website) ────
 export const cmsPagesApi = {
   listPages:     ()                          => json("/cms/pages"),
-  getPage:       (slug)                      => json(`/cms/pages/${slug}`),
-  updateSection: (slug, sectionKey, data)    => json(`/cms/pages/${slug}/sections/${sectionKey}`, { method: "PUT", body: JSON.stringify(data) }),
-  createItem:    (slug, sectionKey, data)    => json(`/cms/pages/${slug}/sections/${sectionKey}/items`, { method: "POST", body: JSON.stringify(data) }),
-  updateItem:    (slug, sectionKey, itemId, data) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "PUT", body: JSON.stringify(data) }),
+  getPage:       (slug, lang)                => json(`/cms/pages/${slug}${lang ? `?lang=${lang}` : ""}`),
+  updateSection: (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
+  createItem:    (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateItem:    (slug, sectionKey, itemId, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteItem:    (slug, sectionKey, itemId)  => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────
 export const tripsCmsFormsApi = {
-  listForms:   ()                    => json("/cms/forms"),
-  getForm:     (formKey)             => json(`/cms/forms/${formKey}`),
-  createField: (formKey, data)       => json(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
-  updateField: (formKey, fieldId, data) => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  listForms:   (lang)                    => json(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)             => json(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  createField: (formKey, data, lang)       => json(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data, lang) => json(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteField: (formKey, fieldId)    => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
@@ -429,6 +437,13 @@ export const itineraryDocsApi = {
   update:    (id, data)    => json(`/itinerary-docs/${id}`,      { method: "PUT",    body: JSON.stringify(data) }),
   delete:    (id)          => json(`/itinerary-docs/${id}`,      { method: "DELETE" }),
   duplicate: (id)          => json(`/itinerary-docs/${id}/duplicate`, { method: "POST" }),
+  upload: async (file) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    const res = await request("/upload", { method: "POST", body: formData })
+    if (!res.ok) throw new Error("Upload failed")
+    return res.json()
+  }
 }
 
 // ── Library Blocks ──────────────────────────────────────
@@ -703,10 +718,10 @@ export const toursCmsPagesApi = {
 
 // ── CMS Forms (dynamic form builder — Tours website) ────
 export const cmsFormsApi = {
-  listForms:   ()                    => toursJson("/cms/forms"),
-  getForm:     (formKey)             => toursJson(`/cms/forms/${formKey}`),
-  createField: (formKey, data)       => toursJson(`/cms/forms/${formKey}/fields`, { method: "POST", body: JSON.stringify(data) }),
-  updateField: (formKey, fieldId, data) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "PUT", body: JSON.stringify(data) }),
+  listForms:   (lang)                    => toursJson(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)             => toursJson(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  createField: (formKey, data, lang)       => toursJson(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  updateField: (formKey, fieldId, data, lang) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteField: (formKey, fieldId)    => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
