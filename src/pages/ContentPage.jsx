@@ -68,23 +68,20 @@ const TRIPS_PAGE_CONFIGS = {
   services: {
     slug: "services",
     sections: [
-      { key: "hero", label: "Hero", fields: [
-        { name: "subtitle", label: "Eyebrow", type: "text" },
-        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
-        { name: "body", label: "Intro Paragraph", type: "textarea" },
-        { name: "image_url", label: "Hero Image", type: "image" },
-      ] },
       { key: "group-trips", label: "Service: Group Trips", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
+        { name: "image_url", label: "Service Image", type: "image" },
       ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
       { key: "custom-itineraries", label: "Service: Custom Itineraries", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
+        { name: "image_url", label: "Service Image", type: "image" },
       ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
       { key: "corporate", label: "Service: Corporate Journeys", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
+        { name: "image_url", label: "Service Image", type: "image" },
       ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
       { key: "what_we_handle", label: "What We Handle", fields: [
         { name: "subtitle", label: "Eyebrow", type: "text" },
@@ -286,9 +283,6 @@ const TOURS_PAGE_CONFIGS = {
   "tailor-made": {
     slug: "tailor-made",
     sections: [
-      { key: "hero", label: "Hero / Header", fields: [
-        { name: "title", label: "Headline", type: "text" },
-      ] },
       { key: "section1", label: "Section 1: Explain Us", fields: [
         { name: "image_url", label: "Image 1", type: "image" },
         { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
@@ -311,9 +305,6 @@ const TOURS_PAGE_CONFIGS = {
   workshops: {
     slug: "workshops",
     sections: [
-      { key: "hero", label: "Hero / Header", fields: [
-        { name: "title", label: "Headline", type: "text" },
-      ] },
       { key: "section1", label: "Section 1: Explain Us", fields: [
         { name: "image_url", label: "Image 1", type: "image" },
         { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },
@@ -331,9 +322,6 @@ const TOURS_PAGE_CONFIGS = {
   talks: {
     slug: "talks",
     sections: [
-      { key: "hero", label: "Hero / Header", fields: [
-        { name: "title", label: "Headline", type: "text" },
-      ] },
       { key: "section1", label: "Section 1: Explain Us", fields: [
         { name: "image_url", label: "Image 1", type: "image" },
         { name: "body", label: "Content (blank line between paragraphs)", type: "textarea" },

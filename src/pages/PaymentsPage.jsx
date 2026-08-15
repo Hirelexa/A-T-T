@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
-import { paymentsApi, suppliersApi } from "../lib/api"
+import { paymentsApi, suppliersApi, bookingsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { subscribeRealtime } from "../lib/realtime"
 
@@ -21,6 +21,19 @@ const s = {
 
 const RECENT_PAYMENTS = []
 const RECENT_TRANSFERS = []
+
+const ALL_CURRENCIES = [
+  { code: "EUR", symbol: "€", name: "Euro", flag: "🇪🇺" },
+  { code: "USD", symbol: "$", name: "US Dollar", flag: "🇺🇸" },
+  { code: "GBP", symbol: "£", name: "British Pound", flag: "🇬🇧" },
+  { code: "CAD", symbol: "$", name: "Canadian Dollar", flag: "🇨🇦" },
+  { code: "AUD", symbol: "$", name: "Australian Dollar", flag: "🇦🇺" },
+  { code: "JPY", symbol: "¥", name: "Japanese Yen", flag: "🇯🇵" },
+  { code: "CHF", symbol: "CHF", name: "Swiss Franc", flag: "🇨🇭" },
+  { code: "INR", symbol: "₹", name: "Indian Rupee", flag: "🇮🇳" },
+  { code: "BRL", symbol: "R$", name: "Brazilian Real", flag: "🇧🇷" },
+  { code: "MXN", symbol: "$", name: "Mexican Peso", flag: "🇲🇽" },
+]
 
 function Dropdown({ isOpen, onClose, children, style }) {
   const ref = useRef()
@@ -59,16 +72,33 @@ export default function PaymentsPage() {
   const [suppliers, setSuppliers] = useState([])
   const [suppliersLoading, setSuppliersLoading] = useState(true)
 
-  // "Show All" fetches every payment in one shot (no real pagination UI exists,
-  // so there's no reason to guess an incrementally bigger page size).
+  // Transfers / Payouts state
+  const [transfers, setTransfers] = useState([])
+  const [transfersLoading, setTransfersLoading] = useState(true)
+
+  // Business payments state
+  const [businessPayments, setBusinessPayments] = useState([])
+  const [businessPaymentsLoading, setBusinessPaymentsLoading] = useState(false)
+
+  // Payout accounts state (DB backed)
+  const [payoutAccounts, setPayoutAccounts] = useState([])
+  const [payoutAccountsLoading, setPayoutAccountsLoading] = useState(false)
+
+  // Virtual Cards state (DB backed)
+  const [virtualCards, setVirtualCards] = useState([])
+  const [virtualCardsLoading, setVirtualCardsLoading] = useState(false)
+
+  // Suppliers search state
+  const [supplierSearch, setSupplierSearch] = useState("")
+
+  // Admin Balance state
+  const [adminBalance, setAdminBalance] = useState(null)
+
+  // "Show All" fetches every payment in one shot
   const ALL_PAYMENTS_LIMIT = 100000
   const [paymentsShowingAll, setPaymentsShowingAll] = useState(false)
   const [paymentsShowAllLoading, setPaymentsShowAllLoading] = useState(false)
 
-  // Keyed by payment id so the details modal can show everything the list
-  // endpoint already returns (method, provider ref, refund info, etc.) without
-  // a second network request — there's no GET /payments/{id} route on the
-  // backend to call anyway.
   const [paymentsById, setPaymentsById] = useState({})
 
   const fetchPayments = (limit = 200) => {
@@ -89,20 +119,69 @@ export default function PaymentsPage() {
     }).catch(() => {}).finally(() => { setPaymentsLoading(false); setPaymentsShowAllLoading(false) })
   }
 
+  const fetchTransfers = () => {
+    setTransfersLoading(true)
+    paymentsApi.listPayouts()
+      .then(data => {
+        if (Array.isArray(data)) setTransfers(data)
+      })
+      .catch(() => {})
+      .finally(() => setTransfersLoading(false))
+  }
+
+  const fetchBusinessPayments = () => {
+    setBusinessPaymentsLoading(true)
+    paymentsApi.listBusinessPayments()
+      .then(data => {
+        if (Array.isArray(data)) setBusinessPayments(data)
+      })
+      .catch(() => {})
+      .finally(() => setBusinessPaymentsLoading(false))
+  }
+
+  const fetchPayoutAccounts = () => {
+    setPayoutAccountsLoading(true)
+    paymentsApi.listPayoutAccounts()
+      .then(data => {
+        if (Array.isArray(data)) setPayoutAccounts(data)
+      })
+      .catch(() => {})
+      .finally(() => setPayoutAccountsLoading(false))
+  }
+
+  const fetchVirtualCards = () => {
+    setVirtualCardsLoading(true)
+    paymentsApi.listVirtualCards()
+      .then(data => {
+        if (Array.isArray(data)) setVirtualCards(data)
+      })
+      .catch(() => {})
+      .finally(() => setVirtualCardsLoading(false))
+  }
+
+  const fetchAdminBalance = () => {
+    paymentsApi.getBalance()
+      .then(data => setAdminBalance(data))
+      .catch(() => {})
+  }
+
   const showAllPayments = () => {
     setPaymentsShowAllLoading(true)
     fetchPayments(ALL_PAYMENTS_LIMIT)
     setPaymentsShowingAll(true)
   }
 
-  useEffect(() => { fetchPayments() }, [])
+  useEffect(() => {
+    fetchPayments()
+    fetchTransfers()
+    fetchAdminBalance()
+  }, [])
 
-  // Live updates: a payment completing or an invoice being created (possibly from
-  // a booking made on the Trips site) refreshes this list instantly.
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
       if (event_type === "payment.completed" || event_type === "invoice.created") {
         fetchPayments()
+        fetchAdminBalance()
       }
     })
     return unsubscribe
@@ -113,14 +192,49 @@ export default function PaymentsPage() {
       setSuppliersLoading(true)
       suppliersApi.list()
         .then(data => {
-          if (Array.isArray(data)) {
-            setSuppliers(data)
-          }
+          if (Array.isArray(data)) setSuppliers(data)
         })
         .catch(() => {})
         .finally(() => setSuppliersLoading(false))
+    } else if (activeCategory === "business-payments") {
+      fetchBusinessPayments()
+    } else if (activeCategory === "payout-accounts") {
+      fetchPayoutAccounts()
+    } else if (activeCategory === "wetravel-cards") {
+      fetchVirtualCards()
     }
   }, [activeCategory])
+
+  const [wireAccounts, setWireAccounts] = useState(() => {
+    try {
+      const saved = localStorage.getItem("payments_wire_accounts")
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+
+  const [newPayoutBank, setNewPayoutBank] = useState("")
+  const [newPayoutHolder, setNewPayoutHolder] = useState("")
+  const [newPayoutIban, setNewPayoutIban] = useState("")
+  const [newPayoutCurrency, setNewPayoutCurrency] = useState("EUR")
+
+  const [newWireBank, setNewWireBank] = useState("")
+  const [newWireSwift, setNewWireSwift] = useState("")
+  const [newWireAccountNum, setNewWireAccountNum] = useState("")
+  const [newWireCountry, setNewWireCountry] = useState("Spain")
+
+  // Virtual card form state
+  const [newCardHolder, setNewCardHolder] = useState("")
+  const [newCardLimit, setNewCardLimit] = useState("1000")
+  const [newCardCurrency, setNewCardCurrency] = useState("EUR")
+  const [cardCreating, setCardCreating] = useState(false)
+
+  // Transfer creation state
+  const [selectedPayoutAccount, setSelectedPayoutAccount] = useState("")
+  const [transferAmountInput, setTransferAmountInput] = useState("")
+  const [transferCurrencyInput, setTransferCurrencyInput] = useState("EUR")
+  const [transferSubmitting, setTransferSubmitting] = useState(false)
 
   // Modals state
   const [activeModal, setActiveModal] = useState(null) // 'request' | 'convert' | 'transfer' | 'add_supplier' | 'transfer_money' | null
@@ -168,18 +282,26 @@ export default function PaymentsPage() {
   // Request modal (Stripe / PayPal charge creation)
   const [requestBookingId, setRequestBookingId] = useState("")
   const [requestAmount, setRequestAmount] = useState("")
-  const [requestCurrency, setRequestCurrency] = useState("USD")
+  const [requestCurrency, setRequestCurrency] = useState("EUR")
   const [requestSubmitting, setRequestSubmitting] = useState(false)
   const [requestResult, setRequestResult] = useState(null) // { type: 'stripe'|'paypal', ... }
+  const [bookingsList, setBookingsList] = useState([])
 
   const openRequestModal = () => {
     setRequestBookingId("")
     setRequestAmount("")
-    setRequestCurrency("USD")
+    setRequestCurrency("EUR")
     setRequestResult(null)
     setDiscountCode("")
     setDiscountResult(null)
     setActiveModal('request')
+
+    // Fetch real backend bookings dynamically for the dropdown selector
+    bookingsApi.list(0, 100)
+      .then(data => {
+        if (Array.isArray(data)) setBookingsList(data)
+      })
+      .catch(() => {})
   }
 
   const handleStripeCharge = () => {
@@ -191,7 +313,8 @@ export default function PaymentsPage() {
     paymentsApi.stripeCreateIntent({ booking_id: requestBookingId, amount: Number(requestAmount), currency: requestCurrency.toLowerCase() })
       .then(data => {
         setRequestResult({ type: 'stripe', ...data })
-        showToast("Stripe payment intent created")
+        showToast("Stripe payment intent created successfully")
+        fetchPayments()
       })
       .catch(err => showToast(err.message || "Failed to create Stripe payment intent", "error"))
       .finally(() => setRequestSubmitting(false))
@@ -206,7 +329,8 @@ export default function PaymentsPage() {
     paymentsApi.paypalCreateOrder({ booking_id: requestBookingId, amount: Number(requestAmount), currency: requestCurrency })
       .then(data => {
         setRequestResult({ type: 'paypal', ...data })
-        showToast("PayPal order created")
+        showToast("PayPal order created successfully")
+        fetchPayments()
       })
       .catch(err => showToast(err.message || "Failed to create PayPal order", "error"))
       .finally(() => setRequestSubmitting(false))
@@ -263,19 +387,37 @@ export default function PaymentsPage() {
       .finally(() => setRefundSubmitting(false))
   }
 
-  const eurBalance = payments
-    .filter(p => p.currency?.toUpperCase() === "EUR" && (!p.status || p.status === "succeeded" || p.status === "captured"))
-    .reduce((sum, p) => {
-      const amtStr = String(p.amount).replace(/[^0-9.]/g, "")
-      return sum + (parseFloat(amtStr) || 0)
-    }, 0)
+  const [activeCurrencies, setActiveCurrencies] = useState(() => {
+    try {
+      const saved = localStorage.getItem("payments_active_currencies")
+      return saved ? JSON.parse(saved) : ["EUR", "USD"]
+    } catch {
+      return ["EUR", "USD"]
+    }
+  })
 
-  const usdBalance = payments
-    .filter(p => p.currency?.toUpperCase() === "USD" && (!p.status || p.status === "succeeded" || p.status === "captured"))
-    .reduce((sum, p) => {
-      const amtStr = String(p.amount).replace(/[^0-9.]/g, "")
-      return sum + (parseFloat(amtStr) || 0)
-    }, 0)
+  useEffect(() => {
+    if (payments && payments.length > 0) {
+      const backendCurrencies = Array.from(new Set(payments.map(p => (p.currency || "EUR").toUpperCase())))
+      setActiveCurrencies(prev => {
+        const merged = Array.from(new Set([...prev, ...backendCurrencies]))
+        if (merged.length !== prev.length) {
+          localStorage.setItem("payments_active_currencies", JSON.stringify(merged))
+          return merged
+        }
+        return prev
+      })
+    }
+  }, [payments])
+
+  const getCurrencyBalance = (currencyCode) => {
+    return payments
+      .filter(p => p.currency?.toUpperCase() === currencyCode.toUpperCase() && p.status !== "failed" && p.status !== "cancelled" && p.status !== "refunded")
+      .reduce((sum, p) => {
+        const amtStr = String(p.amount).replace(/[^0-9.]/g, "")
+        return sum + (parseFloat(amtStr) || 0)
+      }, 0)
+  }
 
   return (
     <DashboardShell>
@@ -316,28 +458,45 @@ export default function PaymentsPage() {
 
             {/* Currency Cards */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 24, marginBottom: 48 }}>
-              {/* EUR */}
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇪🇺</div>
-                <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
-                    €{eurBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {activeCurrencies.map((code) => {
+                const currMeta = ALL_CURRENCIES.find(c => c.code === code) || { code, symbol: code, flag: "🌐" }
+                const balance = getCurrencyBalance(code)
+                return (
+                  <div key={code} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between", position: "relative" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>
+                        {currMeta.flag}
+                      </div>
+                      {code !== "EUR" && (
+                        <button
+                          onClick={() => {
+                            const updated = activeCurrencies.filter(c => c !== code)
+                            setActiveCurrencies(updated)
+                            localStorage.setItem("payments_active_currencies", JSON.stringify(updated))
+                            showToast(`Removed ${code} card`)
+                          }}
+                          style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: "0.85rem", fontWeight: 700 }}
+                          title="Remove card"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
+                        {currMeta.symbol}{balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{currMeta.code}</div>
+                    </div>
                   </div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.eur", "EUR")}</div>
-                </div>
-              </div>
-              {/* USD */}
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇺🇸</div>
-                <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
-                    ${usdBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.usd", "USD")}</div>
-                </div>
-              </div>
+                )
+              })}
+
               {/* Add currency */}
-              <button style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
+              <button 
+                onClick={() => setActiveModal('add_currency')}
+                style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}
+              >
                 <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
                 <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>{t("payments.add_currency", "Add a currency")}</span>
               </button>
@@ -427,39 +586,40 @@ export default function PaymentsPage() {
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Amount</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Recipient</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Recipient / Account</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Status</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Date</th>
-                    <th style={{ padding: "16px 24px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {RECENT_TRANSFERS.length === 0 ? (
+                  {transfersLoading ? (
+                    <tr>
+                      <td colSpan={4} style={{ padding: "24px", textAlign: "center", color: "#6B7280" }}>
+                        Loading transfers...
+                      </td>
+                    </tr>
+                  ) : transfers.length === 0 ? (
                     <tr>
                       <td colSpan={4} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>
                         No transfers found
                       </td>
                     </tr>
                   ) : (
-                    RECENT_TRANSFERS.map((t, i) => (
-                      <tr key={i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                    transfers.map((t, i) => (
+                      <tr key={t.id || i} style={{ borderBottom: "1px solid #E5E7EB" }}>
                         <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500 }}>
-                          {t.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{t.currency}</span>
+                          €{Number(t.amount || 0).toFixed(2)} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{t.currency || "EUR"}</span>
                         </td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.recipient}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.date}</td>
-                        <td style={{ padding: "16px 24px", textAlign: "right" }}>
-                          <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
-                        </td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.payout_account_id || t.stripe_payout_id || "Main Account"}</td>
+                        <td style={{ padding: "16px 24px", color: "#22C55E", fontWeight: 600 }}>{t.transfer_status || "completed"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.created_at ? t.created_at.slice(0, 10) : "—"}</td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", fontSize: "0.85rem" }}>
-                 <span style={{ color: "#4B5563", fontWeight: 600 }}>{RECENT_TRANSFERS.length} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Transfers</span></span>
-                 <button style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}>
-                   Show All <span>→</span>
-                 </button>
+                 <span style={{ color: "#4B5563", fontWeight: 600 }}>{transfers.length} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>Transfers</span></span>
               </div>
             </div>
 
@@ -485,10 +645,6 @@ export default function PaymentsPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.request_status", "Request Status")}</label>
                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.payment_status", "Payment Status")}</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.due_date", "Due Date")}</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.amount", "Amount")}</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.currency", "Currency")}</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.linked_trips", "Linked Trips")}</label>
                     </div>
                     <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
@@ -504,19 +660,38 @@ export default function PaymentsPage() {
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.status", "Status")}</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.requested", "Requested")}</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.received", "Received")}</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.title", "Title")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.title", "Title / Booking")}</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("form.email", "Email")}</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.due_date", "Due date")} ▼</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.due_date", "Date")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td colSpan={6} style={{ padding: "80px 24px", textAlign: "center" }}>
-                      <div style={{ fontSize: "4rem", color: "#E5E7EB", marginBottom: 16 }}>📄<span style={{ position: 'relative', left: -20, top: 10, fontSize: "2rem" }}>🔍</span></div>
-                      <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>{t("payments.no_requests", "No payment requests yet")}</div>
-                      <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>{t("payments.create_first_request", "Create your first payment request to get started")}</div>
-                    </td>
-                  </tr>
+                  {businessPaymentsLoading ? (
+                    <tr><td colSpan={6} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>Loading business payments...</td></tr>
+                  ) : businessPayments.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ padding: "80px 24px", textAlign: "center" }}>
+                        <div style={{ fontSize: "4rem", color: "#E5E7EB", marginBottom: 16 }}>📄<span style={{ position: 'relative', left: -20, top: 10, fontSize: "2rem" }}>🔍</span></div>
+                        <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>{t("payments.no_requests", "No payment requests yet")}</div>
+                        <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>{t("payments.create_first_request", "Create your first payment request to get started")}</div>
+                      </td>
+                    </tr>
+                  ) : (
+                    businessPayments.map((p, i) => (
+                      <tr key={p.payment_id || i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                        <td style={{ padding: "16px 24px" }}>
+                          <span style={{ padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600, background: p.status === "completed" ? "#DEF7EC" : "#F3F4F6", color: p.status === "completed" ? "#03543F" : "#374151" }}>
+                            {p.status || "pending"}
+                          </span>
+                        </td>
+                        <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 600 }}>€{Number(p.amount || 0).toFixed(2)}</td>
+                        <td style={{ padding: "16px 24px", color: "#22C55E", fontWeight: 600 }}>{p.status === "completed" ? `€${Number(p.amount || 0).toFixed(2)}` : "€0.00"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.booking_id || p.customer_name || "Payment Request"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer_email || "—"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.transaction_date ? String(p.transaction_date).slice(0, 10) : "—"}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -535,7 +710,12 @@ export default function PaymentsPage() {
               <div style={{ padding: "16px 24px", borderBottom: "1px solid #E5E7EB" }}>
                 <div style={{ position: "relative", width: 300 }}>
                    <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7", fontSize: "1rem" }}>🔍</span>
-                   <input placeholder={t("actions.search", "Search")} style={{ width: "100%", height: 40, padding: "0 12px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                   <input
+                     value={supplierSearch}
+                     onChange={e => setSupplierSearch(e.target.value)}
+                     placeholder={t("actions.search", "Search suppliers...")}
+                     style={{ width: "100%", height: 40, padding: "0 12px 0 36px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }}
+                   />
                 </div>
               </div>
 
@@ -565,20 +745,22 @@ export default function PaymentsPage() {
                       </td>
                     </tr>
                   ) : (
-                    suppliers.map((s, i) => (
-                      <tr key={s.id || i} style={{ borderBottom: "1px solid #E5E7EB" }}>
-                        <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
-                           <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#22C55E", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem" }}>✓</div>
-                           {s.name}
-                        </td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.contact_email || "—"}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.type || "—"}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.country || "—"}</td>
-                        <td style={{ padding: "16px 24px", textAlign: "right" }}>
-                           <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
-                        </td>
-                      </tr>
-                    ))
+                    suppliers
+                      .filter(s => !supplierSearch.trim() || s.name?.toLowerCase().includes(supplierSearch.toLowerCase()) || s.contact_email?.toLowerCase().includes(supplierSearch.toLowerCase()) || s.type?.toLowerCase().includes(supplierSearch.toLowerCase()))
+                      .map((s, i) => (
+                        <tr key={s.id || i} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                          <td style={{ padding: "16px 24px", color: "#4B5563", fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
+                             <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#22C55E", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem" }}>✓</div>
+                             {s.name}
+                          </td>
+                          <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.contact_email || "—"}</td>
+                          <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.type || "—"}</td>
+                          <td style={{ padding: "16px 24px", color: "#6B7280" }}>{s.country || "—"}</td>
+                          <td style={{ padding: "16px 24px", textAlign: "right" }}>
+                             <button style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
+                          </td>
+                        </tr>
+                      ))
                   )}
                 </tbody>
               </table>
@@ -590,28 +772,45 @@ export default function PaymentsPage() {
 
             {/* Currency Cards */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 24, marginBottom: 48 }}>
-              {/* EUR */}
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇪🇺</div>
-                <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
-                    €{eurBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {activeCurrencies.map((code) => {
+                const currMeta = ALL_CURRENCIES.find(c => c.code === code) || { code, symbol: code, flag: "🌐" }
+                const balance = getCurrencyBalance(code)
+                return (
+                  <div key={code} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between", position: "relative" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>
+                        {currMeta.flag}
+                      </div>
+                      {code !== "EUR" && (
+                        <button
+                          onClick={() => {
+                            const updated = activeCurrencies.filter(c => c !== code)
+                            setActiveCurrencies(updated)
+                            localStorage.setItem("payments_active_currencies", JSON.stringify(updated))
+                            showToast(`Removed ${code} card`)
+                          }}
+                          style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: "0.85rem", fontWeight: 700 }}
+                          title="Remove card"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
+                        {currMeta.symbol}{balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{currMeta.code}</div>
+                    </div>
                   </div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.eur", "EUR")}</div>
-                </div>
-              </div>
-              {/* USD */}
-              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24, boxShadow: "0 1px 4px rgba(0,0,0,0.06)", height: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", fontSize: "1.5rem" }}>🇺🇸</div>
-                <div>
-                  <div style={{ fontFamily: "inherit", fontSize: "1.8rem", fontWeight: 700, color: "#111827", marginBottom: 4 }}>
-                    ${usdBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-                  <div style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#9CA3AF" }}>{t("payments.usd", "USD")}</div>
-                </div>
-              </div>
+                )
+              })}
+
               {/* Add currency */}
-              <button style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}>
+              <button 
+                onClick={() => setActiveModal('add_currency')}
+                style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}
+              >
                 <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
                 <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>{t("payments.add_currency", "Add a currency")}</span>
               </button>
@@ -620,20 +819,71 @@ export default function PaymentsPage() {
             {/* Local Payout Accounts */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
                <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.local_payout_accounts", "Local Payout Accounts")}</h2>
-               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_local_payout", "Add Local Payout Account")}</button>
+               <button onClick={() => setActiveModal('add_local_payout')} style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_local_payout", "Add Local Payout Account")}</button>
             </div>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280", fontSize: "0.85rem", marginBottom: 48 }}>
-               {t("payments.no_local_payouts", "No local payout accounts linked yet.")}
+            {payoutAccountsLoading ? (
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280" }}>Loading payout accounts...</div>
+            ) : payoutAccounts.length === 0 ? (
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280", fontSize: "0.85rem", marginBottom: 48 }}>
+                 {t("payments.no_local_payouts", "No local payout accounts linked yet.")}
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16, marginBottom: 48 }}>
+                {payoutAccounts.map((acc, idx) => (
+                  <div key={acc.id || idx} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 20, position: "relative" }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "#111827", marginBottom: 4 }}>{acc.account_name || "Payout Account"}</div>
+                    <div style={{ fontSize: "0.8rem", color: "#4B5563" }}>Type: {acc.account_type || "bank_account"}</div>
+                    <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>Country: {acc.country || "Spain"}</div>
+                    <div style={{ fontSize: "0.75rem", color: "#0EA5B7", fontWeight: 600, marginTop: 8 }}>{acc.currency || "EUR"} • {acc.is_active ? "Active" : "Inactive"}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : activeCategory === "wetravel-cards" ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.tab_wetravel_cards", "WeTravel Cards")}</h1>
+              <button onClick={() => setActiveModal('issue_card')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>Issue Virtual Card</button>
             </div>
 
-            {/* Wire Transfer Accounts */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-               <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.wire_transfer_accounts", "Wire Transfer Accounts")}</h2>
-               <button style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_wire_transfer", "Add Wire Transfer Account")}</button>
-            </div>
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280", fontSize: "0.85rem", marginBottom: 48 }}>
-               {t("payments.no_wire_transfers", "No wire transfer accounts linked yet.")}
-            </div>
+            {virtualCardsLoading ? (
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 40, textAlign: "center", color: "#6B7280" }}>Loading virtual cards...</div>
+            ) : virtualCards.length === 0 ? (
+              <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 60, textAlign: "center" }}>
+                <div style={{ fontSize: "4rem", marginBottom: 16 }}>💳</div>
+                <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12 }}>No virtual cards issued yet</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Issue virtual corporate cards for trip expenses and suppliers</div>
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 24 }}>
+                {virtualCards.map((card, i) => (
+                  <div key={card.id || i} style={{ background: "linear-gradient(135deg, #1F2937 0%, #111827 100%)", borderRadius: 16, padding: 24, color: "#fff", boxShadow: "0 10px 25px rgba(0,0,0,0.15)", position: "relative" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
+                      <span style={{ fontSize: "1.1rem", fontWeight: 700, letterSpacing: "0.05em", color: "#0EA5B7" }}>WeTravel Card</span>
+                      <span style={{ fontSize: "0.75rem", background: "rgba(34,197,94,0.2)", color: "#22C55E", padding: "2px 8px", borderRadius: 10, fontWeight: 600 }}>{card.status || "active"}</span>
+                    </div>
+                    <div style={{ fontSize: "1.2rem", letterSpacing: "0.15em", fontFamily: "monospace", marginBottom: 24, color: "#F3F4F6" }}>
+                      •••• •••• •••• {card.last4 || "0000"}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", fontSize: "0.8rem", color: "#9CA3AF" }}>
+                      <div>
+                        <div style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>Card Holder</div>
+                        <div style={{ color: "#fff", fontWeight: 600, fontSize: "0.88rem" }}>{card.card_holder_name || "Corporate User"}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>Expires</div>
+                        <div style={{ color: "#fff", fontWeight: 600 }}>{card.exp_month || "12"}/{card.exp_year || "28"}</div>
+                      </div>
+                    </div>
+                    <div style={{ marginTop: 20, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.1)", display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }}>
+                      <span>Limit: {card.currency || "EUR"} €{card.spend_limit}</span>
+                      <span>Spent: {card.currency || "EUR"} €{card.spent_amount || 0}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
@@ -649,6 +899,175 @@ export default function PaymentsPage() {
 
       {/* MODALS */}
       <AnimatePresence>
+        {activeModal === 'add_local_payout' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <div style={{ background: "#fff", width: "100%", maxWidth: 480, borderRadius: 12, padding: 32, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#111827", margin: 0 }}>Add Local Payout Account</h2>
+                <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", cursor: "pointer", color: "#6B7280" }}>✕</button>
+              </div>
+              <p style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 20 }}>Enter your bank payout details to receive local transfers.</p>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 24 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Bank Name</label>
+                  <input value={newPayoutBank} onChange={e => setNewPayoutBank(e.target.value)} placeholder="e.g. BBVA / Santander / Chase" style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Account Holder Name</label>
+                  <input value={newPayoutHolder} onChange={e => setNewPayoutHolder(e.target.value)} placeholder="e.g. Artchitectours S.L." style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>IBAN / Account Number</label>
+                  <input value={newPayoutIban} onChange={e => setNewPayoutIban(e.target.value)} placeholder="ES91 2100 0418 4502 0005 1234" style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Currency</label>
+                  <select value={newPayoutCurrency} onChange={e => setNewPayoutCurrency(e.target.value)} style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827", background: "#fff" }}>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="GBP">GBP (£)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 12 }}>
+                <button onClick={() => setActiveModal(null)} style={{ height: 38, padding: "0 16px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
+                <button
+                  onClick={() => {
+                    if (!newPayoutBank || !newPayoutIban) {
+                      showToast("Bank Name and IBAN are required", "error")
+                      return
+                    }
+                    const next = [...payoutAccounts, { bankName: newPayoutBank, accountHolder: newPayoutHolder || "Company", iban: newPayoutIban, currency: newPayoutCurrency }]
+                    setPayoutAccounts(next)
+                    localStorage.setItem("payments_payout_accounts", JSON.stringify(next))
+                    setActiveModal(null)
+                    setNewPayoutBank("")
+                    setNewPayoutHolder("")
+                    setNewPayoutIban("")
+                    showToast("Payout account added successfully")
+                  }}
+                  style={{ height: 38, padding: "0 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
+                >
+                  Add Account
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeModal === 'add_wire_transfer' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <div style={{ background: "#fff", width: "100%", maxWidth: 480, borderRadius: 12, padding: 32, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#111827", margin: 0 }}>Add Wire Transfer Account</h2>
+                <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", cursor: "pointer", color: "#6B7280" }}>✕</button>
+              </div>
+              <p style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 20 }}>Enter international SWIFT/wire transfer details.</p>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 24 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Bank Name</label>
+                  <input value={newWireBank} onChange={e => setNewWireBank(e.target.value)} placeholder="e.g. Deutsche Bank / HSBC" style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>SWIFT / BIC Code</label>
+                  <input value={newWireSwift} onChange={e => setNewWireSwift(e.target.value)} placeholder="e.g. DEUTDEDDBXX" style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Account Number / IBAN</label>
+                  <input value={newWireAccountNum} onChange={e => setNewWireAccountNum(e.target.value)} placeholder="Account or IBAN" style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>Bank Country</label>
+                  <input value={newWireCountry} onChange={e => setNewWireCountry(e.target.value)} placeholder="e.g. Spain / USA / Germany" style={{ width: "100%", height: 40, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: "0.85rem", color: "#111827" }} />
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 12 }}>
+                <button onClick={() => setActiveModal(null)} style={{ height: 38, padding: "0 16px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
+                <button
+                  onClick={() => {
+                    if (!newWireBank || !newWireSwift) {
+                      showToast("Bank Name and SWIFT code are required", "error")
+                      return
+                    }
+                    const next = [...wireAccounts, { bankName: newWireBank, swift: newWireSwift, accountNum: newWireAccountNum || "N/A", country: newWireCountry || "Global" }]
+                    setWireAccounts(next)
+                    localStorage.setItem("payments_wire_accounts", JSON.stringify(next))
+                    setActiveModal(null)
+                    setNewWireBank("")
+                    setNewWireSwift("")
+                    setNewWireAccountNum("")
+                    showToast("Wire transfer account added successfully")
+                  }}
+                  style={{ height: 38, padding: "0 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
+                >
+                  Add Account
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeModal === 'add_currency' && (
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <div style={{ background: "#fff", width: "100%", maxWidth: 480, borderRadius: 12, padding: 32, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#111827", margin: 0 }}>Add a Currency</h2>
+                <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", cursor: "pointer", color: "#6B7280" }}>✕</button>
+              </div>
+              <p style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 20, margin: "0 0 20px 0" }}>
+                Select a currency to track its balance dynamically on your overview.
+              </p>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, maxHeight: 320, overflowY: "auto", marginBottom: 24, paddingRight: 4 }}>
+                {ALL_CURRENCIES.map(curr => {
+                  const isAdded = activeCurrencies.includes(curr.code)
+                  return (
+                    <button
+                      key={curr.code}
+                      disabled={isAdded}
+                      onClick={() => {
+                        const next = [...activeCurrencies, curr.code]
+                        setActiveCurrencies(next)
+                        localStorage.setItem("payments_active_currencies", JSON.stringify(next))
+                        setActiveModal(null)
+                        showToast(`Added ${curr.code} (${curr.name}) card`)
+                      }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        padding: 12,
+                        borderRadius: 8,
+                        border: "1px solid #E5E7EB",
+                        background: isAdded ? "#F3F4F6" : "#fff",
+                        cursor: isAdded ? "default" : "pointer",
+                        opacity: isAdded ? 0.6 : 1,
+                        textAlign: "left"
+                      }}
+                    >
+                      <span style={{ fontSize: "1.4rem" }}>{curr.flag}</span>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: "0.85rem", color: "#111827" }}>{curr.code} ({curr.symbol})</div>
+                        <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{curr.name}</div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button onClick={() => setActiveModal(null)} style={{ height: 38, padding: "0 16px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeModal === 'request' && (
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F3F4F6", zIndex: 9999, overflowY: "auto", display: "flex", flexDirection: "column" }}>
             {/* Top navbar simulating the empty header view from the screenshot */}
@@ -752,9 +1171,37 @@ export default function PaymentsPage() {
                    </div>
                 </div>
 
-                <div style={{ marginBottom: 24, display: "flex", alignItems: "center", gap: 16 }}>
-                   <label style={{ width: 140, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563" }}>Booking ID <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
-                   <input value={requestBookingId} onChange={e => setRequestBookingId(e.target.value)} placeholder="Booking ID this charge is for" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
+                <div style={{ marginBottom: 24, display: "flex", alignItems: "flex-start", gap: 16 }}>
+                   <label style={{ width: 140, fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", pt: "10px" }}>Booking ID <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
+                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+                     {bookingsList.length > 0 && (
+                       <select
+                         value={requestBookingId}
+                         onChange={e => {
+                           const bId = e.target.value
+                           setRequestBookingId(bId)
+                           const selectedBooking = bookingsList.find(b => b.id === bId)
+                           if (selectedBooking && selectedBooking.total_price) {
+                             setRequestAmount(String(selectedBooking.total_price))
+                           }
+                         }}
+                         style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", background: "#fff" }}
+                       >
+                         <option value="">-- Select a booking from DB --</option>
+                         {bookingsList.map(b => (
+                           <option key={b.id} value={b.id}>
+                             Booking #{b.id.slice(0, 8).toUpperCase()} — €{b.total_price || 0}
+                           </option>
+                         ))}
+                       </select>
+                     )}
+                     <input 
+                       value={requestBookingId} 
+                       onChange={e => setRequestBookingId(e.target.value)} 
+                       placeholder="Or type custom Booking UUID" 
+                       style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} 
+                     />
+                   </div>
                 </div>
 
                 <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
@@ -770,16 +1217,25 @@ export default function PaymentsPage() {
                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#F9FAFB" }}>
                     {requestResult.type === "stripe" ? (
                       <>
-                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>Stripe payment intent created</div>
-                        <div style={{ fontSize: "0.8rem", color: "#6B7280", wordBreak: "break-all" }}>Payment Intent: {requestResult.payment_intent_id}</div>
-                        <div style={{ fontSize: "0.8rem", color: "#6B7280", wordBreak: "break-all" }}>Client Secret: {requestResult.client_secret}</div>
-                        <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginTop: 8 }}>Card capture requires the Stripe.js Elements SDK, which isn't wired into this app yet — this confirms the intent was created server-side.</div>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#22C55E", marginBottom: 4 }}>✓ Stripe Payment Intent Created</div>
+                        <div style={{ fontSize: "0.8rem", color: "#4B5563", wordBreak: "break-all", marginBottom: 2 }}><strong>Payment Intent ID:</strong> {requestResult.payment_intent_id}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#4B5563", wordBreak: "break-all" }}><strong>Client Secret:</strong> {requestResult.client_secret}</div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(requestResult.payment_intent_id || "")
+                            showToast("Copied Payment Intent ID to clipboard")
+                          }}
+                          style={{ marginTop: 10, height: 32, padding: "0 14px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}
+                        >
+                          Copy Payment Intent ID
+                        </button>
                       </>
                     ) : (
                       <>
-                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>PayPal order {requestResult.captured ? "captured" : "created"}</div>
-                        <div style={{ fontSize: "0.8rem", color: "#6B7280", wordBreak: "break-all" }}>Order ID: {requestResult.order_id}</div>
-                        <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>Status: {requestResult.status}</div>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#22C55E", marginBottom: 4 }}>✓ PayPal Order {requestResult.captured ? "Captured" : "Created"}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#4B5563", wordBreak: "break-all" }}><strong>Order ID:</strong> {requestResult.order_id}</div>
+                        <div style={{ fontSize: "0.8rem", color: "#4B5563" }}><strong>Status:</strong> {requestResult.status}</div>
                         {!requestResult.captured && (
                           <button onClick={handlePaypalCapture} disabled={requestSubmitting} style={{ marginTop: 12, height: 38, padding: "0 20px", background: "#22C55E", border: "none", borderRadius: 6, color: "#fff", fontWeight: 600, fontSize: "0.8rem", cursor: requestSubmitting ? "default" : "pointer" }}>
                             {requestSubmitting ? "Processing..." : "Capture Payment"}

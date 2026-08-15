@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
@@ -331,6 +331,7 @@ function TripParticipantsTab({ tripId }) {
 // ════════════════════════════════════════
 //  MESSAGES TAB
 // ════════════════════════════════════════
+
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -340,32 +341,192 @@ function fileToBase64(file) {
   })
 }
 
+// ── Rich text editor ─────────────────────
+function MessageEditor({ value, onChange }) {
+  const ref = useRef(null)
+
+  useEffect(() => {
+    if (ref.current && ref.current.innerHTML !== value) {
+      ref.current.innerHTML = value || ""
+    }
+  }, [])
+
+  const exec = (cmd, val = null) => {
+    ref.current?.focus()
+    document.execCommand(cmd, false, val)
+    onChange(ref.current?.innerHTML || "")
+  }
+
+  const toolbarBtn = (label, cmd, val) => (
+    <button
+      key={label}
+      type="button"
+      onMouseDown={e => { e.preventDefault(); exec(cmd, val) }}
+      title={label}
+      style={{
+        background: "#fff", border: `1px solid ${C.border}`, borderRadius: 4,
+        padding: "2px 7px", fontSize: "0.78rem", fontWeight: "bold",
+        cursor: "pointer", height: 26, minWidth: 26,
+        display: "inline-flex", alignItems: "center", justifyContent: "center",
+        color: C.mid, fontFamily: "inherit",
+      }}
+    >{label}</button>
+  )
+
+  return (
+    <div style={{ border: `1px solid ${C.border}`, borderRadius: 6, overflow: "hidden" }}>
+      {/* Toolbar row 1 */}
+      <div style={{ display: "flex", gap: 3, flexWrap: "wrap", padding: "6px 8px", background: "#f9fafb", borderBottom: `1px solid ${C.border}` }}>
+        <select
+          onChange={e => exec("formatBlock", e.target.value)}
+          style={{ height: 26, border: `1px solid ${C.border}`, borderRadius: 4, fontSize: "0.75rem", fontFamily: "inherit", cursor: "pointer", padding: "0 4px", color: C.mid, background: "#fff" }}
+        >
+          <option value="p">Formato</option>
+          <option value="h1">H1</option>
+          <option value="h2">H2</option>
+          <option value="h3">H3</option>
+          <option value="blockquote">Quote</option>
+        </select>
+        {toolbarBtn("B", "bold")}
+        {toolbarBtn("I", "italic")}
+        {toolbarBtn("U", "underline")}
+        {toolbarBtn("S", "strikeThrough")}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+          <span style={{ fontSize: "0.75rem", color: C.muted, padding: "0 2px" }}>A</span>
+          <input type="color" defaultValue="#000000" onChange={e => exec("foreColor", e.target.value)}
+            title="Text color" style={{ width: 22, height: 22, border: "none", cursor: "pointer", padding: 0, background: "none" }} />
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+          <span style={{ fontSize: "0.75rem", color: C.muted, padding: "0 2px" }}>A</span>
+          <input type="color" defaultValue="#ffff00" onChange={e => exec("hiliteColor", e.target.value)}
+            title="Highlight" style={{ width: 22, height: 22, border: "none", cursor: "pointer", padding: 0, background: "none" }} />
+        </span>
+      </div>
+      {/* Toolbar row 2 */}
+      <div style={{ display: "flex", gap: 3, flexWrap: "wrap", padding: "4px 8px", background: "#f9fafb", borderBottom: `1px solid ${C.border}` }}>
+        {toolbarBtn("≪", "outdent")}
+        {toolbarBtn("≫", "indent")}
+        <button type="button" onMouseDown={e => { e.preventDefault(); const url = prompt("Link URL:"); if (url) exec("createLink", url) }}
+          style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 4, padding: "2px 7px", fontSize: "0.75rem", cursor: "pointer", height: 26, color: C.mid, fontFamily: "inherit" }}>
+          🔗
+        </button>
+        {toolbarBtn("—", "insertHorizontalRule")}
+        {toolbarBtn("• List", "insertUnorderedList")}
+        {toolbarBtn("1. List", "insertOrderedList")}
+      </div>
+      {/* Editable area */}
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        onInput={() => onChange(ref.current?.innerHTML || "")}
+        style={{
+          minHeight: 200, padding: "12px 14px", outline: "none",
+          fontSize: "0.88rem", fontFamily: "inherit", color: C.dark,
+          lineHeight: 1.6, background: "#fff",
+        }}
+        data-placeholder="Enter your message"
+      />
+      <style>{`[contenteditable]:empty:before{content:attr(data-placeholder);color:#9CA3AF;pointer-events:none}`}</style>
+    </div>
+  )
+}
+
+// ── Send-To multi-select dropdown ─────────
+function SendToDropdown({ participants, selectedIds, onChange }) {
+  const [open, setOpen] = useState(false)
+  const dropRef = useRef(null)
+
+  useEffect(() => {
+    const handler = (e) => { if (dropRef.current && !dropRef.current.contains(e.target)) setOpen(false) }
+    document.addEventListener("mousedown", handler)
+    return () => document.removeEventListener("mousedown", handler)
+  }, [])
+
+  const toggle = (id) => onChange(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  const toggleAll = () => onChange(selectedIds.length === participants.length ? [] : participants.map(p => p.id))
+  const label = selectedIds.length === 0 ? "Select recipients…"
+    : selectedIds.length === participants.length ? "All participants"
+    : `${selectedIds.length} recipient${selectedIds.length > 1 ? "s" : ""} selected`
+
+  return (
+    <div ref={dropRef} style={{ position: "relative" }}>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        style={{
+          ...s.input, textAlign: "left", cursor: "pointer", display: "flex",
+          alignItems: "center", justifyContent: "space-between", height: 40,
+        }}
+      >
+        <span style={{ color: selectedIds.length ? C.dark : C.subtle }}>{label}</span>
+        <span style={{ fontSize: "0.7rem", color: C.muted }}>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div style={{
+          position: "absolute", zIndex: 50, top: "calc(100% + 4px)", left: 0, right: 0,
+          background: "#fff", border: `1px solid ${C.border}`, borderRadius: 8,
+          boxShadow: "0 8px 24px rgba(0,0,0,0.1)", maxHeight: 260, overflowY: "auto",
+        }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderBottom: `1px solid ${C.border}`, cursor: "pointer", fontSize: "0.82rem", fontWeight: 700, color: C.mid }}>
+            <input type="checkbox" checked={selectedIds.length === participants.length} onChange={toggleAll} />
+            All participants
+          </label>
+          {participants.map(p => (
+            <label key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderBottom: `1px solid ${C.border}`, cursor: "pointer", fontSize: "0.82rem" }}>
+              <input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p.id)} />
+              <span>
+                <div style={{ color: C.dark, fontWeight: 600 }}>{p.first_name} {p.last_name}</div>
+                <div style={{ color: C.muted, fontSize: "0.73rem" }}>{p.email}</div>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function TripMessagesTab({ tripId, showToast }) {
   const [participants, setParticipants] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedIds, setSelectedIds] = useState([])
   const [senderName, setSenderName] = useState("")
-  const [senderEmail, setSenderEmail] = useState("")
   const [replyToEmail, setReplyToEmail] = useState("")
   const [subject, setSubject] = useState("")
   const [body, setBody] = useState("")
   const [files, setFiles] = useState([])
   const [sending, setSending] = useState(false)
+  // Schedule
+  const [sendMode, setSendMode] = useState("now") // "now" | "schedule"
+  const [scheduleAt, setScheduleAt] = useState("")
 
   useEffect(() => {
     tripsApi.getParticipants(tripId).then(list => {
-      setParticipants(list)
-      setSelectedIds(list.filter(p => p.email).map(p => p.id))
+      const withEmail = list.filter(p => p.email)
+      setParticipants(withEmail)
+      setSelectedIds(withEmail.map(p => p.id))
     }).catch(() => setParticipants([])).finally(() => setLoading(false))
   }, [tripId])
 
-  const withEmail = participants.filter(p => p.email)
-  const toggle = (id) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
-
   const handleSend = async () => {
     const to_emails = participants.filter(p => selectedIds.includes(p.id)).map(p => p.email).filter(Boolean)
-    if (to_emails.length === 0) { showToast("Select at least one participant with an email", "error"); return }
-    if (!subject.trim() || !body.trim()) { showToast("Subject and message are required", "error"); return }
+    if (to_emails.length === 0) { showToast("Select at least one recipient", "error"); return }
+    if (!subject.trim()) { showToast("Subject is required", "error"); return }
+    const plainBody = body.replace(/<[^>]*>/g, "").trim()
+    if (!plainBody) { showToast("Message body is required", "error"); return }
+    
+    let scheduledIso = undefined
+    if (sendMode === "schedule") {
+      if (!scheduleAt) { showToast("Please pick a date/time to schedule", "error"); return }
+      const schedDate = new Date(scheduleAt)
+      if (isNaN(schedDate.getTime()) || schedDate.getTime() <= Date.now()) {
+        showToast("Scheduled date/time must be in the future", "error")
+        return
+      }
+      scheduledIso = schedDate.toISOString()
+    }
+
     setSending(true)
     try {
       const attachments = await Promise.all(files.map(async f => ({ filename: f.name, content_base64: await fileToBase64(f) })))
@@ -374,12 +535,15 @@ function TripMessagesTab({ tripId, showToast }) {
         subject,
         content: body,
         sender_name: senderName || undefined,
-        sender_email: senderEmail || undefined,
         reply_to_email: replyToEmail || undefined,
         attachments: attachments.length ? attachments : undefined,
+        scheduled_at: scheduledIso,
       })
-      showToast(`Email sent to ${to_emails.length} participant(s)`)
-      setSubject(""); setBody(""); setFiles([])
+      const msg = sendMode === "schedule"
+        ? `Email scheduled for ${new Date(scheduleAt).toLocaleString()} to ${to_emails.length} recipient(s)`
+        : `Email sent to ${to_emails.length} recipient(s)`
+      showToast(msg)
+      setSubject(""); setBody(""); setFiles([]); setScheduleAt("")
     } catch (e) {
       showToast(e.message, "error")
     } finally {
@@ -388,47 +552,115 @@ function TripMessagesTab({ tripId, showToast }) {
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 20 }}>
-      <div style={s.cardFlat}>
-        <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted }}>
-          RECIPIENTS ({selectedIds.length})
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        {/* Header */}
+        <div style={{ fontSize: "0.9rem", fontWeight: 700, color: C.dark, marginBottom: 18, display: "flex", alignItems: "center", gap: 8 }}>
+          <Mail size={16} style={{ color: C.primary }} />
+          Compose Message
         </div>
-        <div style={{ maxHeight: 400, overflowY: "auto" }}>
-          {loading ? (
-            <div style={{ padding: 20, color: C.subtle, fontSize: "0.82rem" }}>Loading…</div>
-          ) : withEmail.length === 0 ? (
-            <div style={{ padding: 20, color: C.subtle, fontSize: "0.82rem" }}>No participants with an email on file.</div>
-          ) : withEmail.map(p => (
-            <label key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 16px", fontSize: "0.82rem", borderBottom: `1px solid ${C.border}`, cursor: "pointer" }}>
-              <input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p.id)} />
-              <span>
-                <div style={{ color: C.dark, fontWeight: 600 }}>{p.first_name} {p.last_name}</div>
-                <div style={{ color: C.muted, fontSize: "0.74rem" }}>{p.email}</div>
-              </span>
-            </label>
-          ))}
-        </div>
-      </div>
 
-      <div style={s.cardFlat}>
-        <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <input placeholder="Sender name" value={senderName} onChange={e => setSenderName(e.target.value)} style={s.input} />
-            <input placeholder="Sender email" value={senderEmail} onChange={e => setSenderEmail(e.target.value)} style={s.input} />
-          </div>
-          <input placeholder="Reply-to email" value={replyToEmail} onChange={e => setReplyToEmail(e.target.value)} style={s.input} />
-          <input placeholder="Subject" value={subject} onChange={e => setSubject(e.target.value)} style={s.input} />
-          <textarea placeholder="Message" value={body} onChange={e => setBody(e.target.value)} rows={10} style={{ ...s.input, height: "auto", padding: 12, resize: "vertical" }} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+
+          {/* Send To dropdown */}
           <div>
-            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: C.mid, display: "block", marginBottom: 6 }}>Attachments</label>
+            <label style={{ ...s.label }}>Send To</label>
+            {loading ? (
+              <div style={{ ...s.input, height: 40, display: "flex", alignItems: "center", color: C.subtle, fontSize: "0.82rem" }}>Loading participants…</div>
+            ) : participants.length === 0 ? (
+              <div style={{ ...s.input, height: 40, display: "flex", alignItems: "center", color: C.red, fontSize: "0.82rem" }}>No participants with an email address.</div>
+            ) : (
+              <SendToDropdown participants={participants} selectedIds={selectedIds} onChange={setSelectedIds} />
+            )}
+          </div>
+
+          {/* Sender name + Reply-To */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div>
+              <label style={s.label}>Sender Name</label>
+              <input placeholder="e.g. Artchitectours" value={senderName} onChange={e => setSenderName(e.target.value)} style={s.input} />
+            </div>
+            <div>
+              <label style={s.label}>Reply-To Email</label>
+              <input placeholder="e.g. info@artchitectours.com" value={replyToEmail} onChange={e => setReplyToEmail(e.target.value)} style={s.input} />
+            </div>
+          </div>
+
+          {/* Subject */}
+          <div>
+            <label style={s.label}>Subject</label>
+            <input placeholder="Email subject…" value={subject} onChange={e => setSubject(e.target.value)} style={s.input} />
+          </div>
+
+          {/* Rich text message */}
+          <div>
+            <label style={s.label}>Message</label>
+            <MessageEditor value={body} onChange={setBody} />
+          </div>
+
+          {/* Attachments */}
+          <div>
+            <label style={s.label}>Attachments</label>
             <input type="file" multiple onChange={e => setFiles(Array.from(e.target.files || []))} />
             {files.length > 0 && (
               <div style={{ fontSize: "0.76rem", color: C.muted, marginTop: 4 }}>{files.map(f => f.name).join(", ")}</div>
             )}
           </div>
-          <div>
-            <button onClick={handleSend} disabled={sending} style={{ ...s.btnPrimary, opacity: sending ? 0.6 : 1 }}>
-              <Mail size={15} /> {sending ? "Sending…" : "Send Now"}
+
+          {/* Send Mode toggle */}
+          <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 16 }}>
+            <label style={{ ...s.label, marginBottom: 10 }}>Send</label>
+            <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
+              <button
+                type="button"
+                onClick={() => setSendMode("now")}
+                style={{
+                  padding: "8px 20px", borderRadius: 8, border: `2px solid ${sendMode === "now" ? C.primary : C.border}`,
+                  background: sendMode === "now" ? "#EFF9FB" : "#fff", color: sendMode === "now" ? C.primary : C.mid,
+                  fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit",
+                  display: "flex", alignItems: "center", gap: 6,
+                }}
+              >
+                ⚡ Send Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setSendMode("schedule")}
+                style={{
+                  padding: "8px 20px", borderRadius: 8, border: `2px solid ${sendMode === "schedule" ? C.primary : C.border}`,
+                  background: sendMode === "schedule" ? "#EFF9FB" : "#fff", color: sendMode === "schedule" ? C.primary : C.mid,
+                  fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit",
+                  display: "flex", alignItems: "center", gap: 6,
+                }}
+              >
+                🕐 Schedule
+              </button>
+            </div>
+
+            {sendMode === "schedule" && (
+              <div style={{ marginBottom: 14 }}>
+                <label style={s.label}>Schedule Date & Time</label>
+                <input
+                  type="datetime-local"
+                  value={scheduleAt}
+                  min={new Date().toISOString().slice(0, 16)}
+                  onChange={e => setScheduleAt(e.target.value)}
+                  style={{ ...s.input, width: "auto", minWidth: 260 }}
+                />
+              </div>
+            )}
+
+            <button
+              onClick={handleSend}
+              disabled={sending || loading}
+              style={{
+                ...s.btnPrimary,
+                opacity: (sending || loading) ? 0.6 : 1,
+                padding: "0 28px", height: 44, fontSize: "0.88rem",
+              }}
+            >
+              <Mail size={16} />
+              {sending ? "Sending…" : sendMode === "schedule" ? "Schedule Email" : "Send Now"}
             </button>
           </div>
         </div>

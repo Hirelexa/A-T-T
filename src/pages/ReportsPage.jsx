@@ -556,6 +556,34 @@ function PaymentsReport({ payments, loading }) {
   )
 }
 
+// ─── TRANSFERS REPORT ─────────────────────────────────────
+function TransfersReport({ payouts, loading }) {
+  const { t } = useLanguage()
+  const csvRows = (payouts || []).map(p => [p.id, p.amount, p.currency, p.stripe_payout_id || p.payout_account_id, p.transfer_status, fmtDate(p.created_at)])
+  if (loading) return <Loading />
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.transfers", "Transfers")}</h1>
+        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Currency","Recipient Account","Status","Date"], "transfers-report.csv")} />
+      </div>
+      <PaginatedTable
+        headers={<><Th>{t("reports.transfer_id", "Payout ID")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.recipient", "Recipient Account")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.date", "Date")}</Th></>}
+        rows={(payouts || []).map((p, i) => (
+          <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td link>{(p.id || "").slice(0, 16)}</Td>
+            <Td color="#0EA5B7">{fmt(p.amount, p.currency || "EUR")}</Td>
+            <Td>{p.currency || "EUR"}</Td>
+            <Td>{p.stripe_payout_id || p.payout_account_id || "Account"}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={p.transfer_status || "completed"} /></td>
+            <Td>{fmtDate(p.created_at)}</Td>
+          </tr>
+        ))}
+      />
+    </div>
+  )
+}
+
 // ─── TRANSACTIONS REPORT ──────────────────────────────────
 function TransactionsReport({ payments, loading }) {
   const { t } = useLanguage()
@@ -679,7 +707,7 @@ function UpcomingPaymentsReport({ bookings, loading }) {
           <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <Td link>{(b.id || "").slice(0, 16)}</Td>
             <td style={{ padding: "12px 16px" }}><StatusBadge status={b.status} /></td>
-            <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: "#F97316", fontWeight: 600 }}>{fmt(b.balance_due)}</td>
+            <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: "#F9FAFB", fontWeight: 600 }}>{fmt(b.balance_due)}</td>
             <Td>{fmt(b.total_price)}</Td>
             <Td>{fmt(b.deposit_paid)}</Td>
             <Td>{fmtDate(b.created_at)}</Td>
@@ -698,7 +726,7 @@ export default function ReportsPage() {
   const activeCategory = tab || "trips"
   const setActiveCategory = (category) => navigate(`/reports/${category}`)
 
-  const [data, setData] = useState({ trips: [], tours: [], bookings: [], payments: [], analytics: null, revenue: null })
+  const [data, setData] = useState({ trips: [], tours: [], bookings: [], payments: [], payouts: [], analytics: null, revenue: null })
   const [loading, setLoading] = useState(true)
 
   const fetchReportData = useCallback(() => {
@@ -710,12 +738,14 @@ export default function ReportsPage() {
       paymentsApi.list(),
       analyticsApi.dashboard(),
       analyticsApi.revenue(),
-    ]).then(([trips, tours, bookings, payments, analytics, revenue]) => {
+      paymentsApi.listPayouts(),
+    ]).then(([trips, tours, bookings, payments, analytics, revenue, payouts]) => {
       setData({
         trips:    trips.status    === "fulfilled" && Array.isArray(trips.value)    ? trips.value    : [],
         tours:    tours.status    === "fulfilled" && Array.isArray(tours.value)    ? tours.value    : [],
         bookings: bookings.status === "fulfilled" && Array.isArray(bookings.value) ? bookings.value : [],
         payments: payments.status === "fulfilled" && Array.isArray(payments.value) ? payments.value : [],
+        payouts:  payouts.status  === "fulfilled" && Array.isArray(payouts.value)  ? payouts.value  : [],
         analytics:analytics.status === "fulfilled" ? analytics.value : null,
         revenue:  revenue.status   === "fulfilled" ? revenue.value   : null,
       })
@@ -755,6 +785,7 @@ export default function ReportsPage() {
     if (activeCategory === "packages-addons") return <PackagesAddonsReport  trips={p.trips}    loading={loading} />
     if (activeCategory === "payments")        return <PaymentsReport        payments={p.payments} loading={loading} />
     if (activeCategory === "transactions")    return <TransactionsReport    payments={p.payments} loading={loading} />
+    if (activeCategory === "transfers")       return <TransfersReport       payouts={p.payouts}   loading={loading} />
     if (activeCategory === "cash-flow")       return <CashFlowReport        payments={p.payments} bookings={p.bookings} loading={loading} />
     if (activeCategory === "upcoming-payments") return <UpcomingPaymentsReport bookings={p.bookings} loading={loading} />
     return <ComingSoon label={[...PERF_CATEGORIES, ...PAY_CATEGORIES].find(c => c.id === activeCategory)?.label} />
