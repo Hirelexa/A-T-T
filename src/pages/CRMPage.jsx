@@ -18,8 +18,6 @@ const CATEGORIES = [
   { id: "opportunities", label: "Opportunities" },
   { id: "inquiries",     label: "Inquiries" },
   { id: "calendar",      label: "Calendar" },
-  { id: "itineraries",   label: "Itineraries" },
-  { id: "library",       label: "Library" },
 ]
 
 const CONTACT_SYSTEM_FIELDS = [
@@ -99,6 +97,10 @@ export default function CRMPage() {
   useEffect(() => {
     if (tab === "website-trips") {
       navigate("/catalogue/trips", { replace: true })
+    } else if (tab === "itineraries") {
+      navigate("/library/itineraries", { replace: true })
+    } else if (tab === "library") {
+      navigate("/library/library", { replace: true })
     }
   }, [tab, navigate])
 
@@ -2267,8 +2269,6 @@ export default function CRMPage() {
             loading={websiteTripsLoading || allToursLoading}
             onChange={fetchAllTours}
           />
-        ) : activeCategory === "itineraries" || activeCategory === "library" ? (
-          <ItinerariesPage embed={true} embeddedTab={activeCategory} />
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
             <div style={{ textAlign: "center" }}>
