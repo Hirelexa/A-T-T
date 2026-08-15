@@ -97,6 +97,10 @@ export default function CRMPage() {
   useEffect(() => {
     if (tab === "website-trips") {
       navigate("/catalogue/trips", { replace: true })
+    } else if (tab === "itineraries") {
+      navigate("/library/itineraries", { replace: true })
+    } else if (tab === "library") {
+      navigate("/library/library", { replace: true })
     }
   }, [tab, navigate])
 

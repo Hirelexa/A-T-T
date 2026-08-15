@@ -3258,8 +3258,8 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
   }, [])
 
   useEffect(() => {
-    if (activeCategory === "library") fetchBlocks()
-  }, [activeCategory, fetchBlocks])
+    fetchBlocks()
+  }, [fetchBlocks])
 
   const handleBlockSave = async (formData) => {
     try {
@@ -3308,7 +3308,8 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
       )
     }
     if (filters.statuses.length > 0) {
-      result = result.filter(d => filters.statuses.includes(d.status))
+      const lowerStatuses = filters.statuses.map(s => s.toLowerCase())
+      result = result.filter(d => lowerStatuses.includes((d.status || "").toLowerCase()))
     }
     if (filters.onlyMine && currentUser?.id) {
       result = result.filter(d => d.owner_id === currentUser.id)
