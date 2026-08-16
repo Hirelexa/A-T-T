@@ -1676,7 +1676,7 @@ function BookingsContent() {
 // ════════════════════════════════════════
 export default function AccountPage() {
   const user = authApi.getUser()
-  const userRole = (user?.role || "admin").toLowerCase()
+  const userRole = (user?.role || "").toLowerCase()
 
   const isPermitted = (catId) => {
     const allowed = CATEGORY_ROLES[catId]

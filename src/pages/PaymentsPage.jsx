@@ -242,6 +242,37 @@ export default function PaymentsPage() {
   // Internal modal states
   const [transferMoneyStep, setTransferMoneyStep] = useState(1)
   const [transferMoneyErrors, setTransferMoneyErrors] = useState(false)
+
+  // Add Supplier (from Payments) — the only one of the Payments modals that has a
+  // real client API to call (suppliersApi.create, already used correctly in
+  // SuppliersPage.jsx). Convert / Transfer Money / Transfer to Account have no
+  // corresponding backend endpoint anywhere in this codebase, so they are left as
+  // honestly-disabled below rather than wired to an invented, unverified call.
+  const [addSupplierForm, setAddSupplierForm] = useState({ name: "", email: "", confirmEmail: "", phone: "" })
+  const [addSupplierError, setAddSupplierError] = useState("")
+  const [addSupplierSaving, setAddSupplierSaving] = useState(false)
+
+  const handleAddSupplierFromPayments = () => {
+    const { name, email, confirmEmail, phone } = addSupplierForm
+    if (!name.trim()) { setAddSupplierError("Please enter a supplier name."); return }
+    if (!email.trim()) { setAddSupplierError("Please enter an email."); return }
+    if (email.trim() !== confirmEmail.trim()) { setAddSupplierError("Email addresses do not match."); return }
+    setAddSupplierError("")
+    setAddSupplierSaving(true)
+    suppliersApi.create({
+      name: name.trim(),
+      type: "other",
+      contact_email: email.trim(),
+      contact_phone: phone.trim() || undefined,
+    })
+      .then(() => {
+        setActiveModal(null)
+        setAddSupplierForm({ name: "", email: "", confirmEmail: "", phone: "" })
+        showToast("Supplier invited successfully!")
+      })
+      .catch(err => setAddSupplierError(err.message || "Failed to add supplier."))
+      .finally(() => setAddSupplierSaving(false))
+  }
   
   // Dropdowns
   const [activeDropdown, setActiveDropdown] = useState(null)
@@ -701,7 +732,7 @@ export default function PaymentsPage() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
               <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.tab_suppliers", "Suppliers")}</h1>
               <div style={{ display: "flex", gap: 12 }}>
-                 <button onClick={() => setActiveModal('add_supplier')} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_supplier", "Add Supplier")}</button>
+                 <button onClick={() => { setAddSupplierForm({ name: "", email: "", confirmEmail: "", phone: "" }); setAddSupplierError(""); setActiveModal('add_supplier') }} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_supplier", "Add Supplier")}</button>
                  <button onClick={() => { setActiveModal('transfer_money'); setTransferMoneyStep(1); setTransferMoneyErrors(false); }} style={{ height: 40, padding: "0 24px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>{t("payments.transfer_money", "Transfer Money")}</button>
               </div>
             </div>
@@ -1301,7 +1332,10 @@ export default function PaymentsPage() {
                         <span style={{ position: "absolute", right: 12, top: 12, fontSize: "0.75rem", color: "#9CA3AF" }}>140</span>
                      </div>
                    </div>
-                   <button style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                   {/* No currency-conversion endpoint exists in this codebase yet — disabled
+                       rather than wired to an invented, unverified call. See docs/application-audit. */}
+                   <button disabled style={{ width: "100%", height: 42, background: "#D1D5DB", color: "#6B7280", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "not-allowed", fontFamily: "inherit" }}>Continue</button>
+                   <div style={{ fontSize: "0.75rem", color: "#9CA3AF", textAlign: "center", marginTop: 8 }}>Currency conversion isn't available yet.</div>
                 </div>
              </div>
              {/* Help Chat */}
@@ -1408,20 +1442,23 @@ export default function PaymentsPage() {
                    <p style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 32, lineHeight: 1.5 }}>Invite your suppliers to pay them instantly and for free on WeTravel.</p>
                    
                    <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 32 }}>
-                      <input placeholder="Supplier Name" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
-                      <input placeholder="Email" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
-                      <input placeholder="Confirm Email" style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      <input placeholder="Supplier Name" value={addSupplierForm.name} onChange={e => setAddSupplierForm(f => ({ ...f, name: e.target.value }))} style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      <input placeholder="Email" value={addSupplierForm.email} onChange={e => setAddSupplierForm(f => ({ ...f, email: e.target.value }))} style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                      <input placeholder="Confirm Email" value={addSupplierForm.confirmEmail} onChange={e => setAddSupplierForm(f => ({ ...f, confirmEmail: e.target.value }))} style={{ width: "100%", height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
                       <div style={{ display: "flex", gap: 8 }}>
                          <div style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E5E7EB", borderRadius: 6, padding: "0 12px", height: 42, width: 90 }}>
                             <span>🇺🇸</span>
                             <span style={{ fontSize: "0.85rem", color: "#4B5563" }}>+1</span>
                             <span style={{ color: "#9CA3AF", fontSize: "0.6rem", marginLeft: "auto" }}>▼</span>
                          </div>
-                         <input placeholder="000-000-0000" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
+                         <input placeholder="000-000-0000" value={addSupplierForm.phone} onChange={e => setAddSupplierForm(f => ({ ...f, phone: e.target.value }))} style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", boxSizing: "border-box" }} />
                       </div>
+                      {addSupplierError && (
+                        <div style={{ fontSize: "0.78rem", color: "#DC2626", textAlign: "left" }}>{addSupplierError}</div>
+                      )}
                    </div>
 
-                   <button style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                   <button onClick={handleAddSupplierFromPayments} disabled={addSupplierSaving} style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: addSupplierSaving ? "default" : "pointer", fontFamily: "inherit", opacity: addSupplierSaving ? 0.7 : 1 }}>{addSupplierSaving ? "Adding…" : "Continue"}</button>
                 </div>
                 
                 {/* Help Chat icon inside modal */}
@@ -1540,9 +1577,13 @@ export default function PaymentsPage() {
                            <p style={{ fontSize: "0.7rem", color: "#9CA3AF", marginTop: 8 }}>up to 5 MB</p>
                          </div>
 
+                         {/* No supplier-payment-transfer endpoint exists in this codebase yet — this
+                             step is honestly disabled rather than wired to an invented, unverified
+                             call, or left forcing a permanent fake validation error. See docs/application-audit. */}
+                         <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginBottom: 12 }}>Transfers aren't available yet.</div>
                          <div style={{ display: "flex", gap: 16 }}>
                             <button onClick={() => setTransferMoneyStep(1)} style={{ width: 80, height: 42, background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Back</button>
-                            <button onClick={() => setTransferMoneyErrors(true)} style={{ flex: 1, height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                            <button disabled style={{ flex: 1, height: 42, background: "#D1D5DB", color: "#6B7280", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "not-allowed", fontFamily: "inherit" }}>Continue</button>
                          </div>
                       </div>
                    </div>
@@ -1600,10 +1641,13 @@ export default function PaymentsPage() {
                      </div>
                    </div>
 
-                   <button style={{ width: "100%", height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Continue</button>
+                   {/* No account-transfer endpoint exists in this codebase yet — disabled
+                       rather than wired to an invented, unverified call. See docs/application-audit. */}
+                   <button disabled style={{ width: "100%", height: 42, background: "#D1D5DB", color: "#6B7280", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "not-allowed", fontFamily: "inherit" }}>Continue</button>
+                   <div style={{ fontSize: "0.75rem", color: "#9CA3AF", textAlign: "center", marginTop: 8 }}>Transfers to your account aren't available yet.</div>
                 </div>
              </div>
-             
+
              {/* Help Chat */}
              <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
                 💬

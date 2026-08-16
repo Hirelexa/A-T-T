@@ -356,16 +356,19 @@ const useTripsStore = create((set, get) => ({
     const payload = buildTripPayload(wizardData, editingTripId ? (wizardData.status || 'draft') : 'draft')
 
     if (editingTripId) {
-      tripsApi.update(editingTripId, payload)
-        .then(() => get().syncTripPackages(editingTripId, wizardData.packages))
-        .catch(() => {})
       set(s => ({
         trips: s.trips.map(t => t.id === editingTripId
           ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: payload.status }
           : t),
         ...(keepState ? {} : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
       }))
-      get().addToast({ type: 'success', message: 'Draft saved successfully.' })
+      try {
+        await tripsApi.update(editingTripId, payload)
+        await get().syncTripPackages(editingTripId, wizardData.packages)
+        get().addToast({ type: 'success', message: 'Draft saved successfully.' })
+      } catch (err) {
+        get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — changes were not saved to the server.' })
+      }
       return editingTripId
     } else {
       const newTrip = {
@@ -386,18 +389,22 @@ const useTripsStore = create((set, get) => ({
         description: payload.description || '',
         category: '',
       }
-      tripsApi.create(payload).then(created => {
-        if (created?.id) {
-          set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
-          get().syncTripPackages(created.id, wizardData.packages)
-        }
-      }).catch(() => {})
       set(s => ({
         trips: [newTrip, ...s.trips],
         ...(keepState ? { editingTripId: newTrip.id } : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
       }))
-      get().addToast({ type: 'success', message: 'Trip saved as draft.' })
-      return newTrip.id
+      try {
+        const created = await tripsApi.create(payload)
+        if (created?.id) {
+          set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
+          await get().syncTripPackages(created.id, wizardData.packages)
+        }
+        get().addToast({ type: 'success', message: 'Trip saved as draft.' })
+        return created?.id || newTrip.id
+      } catch (err) {
+        get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — it was not saved to the server.' })
+        return newTrip.id
+      }
     }
   },
 
@@ -517,7 +524,10 @@ const useTripsStore = create((set, get) => ({
     set(s => ({ trips: s.trips.filter(t => t.id !== tripId) }))
 
     if (typeof tripId === 'string' && tripId.startsWith('TRP-')) {
-      get().addToast({ type: 'info', message: 'Trip deleted.' })
+      // This id was never confirmed by the server (create/update is still pending or failed),
+      // so there is nothing to delete server-side — say so plainly rather than implying a
+      // server-confirmed deletion happened.
+      get().addToast({ type: 'info', message: 'Trip removed (it was never saved to the server).' })
       return
     }
 
