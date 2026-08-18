@@ -79,6 +79,8 @@ export default function PaymentsPage() {
   // Business payments state
   const [businessPayments, setBusinessPayments] = useState([])
   const [businessPaymentsLoading, setBusinessPaymentsLoading] = useState(false)
+  const [businessStatusFilter, setBusinessStatusFilter] = useState([]) // applied filter — empty = show all
+  const [businessStatusFilterDraft, setBusinessStatusFilterDraft] = useState([]) // edited while the dropdown is open
 
   // Payout accounts state (DB backed)
   const [payoutAccounts, setPayoutAccounts] = useState([])
@@ -137,6 +139,59 @@ export default function PaymentsPage() {
       })
       .catch(() => {})
       .finally(() => setBusinessPaymentsLoading(false))
+  }
+
+  // Business Payment Requests — Filters & Export
+  const businessPaymentStatuses = Array.from(new Set(businessPayments.map(p => p.status || "pending")))
+
+  const filteredBusinessPayments = businessStatusFilter.length === 0
+    ? businessPayments
+    : businessPayments.filter(p => businessStatusFilter.includes(p.status || "pending"))
+
+  const openBusinessFiltersDropdown = (e) => {
+    setBusinessStatusFilterDraft(businessStatusFilter)
+    toggleDropdown('businessFilters', e)
+  }
+
+  const toggleBusinessStatusDraft = (status) => {
+    setBusinessStatusFilterDraft(prev => prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status])
+  }
+
+  const handleApplyBusinessFilters = () => {
+    setBusinessStatusFilter(businessStatusFilterDraft)
+    setActiveDropdown(null)
+  }
+
+  const handleClearBusinessFilters = () => {
+    setBusinessStatusFilterDraft([])
+    setBusinessStatusFilter([])
+  }
+
+  const handleExportBusinessPayments = () => {
+    const headers = ["Status", "Requested", "Received", "Title / Booking", "Email", "Date"]
+    const rows = filteredBusinessPayments.map(p => [
+      p.status || "pending",
+      Number(p.amount || 0).toFixed(2),
+      p.status === "completed" ? Number(p.amount || 0).toFixed(2) : "0.00",
+      p.booking_id || p.customer_name || "Payment Request",
+      p.customer_email || "",
+      p.transaction_date ? String(p.transaction_date).slice(0, 10) : "",
+    ])
+    const csvEscape = (val) => {
+      const str = String(val ?? "")
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+    }
+    const csv = [headers, ...rows].map(row => row.map(csvEscape).join(",")).join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `business-payment-requests-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    showToast(`Exported ${filteredBusinessPayments.length} payment request${filteredBusinessPayments.length === 1 ? "" : "s"}`)
   }
 
   const fetchPayoutAccounts = () => {
@@ -665,22 +720,28 @@ export default function PaymentsPage() {
             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E5E7EB" }}>
                 <div style={{ position: 'relative' }}>
-                  <button onClick={(e) => toggleDropdown('businessFilters', e)} style={{ height: 40, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    {t("payments.filters", "Filters")} <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>▲</span>
+                  <button onClick={openBusinessFiltersDropdown} style={{ height: 40, padding: "0 16px", border: businessStatusFilter.length > 0 ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                    {t("payments.filters", "Filters")}{businessStatusFilter.length > 0 && ` (${businessStatusFilter.length})`} <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>{activeDropdown === 'businessFilters' ? '▲' : '▼'}</span>
                   </button>
                   <Dropdown isOpen={activeDropdown === 'businessFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }}>{t("payments.filters", "Filters")}</h3>
-                       <button onClick={() => setActiveDropdown(null)} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>{t("actions.clear_all", "Clear All")}</button>
+                       <button onClick={handleClearBusinessFilters} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 6, padding: '4px 10px', fontSize: '0.8rem', color: '#6B7280', cursor: 'pointer' }}>{t("actions.clear_all", "Clear All")}</button>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.request_status", "Request Status")}</label>
-                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer' }}><input type="checkbox" style={{ width: 16, height: 16 }} /> {t("payments.payment_status", "Payment Status")}</label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
+                       <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{t("payments.request_status", "Request Status")}</span>
+                       {businessPaymentStatuses.length === 0 ? (
+                         <span style={{ fontSize: '0.8rem', color: '#9CA3AF' }}>No requests yet</span>
+                       ) : businessPaymentStatuses.map(status => (
+                         <label key={status} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#4B5563', cursor: 'pointer', textTransform: 'capitalize' }}>
+                           <input type="checkbox" style={{ width: 16, height: 16 }} checked={businessStatusFilterDraft.includes(status)} onChange={() => toggleBusinessStatusDraft(status)} /> {status}
+                         </label>
+                       ))}
                     </div>
-                    <button onClick={() => setActiveDropdown(null)} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
+                    <button onClick={handleApplyBusinessFilters} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
                 </div>
-                <button style={{ height: 40, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                <button onClick={handleExportBusinessPayments} disabled={filteredBusinessPayments.length === 0} style={{ height: 40, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: filteredBusinessPayments.length === 0 ? "#9CA3AF" : "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: filteredBusinessPayments.length === 0 ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 8 }}>
                   {t("actions.export", "Export")} <span style={{ fontSize: "1.1rem" }}>⎘</span>
                 </button>
               </div>
@@ -699,16 +760,20 @@ export default function PaymentsPage() {
                 <tbody>
                   {businessPaymentsLoading ? (
                     <tr><td colSpan={6} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>Loading business payments...</td></tr>
-                  ) : businessPayments.length === 0 ? (
+                  ) : filteredBusinessPayments.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ padding: "80px 24px", textAlign: "center" }}>
                         <div style={{ fontSize: "4rem", color: "#E5E7EB", marginBottom: 16 }}>📄<span style={{ position: 'relative', left: -20, top: 10, fontSize: "2rem" }}>🔍</span></div>
-                        <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>{t("payments.no_requests", "No payment requests yet")}</div>
-                        <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>{t("payments.create_first_request", "Create your first payment request to get started")}</div>
+                        <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#4B5563", marginBottom: 12, fontFamily: "inherit" }}>
+                          {businessPayments.length === 0 ? t("payments.no_requests", "No payment requests yet") : "No requests match the selected filters"}
+                        </div>
+                        <div style={{ fontSize: "0.85rem", color: "#6B7280", fontFamily: "inherit" }}>
+                          {businessPayments.length === 0 ? t("payments.create_first_request", "Create your first payment request to get started") : "Try clearing or adjusting the Filters selection"}
+                        </div>
                       </td>
                     </tr>
                   ) : (
-                    businessPayments.map((p, i) => (
+                    filteredBusinessPayments.map((p, i) => (
                       <tr key={p.payment_id || i} style={{ borderBottom: "1px solid #E5E7EB" }}>
                         <td style={{ padding: "16px 24px" }}>
                           <span style={{ padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600, background: p.status === "completed" ? "#DEF7EC" : "#F3F4F6", color: p.status === "completed" ? "#03543F" : "#374151" }}>
