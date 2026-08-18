@@ -35,6 +35,7 @@ export default function App() {
         <Route path="/library/library" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
         <Route path="/library/itineraries" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
         <Route path="/library/archived" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/library/opportunities" element={<ProtectedRoute><CRMPage /></ProtectedRoute>} />
         <Route path="/library/:tab?" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
         <Route path="/i/editor/library/:id" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
         <Route path="//i/editor/library/:id" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />

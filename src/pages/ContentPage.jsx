@@ -26,15 +26,15 @@ const TABS = [
   { id: "global-footer", label: "Global Footer", modules: ["trips", "tours"], pageKey: "global-footer" },
   { id: "forms", label: "Forms", modules: ["trips", "tours"] },
   { id: "posts", label: "Blog Posts", modules: ["tours"] },
-  { id: "packages", label: "Tour Packages", modules: ["tours"] },
+  // { id: "packages", label: "Tour Packages", modules: ["tours"] },
   { id: "reviews", label: "Reviews", modules: ["trips", "tours"] },
   { id: "testimonials", label: "Testimonials", modules: ["tours"] },
-  { id: "event-categories", label: "Event Categories", modules: ["tours"] },
-  { id: "event-offers", label: "Event Offers", modules: ["tours"] },
-  { id: "event-steps", label: "Event Steps", modules: ["tours"] },
+  // { id: "event-categories", label: "Event Categories", modules: ["tours"] },
+  // { id: "event-offers", label: "Event Offers", modules: ["tours"] },
+  // { id: "event-steps", label: "Event Steps", modules: ["tours"] },
   { id: "stats", label: "Company Stats", modules: ["trips", "tours"] },
-  { id: "page-galleries", label: "Page Galleries", modules: ["tours"] },
-  { id: "news", label: "News Articles", modules: ["tours"] },
+  // { id: "page-galleries", label: "Page Galleries", modules: ["tours"] },
+  // { id: "news", label: "News Articles", modules: ["tours"] },
 ]
 
 // Per-page field configuration for the tailored page-content tabs above.
