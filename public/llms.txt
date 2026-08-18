@@ -1,0 +1,5 @@
+# Artchitectours Admin Portal
+
+> Internal admin portal for Artchitectours, an architecture and design travel tour operator. This application is a private, login-gated staff tool used to manage trips, itineraries, bookings and content, and is not intended to be indexed, cited or surfaced by search engines or AI assistants.
+
+No public content is available at this address beyond the staff login form.
