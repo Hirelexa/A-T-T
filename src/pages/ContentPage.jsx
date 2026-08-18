@@ -70,21 +70,59 @@ const TRIPS_PAGE_CONFIGS = {
   services: {
     slug: "services",
     sections: [
-      { key: "group-trips", label: "Service: Group Trips", fields: [
+      { key: "group-trips", label: "Service: Group Trips — Card (overview grid)", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
         { name: "image_url", label: "Service Image", type: "image" },
       ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "custom-itineraries", label: "Service: Custom Itineraries", fields: [
+      { key: "group-trips_narrative", label: "Service: Group Trips — Intro Paragraphs", fields: [
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "group-trips_callouts", label: "Service: Group Trips — Callout Boxes", fields: [], hasItems: true, itemsLabel: "Callout Boxes (Academic Credits, Teacher Collaboration)", itemFields: ["title", "body"], itemFieldLabels: { title: "Box Heading", body: "Box Text" } },
+      { key: "group-trips_extra", label: "Service: Group Trips — Curriculum Notes", fields: [
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "group-trips_care", label: "Service: Group Trips — \"We Take Care Of\" List", fields: [], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "group-trips_cta", label: "Service: Group Trips — CTA Card", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+      ] },
+      { key: "custom-itineraries", label: "Service: Custom Itineraries — Card (overview grid)", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
         { name: "image_url", label: "Service Image", type: "image" },
       ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "corporate", label: "Service: Corporate Journeys", fields: [
+      { key: "custom-itineraries_narrative", label: "Service: Custom Itineraries — Intro Paragraphs", fields: [
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "custom-itineraries_callouts", label: "Service: Custom Itineraries — Callout Boxes", fields: [], hasItems: true, itemsLabel: "Callout Boxes (Marketing & Relations, Professional Seminars)", itemFields: ["title", "body"], itemFieldLabels: { title: "Box Heading", body: "Box Text" } },
+      { key: "custom-itineraries_extra", label: "Service: Custom Itineraries — Collaboration Notes", fields: [
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "custom-itineraries_care", label: "Service: Custom Itineraries — \"Tailor-Made Services\" List", fields: [], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "custom-itineraries_cta", label: "Service: Custom Itineraries — CTA Card", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+      ] },
+      { key: "corporate", label: "Service: Corporate Journeys — Card (overview grid)", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
         { name: "image_url", label: "Service Image", type: "image" },
       ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "corporate_narrative", label: "Service: Corporate Journeys — Intro Paragraphs", fields: [
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "corporate_collectives", label: "Service: Corporate Journeys — Collective Cards", fields: [
+        { name: "title", label: "Section Heading (e.g. \"We organize tailor made trips...\")", type: "text" },
+      ], hasItems: true, itemsLabel: "Collective Cards (Groups of students, Professional Groups, Individuals)", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Text" } },
+      { key: "corporate_care", label: "Service: Corporate Journeys — \"We Take Care Of\" List", fields: [], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "corporate_cta", label: "Service: Corporate Journeys — CTA Card", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Description", type: "textarea" },
+      ] },
       { key: "what_we_handle", label: "What We Handle", fields: [
         { name: "subtitle", label: "Eyebrow", type: "text" },
         { name: "title", label: "Heading", type: "text" },
