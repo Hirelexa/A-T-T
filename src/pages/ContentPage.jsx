@@ -2,9 +2,10 @@ import { useState, useEffect, useCallback, useId, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
+import CalendarSection from "../components/CalendarSection"
 
 // `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
 // The sidebar only shows tabs relevant to the module currently selected in
@@ -14,6 +15,7 @@ const TABS = [
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
   { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
+  { id: "calendar", label: "Calendar", modules: ["trips"] },
   { id: "tailor-made-page", label: "Tailor Made Tours Page", modules: ["tours"], pageKey: "tailor-made" },
   { id: "workshops-page", label: "Workshops Page", modules: ["tours"], pageKey: "workshops" },
   { id: "talks-page", label: "Talks Page", modules: ["tours"], pageKey: "talks" },
@@ -1404,6 +1406,50 @@ function FormsContent({ module }) {
 // ════════════════════════════════════════
 //  BLOG POSTS
 // ════════════════════════════════════════
+function CalendarContent() {
+  const [trips, setTrips] = useState([])
+  const [tripsLoading, setTripsLoading] = useState(true)
+  const [tours, setTours] = useState([])
+  const [toursLoading, setToursLoading] = useState(true)
+
+  const fetchTrips = useCallback(() => {
+    setTripsLoading(true)
+    websiteTripsApi.list()
+      .then(rows => setTrips(Array.isArray(rows) ? rows : []))
+      .catch(() => setTrips([]))
+      .finally(() => setTripsLoading(false))
+  }, [])
+
+  const fetchTours = useCallback(() => {
+    setToursLoading(true)
+    toursApi.list(0, 500)
+      .then(rows => setTours(Array.isArray(rows) ? rows : []))
+      .catch(() => setTours([]))
+      .finally(() => setToursLoading(false))
+  }, [])
+
+  useEffect(() => { fetchTrips() }, [fetchTrips])
+  useEffect(() => { fetchTours() }, [fetchTours])
+
+  useEffect(() => {
+    const unsubscribe = subscribeRealtime(({ event_type }) => {
+      if (event_type === "calendar_event.created" || event_type === "calendar_event.deleted") {
+        fetchTours()
+      }
+    })
+    return unsubscribe
+  }, [fetchTours])
+
+  return (
+    <CalendarSection
+      trips={trips}
+      tours={tours}
+      loading={tripsLoading || toursLoading}
+      onChange={fetchTours}
+    />
+  )
+}
+
 function PostsContent({ module }) {
   const { t } = useLanguage()
   const admin = isAdmin()
@@ -2856,6 +2902,7 @@ export default function ContentPage() {
       return <GenericPageContent module={module} pageKey={currentTab.pageKey} pageLabel={currentTab.label} />
     }
     switch (activeTab) {
+      case "calendar": return <CalendarContent />
       case "forms": return <FormsContent module={module} />
       case "posts": return <PostsContent module={module} />
       case "packages": return <PackagesContent />
