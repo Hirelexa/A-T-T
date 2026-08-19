@@ -15,12 +15,14 @@ import {
   CheckCircle,
   XCircle,
   Inbox,
-  AlertCircle
+  AlertCircle,
+  Upload
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { crmApi, inquiriesApi } from "../../lib/api"
 import { brevoContactsApi } from "../../lib/brevoApi"
 import { subscribeRealtime } from "../../lib/realtime"
+import PdfImportModal from "./PdfImportModal"
 
 function Badge({ label, color = "gray" }) {
   const colorClasses = {
@@ -68,6 +70,7 @@ export default function BrevoInquiriesPage() {
   const [editingInquiry, setEditingInquiry] = useState(null)
   const [thread, setThread] = useState([])
   const [threadLoading, setThreadLoading] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
 
   const fetchInquiries = useCallback(() => {
     setInquiriesLoading(true)
@@ -226,11 +229,21 @@ export default function BrevoInquiriesPage() {
   return (
     <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm flex flex-col h-full overflow-hidden space-y-6 p-6">
       {/* Title block */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.inquiries", "Inquiries")}</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {t("inquiries.subtitle", "Manage booking requests and contact inquiries submitted by customers from the web portal.")}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.inquiries", "Inquiries")}</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {t("inquiries.subtitle", "Manage booking requests and contact inquiries submitted by customers from the web portal.")}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowImportModal(true)}
+          className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
+        >
+          <Upload size={16} />
+          <span>{t("actions.import_inquiries", "Import (PDF)")}</span>
+        </button>
       </div>
 
       {/* Stats Cards */}
@@ -759,6 +772,18 @@ export default function BrevoInquiriesPage() {
           </div>
         </div>
       )}
+
+      {/* PDF Import Modal */}
+      <PdfImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        title={t("inquiries.import_title", "Import Inquiries from PDF")}
+        subtitle={t("inquiries.import_subtitle", "Select or drag and drop a PDF document to import inquiry entries.")}
+        targetType="inquiries"
+        onImportSuccess={() => {
+          fetchInquiries()
+        }}
+      />
     </div>
   )
 }
