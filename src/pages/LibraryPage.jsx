@@ -3322,6 +3322,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
   const CATEGORIES = [
     { id: "itineraries", label: t("nav.itineraries", "Itineraries"), count: itineraryDocs.length },
     { id: "library",     label: t("nav.library", "Library"),     count: libraryDocs.length || null },
+    { id: "opportunities", label: t("nav.opportunities", "Opportunities") },
     { id: "archived",    label: t("nav.archived_itineraries", "Archived Itineraries"), count: archivedDocs.length },
   ]
 

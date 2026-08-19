@@ -14,7 +14,7 @@ const MAIN_NAV = [
   { label: "Database (Brevo)",   path: "/brevo" },
   { label: "Payments",           path: "/payments" },
   { label: "Reports",            path: "/reports" },
-  { label: "Newsletters (CRM)",  path: "/crm" },
+  // { label: "Newsletters (CRM)",  path: "/crm" },
   { label: "Itineraries",        path: "/library" },
   { label: "Users",              path: "/users",              adminOnly: true },
 ]

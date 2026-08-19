@@ -101,6 +101,8 @@ export default function CRMPage() {
       navigate("/library/itineraries", { replace: true })
     } else if (tab === "library") {
       navigate("/library/library", { replace: true })
+    } else if (tab === "opportunities" && window.location.pathname.startsWith("/crm")) {
+      navigate("/library/opportunities", { replace: true })
     }
   }, [tab, navigate])
 
@@ -1300,11 +1302,34 @@ export default function CRMPage() {
       {/* Sidebar */}
       <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: 24 }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-          {CATEGORIES.map(cat => {
+          {(window.location.pathname.startsWith("/library")
+            ? [
+                { id: "itineraries", label: t("nav.itineraries", "Itineraries") },
+                { id: "library",     label: t("nav.library", "Library") },
+                { id: "opportunities", label: t("nav.opportunities", "Opportunities") },
+                { id: "archived",    label: t("nav.archived_itineraries", "Archived Itineraries") },
+              ]
+            : CATEGORIES
+          ).map(cat => {
             const active = cat.id === activeCategory
             return (
               <li key={cat.id}>
-                <button onClick={() => navigate(`/crm/${cat.id}`)} style={s.sidebarBtn(active)}>
+                <button
+                  onClick={() => {
+                    if (window.location.pathname.startsWith("/library")) {
+                      if (cat.id === "library") {
+                        navigate("/library/library")
+                      } else if (cat.id === "opportunities") {
+                        navigate("/library/opportunities")
+                      } else {
+                        navigate(`/library/${cat.id}`)
+                      }
+                    } else {
+                      navigate(`/crm/${cat.id}`)
+                    }
+                  }}
+                  style={s.sidebarBtn(active)}
+                >
                   {t("nav." + cat.id.replace(/-/g, "_"), cat.label)}
                 </button>
               </li>
