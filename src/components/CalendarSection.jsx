@@ -37,6 +37,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
   const toursByMonth = new Map()
   for (const t of tours) {
     if (!t.departure_date) continue
+    if (!tripsById.has(t.trip_id)) continue
     const d = new Date(t.departure_date)
     if (Number.isNaN(d.getTime())) continue
     const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}`
