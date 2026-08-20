@@ -2922,8 +2922,8 @@ export default function ContentPage() {
 
   return (
     <DashboardShell>
-      <div style={{ display: "flex", width: "100%", minHeight: "calc(100vh - 64px)", background: "#F9FAFB" }}>
-        <aside style={{ width: 240, flexShrink: 0, background: C.white, borderRight: `1px solid ${C.border}`, padding: 24, boxSizing: "border-box" }}>
+      <div style={{ display: "flex", width: "100%", height: "calc(100vh - 64px)", background: "#F9FAFB", overflow: "hidden" }}>
+        <aside style={{ width: 240, flexShrink: 0, background: C.white, borderRight: `1px solid ${C.border}`, padding: 24, boxSizing: "border-box", overflowY: "auto", height: "100%" }}>
           {/* Content Module dropdown — selects Trips or Tours; everything below
               (tabs shown + content within each tab) reacts to this. */}
           <div style={{ marginBottom: 20 }}>
@@ -2966,7 +2966,7 @@ export default function ContentPage() {
           </ul>
         </aside>
 
-        <main style={{ flex: 1, minWidth: 0, padding: "32px 40px", overflow: "auto" }}>
+        <main style={{ flex: 1, minWidth: 0, padding: "32px 40px", overflowY: "auto", height: "100%" }}>
           {renderContent()}
         </main>
       </div>

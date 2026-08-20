@@ -89,7 +89,7 @@ export default function BrevoPage() {
 
   return (
     <DashboardShell>
-      <aside style={{ width: 240, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 64px)", padding: 24 }}>
+      <aside style={{ width: 240, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", height: "calc(100vh - 64px)", overflowY: "auto", padding: 24, boxSizing: "border-box" }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
           {SECTIONS.map(sec => {
             const active = sec.id === activeSection.id

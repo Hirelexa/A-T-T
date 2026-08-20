@@ -22,12 +22,14 @@ import {
   MoreVertical,
   ChevronDown,
   ChevronRight,
-  User
+  User,
+  Upload
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
 import { inquiriesApi } from "../../lib/api"
 import { subscribeRealtime } from "../../lib/realtime"
+import PdfImportModal from "./PdfImportModal"
 
 const PAGE_SIZE = 10
 
@@ -86,6 +88,7 @@ export default function BrevoContactsPage({ contactId }) {
   const [showContactModal, setShowContactModal] = useState(false)
   const [editingContact, setEditingContact] = useState(null)
   const [viewingContact, setViewingContact] = useState(null)
+  const [showImportModal, setShowImportModal] = useState(false)
 
   const showToast = (message, type = "success") => { 
     setToast({ message, type })
@@ -204,13 +207,24 @@ useEffect(() => { loadLists() }, [loadLists])
             {t("contacts.subtitle", "Manage Brevo subscriber list, sync statuses, and custom client attributes.")}
           </p>
         </div>
-        <button 
-          onClick={() => setShowContactModal(true)}
-          className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
-        >
-          <Plus size={16} /> 
-          <span>{t("actions.new_contact", "New Contact")}</span>
-        </button>
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <button 
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 border border-gray-250 text-gray-700 px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all cursor-pointer"
+          >
+            <Upload size={16} className="text-[#0EA5B7]" /> 
+            <span>{t("actions.import_contacts", "Import (PDF)")}</span>
+          </button>
+          <button 
+            type="button"
+            onClick={() => setShowContactModal(true)}
+            className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer"
+          >
+            <Plus size={16} /> 
+            <span>{t("actions.new_contact", "New Contact")}</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters Panel */}
@@ -423,6 +437,18 @@ useEffect(() => { loadLists() }, [loadLists])
       {viewingContact && (
         <ContactViewModal contact={viewingContact} lists={lists} onClose={() => setViewingContact(null)} />
       )}
+
+      <PdfImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        title={t("contacts.import_title", "Import Contacts from PDF")}
+        subtitle={t("contacts.import_subtitle", "Select or drag and drop a PDF document to import contacts into your database.")}
+        targetType="contacts"
+        onImportSuccess={() => {
+          loadContacts()
+          showToast(t("contacts.import_success", "Contacts successfully imported from PDF!"))
+        }}
+      />
 
       <Toast toast={toast} />
     </div>
