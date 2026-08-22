@@ -657,12 +657,15 @@ function toWebsiteTrip(t) {
 }
 
 export const websiteTripsApi = {
-  list: async () => {
+  list: async (opts = {}) => {
     const rows = await tripsApi.list()
     return (Array.isArray(rows) ? rows : [])
       .filter(t => {
-        const tripType = websiteTripMeta(t).tripType
-        return !tripType || tripType === "trip" || tripType === "both"
+        const meta = websiteTripMeta(t)
+        const tripType = meta.tripType
+        if (!(!tripType || tripType === "trip" || tripType === "both")) return false
+        if (opts.source && meta.source !== opts.source) return false
+        return true
       })
       .map(toWebsiteTrip)
   },
