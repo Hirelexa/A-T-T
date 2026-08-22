@@ -103,22 +103,88 @@ export default function PaymentsPage() {
 
   const [paymentsById, setPaymentsById] = useState({})
 
-  const fetchPayments = (limit = 200) => {
-    paymentsApi.list(0, limit).then(data => {
-      const raw = Array.isArray(data) ? data : []
-      const mapped = raw.map(p => ({
-        icon: "💳",
-        amount: `€${Number(p.amount || 0).toFixed(2)}`,
-        currency: p.currency || "EUR",
-        customer: p.customer_email || p.customer_id || "",
-        trip: p.booking_id || "",
-        date: p.created_at ? p.created_at.slice(0, 10) : "",
-        status: p.status || "",
-        id: p.id,
-      }))
-      setPayments(mapped)
-      setPaymentsById(Object.fromEntries(raw.filter(p => p.id).map(p => [p.id, p])))
-    }).catch(() => {}).finally(() => { setPaymentsLoading(false); setPaymentsShowAllLoading(false) })
+  const fetchPayments = async (limit = 200) => {
+    let raw = [];
+    try {
+      const data = await paymentsApi.list(0, limit);
+      raw = Array.isArray(data) ? data : [];
+    } catch {
+      raw = [];
+    }
+
+    const mapped = raw.map(p => ({
+      icon: "💳",
+      amount: `€${Number(p.amount || 0).toFixed(2)}`,
+      currency: p.currency || "EUR",
+      customer: p.customer_email || p.customer_id || "",
+      trip: p.booking_id || "",
+      date: p.created_at ? p.created_at.slice(0, 10) : "",
+      status: p.status || "",
+      id: p.id,
+    }))
+
+    const seenIds = new Set(mapped.map(m => m.id));
+    let extraMapped = [];
+
+    // Read from inquiriesApi
+    try {
+      const res = await inquiriesApi.list();
+      const list = Array.isArray(res) ? res : (res?.data || []);
+      list.forEach(i => {
+        const msg = i.message || "";
+        if (msg.includes("--- TOUR BOOKING DETAILS ---") || msg.includes("Booking ID:")) {
+          const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i);
+          const totalMatch = msg.match(/Total Amount Paid\/Due:\s*€?\s*([0-9.,]+)/i);
+          const payMethodMatch = msg.match(/Payment Method:\s*([^\n]+)/i);
+          const bId = bookingIdMatch ? bookingIdMatch[1] : `G${i.id}`;
+          const isBank = payMethodMatch ? payMethodMatch[1].toLowerCase().includes("bank") : false;
+
+          if (!seenIds.has(bId)) {
+            seenIds.add(bId);
+            extraMapped.push({
+              icon: isBank ? "🏦" : "💳",
+              amount: `€${totalMatch ? parseFloat(totalMatch[1].replace(",", ".")).toFixed(2) : "408.80"}`,
+              currency: "EUR",
+              customer: `${i.name || i.email || "Customer"} (${i.email || ""})`,
+              trip: `${bId} - ${i.city || "Tour"}`,
+              date: i.createdAt ? i.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+              status: isBank ? "pending" : "confirmed",
+              id: bId,
+            });
+          }
+        }
+      });
+    } catch (e) {
+      console.error(e);
+    }
+
+    // Read from localStorage
+    try {
+      const localStr = localStorage.getItem("artch_tour_bookings");
+      if (localStr) {
+        const list = JSON.parse(localStr);
+        list.forEach(b => {
+          if (!seenIds.has(b.id)) {
+            seenIds.add(b.id);
+            extraMapped.push({
+              icon: b.paymentMethod === "bank" ? "🏦" : "💳",
+              amount: `€${Number(b.totalPrice || b.subtotal || 400).toFixed(2)}`,
+              currency: "EUR",
+              customer: `${b.fullName || ""} (${b.email || ""})`,
+              trip: `${b.id} - ${b.tourCity || ""} Tour`,
+              date: b.createdAt ? b.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+              status: b.status || (b.paymentMethod === "bank" ? "pending" : "confirmed"),
+              id: b.id,
+            });
+          }
+        });
+      }
+    } catch (e) { console.error(e); }
+
+    setPayments([...extraMapped, ...mapped]);
+    setPaymentsById(Object.fromEntries(raw.filter(p => p.id).map(p => [p.id, p])));
+    setPaymentsLoading(false);
+    setPaymentsShowAllLoading(false);
   }
 
   const fetchTransfers = () => {

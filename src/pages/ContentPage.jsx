@@ -257,6 +257,9 @@ const TOURS_PAGE_CONFIGS = {
         { name: "title", label: "Blog 1 Title", type: "textarea" },
         { name: "subtitle", label: "Blog 2 Title", type: "textarea" },
       ] },
+      { key: "faq", label: "FAQ Section", fields: [
+        { name: "title", label: "FAQ Section Heading (e.g. \"Frequently Asked Questions\")", type: "text" },
+      ], hasItems: true, itemsLabel: "FAQs", itemFields: ["title", "body"], itemFieldLabels: { title: "Question", body: "Answer (Paragraph/Text)" } },
     ],
   },
   tours: {
