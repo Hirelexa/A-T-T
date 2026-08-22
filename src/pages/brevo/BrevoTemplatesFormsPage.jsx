@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoTemplatesApi } from "../../lib/brevoApi"
+import BrevoTemplateEditor from "./BrevoTemplateEditor"
 
 function Modal({ title, onClose, children }) {
   return (
@@ -64,6 +65,7 @@ export default function BrevoTemplatesFormsPage() {
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
+  const [showFullEditor, setShowFullEditor] = useState(false)
   const [showTemplateModal, setShowTemplateModal] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState(null)
   const [viewingTemplate, setViewingTemplate] = useState(null)
@@ -108,6 +110,24 @@ export default function BrevoTemplatesFormsPage() {
     }
   }
 
+  if (showFullEditor) {
+    return (
+      <BrevoTemplateEditor
+        template={editingTemplate}
+        onBack={() => {
+          setShowFullEditor(false)
+          setEditingTemplate(null)
+        }}
+        onSaved={() => {
+          setShowFullEditor(false)
+          setEditingTemplate(null)
+          showToast("Template saved successfully")
+          load()
+        }}
+      />
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* Title Header */}
@@ -119,7 +139,7 @@ export default function BrevoTemplatesFormsPage() {
           </p>
         </div>
         <button 
-          onClick={() => setShowTemplateModal(true)}
+          onClick={() => { setEditingTemplate(null); setShowFullEditor(true); }}
           className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
         >
           <Plus size={16} /> 
@@ -184,7 +204,7 @@ export default function BrevoTemplatesFormsPage() {
                 {!tpl.is_predefined && (
                   <>
                     <button
-                      onClick={() => { setEditingTemplate(tpl); setShowTemplateModal(true); }}
+                      onClick={() => { setEditingTemplate(tpl); setShowFullEditor(true); }}
                       className="p-1.5 rounded text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
                       title="Edit Template"
                     >
