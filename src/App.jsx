@@ -21,6 +21,7 @@ import CreateDestinationPage from "./pages/CreateDestinationPage"
 import CreateTourPage from "./pages/CreateTourPage"
 import CataloguePage from "./pages/CataloguePage"
 import ManageTripPage from "./pages/ManageTripPage"
+import ManageTourPage from "./pages/ManageTourPage"
 import NewsPage from "./pages/NewsPage"
 import ReviewsPage from "./pages/ReviewsPage"
 import BlogPostsPage from "./pages/BlogPostsPage"
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="/create-tour" element={<ProtectedRoute><CreateTourPage /></ProtectedRoute>} />
         <Route path="/catalogue/:tab?" element={<ProtectedRoute><CataloguePage /></ProtectedRoute>} />
         <Route path="/manage-trip/:id/:tab?" element={<ProtectedRoute><ManageTripPage /></ProtectedRoute>} />
+        <Route path="/manage-tour/:id/:tab?" element={<ProtectedRoute><ManageTourPage /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

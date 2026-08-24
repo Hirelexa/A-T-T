@@ -292,27 +292,37 @@ useEffect(() => { loadLists() }, [loadLists])
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100 whitespace-nowrap">
-                <th className="py-4 px-4 w-10">
-                  <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                <th className="sticky left-0 top-0 bg-gray-50 z-30 py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 border-r border-gray-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                    <span>CONTACT</span>
+                  </div>
                 </th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.subscribed", "Subscribed")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.email", "Email")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("crm.col.date", "Creation Date")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.alta_en_lista", "Alta en la BD")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.tipo_de_cliente", "Tipo de Contacto")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.bd_newsletter", "BD Newsletter")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.idioma_ok", "Idioma OK")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.idioma_language", "Idioma")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.phone_number", "Landline Phone")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.first_name", "Nombre")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.last_name", "Surname")}</th>
-                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500 text-right pr-6 w-24">{t("table.actions", "Actions")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.subscribed", "SUBSCRIBED")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.email", "EMAIL")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("crm.col.date", "CREATION DATE")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.descripcion", "DESCRIPCION")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.alta_en_lista", "ALTA_EN_LA_BD")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.tipo_de_cliente", "TIPO_DE_CONTACTO")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.bd_newsletter", "BD_NEWSLETTER")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.idioma_ok", "IDIOMA_OK")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.idioma_language", "IDIOMA")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.phone_number", "LANDLINE_PHONE")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.first_name", "NOMBRE")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("form.last_name", "SURNAME")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.pais", "PAIS")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.modified_date", "MODIFIED_DATE")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.passport_architect", "PASSPORT ARCHITECT")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.discount", "DISCOUNT")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.trips_info", "TRIPS INFO")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500">{t("contacts.passport_numbers", "PASSPORT NUMBERS")}</th>
+                <th className="py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-500 text-right pr-6 w-24">{t("table.actions", "ACTIONS")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm whitespace-nowrap">
               {loading ? (
                 <tr>
-                  <td colSpan={13} className="py-12 text-center text-gray-400">
+                  <td colSpan={20} className="py-12 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
                       <span>{t("actions.loading", "Loading contacts...")}</span>
@@ -321,7 +331,7 @@ useEffect(() => { loadLists() }, [loadLists])
                 </tr>
               ) : contacts.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="py-16 text-center">
+                  <td colSpan={20} className="py-16 text-center">
                     <div className="max-w-md mx-auto flex flex-col items-center">
                       <span className="text-3xl mb-2">👤</span>
                       <h4 className="font-semibold text-gray-900">{t("contacts.no_found", "No contacts found")}</h4>
@@ -332,8 +342,10 @@ useEffect(() => { loadLists() }, [loadLists])
                   </td>
                 </tr>
               ) : contacts.map(c => {
+                const contactDisplayName = [c.first_name || c.attributes?.NOMBRE, c.last_name || c.attributes?.SURNAME].filter(Boolean).join(" ") || c.email?.split("@")[0] || "Contact";
                 const emailVal = c.email || "—";
                 const creationDateVal = c.created_at ? new Date(c.created_at).toLocaleDateString() : "—";
+                const descripcionVal = c.attributes?.DESCRIPCION || c.attributes?.description || "—";
                 const altaEnBdVal = c.attributes?.ALTA_EN_LA_BD || c.attributes?.alta_en_lista || "—";
                 const tipoDeContactoVal = c.attributes?.TIPO_DE_CONTACTO || c.attributes?.tipo_de_cliente || "—";
                 const bdNewsletterVal = c.attributes?.BD_NEWSLETTER || c.attributes?.bd_newsletter || "—";
@@ -342,11 +354,22 @@ useEffect(() => { loadLists() }, [loadLists])
                 const landlinePhoneVal = c.attributes?.LANDLINE_PHONE || c.phone || "—";
                 const nombreVal = c.first_name || c.attributes?.NOMBRE || "—";
                 const surnameVal = c.last_name || c.attributes?.SURNAME || "—";
+                const paisVal = c.attributes?.PAIS || c.attributes?.pais || c.attributes?.country || "—";
+                const modifiedDateVal = c.updated_at ? new Date(c.updated_at).toLocaleDateString() : (c.attributes?.MODIFIED_DATE || "—");
+                const passportArchitectVal = c.attributes?.PASSPORT_ARCHITECT || c.attributes?.passport_architect || "—";
+                const discountVal = c.attributes?.DISCOUNT || c.attributes?.discount || "—";
+                const tripsInfoVal = c.attributes?.TRIPS_INFO || c.attributes?.trips_info || (c.trips ? c.trips.join(", ") : "—");
+                const passportNumbersVal = c.attributes?.PASSPORT_NUMBER || c.attributes?.passport_number || c.attributes?.PASSPORT_NUMBERS || c.attributes?.passport_numbers || "—";
 
                 return (
-                  <tr key={c.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="py-4 px-4">
-                      <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                  <tr key={c.id} className="hover:bg-gray-50/50 transition-colors group">
+                    <td className="sticky left-0 bg-white group-hover:bg-gray-50 z-10 py-4 px-4 border-r border-gray-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                        <span className="font-bold text-gray-900 text-xs sm:text-sm truncate max-w-[150px]" title={contactDisplayName}>
+                          {contactDisplayName}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-4 px-4">
                       {c.status === "subscribed" ? (
@@ -361,6 +384,7 @@ useEffect(() => { loadLists() }, [loadLists])
                     </td>
                     <td className="py-4 px-4 font-semibold text-gray-900">{emailVal}</td>
                     <td className="py-4 px-4 text-gray-600">{creationDateVal}</td>
+                    <td className="py-4 px-4 text-gray-600 max-w-[180px] truncate" title={descripcionVal}>{descripcionVal}</td>
                     <td className="py-4 px-4 text-gray-600">{altaEnBdVal}</td>
                     <td className="py-4 px-4 text-gray-600">{tipoDeContactoVal}</td>
                     <td className="py-4 px-4 text-gray-600">{bdNewsletterVal}</td>
@@ -369,6 +393,12 @@ useEffect(() => { loadLists() }, [loadLists])
                     <td className="py-4 px-4 text-gray-600">{landlinePhoneVal}</td>
                     <td className="py-4 px-4 text-gray-600">{nombreVal}</td>
                     <td className="py-4 px-4 text-gray-600">{surnameVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{paisVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{modifiedDateVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{passportArchitectVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{discountVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{tripsInfoVal}</td>
+                    <td className="py-4 px-4 text-gray-600">{passportNumbersVal}</td>
                     <td className="py-4 px-4 text-right pr-6">
                       <div className="flex justify-end gap-1.5">
                         <button 
@@ -604,12 +634,42 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.idioma_language", "Idioma (Language)")}</label>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.passport_architect", "Passport Architect")}</label>
               <input 
                 type="text"
-                placeholder="Language"
-                value={attrValues.idioma || attrValues.IDIOMA || ""} 
-                onChange={e => setAttrValues(prev => ({ ...prev, idioma: e.target.value, IDIOMA: e.target.value }))} 
+                placeholder="Passport Architect"
+                value={attrValues.passport_architect || attrValues.PASSPORT_ARCHITECT || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, passport_architect: e.target.value, PASSPORT_ARCHITECT: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.discount", "Discount")}</label>
+              <input 
+                type="text"
+                placeholder="Discount Rate / Code"
+                value={attrValues.discount || attrValues.DISCOUNT || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, discount: e.target.value, DISCOUNT: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.trips_info", "Trips Info")}</label>
+              <input 
+                type="text"
+                placeholder="Trips Details"
+                value={attrValues.trips_info || attrValues.TRIPS_INFO || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, trips_info: e.target.value, TRIPS_INFO: e.target.value }))} 
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-500 mb-1">{t("contacts.passport_numbers", "Passport Numbers")}</label>
+              <input 
+                type="text"
+                placeholder="Passport Number(s)"
+                value={attrValues.passport_number || attrValues.PASSPORT_NUMBER || attrValues.passport_numbers || ""} 
+                onChange={e => setAttrValues(prev => ({ ...prev, passport_number: e.target.value, PASSPORT_NUMBER: e.target.value, passport_numbers: e.target.value }))} 
                 className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
               />
             </div>
@@ -799,6 +859,22 @@ function ContactViewModal({ contact, lists, onClose }) {
             <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
               <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Language Preference</span>
               <span className="text-gray-800">{contact.attributes?.IDIOMA || contact.attributes?.idioma || contact.language || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Passport Architect</span>
+              <span className="text-gray-800">{contact.attributes?.PASSPORT_ARCHITECT || contact.attributes?.passport_architect || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Discount</span>
+              <span className="text-gray-800">{contact.attributes?.DISCOUNT || contact.attributes?.discount || "—"}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Trips Info</span>
+              <span className="text-gray-800">{contact.attributes?.TRIPS_INFO || contact.attributes?.trips_info || (contact.trips ? contact.trips.join(", ") : "—")}</span>
+            </div>
+            <div className="grid grid-cols-[1.2fr_1.8fr] py-2">
+              <span className="text-gray-400 text-xs font-bold uppercase tracking-wider">Passport Numbers</span>
+              <span className="text-gray-800">{contact.attributes?.PASSPORT_NUMBER || contact.attributes?.passport_number || contact.attributes?.PASSPORT_NUMBERS || contact.attributes?.passport_numbers || "—"}</span>
             </div>
           </div>
         </div>

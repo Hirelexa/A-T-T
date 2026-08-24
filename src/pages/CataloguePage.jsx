@@ -892,6 +892,7 @@ function TripsTab({ showToast }) {
 // ════════════════════════════════════════
 function ToursTab({ showToast }) {
   const { t } = useLanguage()
+  const navigate = useNavigate()
   const [tours, setTours] = useState([])
   const [destinations, setDestinations] = useState([])
   const [categories, setCategories] = useState(["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"])
@@ -905,7 +906,7 @@ function ToursTab({ showToast }) {
       (t.destination && t.destination.toLowerCase().includes(term))
     )
   })
-  
+
   const [showModal, setShowModal] = useState(false)
   const [editingTourId, setEditingTourId] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -946,9 +947,6 @@ function ToursTab({ showToast }) {
       .catch(() => setDestinations([]))
   }, [])
 
-  // Live updates: a trip/tour created/edited/deleted, or a destination change
-  // (since the destination filter above depends on it), refreshes this list
-  // instantly, without a manual refresh.
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
       if (event_type === "trip.created" || event_type === "trip.updated" || event_type === "trip.deleted") {
@@ -991,7 +989,8 @@ function ToursTab({ showToast }) {
     setShowModal(true)
   }
 
-  const openEdit = (tour) => {
+  const openEdit = (tour, e) => {
+    if (e) e.stopPropagation();
     let gallery = []
     if (tour.trip_metadata) {
       try {
@@ -1036,8 +1035,6 @@ function ToursTab({ showToast }) {
       min_pax: form.min_pax ? Number(form.min_pax) : null,
       max_pax: form.max_pax ? Number(form.max_pax) : null,
       customizable: !!form.customizable,
-      // tripType: "tour" keeps this out of the Trips tab / trips catalogue site —
-      // without it the trip defaults to "both" server-side and shows everywhere.
       trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery }),
       status: "upcoming",
     }
@@ -1152,7 +1149,7 @@ function ToursTab({ showToast }) {
             {searchTerm ? t("tours.no_matches", "No tours match your search.") : t("tours.no_found", "No tours found.")}
           </div>
         ) : filteredTours.map(t => (
-          <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
+          <div key={t.id} onClick={() => navigate(`/manage-tour/${t.id}`)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}>
             <div style={{ flex: 1 }}>
               <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
             </div>
@@ -1168,7 +1165,7 @@ function ToursTab({ showToast }) {
             </div>
             <div style={{ flex: 1.5, color: C.dark }}>{t.customizable !== false ? "Yes" : "No"}</div>
             <div style={{ flex: 1, display: "flex", gap: 12, justifyContent: "flex-end" }}>
-              <button onClick={() => openEdit(t)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+              <button onClick={(e) => openEdit(t, e)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
               <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
             </div>
           </div>
