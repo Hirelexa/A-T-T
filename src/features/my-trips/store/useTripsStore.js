@@ -27,6 +27,10 @@ function formatDateTime(dateStr) {
 
 function buildTripPayload(wizardData, status = 'draft') {
   const metadata = {
+    // See mapApiTrip's `source` comment — trips with no explicit source (i.e. every
+    // trip created/edited in this wizard) are tagged "wordpress_import" so they pass
+    // the CRM calendar's and the public site's WordPress-only scoping filter.
+    source: wizardData.source || 'wordpress_import',
     about: wizardData.about,
     tripType: wizardData.tripType,
     tripOffered: wizardData.tripOffered,
@@ -126,6 +130,11 @@ function mapApiTrip(t, tripTours = []) {
     category: t.category || '',
 
     // Wizard fields restored from trip_metadata
+    // `source` defaults to "wordpress_import" for trips with no tag at all (i.e. every
+    // trip created in this wizard) so they pass the CRM calendar's and the public
+    // site's "Scheduled Open Travel Packages" WordPress-only filter, same as real
+    // WordPress-migrated trips. Real WordPress imports set their own explicit source.
+    source: meta.source || 'wordpress_import',
     about: meta.about || t.description || '',
     tripType: meta.tripType || '',
     tripOffered: meta.tripOffered || 'oneTime',
@@ -365,6 +374,7 @@ const useTripsStore = create((set, get) => ({
       try {
         await tripsApi.update(editingTripId, payload)
         await get().syncTripPackages(editingTripId, wizardData.packages)
+        await get().syncTripTours(editingTripId, { startDate: wizardData.startDate, endDate: wizardData.endDate })
         get().addToast({ type: 'success', message: 'Draft saved successfully.' })
       } catch (err) {
         get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — changes were not saved to the server.' })
@@ -398,6 +408,7 @@ const useTripsStore = create((set, get) => ({
         if (created?.id) {
           set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
           await get().syncTripPackages(created.id, wizardData.packages)
+          await get().syncTripTours(created.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
         }
         get().addToast({ type: 'success', message: 'Trip saved as draft.' })
         return created?.id || newTrip.id
@@ -422,7 +433,10 @@ const useTripsStore = create((set, get) => ({
         trip = await tripsApi.create(payload)
         if (trip?.id) set({ editingTripId: trip.id })
       }
-      if (trip?.id) await get().syncTripPackages(trip.id)
+      if (trip?.id) {
+        await get().syncTripPackages(trip.id)
+        await get().syncTripTours(trip.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+      }
       await get().fetchTripsFromAPI()
       return trip
     } catch (err) {
@@ -461,6 +475,7 @@ const useTripsStore = create((set, get) => ({
       }
       if (tripId) {
         await get().syncTripPackages(tripId)
+        await get().syncTripTours(tripId, { startDate: wizardData.startDate, endDate: wizardData.endDate })
         await tripsApi.publish(tripId)
       }
       await get().fetchTripsFromAPI()
@@ -653,6 +668,43 @@ const useTripsStore = create((set, get) => ({
 
     set(s => ({ wizardData: { ...s.wizardData, packages: syncedPackages } }))
     return syncedPackages
+  },
+
+  // A trip's start/end date live on the Trip row itself (buildTripPayload's
+  // start_date/end_date), but the CRM calendar and the public site's "Scheduled
+  // Open Travel Packages" section both read from real Tour rows (departure_date),
+  // not from the trip. Without this, a trip saved with a date never got a
+  // matching Tour row, so it silently never showed up in either place.
+  syncTripTours: async (tripId, datesOverride = null) => {
+    if (!tripId) return
+    const startDate = datesOverride?.startDate ?? get().wizardData.startDate
+    const endDate = datesOverride?.endDate ?? get().wizardData.endDate
+    const departureDate = formatDateTime(startDate)
+    if (!departureDate) return
+    const returnDate = formatDateTime(endDate) || departureDate
+
+    let existingTours = []
+    try {
+      existingTours = await toursApi.list(0, 100, tripId)
+    } catch {
+      return
+    }
+
+    try {
+      if (existingTours.length > 0) {
+        await toursApi.update(existingTours[0].id, { departure_date: departureDate, return_date: returnDate })
+      } else {
+        await toursApi.create({
+          trip_id: tripId,
+          departure_date: departureDate,
+          return_date: returnDate,
+          available_slots: 10,
+          status: 'scheduled',
+        })
+      }
+    } catch (err) {
+      console.error('syncTripTours:', err)
+    }
   },
 
   addTripPackage: async (tripId, data) => {
