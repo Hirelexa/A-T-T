@@ -163,7 +163,7 @@ async function getInquiriesAndLocalBookingsForTour(tourId, tourTitle, tourCity) 
     console.error("Error loading inquiries for tour", e);
   }
 
-  // 2. Read from localStorage if present
+  // 2. Read from localStorage (written when traveler books on public website http://localhost:5174)
   try {
     const localStr = localStorage.getItem("artch_tour_bookings");
     if (localStr) {
@@ -202,7 +202,7 @@ async function getInquiriesAndLocalBookingsForTour(tourId, tourTitle, tourCity) 
       });
     }
   } catch (e) {
-    console.error("Failed to read local bookings", e);
+    console.error("Failed to read local tour bookings", e);
   }
 
   return results;
