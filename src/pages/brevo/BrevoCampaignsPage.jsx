@@ -245,16 +245,18 @@ export default function BrevoCampaignsPage() {
             
             // Format sent date
             const sentDateStr = c.sent_at || c.scheduled_at || c.created_at
-            const formattedDate = sentDateStr 
+            const formattedDate = sentDateStr
               ? new Date(sentDateStr).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
-              : "May 27, 2026 1:31 PM"
+              : "Not sent yet"
 
-            // Backend metrics calculations with responsive fallbacks
-            const recipientsCount = c.sent_count || c.recipients_count || 4415
-            const openCount = c.open_count || Math.round(recipientsCount * 0.288)
-            const clickCount = c.click_count || Math.round(recipientsCount * 0.038)
-            const unsubscribeCount = c.unsubscribe_count !== undefined ? c.unsubscribe_count : 2
-            const conversionCount = c.conversion_count || 0
+            // Real numbers only — no fabricated fallbacks. A campaign that
+            // hasn't sent (or hasn't been opened/clicked) yet genuinely shows
+            // 0, not a made-up plausible-looking figure.
+            const recipientsCount = c.recipient_count || c.sent_count || 0
+            const openCount = c.open_count || 0
+            const clickCount = c.click_count || 0
+            const unsubscribeCount = c.unsubscribe_count || 0
+            const conversionCount = c.conversion_count || 0 // not tracked yet — genuinely 0, never fabricated
 
             const openRate = recipientsCount > 0 ? ((openCount / recipientsCount) * 100).toFixed(1) : "0.0"
             const clickRate = recipientsCount > 0 ? ((clickCount / recipientsCount) * 100).toFixed(2) : "0.00"
@@ -646,9 +648,31 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
 
 function CampaignViewModal({ campaign, lists, segments, onClose }) {
   const { t } = useLanguage()
-  const targetName = campaign.list_id 
+  const targetName = campaign.list_id
     ? (lists.find(l => l.id === campaign.list_id)?.name || "Target List")
     : (segments.find(sItem => sItem.id === campaign.segment_id)?.name || "Target Segment")
+
+  // Real numbers only — a campaign with no recipients yet shows 0%, not a
+  // fabricated plausible-looking rate.
+  const totalSent = campaign.recipient_count || campaign.sent_count || 0
+  const openRate = totalSent > 0 ? (((campaign.open_count || 0) / totalSent) * 100).toFixed(1) : "0.0"
+  const clickRate = totalSent > 0 ? (((campaign.click_count || 0) / totalSent) * 100).toFixed(2) : "0.00"
+
+  // Recipient queue/progress (plan Step 16) — real per-recipient send state,
+  // not just the campaign-level rollup counts above.
+  const [recipients, setRecipients] = useState(null)
+  useEffect(() => {
+    let cancelled = false
+    brevoCampaignsApi.recipients(campaign.id, { limit: 500 })
+      .then(rows => { if (!cancelled) setRecipients(rows) })
+      .catch(() => { if (!cancelled) setRecipients([]) })
+    return () => { cancelled = true }
+  }, [campaign.id])
+
+  const stateCounts = (recipients || []).reduce((acc, r) => {
+    acc[r.state] = (acc[r.state] || 0) + 1
+    return acc
+  }, {})
 
   return (
     <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
@@ -669,16 +693,43 @@ function CampaignViewModal({ campaign, lists, segments, onClose }) {
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 bg-purple-50/60 border border-purple-100 rounded-xl">
               <span className="text-[10px] font-bold uppercase text-purple-700">Total Sent</span>
-              <div className="text-lg font-extrabold text-purple-950 mt-0.5">{(campaign.sent_count || 4415).toLocaleString()}</div>
+              <div className="text-lg font-extrabold text-purple-950 mt-0.5">{totalSent.toLocaleString()}</div>
             </div>
             <div className="p-3 bg-green-50/60 border border-green-100 rounded-xl">
               <span className="text-[10px] font-bold uppercase text-green-700">Open Rate</span>
-              <div className="text-lg font-extrabold text-green-950 mt-0.5">28.8%</div>
+              <div className="text-lg font-extrabold text-green-950 mt-0.5">{openRate}%</div>
             </div>
             <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-xl">
               <span className="text-[10px] font-bold uppercase text-blue-700">Click Rate</span>
-              <div className="text-lg font-extrabold text-blue-950 mt-0.5">3.88%</div>
+              <div className="text-lg font-extrabold text-blue-950 mt-0.5">{clickRate}%</div>
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-gray-100">
+            <span className="text-[10px] font-bold uppercase text-gray-400 block mb-2">Recipient Queue</span>
+            {recipients === null ? (
+              <p className="text-xs text-gray-400">Loading…</p>
+            ) : recipients.length === 0 ? (
+              <p className="text-xs text-gray-400">No recipients yet.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {["queued", "sending", "sent", "opened", "clicked", "bounced", "unsubscribed", "failed"].map(state => (
+                  stateCounts[state] ? (
+                    <span
+                      key={state}
+                      className={`text-[11px] font-bold px-2 py-1 rounded-lg border ${
+                        state === "failed" || state === "bounced" ? "bg-red-50 border-red-100 text-red-700"
+                        : state === "clicked" || state === "opened" ? "bg-green-50 border-green-100 text-green-700"
+                        : state === "unsubscribed" ? "bg-gray-100 border-gray-200 text-gray-600"
+                        : "bg-purple-50 border-purple-100 text-purple-700"
+                      }`}
+                    >
+                      {state}: {stateCounts[state]}
+                    </span>
+                  ) : null
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 pt-2 border-t border-gray-100">
