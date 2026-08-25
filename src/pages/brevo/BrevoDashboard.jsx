@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom"
 import { useLanguage } from "../../i18n"
 import { brevoDashboardApi } from "../../lib/brevoApi"
 import { tripsApi, toursApi, bookingsApi } from "../../lib/api"
-import { trips as defaultTrips } from "../../data/trips"
 import {
   Users,
   Inbox,
@@ -147,41 +146,19 @@ export default function BrevoDashboard() {
     ? t("brevo.planned_for_today", "Planned for today")
     : `${t("brevo.planned_for_today", "Planned for")} ${selectedDate.toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })}`
 
-  // Effective Trips list (API or fallback)
-  const effectiveTrips = tripsData.length > 0 ? tripsData : defaultTrips.map(t => ({
-    id: t.id,
-    title: t.title,
-    subtitle: t.subtitle,
-    dates: t.dates,
-    price: `€${t.price}`,
-    city: t.title.split(" · ")[0] || "Destination",
-    status: "active"
+  // Real data only (plan Step 16) — an empty API result now genuinely shows
+  // an empty state, not fabricated demo trips/tours/participants. A viewer
+  // must never be shown fake people/data with no indication it isn't real.
+  const effectiveTrips = tripsData
+  const effectiveTours = toursData
+  const effectiveParticipants = bookingsData.map(b => ({
+    id: b.id,
+    name: b.contact_name || b.customer_name || (b.first_name ? `${b.first_name} ${b.last_name || ""}` : "Participant"),
+    email: b.contact_email || b.email || "",
+    tripTitle: b.trip_title || b.trip_name || "",
+    status: b.status || "Confirmed",
+    date: b.created_at ? new Date(b.created_at).toLocaleDateString() : "Recent"
   }))
-
-  // Effective Tours DB list (API or fallback)
-  const effectiveTours = toursData.length > 0 ? toursData : [
-    { id: "t-1", title: "Contemporary Architecture Workshop", city: "Amsterdam", category: "workshops", duration: "4 Days", price: "€1.890", status: "Active" },
-    { id: "t-2", title: "Urban Regeneration & Port Architecture", city: "Rotterdam", category: "tour-packages", duration: "4 Days", price: "€2.150", status: "Active" },
-    { id: "t-3", title: "Bauhaus & Deconstructivist Masters", city: "Berlin", category: "talks", duration: "3 Days", price: "€1.750", status: "Active" },
-    { id: "t-4", title: "Modernist Waterfront & Floating Pavilion", city: "Barcelona", category: "tailor-made", duration: "5 Days", price: "€2.400", status: "Active" },
-  ]
-
-  // Effective Participants list (API or fallback)
-  const effectiveParticipants = bookingsData.length > 0 
-    ? bookingsData.map(b => ({
-        id: b.id,
-        name: b.contact_name || b.customer_name || (b.first_name ? `${b.first_name} ${b.last_name || ""}` : "Participant"),
-        email: b.contact_email || b.email || "participant@email.com",
-        tripTitle: b.trip_title || b.trip_name || "Architecture Tour",
-        status: b.status || "Confirmed",
-        date: b.created_at ? new Date(b.created_at).toLocaleDateString() : "Recent"
-      }))
-    : [
-        { id: "p-1", name: "Elena Rostova", email: "elena.rostova@example.com", tripTitle: "AMSTERDAM · ARCHITECTURE", status: "Confirmed", date: "Aug 18, 2026" },
-        { id: "p-2", name: "Marcus Vance", email: "m.vance@designstudio.io", tripTitle: "ROTTERDAM · URBAN DESIGN", status: "Paid", date: "Aug 15, 2026" },
-        { id: "p-3", name: "Sophie Dubois", email: "sophie.dubois@arch.fr", tripTitle: "BERLIN · BAUHAUS & BEYOND", status: "Confirmed", date: "Aug 12, 2026" },
-        { id: "p-4", name: "Carlos Mendez", email: "carlos.mendez@studio.es", tripTitle: "AMSTERDAM · ARCHITECTURE", status: "Pending", date: "Aug 10, 2026" },
-      ]
 
   return (
     <div className="space-y-6 flex flex-col font-sans text-gray-950 pb-12">

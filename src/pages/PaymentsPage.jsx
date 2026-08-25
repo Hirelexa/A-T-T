@@ -143,8 +143,7 @@ export default function PaymentsPage() {
         const isBooking =
           msg.includes("TOUR BOOKING DETAILS") ||
           msg.includes("Booking ID:") ||
-          (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour booking")) ||
-          i.city;
+          (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour_checkout"));
 
         if (isBooking) {
           const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i);
