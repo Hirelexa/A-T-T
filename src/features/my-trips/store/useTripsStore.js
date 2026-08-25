@@ -49,7 +49,10 @@ function buildTripPayload(wizardData, status = 'draft') {
     carbonPayer: wizardData.carbonPayer,
     carbonPercentage: wizardData.carbonPercentage,
     checkoutQuestions: wizardData.checkoutQuestions,
-    tasks: wizardData.tasks,
+    // Post-booking checkout task blocks (Step 5) — kept separate from `tasks`,
+    // which is reserved for the real ParticipantTask-backed list (Step 3,
+    // TripTasksSection) and is never written into trip_metadata.
+    postBookingTasks: wizardData.postBookingTasks,
     eSignature: wizardData.eSignature,
     settings: wizardData.settings,
     groupSize: wizardData.groupSize,
@@ -154,7 +157,11 @@ function mapApiTrip(t, tripTours = []) {
     carbonPayer: meta.carbonPayer || 'participant',
     carbonPercentage: meta.carbonPercentage || 1,
     checkoutQuestions: (meta.checkoutQuestions && meta.checkoutQuestions.length > 0) ? meta.checkoutQuestions : defaultCheckoutQs,
-    tasks: (meta.tasks && meta.tasks.length > 0) ? meta.tasks : defaultTasks,
+    // Real ParticipantTask rows (Step 3, TripTasksSection) — comes from the trip
+    // response itself, not trip_metadata, so reopening the wizard shows tasks that
+    // were already saved instead of always starting empty.
+    tasks: (t.tasks && t.tasks.length > 0) ? t.tasks : defaultTasks,
+    postBookingTasks: (meta.postBookingTasks && meta.postBookingTasks.length > 0) ? meta.postBookingTasks : defaultTasks,
     eSignature: meta.eSignature || { enabled: false },
     settings: meta.settings || {},
   }
@@ -329,7 +336,7 @@ const useTripsStore = create((set, get) => ({
       groupSize: { min: 1, max: 20 }, owner: '',
       about: '', includedItems: [], notIncludedItems: [],
       customParagraphs: [], packages: [], addons: [], offeringAddons: true,
-      carbonOffset: false, checkoutQuestions: defaultCheckoutQs, tasks: defaultTasks,
+      carbonOffset: false, checkoutQuestions: defaultCheckoutQs, tasks: defaultTasks, postBookingTasks: defaultTasks,
       eSignature: { enabled: false }, settings: {}, tags: [],
     }
     let trip = tripId ? get().trips.find(t => t.id === tripId) : null
@@ -647,11 +654,11 @@ const useTripsStore = create((set, get) => ({
         installment_count: pkg.installmentCount ? Number(pkg.installmentCount) : null,
       }
       if (existingIds.includes(pkg.id)) {
-        await tripsApi.updatePackage(tripId, pkg.id, payload).catch(() => {})
+        await tripsApi.updatePackage(tripId, pkg.id, payload).catch(err => console.error('updatePackage failed', pkg.id, err))
         keptIds.add(pkg.id)
         syncedPackages.push(pkg)
       } else {
-        const created = await tripsApi.addPackage(tripId, payload).catch(() => null)
+        const created = await tripsApi.addPackage(tripId, payload).catch(err => { console.error('addPackage failed', err); return null })
         if (created?.id) {
           keptIds.add(created.id)
           syncedPackages.push({ ...pkg, id: created.id })
@@ -664,7 +671,7 @@ const useTripsStore = create((set, get) => ({
     // Anything that existed on the backend but is no longer in the local list was
     // removed in the UI (PackageForm's delete button) — remove it server-side too.
     const toDelete = existingIds.filter(id => !keptIds.has(id))
-    await Promise.all(toDelete.map(id => tripsApi.deletePackage(tripId, id).catch(() => {})))
+    await Promise.all(toDelete.map(id => tripsApi.deletePackage(tripId, id).catch(err => console.error('deletePackage failed', id, err))))
 
     set(s => ({ wizardData: { ...s.wizardData, packages: syncedPackages } }))
     return syncedPackages
@@ -692,13 +699,21 @@ const useTripsStore = create((set, get) => ({
 
     try {
       if (existingTours.length > 0) {
+        // Deliberately not touching available_slots here — once a Tour row exists,
+        // its real capacity is managed on the Inventory page (InventoryPage.jsx),
+        // which reflects actual bookings. Overwriting it on every autosave would
+        // silently clobber an admin's manual capacity edit.
         await toursApi.update(existingTours[0].id, { departure_date: departureDate, return_date: returnDate })
       } else {
+        // Seed initial capacity from the trip's own Group Size (max pax) — a real
+        // field the operator already set on Step 1 — instead of a hardcoded number
+        // unrelated to what they configured. Only used once, at creation.
+        const maxPax = Number(get().wizardData.groupSize?.max)
         await toursApi.create({
           trip_id: tripId,
           departure_date: departureDate,
           return_date: returnDate,
-          available_slots: 10,
+          available_slots: Number.isFinite(maxPax) && maxPax > 0 ? maxPax : 1,
           status: 'scheduled',
         })
       }
@@ -768,7 +783,11 @@ const useTripsStore = create((set, get) => ({
     try {
       const data = await tripsApi.list()
       if (Array.isArray(data)) {
-        set({ trips: data.map(mapApiTrip), isLoading: false })
+        // Array.prototype.map passes (element, index, array) — mapApiTrip's second
+        // param, tripTours, was silently receiving the numeric index instead of a
+        // tours array for every element past the first, which crashed
+        // resolveTripDates's `.filter` call on anything but index 0.
+        set({ trips: data.map(t => mapApiTrip(t)), isLoading: false })
       } else {
         set({ isLoading: false })
       }
