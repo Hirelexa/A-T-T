@@ -858,10 +858,179 @@ function TourOpportunitiesTab({ tourId, showToast }) {
 }
 
 // ════════════════════════════════════════
+//  SCHEDULE & DATES TAB FOR TOUR
+// ════════════════════════════════════════
+function TourScheduleTab({ tourId, tourSummary, showToast }) {
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [newDate, setNewDate] = useState("")
+  const [capacity, setCapacity] = useState(10)
+  const [departures, setDepartures] = useState([])
+  const [operatingDays, setOperatingDays] = useState([])
+
+  const ALL_DAYS = [
+    { key: "mon", label: "Monday" },
+    { key: "tue", label: "Tuesday" },
+    { key: "wed", label: "Wednesday" },
+    { key: "thu", label: "Thursday" },
+    { key: "fri", label: "Friday" },
+    { key: "sat", label: "Saturday" },
+    { key: "sun", label: "Sunday" },
+  ]
+
+  const loadSchedule = useCallback(() => {
+    setLoading(true)
+    tripsApi.get(tourId)
+      .then(t => {
+        let meta = {}
+        if (t.trip_metadata) {
+          try {
+            meta = typeof t.trip_metadata === "string" ? JSON.parse(t.trip_metadata) : t.trip_metadata
+          } catch { /* ignore */ }
+        }
+        setDepartures(meta.departures || [])
+        setOperatingDays(meta.operating_days || [])
+      })
+      .catch(e => showToast(e.message, "error"))
+      .finally(() => setLoading(false))
+  }, [tourId, showToast])
+
+  useEffect(() => {
+    loadSchedule()
+  }, [loadSchedule])
+
+  const toggleDay = (dayKey) => {
+    setOperatingDays(prev =>
+      prev.includes(dayKey) ? prev.filter(d => d !== dayKey) : [...prev, dayKey]
+    )
+  }
+
+  const handleAddDeparture = () => {
+    if (!newDate) return
+    if (departures.some(d => d.date === newDate)) {
+      showToast("Date already added to schedule", "error")
+      return
+    }
+    const updated = [...departures, { date: newDate, capacity: Number(capacity || 10), booked: 0 }].sort((a, b) => a.date.localeCompare(b.date))
+    setDepartures(updated)
+    setNewDate("")
+  }
+
+  const handleRemoveDeparture = (targetDate) => {
+    setDepartures(prev => prev.filter(d => d.date !== targetDate))
+  }
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const existingTour = await tripsApi.get(tourId)
+      let meta = {}
+      if (existingTour.trip_metadata) {
+        try {
+          meta = typeof existingTour.trip_metadata === "string" ? JSON.parse(existingTour.trip_metadata) : existingTour.trip_metadata
+        } catch { /* ignore */ }
+      }
+      meta.departures = departures
+      meta.operating_days = operatingDays
+
+      await tripsApi.update(tourId, {
+        trip_metadata: JSON.stringify(meta)
+      })
+      showToast("Tour schedule & departure dates saved successfully!")
+    } catch (e) {
+      showToast(e.message || "Failed to save schedule", "error")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        <h3 style={{ margin: "0 0 16px 0", fontSize: "0.95rem", color: C.dark }}>Weekly Operating Days</h3>
+        <p style={{ margin: "0 0 16px 0", fontSize: "0.8rem", color: C.muted }}>
+          Select the days of the week when this tour is operated. Unchecked days will be grayed out on the public booking calendar.
+        </p>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          {ALL_DAYS.map(d => {
+            const active = operatingDays.includes(d.key)
+            return (
+              <button
+                key={d.key}
+                type="button"
+                onClick={() => toggleDay(d.key)}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  border: `1.5px solid ${active ? C.primary : C.border}`,
+                  background: active ? `${C.primary}15` : "#fff",
+                  color: active ? C.primary : C.mid,
+                  fontWeight: 600,
+                  fontSize: "0.82rem",
+                  cursor: "pointer"
+                }}
+              >
+                {active ? "✓ " : ""}{d.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        <h3 style={{ margin: "0 0 16px 0", fontSize: "0.95rem", color: C.dark }}>Scheduled Specific Departure Dates</h3>
+        <p style={{ margin: "0 0 16px 0", fontSize: "0.8rem", color: C.muted }}>
+          Add specific departure dates for this tour. These dates will be highlighted on the public booking calendar.
+        </p>
+
+        <div style={{ display: "flex", gap: 12, marginBottom: 20, alignItems: "flex-end" }}>
+          <div style={{ flex: 1 }}>
+            <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: C.muted, marginBottom: 6 }}>DEPARTURE DATE</label>
+            <input type="date" value={newDate} onChange={e => setNewDate(e.target.value)} style={s.input} />
+          </div>
+          <div style={{ width: 140 }}>
+            <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: C.muted, marginBottom: 6 }}>SLOT CAPACITY</label>
+            <input type="number" min={1} max={100} value={capacity} onChange={e => setCapacity(e.target.value)} style={s.input} />
+          </div>
+          <button type="button" onClick={handleAddDeparture} style={s.btnPrimary}>+ Add Date</button>
+        </div>
+
+        {departures.length === 0 ? (
+          <div style={{ padding: 20, textAlign: "center", color: C.subtle, background: C.bg, borderRadius: 8 }}>
+            No specific departure dates configured. Public calendar will allow booking on enabled weekly operating days.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {departures.map(d => (
+              <div key={d.date} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", border: `1px solid ${C.border}`, borderRadius: 8, background: "#fff" }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: C.dark, fontSize: "0.88rem" }}>{fmtDate(d.date)}</span>
+                  <span style={{ color: C.muted, fontSize: "0.78rem", marginLeft: 12 }}>Capacity: {d.capacity} pax</span>
+                </div>
+                <button type="button" onClick={() => handleRemoveDeparture(d.date)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer" }}>
+                  <X size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" onClick={handleSave} disabled={saving} style={s.btnPrimary}>
+          {saving ? "Saving Schedule..." : "Save Schedule & Departure Dates"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
 //  PAGE SHELL FOR MANAGE TOUR
 // ════════════════════════════════════════
 const TABS = [
   { key: "summary", label: "Summary" },
+  { key: "schedule", label: "Dates & Schedule" },
   { key: "bookings", label: "Bookings" },
   { key: "participants", label: "Participants" },
   { key: "messages", label: "Messages" },
@@ -898,22 +1067,19 @@ export default function ManageTourPage() {
       let amountPending = resSummary.amount_pending || 0;
 
       extraBookings.forEach(b => {
+        participantCount += 1;
         bookingCount += 1;
-        participantCount += (b.numPeople || 1);
-        expectedAmount += (b.total_price || 400);
-        amountPaid += (b.deposit_paid || 0);
-        amountPending += (b.balance_due || 0);
+        const price = Number(b.total_price || 400);
+        expectedAmount += price;
+        if (b.status === "confirmed" || b.status === "completed") {
+          amountPaid += price;
+        } else {
+          amountPending += price;
+        }
       });
 
       setSummary({
-        ...resSummary,
-        id: tour.id,
-        title: tour.title,
-        destination: tour.destination,
-        cover_image: tour.cover_image,
-        start_date: tour.start_date,
-        end_date: tour.end_date,
-        status: tour.status || "upcoming",
+        ...tour,
         participant_count: participantCount,
         booking_count: bookingCount,
         expected_amount: expectedAmount,
@@ -921,9 +1087,9 @@ export default function ManageTourPage() {
         amount_pending: amountPending,
       });
     } catch {
-      setSummary(null);
+      showToast("Failed to load tour details", "error");
     }
-  }, [id])
+  }, [id, showToast]);
 
   useEffect(() => { loadSummary() }, [loadSummary])
 
@@ -935,11 +1101,12 @@ export default function ManageTourPage() {
 
   const renderTab = () => {
     switch (activeTab) {
+      case "schedule": return <TourScheduleTab tourId={id} tourSummary={summary} showToast={showToast} />
       case "bookings": return <TourBookingsTab tourId={id} tourTitle={summary?.title} tourCity={summary?.destination} showToast={showToast} />
       case "participants": return <TourParticipantsTab tourId={id} tourTitle={summary?.title} tourCity={summary?.destination} />
       case "messages": return <TourMessagesTab tourId={id} tourTitle={summary?.title} tourCity={summary?.destination} showToast={showToast} />
       case "opportunities": return <TourOpportunitiesTab tourId={id} showToast={showToast} />
-      default: return <TourSummaryPanel summary={summary} />
+      default: return null
     }
   }
 
@@ -984,6 +1151,9 @@ export default function ManageTourPage() {
             </button>
           ))}
         </div>
+
+        {/* Tour Summary Panel always visible at top */}
+        <TourSummaryPanel summary={summary} />
 
         {/* Tab Content */}
         {renderTab()}
