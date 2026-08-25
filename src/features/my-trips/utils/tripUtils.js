@@ -22,7 +22,8 @@ export function resolveTripDates(trip, tripTours = []) {
   let startDate = trip.start_date || trip.startDate || null
   let endDate = trip.end_date || trip.endDate || null
 
-  const scheduledTours = (tripTours || trip.tours || []).filter(tour => tour && tour.departure_date && tour.status !== 'cancelled')
+  const toursSource = Array.isArray(tripTours) ? tripTours : (Array.isArray(trip.tours) ? trip.tours : [])
+  const scheduledTours = toursSource.filter(tour => tour && tour.departure_date && tour.status !== 'cancelled')
   if (!startDate && scheduledTours.length > 0) {
     scheduledTours.sort((a,b) => new Date(a.departure_date) - new Date(b.departure_date))
     startDate = scheduledTours[0].departure_date

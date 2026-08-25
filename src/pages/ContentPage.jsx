@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useId, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 import CalendarSection from "../components/CalendarSection"
@@ -16,6 +16,7 @@ const TABS = [
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
   { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
   { id: "calendar", label: "Calendar", modules: ["trips"] },
+  { id: "discounts", label: "Discounts", modules: ["trips"] },
   { id: "tailor-made-page", label: "Tailor Made Tours Page", modules: ["tours"], pageKey: "tailor-made" },
   { id: "workshops-page", label: "Workshops Page", modules: ["tours"], pageKey: "workshops" },
   { id: "talks-page", label: "Talks Page", modules: ["tours"], pageKey: "talks" },
@@ -2881,6 +2882,215 @@ function PageGalleriesContent() {
 }
 
 // ════════════════════════════════════════
+//  DISCOUNTS (Global Discount Codes)
+// ════════════════════════════════════════
+function DiscountCreateModal({ show, onClose, onSave }) {
+  const { t } = useLanguage()
+  const [code, setCode] = useState("")
+  const [amountType, setAmountType] = useState("percent")
+  const [value, setValue] = useState("")
+  const [maxUses, setMaxUses] = useState("")
+  const [validityType, setValidityType] = useState("always")
+  const [validFrom, setValidFrom] = useState("")
+  const [expiresAt, setExpiresAt] = useState("")
+  const [daysBeforeStart, setDaysBeforeStart] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (show) {
+      setCode(""); setAmountType("percent"); setValue(""); setMaxUses("")
+      setValidityType("always"); setValidFrom(""); setExpiresAt(""); setDaysBeforeStart("")
+    }
+  }, [show])
+
+  const canSave = code.trim().length > 0 && value !== "" && Number(value) > 0
+
+  const handleSave = async () => {
+    if (!canSave) return
+    setSaving(true)
+    try {
+      await onSave({
+        code: code.trim().toUpperCase(),
+        type: amountType,
+        value: Number(value),
+        max_uses: maxUses === "" ? null : Number(maxUses),
+        validity_type: validityType,
+        valid_from: validityType === "dates" && validFrom ? new Date(validFrom).toISOString() : null,
+        expires_at: validityType === "dates" && expiresAt ? new Date(expiresAt).toISOString() : null,
+        valid_before_days_from_trip_start: validityType === "trip_start" && daysBeforeStart !== "" ? Number(daysBeforeStart) : null,
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      show={show}
+      onClose={onClose}
+      title={t("content.create_discount", "Create discount")}
+      footer={
+        <>
+          <button onClick={onClose} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button>
+          <button onClick={handleSave} disabled={!canSave || saving} style={{ ...s.btnPrimary, opacity: canSave && !saving ? 1 : 0.6 }}>
+            {saving ? t("actions.saving", "Saving…") : t("content.create_discount", "Create discount")}
+          </button>
+        </>
+      }
+    >
+      <Field label={t("content.code", "Code")}>
+        <input type="text" style={s.input} value={code} onChange={e => setCode(e.target.value.slice(0, 24))} placeholder="e.g. ARCHIHUNTER" maxLength={24} />
+        <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 4, textAlign: "right" }}>{code.length}/24</div>
+      </Field>
+
+      <Field label={t("content.discount", "Discount")}>
+        <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ display: "flex", border: `1px solid ${C.border}`, borderRadius: 6, overflow: "hidden", flexShrink: 0 }}>
+            <button type="button" onClick={() => setAmountType("percent")} style={{ padding: "0 14px", height: 42, border: "none", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600, background: amountType === "percent" ? C.primary : "#fff", color: amountType === "percent" ? "#fff" : C.mid }}>%</button>
+            <button type="button" onClick={() => setAmountType("amount")} style={{ padding: "0 14px", height: 42, border: "none", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600, background: amountType === "amount" ? C.primary : "#fff", color: amountType === "amount" ? "#fff" : C.mid }}>$</button>
+          </div>
+          <input type="number" min={0} style={s.input} value={value} onChange={e => setValue(e.target.value)} placeholder={amountType === "percent" ? "% off" : "Amount off"} />
+        </div>
+      </Field>
+
+      <Field label={t("content.usage_limit", "How often can this code be used?")}>
+        <select style={s.input} value={maxUses === "" ? "unlimited" : "limited"} onChange={e => setMaxUses(e.target.value === "unlimited" ? "" : "1")}>
+          <option value="unlimited">{t("content.unlimited", "Unlimited")}</option>
+          <option value="limited">{t("content.limited_uses", "Limited number of uses")}</option>
+        </select>
+        {maxUses !== "" && (
+          <input type="number" min={1} style={{ ...s.input, width: 140, marginTop: 10 }} value={maxUses} onChange={e => setMaxUses(e.target.value)} placeholder="Max uses" />
+        )}
+      </Field>
+
+      <Field label={t("content.validity", "When is the code valid?")}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {[["always", "Always valid"], ["dates", "Specific dates"], ["trip_start", "Based on trip start date"]].map(([val, label]) => (
+            <label key={val} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: C.mid, cursor: "pointer" }}>
+              <input type="radio" checked={validityType === val} onChange={() => setValidityType(val)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        {validityType === "dates" && (
+          <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: "0.68rem", color: C.subtle, marginBottom: 4 }}>From</div>
+              <input type="date" style={s.input} value={validFrom} onChange={e => setValidFrom(e.target.value)} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: "0.68rem", color: C.subtle, marginBottom: 4 }}>Until</div>
+              <input type="date" style={s.input} value={expiresAt} onChange={e => setExpiresAt(e.target.value)} />
+            </div>
+          </div>
+        )}
+        {validityType === "trip_start" && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: "0.68rem", color: C.subtle, marginBottom: 4 }}>Days before departure the code must be used by</div>
+            <input type="number" min={0} style={{ ...s.input, width: 200 }} value={daysBeforeStart} onChange={e => setDaysBeforeStart(e.target.value)} placeholder="Days before trip start" />
+          </div>
+        )}
+      </Field>
+    </Modal>
+  )
+}
+
+function DiscountsContent() {
+  const { t } = useLanguage()
+  const admin = isAdmin()
+  const [discounts, setDiscounts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [toast, showToast, closeToast] = useToast()
+
+  const load = useCallback(() => {
+    setLoading(true)
+    paymentsApi.listGlobalDiscounts()
+      .then(data => setDiscounts(Array.isArray(data) ? data : []))
+      .catch(() => setDiscounts([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const handleCreate = async (payload) => {
+    try {
+      await paymentsApi.createDiscount(payload)
+      showToast(t("content.discount_created", "Discount created"))
+      setShowModal(false)
+      load()
+    } catch (e) {
+      showToast(e.message, false)
+    }
+  }
+
+  const handleDelete = (d) => {
+    if (!window.confirm(`Delete discount code "${d.code}"? This cannot be undone.`)) return
+    paymentsApi.deleteDiscount(d.id)
+      .then(() => { showToast(t("content.discount_deleted", "Discount deleted")); load() })
+      .catch(e => showToast(e.message, false))
+  }
+
+  const describeValidity = (d) => {
+    if (d.validity_type === "dates") {
+      const from = d.valid_from ? fmtDate(d.valid_from) : "—"
+      const to = d.expires_at ? fmtDate(d.expires_at) : "—"
+      return `${from} – ${to}`
+    }
+    if (d.validity_type === "trip_start") {
+      return d.valid_before_days_from_trip_start != null ? `${d.valid_before_days_from_trip_start}d before departure` : "Before trip start"
+    }
+    return "Always valid"
+  }
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
+      <PageHeader
+        title={t("content.discounts_title", "Global Discounts")}
+        subtitle={t("content.discounts_subtitle", "Discount codes that apply across every trip on the website.")}
+        action={admin && <button onClick={() => setShowModal(true)} style={s.btnPrimary}>{Ico.plus()} {t("content.add_discount", "Add a discount")}</button>}
+      />
+
+      <div style={s.cardFlat}>
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
+        ) : discounts.length === 0 ? (
+          <EmptyState emoji="🏷️" title={t("content.no_discounts", "No global discounts yet")} subtitle={t("content.no_discounts_sub", "Create one to offer a code that works on every trip.")} />
+        ) : (
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr style={{ background: C.bg, borderBottom: `1px solid ${C.border}` }}>
+                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Code</th>
+                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Discount</th>
+                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Used</th>
+                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Validity</th>
+                <th style={{ padding: "12px 16px" }} />
+              </tr>
+            </thead>
+            <tbody>
+              {discounts.map(d => (
+                <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}` }}>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", fontWeight: 700, color: C.dark }}>{d.code}</td>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{d.type === "percent" ? `${d.value}%` : `$${d.value}`}</td>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{d.used_count}/{d.max_uses ?? "Unlimited"} used</td>
+                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{describeValidity(d)}</td>
+                  <td style={{ padding: "16px", textAlign: "right" }}>
+                    {admin && <button onClick={() => handleDelete(d)} style={{ ...s.btnGhost, color: C.red }}>{t("actions.delete", "Delete")}</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <DiscountCreateModal show={showModal} onClose={() => setShowModal(false)} onSave={handleCreate} />
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
 //  MAIN PAGE
 // ════════════════════════════════════════
 export default function ContentPage() {
@@ -2908,6 +3118,7 @@ export default function ContentPage() {
     }
     switch (activeTab) {
       case "calendar": return <CalendarContent />
+      case "discounts": return <DiscountsContent />
       case "forms": return <FormsContent module={module} />
       case "posts": return <PostsContent module={module} />
       case "packages": return <PackagesContent />

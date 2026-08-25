@@ -176,7 +176,16 @@ export const paymentsApi = {
   stripeCreateIntent:   (data)      => json("/payments/stripe/create-intent",  { method: "POST", body: JSON.stringify(data) }),
   paypalCreateOrder:    (data)      => json("/payments/paypal/create-order",   { method: "POST", body: JSON.stringify(data) }),
   paypalCapture:        (data)      => json("/payments/paypal/capture",        { method: "POST", body: JSON.stringify(data) }),
-  validateDiscount:     (code)      => json("/payments/discounts/validate",    { method: "POST", body: JSON.stringify({ code }) }),
+  validateDiscount:     (code, tripId) => json("/payments/discounts/validate", { method: "POST", body: JSON.stringify({ code, trip_id: tripId }) }),
+  listDiscounts:        (params = {}) => {
+    const q = new URLSearchParams(params).toString()
+    return json(`/payments/discounts${q ? `?${q}` : ""}`)
+  },
+  listGlobalDiscounts:  ()          => json("/payments/discounts?global_only=true"),
+  listTripDiscounts:    (tripId)    => json(`/payments/discounts?trip_id=${tripId}`),
+  createDiscount:       (data)      => json("/payments/discounts",             { method: "POST", body: JSON.stringify(data) }),
+  updateDiscount:       (id, data)  => json(`/payments/discounts/${id}`,       { method: "PUT",  body: JSON.stringify(data) }),
+  deleteDiscount:       (id)        => json(`/payments/discounts/${id}`,       { method: "DELETE" }),
   // Admin Endpoints
   getBalance:           ()          => json("/payments/admin/balance"),
   listBusinessPayments: (skip = 0, limit = 200) => json(`/payments/admin/business-payments?skip=${skip}&limit=${limit}`),
