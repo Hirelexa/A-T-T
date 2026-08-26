@@ -22,6 +22,7 @@ import CreateTourPage from "./pages/CreateTourPage"
 import CataloguePage from "./pages/CataloguePage"
 import ManageTripPage from "./pages/ManageTripPage"
 import ManageTourPage from "./pages/ManageTourPage"
+import BookingDisplayPage from "./pages/BookingDisplayPage"
 import NewsPage from "./pages/NewsPage"
 import ReviewsPage from "./pages/ReviewsPage"
 import BlogPostsPage from "./pages/BlogPostsPage"
@@ -50,7 +51,7 @@ export default function App() {
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
         <Route path="/reports/:tab?" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
         <Route path="/network/:tab?" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
-        <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute><BrevoPage /></ProtectedRoute>} />
+        <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute requireAdmin><BrevoPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
@@ -64,6 +65,8 @@ export default function App() {
         <Route path="/catalogue/:tab?" element={<ProtectedRoute><CataloguePage /></ProtectedRoute>} />
         <Route path="/manage-trip/:id/:tab?" element={<ProtectedRoute><ManageTripPage /></ProtectedRoute>} />
         <Route path="/manage-tour/:id/:tab?" element={<ProtectedRoute><ManageTourPage /></ProtectedRoute>} />
+        <Route path="/booking-display" element={<ProtectedRoute><BookingDisplayPage /></ProtectedRoute>} />
+        <Route path="/bookings-display" element={<ProtectedRoute><BookingDisplayPage /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

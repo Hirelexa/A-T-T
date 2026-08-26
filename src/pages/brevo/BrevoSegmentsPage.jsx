@@ -32,17 +32,61 @@ const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS)
 // Only these four condition fields are allowed — matches the backend
 // allow-list in brevo_services/app/schemas.py (ALLOWED_SEGMENT_FIELDS) and
 // segments_engine.py, which reject/ignore any other field.
+// Mirrors backend/brevo_services/app/segments_engine.py's real allowlist
+// (fetched live via GET /segments/fields where available — this list is the
+// static fallback/default set so the builder still works before that call
+// resolves, and stays a readable reference of what's supported).
 const FIELD_OPTIONS = [
   { value: "status", label: "Status" },
+  { value: "email", label: "Email" },
+  { value: "first_name", label: "First name" },
+  { value: "last_name", label: "Last name" },
+  { value: "phone", label: "Phone" },
+  { value: "country", label: "Country" },
+  { value: "language", label: "Language" },
+  { value: "marketing_opt_in", label: "Marketing opt-in" },
+  { value: "tags", label: "Tag" },
+  { value: "created_at", label: "Created at" },
+  { value: "consent_at", label: "Consent given at" },
+  { value: "unsubscribed_at", label: "Unsubscribed at" },
   { value: "attribute:bd_newsletter", label: "BD Newsletter (Consent)" },
   { value: "attribute:idioma", label: "Language (Idioma)" },
   { value: "attribute:tipo_de_cliente", label: "Client Type (Tipo de cliente)" },
 ]
+
+const STRING_OPS = [
+  { value: "equals", label: "is" },
+  { value: "not_equals", label: "is not" },
+  { value: "contains", label: "contains" },
+  { value: "starts_with", label: "starts with" },
+  { value: "ends_with", label: "ends with" },
+  { value: "is_empty", label: "is empty" },
+  { value: "not_empty", label: "is not empty" },
+]
+const DATE_OPS = [
+  { value: "greater_than", label: "after" },
+  { value: "less_than", label: "before" },
+  { value: "equals", label: "on" },
+  { value: "is_empty", label: "is empty" },
+  { value: "not_empty", label: "is not empty" },
+]
+
 const OPERATORS_BY_FIELD = {
   status: [{ value: "equals", label: "is" }],
-  "attribute:idioma": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
-  "attribute:tipo_de_cliente": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
-  "attribute:bd_newsletter": [{ value: "equals", label: "is" }, { value: "contains", label: "contains" }],
+  email: STRING_OPS,
+  first_name: STRING_OPS,
+  last_name: STRING_OPS,
+  phone: STRING_OPS,
+  country: STRING_OPS,
+  language: STRING_OPS,
+  marketing_opt_in: [{ value: "equals", label: "is" }, { value: "not_equals", label: "is not" }],
+  tags: [{ value: "contains", label: "includes" }, { value: "is_empty", label: "is empty" }, { value: "not_empty", label: "is not empty" }],
+  created_at: DATE_OPS,
+  consent_at: DATE_OPS,
+  unsubscribed_at: DATE_OPS,
+  "attribute:idioma": STRING_OPS,
+  "attribute:tipo_de_cliente": STRING_OPS,
+  "attribute:bd_newsletter": STRING_OPS,
 }
 
 function Modal({ title, onClose, children }) {
@@ -410,20 +454,29 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
 
                 {/* Value input */}
                 {c.field === "status" ? (
-                  <select 
-                    value={c.value} 
+                  <select
+                    value={c.value}
                     onChange={e => updateCondition(idx, { value: e.target.value })}
                     className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
                   >
                     <option value="subscribed">{t("form.status.subscribed", "Subscribed")}</option>
                     <option value="unsubscribed">{t("form.status.unsubscribed", "Unsubscribed")}</option>
                   </select>
-                ) : (
-                  <input 
-                    type="text"
-                    value={c.value} 
-                    onChange={e => updateCondition(idx, { value: e.target.value })} 
-                    placeholder={c.field === "created_at" ? "e.g. 30" : "value..."} 
+                ) : c.field === "marketing_opt_in" ? (
+                  <select
+                    value={c.value}
+                    onChange={e => updateCondition(idx, { value: e.target.value })}
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                  >
+                    <option value="true">True</option>
+                    <option value="false">False</option>
+                  </select>
+                ) : ["is_empty", "not_empty"].includes(c.operator) ? null : (
+                  <input
+                    type={["created_at", "consent_at", "unsubscribed_at"].includes(c.field) ? "date" : "text"}
+                    value={c.value}
+                    onChange={e => updateCondition(idx, { value: e.target.value })}
+                    placeholder={c.field === "tags" ? "e.g. passport_member" : "value..."}
                     className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs outline-none focus:border-[#0EA5B7] bg-white text-gray-800"
                   />
                 )}

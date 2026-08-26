@@ -33,46 +33,27 @@ import { brevoTemplatesApi } from "../../lib/brevoApi"
 export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
   const { t } = useLanguage()
 
-  // Form states
-  const [templateName, setTemplateName] = useState(template?.name || "NL_EN")
+  // Form states — every field starts genuinely blank for a new template
+  // (template === null). Previously these fell back to realistic-looking
+  // fake content (a fake subject line, a fake sender, a whole fake "South
+  // Africa/Japan/Milan" campaign body), which is indistinguishable from real
+  // client data at a glance. Editing an existing template still pre-fills
+  // from that template's real saved values, unchanged.
+  const [templateName, setTemplateName] = useState(template?.name || "")
   const [editingName, setEditingName] = useState(false)
 
-  const [senderEmail, setSenderEmail] = useState(template?.sender_email || "info@news.artchitectours.com")
-  const [senderName, setSenderName] = useState(template?.sender_name || "Artchitectours")
-  const [subjectLine, setSubjectLine] = useState(
-    template?.subject || "We're starting the year with plenty of activity.... and many architecture trips!"
-  )
+  const [senderEmail, setSenderEmail] = useState(template?.sender_email || "")
+  const [senderName, setSenderName] = useState(template?.sender_name || "")
+  const [subjectLine, setSubjectLine] = useState(template?.subject || "")
   const [previewText, setPreviewText] = useState(template?.preview_text || "")
-  
-  const defaultHtmlContent = template?.content || `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
-      <div style="text-align: center; margin-bottom: 20px;">
-        <a href="#" style="color: #b91c1c; font-size: 11px; text-decoration: underline;">View this email in your browser</a>
-      </div>
-      <div style="text-align: center; margin-bottom: 24px;">
-        <img src="https://images.unsplash.com/photo-1513694203232-719a280e022f?w=200&auto=format&fit=crop&q=80" alt="Artchitectours 20 Years" style="height: 48px; width: auto; display: block; margin: 0 auto;" />
-        <h2 style="font-size: 18px; font-weight: bold; color: #111; margin-top: 8px;">artchitectours</h2>
-      </div>
-      <h1 style="font-size: 20px; font-weight: 800; color: #111; text-align: center; line-height: 1.3; margin-bottom: 24px;">
-        An architectural journey: South Africa, Japan, Milan... and the latest update for our tours in Barcelona!
-      </h1>
-      <div style="margin-bottom: 24px; border-radius: 12px; overflow: hidden;">
-        <img src="https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80" alt="Japan Architecture" style="width: 100%; height: auto; display: block; border-radius: 8px;" />
-      </div>
-      <h3 style="font-size: 16px; font-weight: 700; color: #111; margin-bottom: 12px;">
-        Discover Japan through its architecture: a trip between tradition and modernity
-      </h3>
-      <p style="font-size: 13px; color: #555; line-height: 1.6; margin-bottom: 20px;">
-        If you're looking for an exclusive trip that combines the best of traditional Japanese architecture and contemporary innovations, an architectural journey to Japan is the perfect choice. Discover the must-visit places with Artchitectours!
-      </p>
-    </div>
-  `
+
+  const defaultHtmlContent = template?.content || ""
 
   const [emailHtml, setEmailHtml] = useState(defaultHtmlContent)
   const [showContentModal, setShowContentModal] = useState(false)
   const [showCodeView, setShowCodeView] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
-  const [replyTo, setReplyTo] = useState(template?.reply_to || "info@news.artchitectours.com")
+  const [replyTo, setReplyTo] = useState(template?.reply_to || "")
   
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -248,10 +229,16 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
 
           {/* Scrollable Live Preview Card Canvas */}
           <div className="flex-1 overflow-y-auto bg-gray-50/50 border border-gray-200/60 rounded-xl p-4 sm:p-6 shadow-inner">
-            <div 
-              className="bg-white rounded-xl shadow-sm border border-gray-150 p-6 max-w-xl mx-auto prose prose-sm leading-relaxed text-gray-800"
-              dangerouslySetInnerHTML={{ __html: emailHtml }}
-            />
+            {emailHtml.trim() ? (
+              <div
+                className="bg-white rounded-xl shadow-sm border border-gray-150 p-6 max-w-xl mx-auto prose prose-sm leading-relaxed text-gray-800"
+                dangerouslySetInnerHTML={{ __html: emailHtml }}
+              />
+            ) : (
+              <div className="bg-white rounded-xl shadow-sm border border-dashed border-gray-250 p-10 max-w-xl mx-auto text-center text-sm text-gray-400">
+                No content yet — click <strong>Edit</strong> above to write this email.
+              </div>
+            )}
           </div>
         </div>
 
@@ -264,18 +251,13 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
               <span>Sender email *</span>
               <HelpCircle size={13} className="text-gray-400 cursor-pointer" />
             </label>
-            <div className="relative">
-              <select
-                value={senderEmail}
-                onChange={e => setSenderEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-100 bg-white appearance-none cursor-pointer pr-10"
-              >
-                <option value="info@news.artchitectours.com">info@news.artchitectours.com</option>
-                <option value="tours@artchitectours.com">tours@artchitectours.com</option>
-                <option value="contact@artchitectours.com">contact@artchitectours.com</option>
-              </select>
-              <ChevronDown size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
+            <input
+              type="email"
+              value={senderEmail}
+              onChange={e => setSenderEmail(e.target.value)}
+              placeholder="e.g. hello@yourdomain.com"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-100 transition-colors"
+            />
           </div>
 
           {/* Sender name */}

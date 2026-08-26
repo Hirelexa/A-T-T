@@ -6,7 +6,7 @@ import {
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
 } from 'lucide-react'
 import useTripsStore from '../../store/useTripsStore'
-import { uploadsApi, resourcesApi, toursApi } from '../../../../lib/api'
+import { uploadsApi, resourcesApi, toursApi, paymentsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 
 // ─── Shared helpers ──────────────────────────────────────
@@ -1055,17 +1055,17 @@ function TripPackagesSection({ tripId }) {
 }
 
 function TripTasksSection({ tripId }) {
-  const { wizardData, addTripTask } = useTripsStore()
-  const [items, setItems] = useState([])
+  const { wizardData, addTripTask, updateWizardData } = useTripsStore()
+  // Read straight from the store instead of mirroring into local state — this
+  // component remounts on every step switch (Step 3 <-> other steps), and local
+  // state has no way to survive that; the store does. Previously a task added
+  // here showed up locally but wizardData.tasks was never updated, so it
+  // silently vanished from view (though it stayed saved on the backend) the
+  // moment the operator navigated away and back.
+  const items = wizardData.tasks || []
   const [draft, setDraft] = useState({ title: '', description: '', is_mandatory: false })
   const [saving, setSaving] = useState(false)
   const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
-
-  useEffect(() => {
-    if (wizardData.tasks) {
-      setItems(wizardData.tasks)
-    }
-  }, [wizardData.tasks])
 
   const handleAdd = async () => {
     if (!draft.title.trim()) return
@@ -1076,7 +1076,7 @@ function TripTasksSection({ tripId }) {
       is_mandatory: draft.is_mandatory,
     })
     if (created) {
-      setItems([...items, created])
+      updateWizardData({ tasks: [...items, created] })
       setDraft({ title: '', description: '', is_mandatory: false })
     }
     setSaving(false)
@@ -1108,21 +1108,18 @@ function TripTasksSection({ tripId }) {
 }
 
 function TripItinerarySection({ tripId }) {
-  const { wizardData, tripItinerary, fetchTripItinerary, addTripItineraryDay } = useTripsStore()
+  const { tripItinerary, fetchTripItinerary, addTripItineraryDay } = useTripsStore()
   const [draft, setDraft] = useState({ day_number: '', title: '', description: '', overnight_city: '' })
   const [saving, setSaving] = useState(false)
   const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
-  const maxDay = wizardData.duration || undefined
 
   useEffect(() => {
     if (tripId) fetchTripItinerary(tripId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripId])
 
-  const dayOutOfRange = draft.day_number !== '' && maxDay && Number(draft.day_number) > maxDay
-
   const handleAdd = async () => {
-    if (draft.day_number === '' || !draft.title.trim() || dayOutOfRange) return
+    if (draft.day_number === '' || !draft.title.trim()) return
     setSaving(true)
     const created = await addTripItineraryDay(tripId, {
       day_number: Number(draft.day_number),
@@ -1139,9 +1136,6 @@ function TripItinerarySection({ tripId }) {
   return (
     <div>
       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 4 }}>Itinerary Days</label>
-      {maxDay && (
-        <p style={{ margin: '0 0 14px', fontSize: '0.75rem', color: '#9CA3AF' }}>This trip runs {maxDay} day{maxDay === 1 ? '' : 's'} — day numbers are limited to 1–{maxDay}.</p>
-      )}
       {days.map((day, i) => (
         <div key={day.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
           <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
@@ -1151,15 +1145,12 @@ function TripItinerarySection({ tripId }) {
       ))}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: days.length ? 16 : 0 }}>
         <div style={{ display: 'flex', gap: 10 }}>
-          <input type="number" min={1} max={maxDay} value={draft.day_number} onChange={e => up('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90, ...(dayOutOfRange ? { borderColor: '#EF4444' } : {}) }} />
+          <input type="number" min={1} value={draft.day_number} onChange={e => up('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90 }} />
           <input value={draft.title} onChange={e => up('title', e.target.value)} placeholder="Day title" style={{ ...baseInput, flex: 1 }} />
           <input value={draft.overnight_city} onChange={e => up('overnight_city', e.target.value)} placeholder="Overnight city (optional)" style={{ ...baseInput, width: 200 }} />
         </div>
-        {dayOutOfRange && (
-          <p style={{ margin: 0, fontSize: '0.7rem', color: '#EF4444' }}>Day {draft.day_number} is beyond the trip's {maxDay}-day length.</p>
-        )}
         <textarea value={draft.description} onChange={e => up('description', e.target.value)} placeholder="Description (optional)" rows={2} style={{ width: '100%', padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
-        <button onClick={handleAdd} disabled={saving || draft.day_number === '' || !draft.title.trim() || dayOutOfRange} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+        <button onClick={handleAdd} disabled={saving || draft.day_number === '' || !draft.title.trim()} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
           <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
           <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add itinerary day'}</span>
         </button>
@@ -1227,12 +1218,15 @@ function Step5ParticipantInfoContent() {
   const d = wizardData
 
   const checkoutQs = d.checkoutQuestions || []
-  const tasks = d.tasks || []
+  // Distinct from `tasks` (TripTasksSection's real ParticipantTask-backed list, Step 3) —
+  // these are the post-booking checkout task blocks with their own question sets, and
+  // used to share the same `tasks` key, silently clobbering whichever wrote last.
+  const tasks = d.postBookingTasks || []
 
   const [activeTask, setActiveTask] = useState(null)
 
   const setCheckoutQs = qs => updateWizardData({ checkoutQuestions: qs })
-  const setTasks = t => updateWizardData({ tasks: t })
+  const setTasks = t => updateWizardData({ postBookingTasks: t })
 
   const handleAddQ = (q) => {
     if (activeTask === 'checkout') setCheckoutQs([...checkoutQs, q])
@@ -1329,8 +1323,185 @@ function Step6ESignatureContent() {
   )
 }
 
+function DiscountModal({ onClose, onSave }) {
+  const [code, setCode] = useState('')
+  const [amountType, setAmountType] = useState('percent') // 'percent' | 'amount'
+  const [value, setValue] = useState('')
+  const [maxUses, setMaxUses] = useState('') // '' = unlimited
+  const [validityType, setValidityType] = useState('always') // 'always' | 'dates' | 'trip_start'
+  const [validFrom, setValidFrom] = useState('')
+  const [expiresAt, setExpiresAt] = useState('')
+  const [daysBeforeStart, setDaysBeforeStart] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const canSave = code.trim().length > 0 && value !== '' && Number(value) > 0
+
+  const handleSave = async () => {
+    if (!canSave) return
+    setSaving(true)
+    await onSave({
+      code: code.trim().toUpperCase(),
+      type: amountType,
+      value: Number(value),
+      max_uses: maxUses === '' ? null : Number(maxUses),
+      validity_type: validityType,
+      valid_from: validityType === 'dates' && validFrom ? new Date(validFrom).toISOString() : null,
+      expires_at: validityType === 'dates' && expiresAt ? new Date(expiresAt).toISOString() : null,
+      valid_before_days_from_trip_start: validityType === 'trip_start' && daysBeforeStart !== '' ? Number(daysBeforeStart) : null,
+    })
+    setSaving(false)
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(17,24,39,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={onClose}>
+      <div style={{ background: '#fff', borderRadius: 12, width: 460, maxWidth: '92vw', maxHeight: '88vh', overflowY: 'auto', padding: 28 }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#111' }}>Create discount</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#9CA3AF', lineHeight: 1 }}>×</button>
+        </div>
+
+        <div style={{ marginBottom: 18 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Code</label>
+          <input value={code} onChange={e => setCode(e.target.value.slice(0, 24))} placeholder="e.g. ARCHIHUNTER" style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} maxLength={24} />
+          <span style={{ display: 'block', fontSize: '0.7rem', color: '#9CA3AF', marginTop: 4, textAlign: 'right' }}>{code.length}/24</span>
+        </div>
+
+        <div style={{ marginBottom: 18 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Discount</label>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ display: 'flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
+              <button type="button" onClick={() => setAmountType('percent')} style={{ padding: '10px 14px', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: amountType === 'percent' ? '#0EA5B7' : '#fff', color: amountType === 'percent' ? '#fff' : '#4B5563' }}>%</button>
+              <button type="button" onClick={() => setAmountType('amount')} style={{ padding: '10px 14px', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: amountType === 'amount' ? '#0EA5B7' : '#fff', color: amountType === 'amount' ? '#fff' : '#4B5563' }}>$</button>
+            </div>
+            <input type="number" min={0} value={value} onChange={e => setValue(e.target.value)} placeholder={amountType === 'percent' ? '% off' : 'Amount off'} style={{ ...baseInput, flex: 1 }} />
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 18 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>How often can this code be used?</label>
+          <div style={{ position: 'relative' }}>
+            <select value={maxUses === '' ? 'unlimited' : 'limited'} onChange={e => setMaxUses(e.target.value === 'unlimited' ? '' : '1')} style={{ ...baseSelect, width: '100%' }}>
+              <option value="unlimited">Unlimited</option>
+              <option value="limited">Limited number of uses</option>
+            </select>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+          </div>
+          {maxUses !== '' && (
+            <input type="number" min={1} value={maxUses} onChange={e => setMaxUses(e.target.value)} placeholder="Max uses" style={{ ...baseInput, width: 140, marginTop: 10 }} />
+          )}
+        </div>
+
+        <div style={{ marginBottom: 22 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>When is the code valid?</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <RadioOpt label="Always valid" checked={validityType === 'always'} onClick={() => setValidityType('always')} />
+            <RadioOpt label="Specific dates" checked={validityType === 'dates'} onClick={() => setValidityType('dates')} />
+            <RadioOpt label="Based on trip start date" checked={validityType === 'trip_start'} onClick={() => setValidityType('trip_start')} />
+          </div>
+          {validityType === 'dates' && (
+            <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+              <div style={{ flex: 1 }}>
+                <span style={{ display: 'block', fontSize: '0.7rem', color: '#9CA3AF', marginBottom: 4 }}>From</span>
+                <input type="date" value={validFrom} onChange={e => setValidFrom(e.target.value)} style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <span style={{ display: 'block', fontSize: '0.7rem', color: '#9CA3AF', marginBottom: 4 }}>Until</span>
+                <input type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} />
+              </div>
+            </div>
+          )}
+          {validityType === 'trip_start' && (
+            <div style={{ marginTop: 12 }}>
+              <span style={{ display: 'block', fontSize: '0.7rem', color: '#9CA3AF', marginBottom: 4 }}>Must be used at least this many days before departure</span>
+              <input type="number" min={0} value={daysBeforeStart} onChange={e => setDaysBeforeStart(e.target.value)} placeholder="Days before trip start" style={{ ...baseInput, width: 200 }} />
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+          <button onClick={onClose} style={{ padding: '10px 18px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', color: '#4B5563', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+          <button onClick={handleSave} disabled={!canSave || saving} style={{ padding: '10px 18px', border: 'none', borderRadius: 8, background: '#0EA5B7', color: '#fff', fontSize: '0.8rem', fontWeight: 600, cursor: canSave && !saving ? 'pointer' : 'not-allowed', opacity: canSave && !saving ? 1 : 0.6 }}>
+            {saving ? 'Saving...' : 'Create discount'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TripDiscountsSection({ tripId }) {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    paymentsApi.listTripDiscounts(tripId).then(data => {
+      if (!cancelled) setItems(Array.isArray(data) ? data : [])
+    }).catch(() => {}).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [tripId])
+
+  const handleCreate = async (payload) => {
+    const created = await paymentsApi.createDiscount({ ...payload, trip_id: tripId })
+    if (created) setItems(prev => [created, ...prev])
+    setModalOpen(false)
+  }
+
+  const handleDelete = async (id) => {
+    await paymentsApi.deleteDiscount(id)
+    setItems(prev => prev.filter(i => i.id !== id))
+  }
+
+  const describeValidity = (d) => {
+    if (d.validity_type === 'dates') {
+      const from = d.valid_from ? new Date(d.valid_from).toLocaleDateString() : '—'
+      const to = d.expires_at ? new Date(d.expires_at).toLocaleDateString() : '—'
+      return `${from} – ${to}`
+    }
+    if (d.validity_type === 'trip_start') {
+      return d.valid_before_days_from_trip_start != null ? `${d.valid_before_days_from_trip_start}d before departure` : 'Before trip start'
+    }
+    return 'Always valid'
+  }
+
+  return (
+    <div>
+      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Are you offering discount codes that apply only to this trip?</label>
+
+      {!loading && items.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          {items.map(d => (
+            <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid #F3F4F6' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#111', minWidth: 120 }}>{d.code}</span>
+              <span style={{ fontSize: '0.8rem', color: '#4B5563', minWidth: 60 }}>{d.type === 'percent' ? `${d.value}%` : `$${d.value}`}</span>
+              <span style={{ fontSize: '0.75rem', color: '#9CA3AF', minWidth: 110 }}>{d.used_count}/{d.max_uses ?? 'Unlimited'} used</span>
+              <span style={{ fontSize: '0.75rem', color: '#9CA3AF', flex: 1 }}>{describeValidity(d)}</span>
+              <button onClick={() => handleDelete(d.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', fontSize: '0.75rem', fontWeight: 600 }}>Delete</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button onClick={() => setModalOpen(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add a trip specific discount</span>
+      </button>
+
+      <div style={{ padding: '14px 18px', background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12, marginTop: 20 }}>
+        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
+        <p style={{ margin: 0, fontSize: '0.8rem', color: '#4B5563', lineHeight: 1.6 }}>
+          To create global discount codes that work across all your trips, go to <strong>Settings → Discounts</strong>.
+        </p>
+      </div>
+
+      {modalOpen && <DiscountModal onClose={() => setModalOpen(false)} onSave={handleCreate} />}
+    </div>
+  )
+}
+
 function Step7SettingsContent() {
-  const { wizardData, updateWizardData } = useTripsStore()
+  const { wizardData, updateWizardData, editingTripId } = useTripsStore()
   const d = wizardData
   const settings = d.settings || {}
   const setSetting = (key, val) => updateWizardData({ settings: { ...settings, [key]: val } })
@@ -1375,27 +1546,13 @@ function Step7SettingsContent() {
       </div>
       <div style={{ height: 1, background: '#E5E7EB', marginBottom: 32 }} />
       {/* Discount codes */}
-      <div>
-        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 12 }}>Offer discount codes for this trip?</label>
-        <div style={{ marginBottom: 16 }}>
-          <YesNo value={settings.offerDiscounts || false} onChange={v => setSetting('offerDiscounts', v)} />
+      {editingTripId ? (
+        <TripDiscountsSection tripId={editingTripId} />
+      ) : (
+        <div style={{ padding: 24, border: '1px solid #E5E7EB', borderRadius: 8, textAlign: 'center' }}>
+          <p style={{ margin: 0, fontSize: '0.8rem', color: '#6B7280' }}>Save this trip as a draft first to add trip-specific discount codes.</p>
         </div>
-        {settings.offerDiscounts && (
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Discount Code</label>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <input value={settings.discountCode || ''} onChange={e => setSetting('discountCode', e.target.value)} placeholder="e.g. EARLY20" style={{ ...baseInput, width: 180 }} />
-              <input type="number" value={settings.discountPercent || ''} onChange={e => setSetting('discountPercent', Number(e.target.value))} placeholder="% off" min={1} max={100} style={{ ...baseInput, width: 100 }} />
-            </div>
-          </div>
-        )}
-        <div style={{ padding: '14px 18px', background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12, marginTop: 20 }}>
-          <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
-          <p style={{ margin: 0, fontSize: '0.8rem', color: '#4B5563', lineHeight: 1.6 }}>
-            To create global discount codes that work across all your trips, go to <strong>Settings → Discounts</strong>.
-          </p>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

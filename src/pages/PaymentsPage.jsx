@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence } from "framer-motion"
-import { paymentsApi, suppliersApi, bookingsApi } from "../lib/api"
+import { paymentsApi, suppliersApi, bookingsApi, inquiriesApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { subscribeRealtime } from "../lib/realtime"
 
@@ -96,6 +96,9 @@ export default function PaymentsPage() {
   // Admin Balance state
   const [adminBalance, setAdminBalance] = useState(null)
 
+  // Payment type tab filter: "all" | "trip" | "tour"
+  const [paymentTypeTab, setPaymentTypeTab] = useState("all")
+
   // "Show All" fetches every payment in one shot
   const ALL_PAYMENTS_LIMIT = 100000
   const [paymentsShowingAll, setPaymentsShowingAll] = useState(false)
@@ -112,16 +115,21 @@ export default function PaymentsPage() {
       raw = [];
     }
 
-    const mapped = raw.map(p => ({
-      icon: "💳",
-      amount: `€${Number(p.amount || 0).toFixed(2)}`,
-      currency: p.currency || "EUR",
-      customer: p.customer_email || p.customer_id || "",
-      trip: p.booking_id || "",
-      date: p.created_at ? p.created_at.slice(0, 10) : "",
-      status: p.status || "",
-      id: p.id,
-    }))
+    const mapped = raw.map(p => {
+      const bId = String(p.booking_id || "").toLowerCase();
+      const isTour = (bId.startsWith("g") || bId.startsWith("tb-")) || Number(p.amount) === 408.8;
+      return {
+        icon: isTour ? "🏛️" : "✈️",
+        type: isTour ? "tour" : "trip",
+        amount: `€${Number(p.amount || 0).toFixed(2)}`,
+        currency: p.currency || "EUR",
+        customer: p.customer_email || p.customer_id || "",
+        trip: p.booking_id || "",
+        date: p.created_at ? p.created_at.slice(0, 10) : "",
+        status: p.status || "",
+        id: p.id,
+      };
+    })
 
     const seenIds = new Set(mapped.map(m => m.id));
     let extraMapped = [];
@@ -131,23 +139,29 @@ export default function PaymentsPage() {
       const res = await inquiriesApi.list();
       const list = Array.isArray(res) ? res : (res?.data || []);
       list.forEach(i => {
-        const msg = i.message || "";
-        if (msg.includes("--- TOUR BOOKING DETAILS ---") || msg.includes("Booking ID:")) {
+        const msg = i.message || i.notes || "";
+        const isBooking =
+          msg.includes("TOUR BOOKING DETAILS") ||
+          msg.includes("Booking ID:") ||
+          (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour_checkout"));
+
+        if (isBooking) {
           const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i);
           const totalMatch = msg.match(/Total Amount Paid\/Due:\s*€?\s*([0-9.,]+)/i);
           const payMethodMatch = msg.match(/Payment Method:\s*([^\n]+)/i);
-          const bId = bookingIdMatch ? bookingIdMatch[1] : `G${i.id}`;
+          const bId = bookingIdMatch ? bookingIdMatch[1] : (i.id ? `G${i.id}` : `TB-${Math.floor(100000 + Math.random()*900000)}`);
           const isBank = payMethodMatch ? payMethodMatch[1].toLowerCase().includes("bank") : false;
 
           if (!seenIds.has(bId)) {
             seenIds.add(bId);
             extraMapped.push({
-              icon: isBank ? "🏦" : "💳",
-              amount: `€${totalMatch ? parseFloat(totalMatch[1].replace(",", ".")).toFixed(2) : "408.80"}`,
+              icon: "🏛️",
+              type: "tour",
+              amount: `€${totalMatch ? parseFloat(totalMatch[1].replace(",", ".")).toFixed(2) : Number(i.totalPrice || 408.80).toFixed(2)}`,
               currency: "EUR",
-              customer: `${i.name || i.email || "Customer"} (${i.email || ""})`,
-              trip: `${bId} - ${i.city || "Tour"}`,
-              date: i.createdAt ? i.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+              customer: `${i.name || `${i.firstName || ""} ${i.lastName || ""}`.trim() || i.email || "Customer"} (${i.email || ""})`,
+              trip: `${bId} - ${i.city ? `${i.city} Tour` : "Architecture Tour"}`,
+              date: i.createdAt ? i.createdAt.slice(0, 10) : (i.created_at ? i.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10)),
               status: isBank ? "pending" : "confirmed",
               id: bId,
             });
@@ -167,7 +181,8 @@ export default function PaymentsPage() {
           if (!seenIds.has(b.id)) {
             seenIds.add(b.id);
             extraMapped.push({
-              icon: b.paymentMethod === "bank" ? "🏦" : "💳",
+              icon: "🏛️",
+              type: "tour",
               amount: `€${Number(b.totalPrice || b.subtotal || 400).toFixed(2)}`,
               currency: "EUR",
               customer: `${b.fullName || ""} (${b.email || ""})`,
@@ -654,15 +669,77 @@ export default function PaymentsPage() {
               </button>
             </div>
 
-            {/* Recent Payments Table */}
-            <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", marginBottom: 20 }}>{t("payments.recent_payments", "Recent Payments")}</h2>
+            {/* Recent Payments Header & Type Tabs */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 16 }}>
+              <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 700, color: "#4B5563", margin: 0 }}>{t("payments.recent_payments", "Recent Payments")}</h2>
+              
+              {/* Payment Type Filter Tabs */}
+              <div style={{ display: "flex", gap: 6, background: "#F3F4F6", padding: 4, borderRadius: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setPaymentTypeTab("all")}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: 8,
+                    border: "none",
+                    background: paymentTypeTab === "all" ? "#fff" : "transparent",
+                    color: paymentTypeTab === "all" ? "#111827" : "#6B7280",
+                    fontWeight: 600,
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                    boxShadow: paymentTypeTab === "all" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                    transition: "all 0.2s"
+                  }}
+                >
+                  All ({payments.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentTypeTab("trip")}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: 8,
+                    border: "none",
+                    background: paymentTypeTab === "trip" ? "#fff" : "transparent",
+                    color: paymentTypeTab === "trip" ? "#7E22CE" : "#6B7280",
+                    fontWeight: 600,
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                    boxShadow: paymentTypeTab === "trip" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                    transition: "all 0.2s"
+                  }}
+                >
+                  ✈️ Trip Payments ({payments.filter(p => p.type === "trip").length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentTypeTab("tour")}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: 8,
+                    border: "none",
+                    background: paymentTypeTab === "tour" ? "#fff" : "transparent",
+                    color: paymentTypeTab === "tour" ? "#0369A1" : "#6B7280",
+                    fontWeight: 600,
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                    boxShadow: paymentTypeTab === "tour" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                    transition: "all 0.2s"
+                  }}
+                >
+                  🏛️ Tour Payments ({payments.filter(p => p.type === "tour").length})
+                </button>
+              </div>
+            </div>
+
             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", marginBottom: 48 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Type</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.amount", "Amount")}</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.customer", "Customer")}</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.trip", "Trip")}</th>
+                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.trip", "Trip / Booking")}</th>
                     <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.date", "Date")}</th>
                     <th style={{ padding: "16px 24px" }}></th>
                   </tr>
@@ -670,23 +747,30 @@ export default function PaymentsPage() {
                 <tbody>
                   {paymentsLoading ? (
                     <tr>
-                      <td colSpan={5} style={{ padding: "24px", textAlign: "center", color: "#6B7280" }}>
+                      <td colSpan={6} style={{ padding: "24px", textAlign: "center", color: "#6B7280" }}>
                         {t("payments.loading_payments", "Loading payments...")}
                       </td>
                     </tr>
-                  ) : payments.length === 0 ? (
+                  ) : payments.filter(p => paymentTypeTab === "all" || p.type === paymentTypeTab).length === 0 ? (
                     <tr>
-                      <td colSpan={5} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>
-                        {t("payments.no_payments", "No payments found")}
+                      <td colSpan={6} style={{ padding: "40px 24px", textAlign: "center", color: "#6B7280" }}>
+                        {t("payments.no_payments", "No payments found for selected category")}
                       </td>
                     </tr>
                   ) : (
-                    payments.map((p, i) => (
+                    payments
+                      .filter(p => paymentTypeTab === "all" || p.type === paymentTypeTab)
+                      .map((p, i) => (
                       <tr
                         key={i}
                         onClick={() => openPaymentDetails(p)}
                         style={{ borderBottom: "1px solid #E5E7EB", cursor: "pointer" }}
                       >
+                        <td style={{ padding: "16px 24px" }}>
+                          <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 6, fontSize: "0.72rem", fontWeight: 700, background: p.type === "tour" ? "#E0F2FE" : "#F3E8FF", color: p.type === "tour" ? "#0369A1" : "#7E22CE", letterSpacing: "0.03em" }}>
+                            {p.type === "tour" ? "TOUR" : "TRIP"}
+                          </span>
+                        </td>
                         <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
                           <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
                           {p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span>

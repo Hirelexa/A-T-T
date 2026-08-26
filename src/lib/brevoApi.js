@@ -128,6 +128,13 @@ export const brevoCampaignsApi = {
   duplicate: (id) => json(`/campaigns/${id}/duplicate`, { method: "POST" }),
   remove: (id) => json(`/campaigns/${id}`, { method: "DELETE" }),
   send:   (id) => json(`/campaigns/${id}/send`, { method: "POST" }),
+  schedule: (id, scheduledAt) => json(`/campaigns/${id}/schedule`, { method: "POST", body: JSON.stringify({ scheduled_at: scheduledAt }) }),
+  pause:  (id) => json(`/campaigns/${id}/pause`, { method: "POST" }),
+  cancel: (id) => json(`/campaigns/${id}/cancel`, { method: "POST" }),
+  recipients: (id, params = {}) => {
+    const qs = new URLSearchParams(params).toString()
+    return json(`/campaigns/${id}/recipients${qs ? `?${qs}` : ""}`)
+  },
   uploadAttachments: (id, files) => {
     const fd = new FormData()
     files.forEach(f => fd.append("files", f))
