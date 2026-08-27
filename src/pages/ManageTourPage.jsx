@@ -448,6 +448,7 @@ function TourParticipantsTab({ tourId, tourTitle, tourCity }) {
           passport_number: b.passportNumber || b.billingAddress || "—",
           nationality: b.billingAddress ? "Billing set" : "",
           comments: b.notes || "",
+          numPeople: b.numPeople || 1,
           booking_status: b.status || "confirmed",
           payment_status_summary: b.status === "confirmed" ? "paid" : "pending",
         }
@@ -493,7 +494,14 @@ function TourParticipantsTab({ tourId, tourTitle, tourCity }) {
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{search ? "No participants match your search." : "No participants for this tour yet."}</div>
         ) : participants.map(p => (
           <div key={p.id} style={{ display: "flex", alignItems: "flex-start", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
-            <div style={{ flex: 2, fontWeight: 600, color: C.dark }}>{p.first_name} {p.last_name}</div>
+            <div style={{ flex: 2, fontWeight: 600, color: C.dark }}>
+              {p.first_name} {p.last_name}
+              {p.numPeople > 1 && (
+                <span style={{ fontSize: "0.75rem", color: C.primary, marginLeft: 6, fontWeight: 700 }}>
+                  ({p.numPeople} pax)
+                </span>
+              )}
+            </div>
             <div style={{ flex: 2, color: C.mid }}>
               <div>{p.email || "—"}</div>
               <div style={{ color: C.muted, fontSize: "0.76rem" }}>{p.phone || ""}</div>
@@ -1005,7 +1013,9 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
               <div key={d.date} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", border: `1px solid ${C.border}`, borderRadius: 8, background: "#fff" }}>
                 <div>
                   <span style={{ fontWeight: 700, color: C.dark, fontSize: "0.88rem" }}>{fmtDate(d.date)}</span>
-                  <span style={{ color: C.muted, fontSize: "0.78rem", marginLeft: 12 }}>Capacity: {d.capacity} pax</span>
+                  <span style={{ color: C.muted, fontSize: "0.78rem", marginLeft: 12 }}>
+                    Capacity: {d.capacity} pax ({d.booked || 0} booked · {Math.max(0, (d.capacity || 0) - (d.booked || 0))} remaining)
+                  </span>
                 </div>
                 <button type="button" onClick={() => handleRemoveDeparture(d.date)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer" }}>
                   <X size={16} />
@@ -1067,7 +1077,7 @@ export default function ManageTourPage() {
       let amountPending = resSummary.amount_pending || 0;
 
       extraBookings.forEach(b => {
-        participantCount += 1;
+        participantCount += Number(b.numPeople || 1);
         bookingCount += 1;
         const price = Number(b.total_price || 400);
         expectedAmount += price;

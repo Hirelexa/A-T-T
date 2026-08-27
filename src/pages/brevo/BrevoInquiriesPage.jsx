@@ -236,14 +236,6 @@ export default function BrevoInquiriesPage() {
             {t("inquiries.subtitle", "Manage booking requests and contact inquiries submitted by customers from the web portal.")}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowImportModal(true)}
-          className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
-        >
-          <Upload size={16} />
-          <span>{t("actions.import_inquiries", "Import (PDF)")}</span>
-        </button>
       </div>
 
       {/* Stats Cards */}
@@ -773,17 +765,6 @@ export default function BrevoInquiriesPage() {
         </div>
       )}
 
-      {/* PDF Import Modal */}
-      <PdfImportModal
-        isOpen={showImportModal}
-        onClose={() => setShowImportModal(false)}
-        title={t("inquiries.import_title", "Import Inquiries from PDF")}
-        subtitle={t("inquiries.import_subtitle", "Select or drag and drop a PDF document to import inquiry entries.")}
-        targetType="inquiries"
-        onImportSuccess={() => {
-          fetchInquiries()
-        }}
-      />
     </div>
   )
 }
