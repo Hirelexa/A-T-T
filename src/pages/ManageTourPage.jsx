@@ -875,6 +875,7 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
   const [capacity, setCapacity] = useState(10)
   const [departures, setDepartures] = useState([])
   const [operatingDays, setOperatingDays] = useState([])
+  const [tourBookings, setTourBookings] = useState([])
 
   const ALL_DAYS = [
     { key: "mon", label: "Monday" },
@@ -889,7 +890,7 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
   const loadSchedule = useCallback(() => {
     setLoading(true)
     tripsApi.get(tourId)
-      .then(t => {
+      .then(async t => {
         let meta = {}
         if (t.trip_metadata) {
           try {
@@ -898,6 +899,10 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
         }
         setDepartures(meta.departures || [])
         setOperatingDays(meta.operating_days || [])
+        try {
+          const bList = await getInquiriesAndLocalBookingsForTour(tourId, t.title, t.destination)
+          setTourBookings(bList)
+        } catch { /* ignore */ }
       })
       .catch(e => showToast(e.message, "error"))
       .finally(() => setLoading(false))
@@ -1009,19 +1014,57 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {departures.map(d => (
-              <div key={d.date} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", border: `1px solid ${C.border}`, borderRadius: 8, background: "#fff" }}>
-                <div>
-                  <span style={{ fontWeight: 700, color: C.dark, fontSize: "0.88rem" }}>{fmtDate(d.date)}</span>
-                  <span style={{ color: C.muted, fontSize: "0.78rem", marginLeft: 12 }}>
-                    Capacity: {d.capacity} pax ({d.booked || 0} booked · {Math.max(0, (d.capacity || 0) - (d.booked || 0))} remaining)
-                  </span>
+            {departures.map(d => {
+              const getBookedCount = (depDate) => {
+                if (!depDate || !tourBookings.length) return 0;
+                let sum = 0;
+                const depStr = String(depDate).toLowerCase().trim();
+                const dMatch = depStr.match(/\d+/g) || [];
+
+                tourBookings.forEach(b => {
+                  if (!b.date) return;
+                  const bStr = String(b.date).toLowerCase().trim();
+                  if (bStr === depStr) {
+                    sum += Number(b.numPeople || 1);
+                    return;
+                  }
+                  try {
+                    const bT = new Date(b.date).getTime();
+                    const dT = new Date(depDate).getTime();
+                    if (!isNaN(bT) && !isNaN(dT) && bT === dT) {
+                      sum += Number(b.numPeople || 1);
+                      return;
+                    }
+                  } catch {}
+
+                  const bMatch = bStr.match(/\d+/g) || [];
+                  const commonNums = dMatch.filter(n => bMatch.includes(n));
+                  const hasDay = commonNums.some(n => Number(n) >= 1 && Number(n) <= 31);
+                  const hasYear = commonNums.some(n => Number(n) > 2020);
+
+                  if (hasDay && (hasYear || dMatch.length === 1)) {
+                    sum += Number(b.numPeople || 1);
+                  }
+                });
+                return sum;
+              };
+              const bookedPax = Math.max(d.booked || 0, getBookedCount(d.date));
+              const remainingPax = Math.max(0, (d.capacity || 0) - bookedPax);
+
+              return (
+                <div key={d.date} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", border: `1px solid ${C.border}`, borderRadius: 8, background: "#fff" }}>
+                  <div>
+                    <span style={{ fontWeight: 700, color: C.dark, fontSize: "0.88rem" }}>{fmtDate(d.date)}</span>
+                    <span style={{ color: C.muted, fontSize: "0.78rem", marginLeft: 12 }}>
+                      Capacity: {d.capacity} pax ({bookedPax} booked · {remainingPax} remaining)
+                    </span>
+                  </div>
+                  <button type="button" onClick={() => handleRemoveDeparture(d.date)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer" }}>
+                    <X size={16} />
+                  </button>
                 </div>
-                <button type="button" onClick={() => handleRemoveDeparture(d.date)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer" }}>
-                  <X size={16} />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
