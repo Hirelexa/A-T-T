@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { toursApi, tripsApi, uploadsApi } from "../lib/api"
+import { toursApi, tripsApi, uploadsApi, crmApi, inquiriesApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
 import { getEffectiveTripStatus, resolveTripDates } from "../features/my-trips/utils/tripUtils"
+import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 import {
   Plus,
   Trash2,
@@ -942,6 +943,8 @@ function ToursTab({ showToast }) {
   const [destSearch, setDestSearch] = useState("")
   const [isOpenDest, setIsOpenDest] = useState(false)
 
+  const [inquiries, setInquiries] = useState([])
+
   const load = useCallback(() => {
     setLoading(true)
     tripsApi.list()
@@ -966,20 +969,29 @@ function ToursTab({ showToast }) {
       .catch(() => setDestinations([]))
   }, [])
 
+  const loadInquiries = useCallback(() => {
+    inquiriesApi.list()
+      .then(res => setInquiries(res?.data || []))
+      .catch(() => setInquiries([]))
+  }, [])
+
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
       if (event_type === "trip.created" || event_type === "trip.updated" || event_type === "trip.deleted") {
         load()
       } else if (event_type === "destination.created" || event_type === "destination.updated" || event_type === "destination.deleted") {
         loadDestinations()
+      } else if (event_type === "inquiry.created" || event_type === "inquiry.updated") {
+        loadInquiries()
       }
     })
     return unsubscribe
-  }, [load, loadDestinations])
+  }, [load, loadDestinations, loadInquiries])
 
   useEffect(() => {
     load()
     loadDestinations()
+    loadInquiries()
 
     tripsApi.listCategories().then(data => {
       const defaults = ["Private Tour", "Shared Group", "Architectural Talk", "Educational Workshop"]
@@ -1191,6 +1203,12 @@ function ToursTab({ showToast }) {
         >
           🔒 Locked · On Request ({tours.filter(t => !checkIsBookable(t)).length})
         </button>
+        <button
+          onClick={() => setLockStatusFilter("inquiries")}
+          style={{ ...s.btnSecondary, background: lockStatusFilter === "inquiries" ? C.primary : "#fff", color: lockStatusFilter === "inquiries" ? "#fff" : C.mid, borderColor: lockStatusFilter === "inquiries" ? C.primary : C.border, height: 34, fontSize: "0.78rem" }}
+        >
+          📩 Tour Inquiries & Requests ({inquiries.length})
+        </button>
       </div>
 
       <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
@@ -1206,66 +1224,70 @@ function ToursTab({ showToast }) {
         />
       </div>
 
-      <div style={s.cardFlat}>
-        <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-          <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
-          <div style={{ flex: 3 }}>{t("table.tour_title", "TOUR TITLE")}</div>
-          <div style={{ flex: 1.5 }}>{t("table.destination", "DESTINATION")}</div>
-          <div style={{ flex: 1.5 }}>{t("table.duration", "DURATION")}</div>
-          <div style={{ flex: 1.5 }}>ONLINE BOOKING</div>
-          <div style={{ flex: 1.2 }}>TAX (VAT)</div>
-          <div style={{ flex: 1, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
-        </div>
-
-        {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading tours…")}</div>
-        ) : filteredTours.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
-            {searchTerm ? t("tours.no_matches", "No tours match your search.") : t("tours.no_found", "No tours found.")}
+      {lockStatusFilter === "inquiries" ? (
+        <BrevoInquiriesPage />
+      ) : (
+        <div style={s.cardFlat}>
+          <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
+            <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
+            <div style={{ flex: 3 }}>{t("table.tour_title", "TOUR TITLE")}</div>
+            <div style={{ flex: 1.5 }}>{t("table.destination", "DESTINATION")}</div>
+            <div style={{ flex: 1.5 }}>{t("table.duration", "DURATION")}</div>
+            <div style={{ flex: 1.5 }}>ONLINE BOOKING</div>
+            <div style={{ flex: 1.2 }}>TAX (VAT)</div>
+            <div style={{ flex: 1, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
           </div>
-        ) : filteredTours.map(t => {
-          const isBookable = checkIsBookable(t)
-          const isSpain = (t.destination || "").toLowerCase().includes("spain") || ["barcelona", "madrid", "seville", "valencia", "bilbao"].some(c => (t.destination || "").toLowerCase().includes(c))
-          const vatRate = isSpain ? "21% VAT" : "0% (N/A)"
-          return (
-            <div key={t.id} onClick={() => navigate(`/manage-tour/${t.id}`)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}>
-              <div style={{ flex: 1 }}>
-                <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
-              </div>
-              <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
-              <div style={{ flex: 1.5, color: C.mid }}>{t.destination || "—"}</div>
-              <div style={{ flex: 1.5, color: C.dark }}>{t.duration || (t.duration_days && t.duration_days > 1 ? `${t.duration_days} Day${t.duration_days !== 1 ? "s" : ""}` : "4h")}</div>
-              <div style={{ flex: 1.5 }}>
-                <button
-                  type="button"
-                  onClick={(e) => handleToggleLock(t, e)}
-                  title="Click to toggle Lock/Unlock status"
-                  style={{
-                    background: "none",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                    textAlign: "left"
-                  }}
-                >
-                  <span style={{ ...s.badge(isBookable ? "green" : "red"), border: `1px solid ${isBookable ? C.green : C.red}`, padding: "4px 10px", transition: "transform 0.15s" }}>
-                    {isBookable ? "🟢 UNLOCKED (Click to lock)" : "🔒 LOCKED (Click to unlock)"}
-                  </span>
-                </button>
-              </div>
-              <div style={{ flex: 1.2 }}>
-                <span style={s.badge(isSpain ? "blue" : "gray")}>
-                  {vatRate}
-                </span>
-              </div>
-              <div style={{ flex: 1, display: "flex", gap: 12, justifyContent: "flex-end" }}>
-                <button onClick={(e) => openEdit(t, e)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
-                <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
-              </div>
+
+          {loading ? (
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading tours…")}</div>
+          ) : filteredTours.length === 0 ? (
+            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
+              {searchTerm ? t("tours.no_matches", "No tours match your search.") : t("tours.no_found", "No tours found.")}
             </div>
-          )
-        })}
-      </div>
+          ) : filteredTours.map(t => {
+            const isBookable = checkIsBookable(t)
+            const isSpain = (t.destination || "").toLowerCase().includes("spain") || ["barcelona", "madrid", "seville", "valencia", "bilbao"].some(c => (t.destination || "").toLowerCase().includes(c))
+            const vatRate = isSpain ? "21% VAT" : "0% (N/A)"
+            return (
+              <div key={t.id} onClick={() => navigate(`/manage-tour/${t.id}`)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}>
+                <div style={{ flex: 1 }}>
+                  <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
+                </div>
+                <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
+                <div style={{ flex: 1.5, color: C.mid }}>{t.destination || "—"}</div>
+                <div style={{ flex: 1.5, color: C.dark }}>{t.duration || (t.duration_days && t.duration_days > 1 ? `${t.duration_days} Day${t.duration_days !== 1 ? "s" : ""}` : "4h")}</div>
+                <div style={{ flex: 1.5 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleLock(t, e)}
+                    title="Click to toggle Lock/Unlock status"
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      cursor: "pointer",
+                      textAlign: "left"
+                    }}
+                  >
+                    <span style={{ ...s.badge(isBookable ? "green" : "red"), border: `1px solid ${isBookable ? C.green : C.red}`, padding: "4px 10px", transition: "transform 0.15s" }}>
+                      {isBookable ? "🟢 UNLOCKED (Click to lock)" : "🔒 LOCKED (Click to unlock)"}
+                    </span>
+                  </button>
+                </div>
+                <div style={{ flex: 1.2 }}>
+                  <span style={s.badge(isSpain ? "blue" : "gray")}>
+                    {vatRate}
+                  </span>
+                </div>
+                <div style={{ flex: 1, display: "flex", gap: 12, justifyContent: "flex-end" }}>
+                  <button onClick={(e) => openEdit(t, e)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+                  <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? t("actions.edit_tour", "Edit Tour") : t("actions.new_tour", "New Tour")}
         footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.loading", "Saving…") : t("actions.save", "Save")}</button></>}
