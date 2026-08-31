@@ -177,6 +177,15 @@ export const brevoAutomationsApi = {
 
   allLogs: () => json("/automations/logs"),
   logsFor: (automationId) => json(`/automations/${automationId}/logs`),
+
+  listAllRuns: (params = {}) => {
+    const qs = new URLSearchParams(params).toString()
+    return json(`/automations/all-runs${qs ? `?${qs}` : ""}`)
+  },
+  listRuns: (automationId, state) => json(`/automations/${automationId}/runs${state ? `?state=${state}` : ""}`),
+  retryRun: (runId) => json(`/automations/runs/${runId}/retry`, { method: "POST" }),
+  cancelRun: (runId) => json(`/automations/runs/${runId}/cancel`, { method: "POST" }),
+  stepStats: (automationId) => json(`/automations/${automationId}/step-stats`),
 }
 
 // ── Transactional: Email / SMS ────────────────────────────
