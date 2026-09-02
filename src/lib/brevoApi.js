@@ -179,7 +179,10 @@ export const brevoAutomationsApi = {
   logsFor: (automationId) => json(`/automations/${automationId}/logs`),
 
   listAllRuns: (params = {}) => {
-    const qs = new URLSearchParams(params).toString()
+    const clean = {}
+    if (params.automation_id && params.automation_id !== "undefined") clean.automation_id = params.automation_id
+    if (params.state && params.state !== "undefined") clean.state = params.state
+    const qs = new URLSearchParams(clean).toString()
     return json(`/automations/all-runs${qs ? `?${qs}` : ""}`)
   },
   listRuns: (automationId, state) => json(`/automations/${automationId}/runs${state ? `?state=${state}` : ""}`),
