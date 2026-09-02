@@ -8,9 +8,7 @@ import { subscribeRealtime } from "../lib/realtime"
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
   { id: "business-payments", label: "Business Payments" },
-  { id: "suppliers",         label: "Suppliers" },
   { id: "payout-accounts",   label: "Payout Accounts" },
-  { id: "wetravel-cards",    label: "WeTravel Cards" },
 ]
 
 const s = {
@@ -34,6 +32,20 @@ const ALL_CURRENCIES = [
   { code: "BRL", symbol: "R$", name: "Brazilian Real", flag: "🇧🇷" },
   { code: "MXN", symbol: "$", name: "Mexican Peso", flag: "🇲🇽" },
 ]
+
+const formatDateStr = (dateInput) => {
+  if (!dateInput) return ""
+  try {
+    const d = new Date(dateInput)
+    if (isNaN(d.getTime())) return String(dateInput).slice(0, 10)
+    const yyyy = d.getFullYear()
+    const mm = String(d.getMonth() + 1).padStart(2, "0")
+    const dd = String(d.getDate()).padStart(2, "0")
+    return `${yyyy}-${mm}-${dd}`
+  } catch {
+    return String(dateInput).slice(0, 10)
+  }
+}
 
 function Dropdown({ isOpen, onClose, children, style }) {
   const ref = useRef()
@@ -61,9 +73,7 @@ export default function PaymentsPage() {
   const categoriesTranslated = [
     { id: "balance",           label: t("payments.tab_balance", "Balance") },
     { id: "business-payments", label: t("payments.tab_business_payments", "Business Payments") },
-    { id: "suppliers",         label: t("payments.tab_suppliers", "Suppliers") },
     { id: "payout-accounts",   label: t("payments.tab_payout_accounts", "Payout Accounts") },
-    { id: "wetravel-cards",    label: t("payments.tab_wetravel_cards", "WeTravel Cards") },
   ]
 
   const [activeCategory, setActiveCategory] = useState("balance")
@@ -125,7 +135,7 @@ export default function PaymentsPage() {
         currency: p.currency || "EUR",
         customer: p.customer_email || p.customer_id || "",
         trip: p.booking_id || "",
-        date: p.created_at ? p.created_at.slice(0, 10) : "",
+        date: formatDateStr(p.created_at),
         status: p.status || "",
         id: p.id,
       };
@@ -161,7 +171,7 @@ export default function PaymentsPage() {
               currency: "EUR",
               customer: `${i.name || `${i.firstName || ""} ${i.lastName || ""}`.trim() || i.email || "Customer"} (${i.email || ""})`,
               trip: `${bId} - ${i.city ? `${i.city} Tour` : "Architecture Tour"}`,
-              date: i.createdAt ? i.createdAt.slice(0, 10) : (i.created_at ? i.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10)),
+              date: formatDateStr(i.createdAt || i.created_at),
               status: isBank ? "pending" : "confirmed",
               id: bId,
             });
@@ -187,7 +197,7 @@ export default function PaymentsPage() {
               currency: "EUR",
               customer: `${b.fullName || ""} (${b.email || ""})`,
               trip: `${b.id} - ${b.tourCity || ""} Tour`,
-              date: b.createdAt ? b.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+              date: formatDateStr(b.createdAt),
               status: b.status || (b.paymentMethod === "bank" ? "pending" : "confirmed"),
               id: b.id,
             });
@@ -256,7 +266,7 @@ export default function PaymentsPage() {
       p.status === "completed" ? Number(p.amount || 0).toFixed(2) : "0.00",
       p.booking_id || p.customer_name || "Payment Request",
       p.customer_email || "",
-      p.transaction_date ? String(p.transaction_date).slice(0, 10) : "",
+      formatDateStr(p.transaction_date || p.created_at),
     ])
     const csvEscape = (val) => {
       const str = String(val ?? "")
@@ -848,7 +858,7 @@ export default function PaymentsPage() {
                         </td>
                         <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.payout_account_id || t.stripe_payout_id || "Main Account"}</td>
                         <td style={{ padding: "16px 24px", color: "#22C55E", fontWeight: 600 }}>{t.transfer_status || "completed"}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.created_at ? t.created_at.slice(0, 10) : "—"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{t.created_at ? formatDateStr(t.created_at) : "—"}</td>
                       </tr>
                     ))
                   )}
@@ -934,7 +944,7 @@ export default function PaymentsPage() {
                         <td style={{ padding: "16px 24px", color: "#22C55E", fontWeight: 600 }}>{p.status === "completed" ? `€${Number(p.amount || 0).toFixed(2)}` : "€0.00"}</td>
                         <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.booking_id || p.customer_name || "Payment Request"}</td>
                         <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer_email || "—"}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.transaction_date ? String(p.transaction_date).slice(0, 10) : "—"}</td>
+                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{formatDateStr(p.transaction_date || p.created_at) || "—"}</td>
                       </tr>
                     ))
                   )}
@@ -1885,7 +1895,7 @@ export default function PaymentsPage() {
             ["Customer name", detail?.customer_name || "—"],
             ["Customer email", detail?.customer_email || "—"],
             ["Booking ID", detail?.booking_id || "—"],
-            ["Created", detail?.created_at ? new Date(detail.created_at).toLocaleString() : "—"],
+            ["Created", detail?.created_at ? `${formatDateStr(detail.created_at)}, ${new Date(detail.created_at).toLocaleTimeString()}` : "—"],
             ["Payment ID", detail?.id || selectedPaymentId],
           ]
           return (
