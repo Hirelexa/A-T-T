@@ -76,6 +76,7 @@ function buildTripPayload(wizardData, status = 'draft') {
     includes: wizardData.includedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
     excludes: wizardData.notIncludedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
     trip_metadata: JSON.stringify(metadata),
+    waitlist_enabled: !!wizardData.waitlistEnabled,
     status,
   }
 }
@@ -115,6 +116,7 @@ function mapApiTrip(t, tripTours = []) {
   return {
     // List-view fields
     id: t.id,
+    tripRef: t.trip_ref || null,
     title: t.title || 'Untitled',
     destination: t.destination || '',
     destinationId: t.destination_id || null,
@@ -164,6 +166,7 @@ function mapApiTrip(t, tripTours = []) {
     postBookingTasks: (meta.postBookingTasks && meta.postBookingTasks.length > 0) ? meta.postBookingTasks : defaultTasks,
     eSignature: meta.eSignature || { enabled: false },
     settings: meta.settings || {},
+    waitlistEnabled: !!t.waitlist_enabled,
   }
 }
 
@@ -414,6 +417,7 @@ const useTripsStore = create((set, get) => ({
         const created = await tripsApi.create(payload)
         if (created?.id) {
           set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
+          if (created.trip_ref) get().updateWizardData({ tripRef: created.trip_ref })
           await get().syncTripPackages(created.id, wizardData.packages)
           await get().syncTripTours(created.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
         }
@@ -439,6 +443,9 @@ const useTripsStore = create((set, get) => ({
       } else {
         trip = await tripsApi.create(payload)
         if (trip?.id) set({ editingTripId: trip.id })
+      }
+      if (trip?.trip_ref && trip.trip_ref !== wizardData.tripRef) {
+        get().updateWizardData({ tripRef: trip.trip_ref })
       }
       if (trip?.id) {
         await get().syncTripPackages(trip.id)

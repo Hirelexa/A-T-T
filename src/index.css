@@ -12,6 +12,10 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+html {
+  font-size: 112.5%;
+}
+
 html, body {
   height: 100%;
   overflow: hidden;
@@ -24,7 +28,8 @@ html, body {
 }
 
 body {
-  font-family: Arial, Helvetica, "Helvetica Neue", sans-serif;
+  font-family: "Poppins", Arial, Helvetica, "Helvetica Neue", sans-serif;
+  font-weight: 500;
   background: #f5f5f5;
   color: #000;
 }
