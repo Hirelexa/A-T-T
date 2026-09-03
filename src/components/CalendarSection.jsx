@@ -35,16 +35,11 @@ export default function CalendarSection({ trips = [], tours = [], loading, onCha
 
   const tripsById = new Map(trips.map(t => [t.id, t]))
 
-  // Include only the 6 required scheduled packages alongside matching valid tours
-  const ALLOWED_KEYWORDS = ["argentina", "morocco", "casablanca", "brazil", "inhotim", "south of france", "france", "chicago", "finland", "aalto"]
-
+  // Include initial scheduled packages alongside any dynamically created tours with departure dates
   const allTours = [...SCHEDULED_PACKAGES]
   for (const t of tours) {
     if (!t.departure_date) continue
-    const title = (t.trip_destination || t.title || "").toLowerCase()
-    const isAllowed = ALLOWED_KEYWORDS.some(kw => title.includes(kw))
-    const isJapan = title.includes("japan")
-    if (isAllowed && !isJapan && !allTours.some(st => st.id === t.id)) {
+    if (!allTours.some(st => st.id === t.id)) {
       allTours.push(t)
     }
   }
