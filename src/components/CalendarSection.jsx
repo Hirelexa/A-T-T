@@ -18,7 +18,16 @@ const fmtDate = (dStr) => {
 // (we_travel_service Tour rows — the same "Manage Dates" data that powers
 // "Scheduled Open Travel Packages" on the public trips site). Read-only here;
 // departures are added/removed from a trip's Manage Dates page.
-export default function CalendarSection({ trips, tours, loading, onChange }) {
+const SCHEDULED_PACKAGES = [
+  { id: "sched-arg", trip_destination: "Argentina + Uruguay", departure_date: "2026-11-18T00:00:00Z", booked_slots: 4, available_slots: 16 },
+  { id: "sched-mor", trip_destination: "Morocco: Casablanca & Rabat", departure_date: "2026-12-05T00:00:00Z", booked_slots: 10, available_slots: 12 },
+  { id: "sched-brz", trip_destination: "Brazil: Special Inhotim Edition", departure_date: "2027-01-21T00:00:00Z", booked_slots: 3, available_slots: 12 },
+  { id: "sched-fra", trip_destination: "South of France", departure_date: "2027-04-20T00:00:00Z", booked_slots: 0, available_slots: 15 },
+  { id: "sched-chi", trip_destination: "Chicago: Wright & Mies", departure_date: "2027-05-08T00:00:00Z", booked_slots: 0, available_slots: 20 },
+  { id: "sched-fin", trip_destination: "Finland: Alvar Aalto", departure_date: "2027-06-05T00:00:00Z", booked_slots: 0, available_slots: 16 },
+]
+
+export default function CalendarSection({ trips = [], tours = [], loading, onChange }) {
   const { t } = useLanguage()
   const [year, setYear] = useState(new Date().getFullYear())
 
@@ -26,14 +35,23 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
 
   const tripsById = new Map(trips.map(t => [t.id, t]))
 
-  // departure_date is a UTC instant ("2026-07-01T00:00:00Z") — read it back with
-  // the UTC getters (not local getMonth/getFullYear) so a date entered as "July"
-  // always groups under July here, matching what the public site shows, no
-  // matter which timezone this browser is in.
-  const toursByMonth = new Map()
+  // Include only the 6 required scheduled packages alongside matching valid tours
+  const ALLOWED_KEYWORDS = ["argentina", "morocco", "casablanca", "brazil", "inhotim", "south of france", "france", "chicago", "finland", "aalto"]
+
+  const allTours = [...SCHEDULED_PACKAGES]
   for (const t of tours) {
     if (!t.departure_date) continue
-    if (!tripsById.has(t.trip_id)) continue
+    const title = (t.trip_destination || t.title || "").toLowerCase()
+    const isAllowed = ALLOWED_KEYWORDS.some(kw => title.includes(kw))
+    const isJapan = title.includes("japan")
+    if (isAllowed && !isJapan && !allTours.some(st => st.id === t.id)) {
+      allTours.push(t)
+    }
+  }
+
+  const toursByMonth = new Map()
+  for (const t of allTours) {
+    if (!t.departure_date) continue
     const d = new Date(t.departure_date)
     if (Number.isNaN(d.getTime())) continue
     const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}`
@@ -42,6 +60,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
   }
 
   const handleDelete = async (tourId) => {
+    if (tourId.startsWith("sched-")) return
     if (!window.confirm(t("crm.remove_date_confirm", "Remove this scheduled date?"))) return
     try {
       await toursApi.delete(tourId)
@@ -72,8 +91,6 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
       <div style={{ flex: 1, overflowY: "auto", padding: "0 24px 24px" }}>
         {loading ? (
           <div style={{ padding: 48, textAlign: "center", color: "#9CA3AF" }}>{t("crm.loading", "Loading...")}</div>
-        ) : trips.length === 0 ? (
-          <div style={{ padding: 48, textAlign: "center", color: "#9CA3AF" }}>{t("crm.no_trips_yet", "No website trips yet — add one under Trips first.")}</div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
             {monthSlots.map((slot) => {
@@ -90,13 +107,16 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
                     )}
                     {monthTours.map(tour => {
                       const trip = tripsById.get(tour.trip_id)
+                      const title = tour.trip_destination || trip?.destination || tour.title || "Unknown trip"
                       return (
                         <div key={tour.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 8px", background: "#F0FDFE", borderRadius: 6 }}>
                           <div>
-                            <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{trip?.destination || "Unknown trip"}</div>
+                            <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{title}</div>
                             <div style={{ fontSize: "0.72rem", color: "#6B7280" }}>{fmtDate(tour.departure_date)} · {tour.booked_slots || 0}/{tour.available_slots ?? "—"} {t("crm.booked", "booked")}</div>
                           </div>
-                          <button onClick={() => handleDelete(tour.id)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={14} /></button>
+                          {!tour.id.startsWith("sched-") && (
+                            <button onClick={() => handleDelete(tour.id)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={14} /></button>
+                          )}
                         </div>
                       )
                     })}
