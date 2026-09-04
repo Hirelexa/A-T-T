@@ -1447,9 +1447,7 @@ function CalendarContent() {
 
   const fetchTrips = useCallback(() => {
     setTripsLoading(true)
-    // Scoped to real WordPress-migrated trips only -- this calendar mirrors the public
-    // site's "Scheduled Open Travel Packages" section, which is scoped the same way.
-    websiteTripsApi.list({ source: "wordpress_import" })
+    websiteTripsApi.list()
       .then(rows => setTrips(Array.isArray(rows) ? rows : []))
       .catch(() => setTrips([]))
       .finally(() => setTripsLoading(false))
