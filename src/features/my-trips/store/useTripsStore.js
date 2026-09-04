@@ -98,20 +98,28 @@ function mapApiTrip(t, tripTours = []) {
   // once they exist — trip_metadata.packages is only a fallback for trips created
   // before this sync existed, or ones with no priced packages yet.
   const packages = t.packages?.length
-    ? t.packages.map(p => ({
-        id: p.id,
-        name: p.name || '',
-        fullPrice: p.price ?? '',
-        currency: p.currency || 'USD',
-        type: p.type || 'Shared',
-        minPax: p.min_pax ?? '',
-        maxPax: p.max_pax ?? '',
-        description: p.description || '',
-        depositAmount: p.deposit_amount ?? '',
-        installmentCount: p.installment_count ?? '',
-        availability: 'Unlimited',
+    ? t.packages.map(p => {
+        const metaPkg = (meta.packages || []).find(mp => mp.id === p.id || mp.name === p.name) || {}
+        return {
+          id: p.id,
+          name: p.name || '',
+          fullPrice: p.price ?? '',
+          currency: p.currency || 'USD',
+          type: p.type || 'Shared',
+          minPax: p.min_pax ?? '',
+          maxPax: p.max_pax ?? '',
+          description: p.description || '',
+          depositAmount: p.deposit_amount ?? metaPkg.depositAmount ?? '',
+          installmentCount: p.installment_count ?? metaPkg.installmentCount ?? '',
+          installmentEnabled: Boolean((p.deposit_amount && p.deposit_amount > 0) || metaPkg.installmentEnabled || metaPkg.paymentPlan),
+          paymentPlan: metaPkg.paymentPlan || p.payment_plan || null,
+          availability: 'Unlimited',
+        }
+      })
+    : (meta.packages || []).map(p => ({
+        ...p,
+        installmentEnabled: Boolean((p.depositAmount && p.depositAmount > 0) || p.installmentEnabled || p.paymentPlan),
       }))
-    : (meta.packages || [])
 
   return {
     // List-view fields
