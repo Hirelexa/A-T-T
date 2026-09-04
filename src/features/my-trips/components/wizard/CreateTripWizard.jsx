@@ -8,6 +8,7 @@ import {
 import useTripsStore from '../../store/useTripsStore'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
+import { PaymentPlanModal } from './PaymentPlanModal'
 
 // ─── Shared helpers ──────────────────────────────────────
 function RichToolbar({ btns = ['B', 'I', 'U', 'S', '≡', '🔗'] }) {
@@ -590,7 +591,7 @@ function Step2TripPage() {
 function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }) {
   const { wizardData } = useTripsStore()
   const [open, setOpen] = useState(true)
-  const [editDeposit, setEditDeposit] = useState(!pkg.depositAmount)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
   const up = (field, val) => onChange({ ...pkg, [field]: val })
 
   const depositLabel = pkg.depositAmount && pkg.installmentCount
@@ -660,30 +661,91 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
           {/* Deposit / Payment Plan */}
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Add Deposit / Payment Plan</label>
-            <YesNo value={pkg.installmentEnabled || false} onChange={v => { up('installmentEnabled', v); if (v) setEditDeposit(true) }} />
+            <YesNo
+              value={pkg.installmentEnabled || false}
+              onChange={v => {
+                if (v) {
+                  onChange({ ...pkg, installmentEnabled: true })
+                  setShowPaymentModal(true)
+                } else {
+                  onChange({
+                    ...pkg,
+                    installmentEnabled: false,
+                    depositAmount: '',
+                    installmentCount: '',
+                    paymentPlan: null,
+                  })
+                }
+              }}
+            />
             {pkg.installmentEnabled && (
               <div style={{ marginTop: 12 }}>
-                {!editDeposit && depositLabel ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ fontSize: '0.8rem', color: '#374151', fontWeight: 500 }}>{depositLabel}</span>
-                    <button onClick={() => setEditDeposit(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex' }}><Pencil size={13} /></button>
-                    <button onClick={() => { up('depositAmount', ''); up('installmentCount', ''); setEditDeposit(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex' }}><Trash2 size={13} /></button>
+                {pkg.depositAmount || pkg.paymentPlan ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB' }}>
+                    <span style={{ fontSize: '0.8rem', color: '#374151', fontWeight: 600 }}>
+                      {depositLabel || `${pkg.currency || 'USD'} ${pkg.depositAmount || 0} Deposit / ${pkg.installmentCount || 1} Payments`}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <button
+                        type="button"
+                        title="Edit Payment Plan"
+                        onClick={() => setShowPaymentModal(true)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0EA5B7', display: 'flex', padding: 4 }}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete Payment Plan"
+                        onClick={() => {
+                          onChange({
+                            ...pkg,
+                            installmentEnabled: false,
+                            depositAmount: '',
+                            installmentCount: '',
+                            paymentPlan: null,
+                          })
+                        }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', display: 'flex', padding: 4 }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', marginBottom: 4 }}>Deposit Amount ({pkg.currency || 'USD'})</label>
-                      <input type="number" value={pkg.depositAmount || ''} onChange={e => up('depositAmount', e.target.value)} placeholder="0.00" style={{ ...baseInput, width: 140 }} min={0} />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', marginBottom: 4 }}>Number of Payments</label>
-                      <input type="number" value={pkg.installmentCount || ''} onChange={e => up('installmentCount', e.target.value)} placeholder="e.g. 3" style={{ ...baseInput, width: 120 }} min={1} />
-                    </div>
-                    <button onClick={() => setEditDeposit(false)} disabled={!pkg.depositAmount || !pkg.installmentCount} style={{ height: 42, padding: '0 16px', borderRadius: 6, border: 'none', background: '#0EA5B7', color: '#fff', cursor: 'pointer', fontSize: '0.75rem', fontFamily: 'inherit', fontWeight: 600 }}>Done</button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(true)}
+                    style={{ height: 36, padding: '0 16px', borderRadius: 6, border: '1px solid #0EA5B7', background: '#FFF', color: '#0EA5B7', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
+                  >
+                    Configure Payment Plan
+                  </button>
                 )}
               </div>
             )}
+
+            <PaymentPlanModal
+              isOpen={showPaymentModal}
+              onClose={() => {
+                setShowPaymentModal(false)
+                if (!pkg.depositAmount && !pkg.paymentPlan) {
+                  onChange({ ...pkg, installmentEnabled: false })
+                }
+              }}
+              initialPlan={pkg.paymentPlan || { depositAmount: pkg.depositAmount, numberOfPayments: pkg.installmentCount }}
+              packagePrice={Number(pkg.fullPrice || pkg.price || 0)}
+              currency={pkg.currency || 'USD'}
+              onSave={(planData) => {
+                onChange({
+                  ...pkg,
+                  installmentEnabled: true,
+                  depositAmount: planData.depositAmount,
+                  installmentCount: planData.numberOfPayments,
+                  paymentPlan: planData,
+                })
+                setShowPaymentModal(false)
+              }}
+            />
           </div>
           {/* Connect resources */}
           <div>
@@ -778,7 +840,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
 function AddonRow({ addon, onChange, onDelete }) {
   const { wizardData } = useTripsStore()
   const [expanded, setExpanded] = useState(true)
-  const [editDeposit, setEditDeposit] = useState(!addon.depositAmount)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
   const up = (field, val) => onChange({ ...addon, [field]: val })
 
   const depositLabel = addon.depositAmount && addon.installmentCount
@@ -849,30 +911,91 @@ function AddonRow({ addon, onChange, onDelete }) {
           {/* Deposit */}
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', color: '#4B5563', fontWeight: 600, marginBottom: 8 }}>Add Deposit / Payment Plan</label>
-            <YesNo value={addon.hasDeposit || false} onChange={v => { up('hasDeposit', v); if (v) setEditDeposit(true) }} />
+            <YesNo
+              value={addon.hasDeposit || false}
+              onChange={v => {
+                if (v) {
+                  onChange({ ...addon, hasDeposit: true })
+                  setShowPaymentModal(true)
+                } else {
+                  onChange({
+                    ...addon,
+                    hasDeposit: false,
+                    depositAmount: '',
+                    installmentCount: '',
+                    paymentPlan: null,
+                  })
+                }
+              }}
+            />
             {addon.hasDeposit && (
               <div style={{ marginTop: 10 }}>
-                {!editDeposit && depositLabel ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ fontSize: '0.8rem', color: '#374151', fontWeight: 500 }}>{depositLabel}</span>
-                    <button onClick={() => setEditDeposit(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex' }}><Pencil size={13} /></button>
-                    <button onClick={() => { up('depositAmount', ''); up('installmentCount', ''); setEditDeposit(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex' }}><Trash2 size={13} /></button>
+                {addon.depositAmount || addon.paymentPlan ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB' }}>
+                    <span style={{ fontSize: '0.8rem', color: '#374151', fontWeight: 600 }}>
+                      {depositLabel || `${addon.depositAmount || 0} Deposit / ${addon.installmentCount || 1} Payments`}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <button
+                        type="button"
+                        title="Edit Payment Plan"
+                        onClick={() => setShowPaymentModal(true)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0EA5B7', display: 'flex', padding: 4 }}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete Payment Plan"
+                        onClick={() => {
+                          onChange({
+                            ...addon,
+                            hasDeposit: false,
+                            depositAmount: '',
+                            installmentCount: '',
+                            paymentPlan: null,
+                          })
+                        }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', display: 'flex', padding: 4 }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', marginBottom: 4 }}>Deposit Amount</label>
-                      <input type="number" value={addon.depositAmount || ''} onChange={e => up('depositAmount', e.target.value)} placeholder="0.00" style={{ ...baseInput, width: 120 }} min={0} />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', marginBottom: 4 }}>No. of Payments</label>
-                      <input type="number" value={addon.installmentCount || ''} onChange={e => up('installmentCount', e.target.value)} placeholder="e.g. 3" style={{ ...baseInput, width: 110 }} min={1} />
-                    </div>
-                    <button onClick={() => setEditDeposit(false)} disabled={!addon.depositAmount || !addon.installmentCount} style={{ height: 42, padding: '0 14px', borderRadius: 6, border: 'none', background: '#0EA5B7', color: '#fff', cursor: 'pointer', fontSize: '0.75rem', fontFamily: 'inherit' }}>Done</button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(true)}
+                    style={{ height: 36, padding: '0 16px', borderRadius: 6, border: '1px solid #0EA5B7', background: '#FFF', color: '#0EA5B7', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
+                  >
+                    Configure Payment Plan
+                  </button>
                 )}
               </div>
             )}
+
+            <PaymentPlanModal
+              isOpen={showPaymentModal}
+              onClose={() => {
+                setShowPaymentModal(false)
+                if (!addon.depositAmount && !addon.paymentPlan) {
+                  onChange({ ...addon, hasDeposit: false })
+                }
+              }}
+              initialPlan={addon.paymentPlan || { depositAmount: addon.depositAmount, numberOfPayments: addon.installmentCount }}
+              packagePrice={Number(addon.price || 0)}
+              currency="USD"
+              onSave={(planData) => {
+                onChange({
+                  ...addon,
+                  hasDeposit: true,
+                  depositAmount: planData.depositAmount,
+                  installmentCount: planData.numberOfPayments,
+                  paymentPlan: planData,
+                })
+                setShowPaymentModal(false)
+              }}
+            />
           </div>
           {/* Availability */}
           <div>
