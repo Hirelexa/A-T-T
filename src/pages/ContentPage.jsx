@@ -172,6 +172,35 @@ const TRIPS_PAGE_CONFIGS = {
       { key: "csr_co2_images", label: "CSR — CO2 Images", fields: [], hasItems: true, itemsLabel: "The 9 Images", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Label (admin reference only)", image_url: "Image" } },
       { key: "csr_co2_table", label: "CSR — CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
       { key: "csr_principles", label: "CSR Principles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["title", "body"], itemFieldLabels: { title: "Title", body: "Body" } },
+      { key: "clients_intro", label: "Clients Section — Heading & Intro Preamble", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. \"03 / Our Clients & Institutional Partners\")", type: "text" },
+        { name: "title", label: "Section Heading", type: "text" },
+        { name: "body", label: "Preamble Text", type: "textarea" },
+      ] },
+      { key: "clients_featured", label: "Clients Section — Featured Institutional Partners Showcase", fields: [
+        { name: "title", label: "Showcase Section Title (e.g. \"Featured Institutional Collaborators\")", type: "text" },
+      ], hasItems: true, itemsLabel: "Featured Partners", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Partner Name", subtitle: "Tag / Type", body: "Location / Country" } },
+      { key: "clients_list", label: "Clients Section — Full Client Directory", fields: [], hasItems: true, itemsLabel: "Client Directory", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Client Name", subtitle: "Location / Country", body: "Category" } },
+      { key: "clients_cta", label: "Clients Section — Bottom Callout Banner", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. \"Tailor-Made Architectural Programs & Incentives\")", type: "text" },
+        { name: "title", label: "Quote / Heading", type: "textarea" },
+      ] },
+      { key: "booking_intro", label: "Booking Conditions — Heading, License & Preamble", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. \"04 / Terms & Policy\")", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "License & Preamble Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "booking_travel_rules", label: "Booking Conditions — Travel Services Rules (Package Programs)", fields: [], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
+      { key: "booking_travel_penalties", label: "Booking Conditions — Travel Services Penalty Scale Table", fields: [
+        { name: "subtitle", label: "Table Title", type: "text" },
+        { name: "body", label: "Table Footnote (e.g. \"*Once air tickets are issued...\")", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemFields: ["title", "body"], itemFieldLabels: { title: "Prior Time Before Departure (e.g. \"More than 90 days\")", body: "Cancellation Fee % (e.g. \"15% of the price\")" } },
+      { key: "booking_tours_rules", label: "Booking Conditions — Guided Tours & Getaways Rules", fields: [], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
+      { key: "booking_tours_penalties", label: "Booking Conditions — Guided Tours Penalty Scale Table", fields: [
+        { name: "subtitle", label: "Table Title", type: "text" },
+        { name: "body", label: "Jurisdiction Notice (e.g. \"Legal Jurisdiction: Any dispute...\")", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemFields: ["title", "body"], itemFieldLabels: { title: "Notice Period Before Tour (e.g. \"More than 30 days\")", body: "Cancellation Fee % (e.g. \"No charge (0%)\")" } },
+      { key: "booking_legal", label: "Booking Conditions — Legal Jurisdiction & Exclusions Cards", fields: [], hasItems: true, itemsLabel: "Legal & Exclusion Cards", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Body Text" } },
     ],
   },
   contact: {
@@ -1418,9 +1447,7 @@ function CalendarContent() {
 
   const fetchTrips = useCallback(() => {
     setTripsLoading(true)
-    // Scoped to real WordPress-migrated trips only -- this calendar mirrors the public
-    // site's "Scheduled Open Travel Packages" section, which is scoped the same way.
-    websiteTripsApi.list({ source: "wordpress_import" })
+    websiteTripsApi.list()
       .then(rows => setTrips(Array.isArray(rows) ? rows : []))
       .catch(() => setTrips([]))
       .finally(() => setTripsLoading(false))
