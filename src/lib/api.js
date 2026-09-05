@@ -737,6 +737,28 @@ export const cmsFormsApi = {
   deleteField: (formKey, fieldId)    => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
+// ── Translations (Multi-Language Management) ─────────────────
+export const translationsApi = {
+  list: (lang, search, skip = 0, limit = 100) => {
+    const params = new URLSearchParams()
+    if (lang) params.set("lang", lang)
+    if (search) params.set("search", search)
+    params.set("skip", String(skip))
+    params.set("limit", String(limit))
+    return json(`/translations?${params.toString()}`)
+  },
+  update: (source_text, target_lang, translated_text) =>
+    json("/translations", {
+      method: "PUT",
+      body: JSON.stringify({ source_text, target_lang, translated_text }),
+    }),
+  translate: (text, target_lang) =>
+    json("/translations/translate", {
+      method: "POST",
+      body: JSON.stringify({ text, target_lang }),
+    }),
+}
+
 export function fixImageUrl(url) {
   if (!url || typeof url !== 'string') return url
   if (url.startsWith("http://localhost:8000") || url.startsWith("http://127.0.0.1:8000")) {

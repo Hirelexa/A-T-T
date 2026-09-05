@@ -1478,7 +1478,7 @@ function CalendarContent() {
       trips={trips}
       tours={tours}
       loading={tripsLoading || toursLoading}
-      onChange={fetchTours}
+      onChange={() => { fetchTrips(); fetchTours() }}
     />
   )
 }

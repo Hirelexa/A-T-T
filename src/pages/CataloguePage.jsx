@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { toursApi, tripsApi, uploadsApi, crmApi, inquiriesApi } from "../lib/api"
+import { toursApi, tripsApi, uploadsApi, crmApi, inquiriesApi, translationsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
 import { getEffectiveTripStatus, resolveTripDates } from "../features/my-trips/utils/tripUtils"
@@ -580,12 +580,152 @@ function tripStatusBadgeColor(status) {
   return "gray"
 }
 
+function TripTranslationsModal({ trip, onClose, showToast }) {
+  const [targetLang, setTargetLang] = useState("es")
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  
+  const [titleTrans, setTitleTrans] = useState("")
+  const [destTrans, setDestTrans] = useState("")
+  const [descTrans, setDescTrans] = useState("")
+
+  const loadTranslations = useCallback(async () => {
+    if (!trip) return
+    setLoading(true)
+    try {
+      const [tRes, dRes, descRes] = await Promise.all([
+        translationsApi.translate(trip.title || "", targetLang),
+        translationsApi.translate(trip.destination || "", targetLang),
+        translationsApi.translate(trip.description || "", targetLang),
+      ])
+      setTitleTrans(tRes?.translated_text || "")
+      setDestTrans(dRes?.translated_text || "")
+      setDescTrans(descRes?.translated_text || "")
+    } catch (e) {
+      showToast(e.message || "Failed to load translations", "error")
+    } finally {
+      setLoading(false)
+    }
+  }, [trip, targetLang, showToast])
+
+  useEffect(() => {
+    loadTranslations()
+  }, [loadTranslations])
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await Promise.all([
+        trip.title ? translationsApi.update(trip.title, targetLang, titleTrans) : null,
+        trip.destination ? translationsApi.update(trip.destination, targetLang, destTrans) : null,
+        trip.description ? translationsApi.update(trip.description, targetLang, descTrans) : null,
+      ])
+      showToast(`Translations saved for ${targetLang === 'es' ? 'Spanish 🇪🇸 (.com)' : 'French 🇫🇷 (.fr)'}`)
+      onClose()
+    } catch (e) {
+      showToast(e.message || "Failed to save translations", "error")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!trip) return null
+
+  return (
+    <Modal
+      show={!!trip}
+      onClose={onClose}
+      title={`Manage Web App Translations: ${trip.title}`}
+      footer={
+        <>
+          <button onClick={onClose} style={s.btnSecondary}>Cancel</button>
+          <button onClick={handleSave} disabled={saving || loading} style={s.btnPrimary}>
+            {saving ? "Saving..." : "Save Custom Translations"}
+          </button>
+        </>
+      }
+    >
+      <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #0EA5B7", borderRadius: 8, fontSize: "0.8rem", color: "#03543F" }}>
+        <strong>🌐 Multi-Language Web Application Sync:</strong> Trips are automatically published to all 3 web applications (🇬🇧 English .com, 🇪🇸 Spanish .com, 🇫🇷 French .fr). Custom edits saved below will update the content served to the selected web application.
+      </div>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+        <button
+          type="button"
+          onClick={() => setTargetLang("es")}
+          style={{
+            ...s.btnSecondary,
+            background: targetLang === "es" ? "#0EA5B7" : "#fff",
+            color: targetLang === "es" ? "#fff" : C.mid,
+            borderColor: targetLang === "es" ? "#0EA5B7" : C.border,
+            fontWeight: 600,
+          }}
+        >
+          🇪🇸 Spanish Website (.com)
+        </button>
+        <button
+          type="button"
+          onClick={() => setTargetLang("fr")}
+          style={{
+            ...s.btnSecondary,
+            background: targetLang === "fr" ? "#0EA5B7" : "#fff",
+            color: targetLang === "fr" ? "#fff" : C.mid,
+            borderColor: targetLang === "fr" ? "#0EA5B7" : C.border,
+            fontWeight: 600,
+          }}
+        >
+          🇫🇷 French Website (.fr)
+        </button>
+      </div>
+
+      {loading ? (
+        <div style={{ padding: 30, textAlign: "center", color: C.subtle }}>Loading translation preview...</div>
+      ) : (
+        <>
+          <div style={s.fieldWrap}>
+            <label style={s.label}>Trip Title ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <input
+              type="text"
+              style={s.input}
+              value={titleTrans}
+              onChange={e => setTitleTrans(e.target.value)}
+              placeholder="Translated Title"
+            />
+          </div>
+
+          <div style={s.fieldWrap}>
+            <label style={s.label}>Destination Name ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <input
+              type="text"
+              style={s.input}
+              value={destTrans}
+              onChange={e => setDestTrans(e.target.value)}
+              placeholder="Translated Destination"
+            />
+          </div>
+
+          <div style={s.fieldWrap}>
+            <label style={s.label}>Description / About ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <textarea
+              style={{ ...s.textarea, minHeight: 100 }}
+              value={descTrans}
+              onChange={e => setDescTrans(e.target.value)}
+              placeholder="Translated Description"
+            />
+          </div>
+        </>
+      )}
+    </Modal>
+  )
+}
+
 function TripsTab({ showToast }) {
   const { t } = useLanguage()
   const navigate = useNavigate()
   const [trips, setTrips] = useState([])
   const [loading, setLoading] = useState(true)
   const [calendarTrip, setCalendarTrip] = useState(null)
+  const [translationTrip, setTranslationTrip] = useState(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusTab, setStatusTab] = useState("all")
   const [sortBy, setSortBy] = useState("created-desc")
@@ -872,6 +1012,7 @@ function TripsTab({ showToast }) {
                   </button>
                 ) : null}
                 <button onClick={(e) => handleDuplicate(t, e)} disabled={duplicatingId === t.id} title="Duplicate trip" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0, opacity: duplicatingId === t.id ? 0.5 : 1 }}><Copy size={15} /></button>
+                <button onClick={(e) => { e.stopPropagation(); setTranslationTrip(t) }} title="Manage translations (ES / FR)" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Globe size={15} /></button>
                 <button onClick={(e) => { e.stopPropagation(); setCalendarTrip(t) }} title="Manage dates" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Calendar size={15} /></button>
                 <button onClick={(e) => { e.stopPropagation(); navigate(`/edit-trip/${t.id}`) }} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
                 <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
@@ -883,6 +1024,9 @@ function TripsTab({ showToast }) {
 
       {calendarTrip && (
         <TripCalendarModal trip={calendarTrip} onClose={() => setCalendarTrip(null)} />
+      )}
+      {translationTrip && (
+        <TripTranslationsModal trip={translationTrip} onClose={() => setTranslationTrip(null)} showToast={showToast} />
       )}
     </div>
   )
