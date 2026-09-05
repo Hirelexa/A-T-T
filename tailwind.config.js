@@ -4,6 +4,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
+        sans: ['"Poppins"', 'Arial', 'Helvetica', '"Helvetica Neue"', 'sans-serif'],
         mono: ['"Space Mono"', '"Courier New"', 'monospace'],
       },
       colors: {

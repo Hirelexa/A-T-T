@@ -361,7 +361,7 @@ export default function BookingDisplayPage() {
     setLoading(true)
     try {
       const [tripsData, paymentsData, inquiriesData] = await Promise.all([
-        tripsApi.list(0, 100).catch(() => []),
+        tripsApi.list(0, 500).catch(() => []),
         paymentsApi.list(0, 200).catch(() => []),
         inquiriesApi.list().catch(() => ({ data: [] })),
       ])
@@ -415,8 +415,7 @@ export default function BookingDisplayPage() {
         const isBooking =
           msg.includes("TOUR BOOKING DETAILS") ||
           msg.includes("Booking ID:") ||
-          (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour booking")) ||
-          i.city
+          (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour_checkout"))
 
         if (isBooking) {
           const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i)
@@ -425,7 +424,7 @@ export default function BookingDisplayPage() {
           const vatMatch = msg.match(/VAT Number:\s*([^\n]+)/i)
           const passportMatch = msg.match(/Passport Number:\s*([^\n]+)/i)
 
-          const totalPrice = totalMatch ? parseFloat(totalMatch[1].replace(",", ".")) : (i.totalPrice || 408.80)
+          const totalPrice = totalMatch ? parseFloat(totalMatch[1].replace(",", ".")) : (i.totalPrice || 400.00)
           const isBank = payMethodMatch ? payMethodMatch[1].toLowerCase().includes("bank") : false
           const bId = bookingIdMatch ? bookingIdMatch[1] : (i.id ? `G${i.id}` : `TB-${Math.floor(100000 + Math.random()*900000)}`)
 

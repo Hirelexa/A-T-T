@@ -115,46 +115,64 @@ export default function DashboardPage() {
 
         const activeTripsCount = mappedTrips.filter(t => getEffectiveTripStatus(t) === "active").length
 
-        // Parse Tour Bookings from inquiries & localStorage
+        // Parse Tour Bookings status from inquiries & localStorage
         const inqList = Array.isArray(inquiriesData?.data) ? inquiriesData.data : (Array.isArray(inquiriesData) ? inquiriesData : [])
         const tourFormBookings = inqList.filter(i => {
           const msg = i.message || i.notes || ""
-          return msg.includes("TOUR BOOKING DETAILS") || msg.includes("Booking ID:") || (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour booking")) || i.city
+          return msg.includes("TOUR BOOKING DETAILS") || msg.includes("Booking ID:") || (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour_checkout"))
+        })
+
+        let tourScheduled = 0
+        let tourCompleted = 0
+        let tourPending = 0
+        let tourCancelled = 0
+
+        tourFormBookings.forEach(i => {
+          const msg = i.message || i.notes || ""
+          const payMethodMatch = msg.match(/Payment Method:\s*([^\n]+)/i)
+          const isBank = payMethodMatch ? payMethodMatch[1].toLowerCase().includes("bank") : false
+          const st = (i.status || "").toLowerCase()
+
+          if (st === "cancelled") tourCancelled++
+          else if (st === "completed") tourCompleted++
+          else if (isBank || st === "pending") tourPending++
+          else tourScheduled++
         })
 
         let localTourBookingsCount = 0
         try {
           const localStr = localStorage.getItem("artch_tour_bookings")
           if (localStr) {
-            localTourBookingsCount = JSON.parse(localStr).length
+            const list = JSON.parse(localStr)
+            localTourBookingsCount = list.length
           }
         } catch (e) {}
 
-        const fallbackTripBookings = mappedTrips.length
         const fallbackTourBookings = Math.max(tourFormBookings.length, localTourBookingsCount)
-        let fallbackScheduled = 0
-        let fallbackCompleted = 0
-        let fallbackPending = 0
-        let fallbackCancelled = 0
 
-        // Parse tour inquiries status breakdown
-        tourFormBookings.forEach(i => {
-          const st = (i.status || "").toLowerCase()
-          if (st === "completed" || st === "responded") fallbackCompleted++
-          else if (st === "confirmed") fallbackScheduled++
-          else if (st === "cancelled") fallbackCancelled++
-          else fallbackPending++
-        })
-
-        // Fetch trip bookings count matching BookingDisplayPage.jsx
+        // Fetch trip bookings count & status breakdown matching BookingDisplayPage.jsx
         let tripBookingsCount = 0
+        let tripScheduled = 0
+        let tripCompleted = 0
+        let tripPending = 0
+        let tripCancelled = 0
+
         if (mappedTrips.length > 0) {
           try {
             const tripBks = await Promise.all(
               mappedTrips.slice(0, 50).map(tr => tripsApi.getBookings(tr.id).catch(() => []))
             )
             tripBks.forEach(bks => {
-              if (Array.isArray(bks)) tripBookingsCount += bks.length
+              if (Array.isArray(bks)) {
+                tripBookingsCount += bks.length
+                bks.forEach(b => {
+                  const st = (b.status || "confirmed").toLowerCase()
+                  if (st === "pending") tripPending++
+                  else if (st === "completed") tripCompleted++
+                  else if (st === "cancelled") tripCancelled++
+                  else tripScheduled++
+                })
+              }
             })
           } catch (e) {
             console.error("Failed to fetch trip bookings:", e)
@@ -165,10 +183,10 @@ export default function DashboardPage() {
         const calculatedTourBookings = fallbackTourBookings
         const calculatedTotalBookings = calculatedTripBookings + calculatedTourBookings
 
-        const finalScheduled = statsData?.scheduled_bookings || fallbackScheduled
-        const finalCompleted = statsData?.completed_bookings || fallbackCompleted
-        const finalPending = statsData?.pending_bookings || fallbackPending
-        const finalCancelled = statsData?.cancelled_bookings || fallbackCancelled
+        const finalScheduled = tripScheduled + tourScheduled
+        const finalCompleted = tripCompleted + tourCompleted
+        const finalPending = tripPending + tourPending
+        const finalCancelled = tripCancelled + tourCancelled
 
         // Calculate total EUR revenue matching PaymentsPage.jsx logic
         const rawPayments = Array.isArray(paymentsData) ? paymentsData : []
@@ -183,8 +201,7 @@ export default function DashboardPage() {
           const isBooking =
             msg.includes("TOUR BOOKING DETAILS") ||
             msg.includes("Booking ID:") ||
-            (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour booking")) ||
-            i.city
+            (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour_checkout"))
 
           if (isBooking) {
             const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i)
@@ -243,9 +260,89 @@ export default function DashboardPage() {
           monthly_series: Array.isArray(revenueData?.monthly_series) ? revenueData.monthly_series : []
         })
 
+        // Build combined payments list matching PaymentsPage.jsx
+        const mappedTripPayments = rawPayments.map(p => {
+          const bId = String(p.booking_id || "").toLowerCase()
+          const isTour = (bId.startsWith("g") || bId.startsWith("tb-")) || Number(p.amount) === 408.8
+          return {
+            id: p.id,
+            type: isTour ? "tour" : "trip",
+            icon: isTour ? "🏛️" : "✈️",
+            customer_name: p.customer_email || p.customer_id || "Traveler Client",
+            amount: parseFloat(String(p.amount).replace(/[^0-9.]/g, "")) || 0,
+            currency: p.currency || "EUR",
+            created_at: p.created_at || new Date().toISOString(),
+            status: p.status || "completed",
+            method: p.method || (isTour ? "STRIPE" : "CARD")
+          }
+        })
+
+        const seenIds = new Set(mappedTripPayments.map(m => m.id))
+        let extraTourPayments = []
+
+        // Add tour payments from inquiries
+        inqList.forEach(i => {
+          const msg = i.message || i.notes || ""
+          const isBooking =
+            msg.includes("TOUR BOOKING DETAILS") ||
+            msg.includes("Booking ID:") ||
+            (i.inquiryType && String(i.inquiryType).toLowerCase().includes("tour_checkout"))
+
+          if (isBooking) {
+            const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i)
+            const totalMatch = msg.match(/Total Amount Paid\/Due:\s*€?\s*([0-9.,]+)/i)
+            const payMethodMatch = msg.match(/Payment Method:\s*([^\n]+)/i)
+            const bId = bookingIdMatch ? bookingIdMatch[1] : (i.id ? `G${i.id}` : `TB-${Math.floor(100000 + Math.random()*900000)}`)
+            const isBank = payMethodMatch ? payMethodMatch[1].toLowerCase().includes("bank") : false
+
+            if (!seenIds.has(bId)) {
+              seenIds.add(bId)
+              extraTourPayments.push({
+                id: bId,
+                type: "tour",
+                icon: "🏛️",
+                customer_name: i.name || `${i.firstName || ""} ${i.lastName || ""}`.trim() || i.email || "Customer",
+                amount: totalMatch ? parseFloat(totalMatch[1].replace(",", ".")) : Number(i.totalPrice || 408.80),
+                currency: "EUR",
+                created_at: i.createdAt || i.created_at || new Date().toISOString(),
+                status: isBank ? "pending" : "confirmed",
+                method: payMethodMatch ? payMethodMatch[1] : "CREDIT CARD"
+              })
+            }
+          }
+        })
+
+        // Add tour payments from localStorage
+        try {
+          const localStr = localStorage.getItem("artch_tour_bookings")
+          if (localStr) {
+            const list = JSON.parse(localStr)
+            list.forEach(b => {
+              if (!seenIds.has(b.id)) {
+                seenIds.add(b.id)
+                extraTourPayments.push({
+                  id: b.id,
+                  type: "tour",
+                  icon: "🏛️",
+                  customer_name: b.fullName || b.email || "Customer",
+                  amount: Number(b.totalPrice || b.subtotal || 400),
+                  currency: "EUR",
+                  created_at: b.createdAt || new Date().toISOString(),
+                  status: b.status || (b.paymentMethod === "bank" ? "pending" : "confirmed"),
+                  method: b.paymentMethod === "bank" ? "BANK TRANSFER" : "CREDIT CARD"
+                })
+              }
+            })
+          }
+        } catch (e) {}
+
+        const combinedPayments = [...extraTourPayments, ...mappedTripPayments].sort(
+          (a, b) => new Date(b.created_at) - new Date(a.created_at)
+        )
+
         setTours(Array.isArray(toursData) ? toursData : [])
         setTrips(Array.isArray(tripsData) ? tripsData : [])
-        setPayments(Array.isArray(paymentsData) ? paymentsData : [])
+        setPayments(combinedPayments)
         setDestinations(Array.isArray(destData) ? destData : [])
         setContacts(Array.isArray(contactsData) ? contactsData : [])
         setInquiries(Array.isArray(inquiriesData?.data) ? inquiriesData.data : [])
@@ -716,20 +813,39 @@ export default function DashboardPage() {
                   <span style={{ fontSize: "0.85rem" }}>{t("dashboard.no_recent_payments", "No recent payments recorded.")}</span>
                 </div>
               ) : (
-                payments.slice(0, 4).map((p, idx) => (
-                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === payments.slice(0,4).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 12 }}>
+                payments.slice(0, 5).map((p, idx) => (
+                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: idx === payments.slice(0, 5).length - 1 ? "none" : "1px solid #F3F4F6", paddingBottom: 10 }}>
                     <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                      <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", color: "#4B5563", fontSize: "0.85rem", fontWeight: 600 }}>
-                        {p.customer_name ? p.customer_name[0].toUpperCase() : "P"}
+                      <div style={{
+                        width: 32, height: 32, borderRadius: 8,
+                        background: p.type === "tour" ? "#EFF6FF" : "#F5F3FF",
+                        color: p.type === "tour" ? "#3B82F6" : "#8B5CF6",
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        fontSize: "0.8rem", fontWeight: 700
+                      }}>
+                        {p.icon || (p.type === "tour" ? "🏛️" : "✈️")}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{p.customer_name || t("dashboard.traveler_client", "Traveler Client")}</span>
-                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{p.created_at ? new Date(p.created_at).toLocaleDateString() : t("dashboard.just_now", "Just now")} · {p.method?.toUpperCase() || "STRIPE"}</span>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>
+                          {p.customer_name || t("dashboard.traveler_client", "Traveler Client")}
+                        </span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>
+                          {p.created_at ? new Date(p.created_at).toLocaleDateString() : t("dashboard.just_now", "Just now")} · {p.method?.toUpperCase() || "CREDIT CARD"}
+                        </span>
                       </div>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                      <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#10B981" }}>+{formatCurrency(p.amount, p.currency)}</span>
-                      <span style={{ fontSize: "0.62rem", color: p.status === "completed" ? "#16A34A" : "#F59E0B", fontWeight: 600, textTransform: "uppercase" }}>{p.status || t("dashboard.pending_status", "Pending")}</span>
+                      <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#10B981" }}>
+                        +{formatCurrency(p.amount, p.currency)}
+                      </span>
+                      <span style={{
+                        fontSize: "0.62rem",
+                        color: p.status === "completed" || p.status === "confirmed" ? "#16A34A" : "#F59E0B",
+                        fontWeight: 600,
+                        textTransform: "uppercase"
+                      }}>
+                        {p.status || t("dashboard.pending_status", "Pending")}
+                      </span>
                     </div>
                   </div>
                 ))

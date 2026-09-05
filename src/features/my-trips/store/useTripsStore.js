@@ -76,6 +76,7 @@ function buildTripPayload(wizardData, status = 'draft') {
     includes: wizardData.includedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
     excludes: wizardData.notIncludedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
     trip_metadata: JSON.stringify(metadata),
+    waitlist_enabled: !!wizardData.waitlistEnabled,
     status,
   }
 }
@@ -97,24 +98,33 @@ function mapApiTrip(t, tripTours = []) {
   // once they exist — trip_metadata.packages is only a fallback for trips created
   // before this sync existed, or ones with no priced packages yet.
   const packages = t.packages?.length
-    ? t.packages.map(p => ({
-        id: p.id,
-        name: p.name || '',
-        fullPrice: p.price ?? '',
-        currency: p.currency || 'USD',
-        type: p.type || 'Shared',
-        minPax: p.min_pax ?? '',
-        maxPax: p.max_pax ?? '',
-        description: p.description || '',
-        depositAmount: p.deposit_amount ?? '',
-        installmentCount: p.installment_count ?? '',
-        availability: 'Unlimited',
+    ? t.packages.map(p => {
+        const metaPkg = (meta.packages || []).find(mp => mp.id === p.id || mp.name === p.name) || {}
+        return {
+          id: p.id,
+          name: p.name || '',
+          fullPrice: p.price ?? '',
+          currency: p.currency || 'USD',
+          type: p.type || 'Shared',
+          minPax: p.min_pax ?? '',
+          maxPax: p.max_pax ?? '',
+          description: p.description || '',
+          depositAmount: p.deposit_amount ?? metaPkg.depositAmount ?? '',
+          installmentCount: p.installment_count ?? metaPkg.installmentCount ?? '',
+          installmentEnabled: Boolean((p.deposit_amount && p.deposit_amount > 0) || metaPkg.installmentEnabled || metaPkg.paymentPlan),
+          paymentPlan: metaPkg.paymentPlan || p.payment_plan || null,
+          availability: 'Unlimited',
+        }
+      })
+    : (meta.packages || []).map(p => ({
+        ...p,
+        installmentEnabled: Boolean((p.depositAmount && p.depositAmount > 0) || p.installmentEnabled || p.paymentPlan),
       }))
-    : (meta.packages || [])
 
   return {
     // List-view fields
     id: t.id,
+    tripRef: t.trip_ref || null,
     title: t.title || 'Untitled',
     destination: t.destination || '',
     destinationId: t.destination_id || null,
@@ -164,6 +174,7 @@ function mapApiTrip(t, tripTours = []) {
     postBookingTasks: (meta.postBookingTasks && meta.postBookingTasks.length > 0) ? meta.postBookingTasks : defaultTasks,
     eSignature: meta.eSignature || { enabled: false },
     settings: meta.settings || {},
+    waitlistEnabled: !!t.waitlist_enabled,
   }
 }
 
@@ -436,6 +447,7 @@ const useTripsStore = create((set, get) => ({
         const created = await tripsApi.create(payload)
         if (created?.id) {
           set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
+          if (created.trip_ref) get().updateWizardData({ tripRef: created.trip_ref })
           await get().syncTripPackages(created.id, wizardData.packages)
           await get().syncTripTours(created.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
         }
@@ -461,6 +473,9 @@ const useTripsStore = create((set, get) => ({
       } else {
         trip = await tripsApi.create(payload)
         if (trip?.id) set({ editingTripId: trip.id })
+      }
+      if (trip?.trip_ref && trip.trip_ref !== wizardData.tripRef) {
+        get().updateWizardData({ tripRef: trip.trip_ref })
       }
       if (trip?.id) {
         await get().syncTripPackages(trip.id)
