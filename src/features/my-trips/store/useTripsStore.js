@@ -167,6 +167,28 @@ function mapApiTrip(t, tripTours = []) {
   }
 }
 
+// Required-field gate for the Create Trip wizard's Step 1. The UI marks Trip
+// Title, Destination and Dates/Duration with a red "*" and the side card says
+// they're "required to publish", but nothing enforced it — buildTripPayload
+// silently substitutes title "Untitled"/destination "" and the backend
+// TripCreate schema makes every field optional. This is the single source of
+// truth for that rule, shared by the wizard ("Next"/"Publish") and the store's
+// publishFromWizard() as a last line of defence.
+export function validateTripBasics(d = {}) {
+  const errors = {}
+  if (!d.title || !String(d.title).trim()) errors.title = 'Trip title is required.'
+  if (!d.destination || !String(d.destination).trim()) errors.destination = 'Destination is required.'
+  if (d.tripOffered === 'recurring') {
+    const dur = Number(d.duration)
+    if (!Number.isFinite(dur) || dur < 1) errors.duration = 'Duration (in days) is required.'
+  } else {
+    if (!d.startDate) errors.dates = 'Start and end dates are required.'
+    else if (!d.endDate) errors.dates = 'End date is required.'
+    else if (new Date(d.endDate) < new Date(d.startDate)) errors.dates = 'End date must be on or after the start date.'
+  }
+  return errors
+}
+
 const useTripsStore = create((set, get) => ({
   /* ── Data ── */
   trips: [],
@@ -470,6 +492,11 @@ const useTripsStore = create((set, get) => ({
 
   publishFromWizard: async () => {
     const { editingTripId, wizardData } = get()
+    const validationErrors = validateTripBasics(wizardData)
+    if (Object.keys(validationErrors).length) {
+      get().addToast({ type: 'error', message: 'Cannot publish — required trip fields are missing.' })
+      throw new Error('Required trip fields are missing')
+    }
     const payload = buildTripPayload(wizardData, 'draft')
     set({ isLoading: true })
     try {

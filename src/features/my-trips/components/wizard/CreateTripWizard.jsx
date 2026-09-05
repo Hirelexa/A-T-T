@@ -5,7 +5,7 @@ import {
   GripVertical, List, ListOrdered, Link as LinkIcon, Smile,
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
 } from 'lucide-react'
-import useTripsStore from '../../store/useTripsStore'
+import useTripsStore, { validateTripBasics } from '../../store/useTripsStore'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 
@@ -67,10 +67,15 @@ function SideCard({ title, children }) {
 const baseInput = { height: 42, padding: '0 14px', borderRadius: 6, border: '1px solid #E5E7EB', fontFamily: 'inherit', fontSize: '0.8rem', color: '#111', outline: 'none', boxSizing: 'border-box', background: '#fff' }
 const baseSelect = { ...baseInput, appearance: 'none', cursor: 'pointer' }
 
+function FieldError({ msg }) {
+  if (!msg) return null
+  return <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#EF4444', fontWeight: 600 }}>{msg}</p>
+}
+
 // ═══════════════════════════════════════════════════
 // STEP 1 — TRIP BASICS
 // ═══════════════════════════════════════════════════
-function Step1Basics() {
+function Step1Basics({ basicsErrors = {} }) {
   const { wizardData, updateWizardData } = useTripsStore()
   const d = wizardData
   const [photos, setPhotos] = useState(d.gallery || (d.coverImage ? [d.coverImage] : []))
@@ -127,19 +132,23 @@ function Step1Basics() {
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
         {/* Trip Title */}
-        <div style={rowStyle}>
-          <div style={labelStyle}>Trip Title <span style={{ color: '#EF4444' }}>*</span></div>
-          <div style={{ flex: 1, position: 'relative' }}>
-            <input style={{ ...baseInput, width: '100%', paddingRight: 50 }} value={d.title || ''} onChange={e => set('title', e.target.value)} placeholder="e.g. Epic Japan Trip!" maxLength={70} />
-            <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>{(d.title || '').length}/70</span>
+        <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
+          <div style={{ ...labelStyle, paddingTop: 12 }}>Trip Title <span style={{ color: '#EF4444' }}>*</span></div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ position: 'relative' }}>
+              <input style={{ ...baseInput, width: '100%', paddingRight: 50, borderColor: basicsErrors.title ? '#EF4444' : '#E5E7EB' }} value={d.title || ''} onChange={e => set('title', e.target.value)} placeholder="e.g. Epic Japan Trip!" maxLength={70} />
+              <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>{(d.title || '').length}/70</span>
+            </div>
+            <FieldError msg={basicsErrors.title} />
           </div>
         </div>
         {/* Destination */}
-        <div style={rowStyle}>
-          <div style={labelStyle}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
-          <div style={{ flex: 1, position: 'relative' }}>
+        <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
+          <div style={{ ...labelStyle, paddingTop: 12 }}>Destination <span style={{ color: '#EF4444' }}>*</span></div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ position: 'relative' }}>
             <select
-              style={{ ...baseSelect, width: '100%', paddingRight: 40 }}
+              style={{ ...baseSelect, width: '100%', paddingRight: 40, borderColor: basicsErrors.destination ? '#EF4444' : '#E5E7EB' }}
               value={d.destination || ''}
               onChange={e => {
                 const name = e.target.value
@@ -153,6 +162,8 @@ function Step1Basics() {
               ))}
             </select>
             <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex', pointerEvents: 'none' }}><MapPin size={16} /></span>
+            </div>
+            <FieldError msg={basicsErrors.destination} />
           </div>
         </div>
         {/* Show on (which public site lists this trip) */}
@@ -224,6 +235,7 @@ function Step1Basics() {
                     ? `${d.duration || 1} Day${(d.duration || 1) === 1 ? '' : 's'} duration — Calculated automatically.`
                     : 'Select start and end dates to calculate the trip duration.'}
                 </p>
+                <FieldError msg={basicsErrors.dates} />
               </div>
             </div>
           ) : (
@@ -241,6 +253,7 @@ function Step1Basics() {
                 <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
                   Specify how many days this recurring itinerary spans.
                 </p>
+                <FieldError msg={basicsErrors.duration} />
               </div>
             </div>
           )
@@ -1679,7 +1692,7 @@ export default function CreateTripWizard({ onRouteBack }) {
   const {
     isWizardOpen, wizardStep, setWizardStep, closeWizard,
     saveDraft, autoSaveDraft, publishFromWizard,
-    editingTripId, wizardData, openPreview,
+    editingTripId, wizardData, openPreview, addToast,
   } = useTripsStore()
 
   const [autoSaveMsg, setAutoSaveMsg] = useState('')
@@ -1687,6 +1700,7 @@ export default function CreateTripWizard({ onRouteBack }) {
   const [confirmClose, setConfirmClose] = useState(false)
   const [showPublishConfirm, setShowPublishConfirm] = useState(false)
   const [prevStep, setPrevStep] = useState(wizardStep)
+  const [basicsErrors, setBasicsErrors] = useState({})
 
   const isDir = wizardStep > prevStep
   const goToStep = n => {
@@ -1707,6 +1721,16 @@ export default function CreateTripWizard({ onRouteBack }) {
   }
 
   const handleNextWithSave = async () => {
+    // Step 1 carries every "required to publish" field — gate leaving it.
+    if (wizardStep === 1) {
+      const errs = validateTripBasics(wizardData)
+      if (Object.keys(errs).length) {
+        setBasicsErrors(errs)
+        addToast?.({ type: 'error', message: 'Please complete the required fields before continuing.' })
+        return
+      }
+      setBasicsErrors({})
+    }
     const nextStep = wizardStep + 1
     const nextDef = WIZARD_STEPS[nextStep - 1]
     if (nextDef?.requiresTripId && !editingTripId) {
@@ -1728,6 +1752,20 @@ export default function CreateTripWizard({ onRouteBack }) {
       setAutoSaveMsg('Auto-saved')
       setTimeout(() => setAutoSaveMsg(''), 3000)
     }).catch(() => {})
+  }
+
+  // Validate the required Step 1 fields before opening the publish confirmation.
+  // Jumps back to Step 1 with inline errors if anything's missing.
+  const attemptPublish = () => {
+    const errs = validateTripBasics(wizardData)
+    if (Object.keys(errs).length) {
+      setBasicsErrors(errs)
+      if (wizardStep !== 1) setWizardStep(1)
+      addToast?.({ type: 'error', message: 'Please complete the required fields before publishing.' })
+      return
+    }
+    setBasicsErrors({})
+    setShowPublishConfirm(true)
   }
 
   const handlePreview = async () => {
@@ -1780,7 +1818,7 @@ export default function CreateTripWizard({ onRouteBack }) {
               <button onClick={handlePreview} style={{ width: '100%', height: 42, borderRadius: 8, border: '1px solid #0EA5B7', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#0EA5B7' }}>
                 Preview
               </button>
-              <button onClick={() => setShowPublishConfirm(true)} style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}>
+              <button onClick={attemptPublish} style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}>
                 Publish
               </button>
               {stepsLeft > 0 && (
@@ -1806,7 +1844,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                 onAnimationComplete={() => setPrevStep(wizardStep)}
                 style={{ width: '100%' }}
               >
-                {StepComponent && <StepComponent />}
+                {StepComponent && <StepComponent basicsErrors={basicsErrors} />}
               </motion.div>
             </AnimatePresence>
 
@@ -1826,7 +1864,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                     Next →
                   </button>
                 ) : (
-                  <button onClick={() => setShowPublishConfirm(true)} style={{ height: 42, padding: '0 32px', borderRadius: 6, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}>
+                  <button onClick={attemptPublish} style={{ height: 42, padding: '0 32px', borderRadius: 6, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}>
                     Publish Trip
                   </button>
                 )}

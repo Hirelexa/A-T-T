@@ -297,9 +297,9 @@ export default function BrevoInquiriesPage() {
 
       {/* Inquiries Table list */}
       <div className="border border-gray-200/85 rounded-xl overflow-hidden shadow-sm flex-1 min-h-0 bg-white">
-        <div className="overflow-x-auto h-full hide-scrollbar">
+        <div className="h-full w-full overflow-auto">
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-gray-50">
               <tr className="bg-gray-50 border-b border-gray-100 text-xs font-bold uppercase tracking-wider text-gray-500 whitespace-nowrap">
                 <th className="py-4 px-4">{t("table.type", "Type")}</th>
                 <th className="py-4 px-4">{t("form.first_name", "First Name")}</th>
