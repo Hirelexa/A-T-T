@@ -98,20 +98,28 @@ function mapApiTrip(t, tripTours = []) {
   // once they exist — trip_metadata.packages is only a fallback for trips created
   // before this sync existed, or ones with no priced packages yet.
   const packages = t.packages?.length
-    ? t.packages.map(p => ({
-        id: p.id,
-        name: p.name || '',
-        fullPrice: p.price ?? '',
-        currency: p.currency || 'USD',
-        type: p.type || 'Shared',
-        minPax: p.min_pax ?? '',
-        maxPax: p.max_pax ?? '',
-        description: p.description || '',
-        depositAmount: p.deposit_amount ?? '',
-        installmentCount: p.installment_count ?? '',
-        availability: 'Unlimited',
+    ? t.packages.map(p => {
+        const metaPkg = (meta.packages || []).find(mp => mp.id === p.id || mp.name === p.name) || {}
+        return {
+          id: p.id,
+          name: p.name || '',
+          fullPrice: p.price ?? '',
+          currency: p.currency || 'USD',
+          type: p.type || 'Shared',
+          minPax: p.min_pax ?? '',
+          maxPax: p.max_pax ?? '',
+          description: p.description || '',
+          depositAmount: p.deposit_amount ?? metaPkg.depositAmount ?? '',
+          installmentCount: p.installment_count ?? metaPkg.installmentCount ?? '',
+          installmentEnabled: Boolean((p.deposit_amount && p.deposit_amount > 0) || metaPkg.installmentEnabled || metaPkg.paymentPlan),
+          paymentPlan: metaPkg.paymentPlan || p.payment_plan || null,
+          availability: 'Unlimited',
+        }
+      })
+    : (meta.packages || []).map(p => ({
+        ...p,
+        installmentEnabled: Boolean((p.depositAmount && p.depositAmount > 0) || p.installmentEnabled || p.paymentPlan),
       }))
-    : (meta.packages || [])
 
   return {
     // List-view fields
@@ -168,6 +176,28 @@ function mapApiTrip(t, tripTours = []) {
     settings: meta.settings || {},
     waitlistEnabled: !!t.waitlist_enabled,
   }
+}
+
+// Required-field gate for the Create Trip wizard's Step 1. The UI marks Trip
+// Title, Destination and Dates/Duration with a red "*" and the side card says
+// they're "required to publish", but nothing enforced it — buildTripPayload
+// silently substitutes title "Untitled"/destination "" and the backend
+// TripCreate schema makes every field optional. This is the single source of
+// truth for that rule, shared by the wizard ("Next"/"Publish") and the store's
+// publishFromWizard() as a last line of defence.
+export function validateTripBasics(d = {}) {
+  const errors = {}
+  if (!d.title || !String(d.title).trim()) errors.title = 'Trip title is required.'
+  if (!d.destination || !String(d.destination).trim()) errors.destination = 'Destination is required.'
+  if (d.tripOffered === 'recurring') {
+    const dur = Number(d.duration)
+    if (!Number.isFinite(dur) || dur < 1) errors.duration = 'Duration (in days) is required.'
+  } else {
+    if (!d.startDate) errors.dates = 'Start and end dates are required.'
+    else if (!d.endDate) errors.dates = 'End date is required.'
+    else if (new Date(d.endDate) < new Date(d.startDate)) errors.dates = 'End date must be on or after the start date.'
+  }
+  return errors
 }
 
 const useTripsStore = create((set, get) => ({
@@ -477,6 +507,11 @@ const useTripsStore = create((set, get) => ({
 
   publishFromWizard: async () => {
     const { editingTripId, wizardData } = get()
+    const validationErrors = validateTripBasics(wizardData)
+    if (Object.keys(validationErrors).length) {
+      get().addToast({ type: 'error', message: 'Cannot publish — required trip fields are missing.' })
+      throw new Error('Required trip fields are missing')
+    }
     const payload = buildTripPayload(wizardData, 'draft')
     set({ isLoading: true })
     try {
