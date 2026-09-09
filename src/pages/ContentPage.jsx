@@ -48,7 +48,7 @@ const TRIPS_PAGE_CONFIGS = {
     sections: [
       { key: "hero", label: "Hero", fields: [
         { name: "title", label: "Hero Heading", type: "textarea" },
-        { name: "image_url", label: "Hero Image", type: "image" },
+        { name: "media_json", label: "Hero Media", type: "heroMedia" },
       ] },
       { key: "map_marquee_top", label: "Map Marquee — Top Line", fields: [
         { name: "title", label: "Marquee Text", type: "text" },
@@ -668,7 +668,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
       <input 
         type="file" 
         id={inputId}
-        accept={isVideo ? "video/*" : "image/*,video/*"}
+        accept={isVideo ? "video/*" : "image/*"}
         style={{ display: "none" }} 
         onChange={handleChange} 
         disabled={uploading} 
@@ -688,7 +688,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
         </div>
       ) : resolvedValue ? (
         <div style={{ width: "100%", position: "relative", borderRadius: 8, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center" }} onClick={e => e.stopPropagation()}>
-          {resolvedValue.toLowerCase().includes(".mp4") || resolvedValue.toLowerCase().includes(".mov") || resolvedValue.toLowerCase().includes(".webm") ? (
+          {(isVideo || /\.(mp4|mov|webm|m4v|ogv)(\?|#|$)/i.test(resolvedValue)) ? (
             <video src={resolvedValue} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: 8, display: "block" }} />
           ) : (
             <img src={resolvedValue} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
@@ -725,6 +725,90 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
   )
 }
 
+// ─── Hero media editor (Trips home hero: one image / one video / three videos) ──
+// Serialises to a JSON string stored in the section's `media_json` column:
+//   { mode: "image" | "video" | "videos", items: [url, url, url] }
+// "image" / "video" use items[0]; "videos" uses items[0..2].
+const HERO_MEDIA_MODES = [
+  { code: "image",  label: "One Image (1080px)" },
+  { code: "video",  label: "One Video" },
+  { code: "videos", label: "Three Videos" },
+]
+
+function parseHeroMedia(value) {
+  try {
+    const raw = JSON.parse(value || "{}")
+    const mode = ["image", "video", "videos"].includes(raw.mode) ? raw.mode : "image"
+    const items = Array.isArray(raw.items) ? raw.items.map(u => (typeof u === "string" ? u : "")) : []
+    return { mode, items }
+  } catch {
+    return { mode: "image", items: [] }
+  }
+}
+
+function HeroMediaEditor({ value, module, onChange, uploadingSlot, onUploadFile, onClearSlot }) {
+  const { mode, items } = parseHeroMedia(value)
+  const slotCount = mode === "videos" ? 3 : 1
+  const isVideo = mode !== "image"
+
+  // Switching between the image family and the video family clears the slots so
+  // an image never lingers in a video field (or vice-versa); video <-> videos keeps them.
+  const setMode = (nextMode) => {
+    const keep = (mode !== "image") === (nextMode !== "image")
+    onChange(JSON.stringify({ mode: nextMode, items: keep ? items : [] }))
+  }
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
+        {HERO_MEDIA_MODES.map(m => (
+          <button
+            key={m.code}
+            type="button"
+            onClick={() => setMode(m.code)}
+            style={{
+              padding: "6px 14px", fontSize: "0.75rem", fontWeight: 700, borderRadius: 6,
+              border: "none", cursor: "pointer", transition: "background 0.2s, color 0.2s",
+              background: mode === m.code ? C.primary : "#e5e5ea",
+              color: mode === m.code ? "#ffffff" : "#48484a",
+            }}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div style={{ fontSize: "0.72rem", color: C.subtle, marginBottom: 14 }}>
+        {mode === "image"  && "Shown full-bleed behind the hero heading. Recommended width 1080px."}
+        {mode === "video"  && "Plays muted & looped, full-bleed behind the hero heading. MP4/WEBM/MOV."}
+        {mode === "videos" && "Three videos shown side-by-side (split hero). Each plays muted & looped. MP4/WEBM/MOV."}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: slotCount === 3 ? "1fr 1fr 1fr" : "1fr", gap: 12 }}>
+        {Array.from({ length: slotCount }).map((_, i) => (
+          <div key={i}>
+            {slotCount === 3 && (
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.mid, marginBottom: 6 }}>Video {i + 1}</div>
+            )}
+            <ImageDropzone
+              value={items[i] || ""}
+              module={module}
+              isVideo={isVideo}
+              uploading={uploadingSlot === i}
+              onChange={(val) => {
+                if (val instanceof File) {
+                  onUploadFile(i, val, mode, items)
+                } else {
+                  onClearSlot(i, mode, items)
+                }
+              }}
+              label={isVideo ? `Hero Video ${i + 1}` : "Hero Image"}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ════════════════════════════════════════
 //  PAGES (generic page/section content — Trips & Tours websites)
 // ════════════════════════════════════════
@@ -744,6 +828,8 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
   const [addingItemKey, setAddingItemKey] = useState(null)
   const [uploadingKey, setUploadingKey] = useState(null)
   const [uploadingItemId, setUploadingItemId] = useState(null)
+  // Which hero-media slot (0-2) is mid-upload, keyed by section — `${sectionKey}:${slot}`
+  const [uploadingHeroSlot, setUploadingHeroSlot] = useState(null)
   const [toast, showToast, closeToast] = useToast()
 
   // Reset language selection when module switches to prevent cross-module leaks
@@ -759,7 +845,11 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         const forms = {}
         const iForms = {}
         for (const sec of full.sections || []) {
-          forms[sec.section_key] = { title: sec.title || "", subtitle: sec.subtitle || "", body: sec.body || "", image_url: sec.image_url || "" }
+          // Back-compat: a hero seeded before the media picker has only `image_url`.
+          // Surface it in the new editor as a single-image config so it's visible/editable.
+          const mediaJson = sec.media_json
+            || (sec.image_url ? JSON.stringify({ mode: "image", items: [sec.image_url] }) : "")
+          forms[sec.section_key] = { title: sec.title || "", subtitle: sec.subtitle || "", body: sec.body || "", image_url: sec.image_url || "", media_json: mediaJson }
           for (const item of sec.items || []) {
             iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", body: item.body || "", image_url: item.image_url || "", link_url: item.link_url || "" }
           }
@@ -777,7 +867,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
   const handleSaveSection = (sectionKey) => {
     setSavingKey(sectionKey)
-    const form = sectionForms[sectionKey] || { title: "", subtitle: "", body: "", image_url: "" }
+    const form = sectionForms[sectionKey] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }
     // Only send the fields this section actually declares — sending the other
     // (always-initialized) form keys as "" would silently blank out values in
     // columns this section never shows an editor for.
@@ -792,7 +882,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
   }
 
   const updateSectionField = (sectionKey, field, value) => {
-    setSectionForms(p => ({ ...p, [sectionKey]: { ...(p[sectionKey] || { title: "", subtitle: "", body: "", image_url: "" }), [field]: value } }))
+    setSectionForms(p => ({ ...p, [sectionKey]: { ...(p[sectionKey] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }), [field]: value } }))
   }
 
   const updateItemField = (itemId, field, value) => {
@@ -888,7 +978,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
       ) : config.sections.map(cfgSec => {
         const sec = findSection(cfgSec.key) || { section_key: cfgSec.key, items: [] }
-        const form = sectionForms[cfgSec.key] || { title: "", subtitle: "", body: "", image_url: "" }
+        const form = sectionForms[cfgSec.key] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }
         const items = sec.items || []
         return (
           <div key={cfgSec.key} style={{ ...s.card, marginBottom: 20 }}>
@@ -896,7 +986,45 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 
             {cfgSec.fields.map(f => (
               <Field key={f.name} label={f.label}>
-                {(f.type === "image" || f.type === "video") ? (
+                {f.type === "heroMedia" ? (
+                  <HeroMediaEditor
+                    value={form[f.name]}
+                    module={module}
+                    uploadingSlot={
+                      uploadingHeroSlot && uploadingHeroSlot.startsWith(`${cfgSec.key}:`)
+                        ? Number(uploadingHeroSlot.split(":")[1])
+                        : null
+                    }
+                    onChange={(nextJson) => {
+                      updateSectionField(cfgSec.key, f.name, nextJson)
+                      api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
+                        .then(() => { showToast("Hero media saved"); load() })
+                        .catch(err => showToast(err.message || "Save failed", false))
+                    }}
+                    onUploadFile={(slot, file, mode, items) => {
+                      setUploadingHeroSlot(`${cfgSec.key}:${slot}`)
+                      uploadsApi.upload(file)
+                        .then(res => {
+                          const nextItems = [...items]
+                          nextItems[slot] = res.url
+                          const nextJson = JSON.stringify({ mode, items: nextItems })
+                          updateSectionField(cfgSec.key, f.name, nextJson)
+                          return api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
+                        })
+                        .then(() => { showToast("Hero media uploaded and saved"); load() })
+                        .catch(err => showToast(err.message || "Upload failed", false))
+                        .finally(() => setUploadingHeroSlot(null))
+                    }}
+                    onClearSlot={(slot, mode, items) => {
+                      const nextItems = [...items]
+                      nextItems[slot] = ""
+                      const nextJson = JSON.stringify({ mode, items: nextItems })
+                      updateSectionField(cfgSec.key, f.name, nextJson)
+                      api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
+                        .then(load).catch(() => {})
+                    }}
+                  />
+                ) : (f.type === "image" || f.type === "video") ? (
                   <ImageDropzone
                     value={form[f.name]}
                     module={module}
