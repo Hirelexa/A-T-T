@@ -130,6 +130,24 @@ export const tripsApi = {
   getParticipants: (id, search)  => json(`/trips/${id}/participants${search ? `?search=${encodeURIComponent(search)}` : ""}`),
 }
 
+// ── Make Your Own Trip (MOT) — standalone product, separate from /trips ──
+export const motApi = {
+  list:        ()          => json("/mot/admin/trips"),
+  get:         (id)        => json(`/mot/admin/trips/${id}`),
+  create:      (data)      => json("/mot/admin/trips",        { method: "POST",   body: JSON.stringify(data) }),
+  update:      (id, data)  => json(`/mot/admin/trips/${id}`,  { method: "PUT",    body: JSON.stringify(data) }),
+  remove:      (id)        => json(`/mot/admin/trips/${id}`,  { method: "DELETE" }),
+  publish:     (id, on = true) => json(`/mot/admin/trips/${id}/publish?publish=${on}`, { method: "POST" }),
+  putAddons:     (id, rows) => json(`/mot/admin/trips/${id}/addons`,     { method: "PUT", body: JSON.stringify(rows) }),
+  putItinerary:  (id, rows) => json(`/mot/admin/trips/${id}/itinerary`,  { method: "PUT", body: JSON.stringify(rows) }),
+  putHighlights: (id, rows) => json(`/mot/admin/trips/${id}/highlights`, { method: "PUT", body: JSON.stringify(rows) }),
+  listBookings:  ({ page = 1, limit = 20, config_id } = {}) =>
+    json(`/mot/admin/bookings?page=${page}&limit=${limit}${config_id ? `&config_id=${config_id}` : ""}`),
+  getBooking:    (id)      => json(`/mot/admin/bookings/${id}`),
+  markSchedulePaid: (bookingId, rowId) =>
+    json(`/mot/admin/bookings/${bookingId}/schedule/${rowId}/mark-paid`, { method: "POST" }),
+}
+
 // ── CRM ─────────────────────────────────────────────────
 export const crmApi = {
   listContacts:        (skip = 0, limit = 200) => json(`/contacts?skip=${skip}&limit=${limit}`),

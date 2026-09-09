@@ -10,6 +10,7 @@ import { useLanguage } from "../i18n"
 const MAIN_NAV = [
   { label: "Dashboard",          path: "/dashboard" },
   { label: "Destinations",       path: "/catalogue" },
+  { label: "Make Your Own Trip", path: "/mot" },
   { label: "Content",            path: "/content",            adminOnly: true },
   { label: "Database (Brevo)",   path: "/brevo" },
   { label: "Payments",           path: "/payments" },

@@ -20,6 +20,7 @@ import CreateTripPage from "./pages/CreateTripPage"
 import CreateDestinationPage from "./pages/CreateDestinationPage"
 import CreateTourPage from "./pages/CreateTourPage"
 import CataloguePage from "./pages/CataloguePage"
+import MotPage from "./pages/MotPage"
 import ManageTripPage from "./pages/ManageTripPage"
 import ManageTourPage from "./pages/ManageTourPage"
 import BookingDisplayPage from "./pages/BookingDisplayPage"
@@ -63,6 +64,9 @@ export default function App() {
         <Route path="/create-destination" element={<ProtectedRoute><CreateDestinationPage /></ProtectedRoute>} />
         <Route path="/create-tour" element={<ProtectedRoute><CreateTourPage /></ProtectedRoute>} />
         <Route path="/catalogue/:tab?" element={<ProtectedRoute><CataloguePage /></ProtectedRoute>} />
+        <Route path="/mot" element={<ProtectedRoute><MotPage mode="list" /></ProtectedRoute>} />
+        <Route path="/mot/new" element={<ProtectedRoute><MotPage mode="builder" /></ProtectedRoute>} />
+        <Route path="/mot/:id" element={<ProtectedRoute><MotPage mode="builder" /></ProtectedRoute>} />
         <Route path="/manage-trip/:id/:tab?" element={<ProtectedRoute><ManageTripPage /></ProtectedRoute>} />
         <Route path="/manage-tour/:id/:tab?" element={<ProtectedRoute><ManageTourPage /></ProtectedRoute>} />
         <Route path="/booking-display" element={<ProtectedRoute><BookingDisplayPage /></ProtectedRoute>} />
