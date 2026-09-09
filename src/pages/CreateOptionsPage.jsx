@@ -56,6 +56,22 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+              <div style={{ color: '#0EA5B7', fontSize: '1.5rem' }}>🧩</div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Make Your Own Trip</h3>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit' }}>A configurable trip travellers customise and book themselves</p>
+              </div>
+            </div>
+            <button
+              onClick={() => navigate('/mot/new')}
+              style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Create MOT Trip
+            </button>
+          </div>
+
+          <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
               <div style={{ color: '#0EA5B7', fontSize: '1.5rem' }}>🧭</div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Tour</h3>
