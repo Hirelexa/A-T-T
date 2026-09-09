@@ -463,12 +463,12 @@ export default function DashboardPage() {
               </motion.button>
 
               <motion.button
-                whileHover={{ scale: 1.02, backgroundColor: "#0C93A3" }}
+                whileHover={{ scale: 1.02, backgroundColor: "#1D4ED8" }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => navigate("/create-destination")}
                 style={{
                   height: 36, padding: "0 14px", borderRadius: 8,
-                  background: "#0EA5B7", border: "none",
+                  background: "#2563EB", border: "none",
                   color: "#fff", fontSize: "0.8rem", fontWeight: 600,
                   cursor: "pointer", display: "flex", alignItems: "center", gap: 6,
                   boxShadow: "0 1px 2px rgba(0,0,0,0.05)", transition: "all 0.15s"
@@ -586,8 +586,8 @@ export default function DashboardPage() {
               <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} style={{ width: "100%", height: "auto" }}>
                 <defs>
                   <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0EA5B7" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="#0EA5B7" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="#2563EB" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="#2563EB" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
 
@@ -613,7 +613,7 @@ export default function DashboardPage() {
                   <path 
                     d={pathD} 
                     fill="none" 
-                    stroke="#0EA5B7" 
+                    stroke="#2563EB" 
                     strokeWidth={3} 
                     strokeLinecap="round"
                   />
@@ -627,7 +627,7 @@ export default function DashboardPage() {
                       cy={p.y} 
                       r={5} 
                       fill="#fff" 
-                      stroke="#0EA5B7" 
+                      stroke="#2563EB" 
                       strokeWidth={2} 
                     />
                     <text 
@@ -860,7 +860,7 @@ export default function DashboardPage() {
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.recent_contacts", "Recent Contacts")}</h3>
-              <span onClick={() => navigate("/crm/contacts")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+              <span onClick={() => navigate("/crm/contacts")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
                 {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
@@ -891,7 +891,7 @@ export default function DashboardPage() {
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.recent_inquiries", "Recent Inquiries")}</h3>
-              <span onClick={() => navigate("/crm/inquiries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+              <span onClick={() => navigate("/crm/inquiries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
                 {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
@@ -925,7 +925,7 @@ export default function DashboardPage() {
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.itinerary_documents", "Itinerary Documents")}</h3>
-              <span onClick={() => navigate("/library/itineraries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+              <span onClick={() => navigate("/library/itineraries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
                 {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>
@@ -959,7 +959,7 @@ export default function DashboardPage() {
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.library_content", "Library Content")}</h3>
-              <span onClick={() => navigate("/library/library")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#0EA5B7", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+              <span onClick={() => navigate("/library/library")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
                 {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
               </span>
             </div>

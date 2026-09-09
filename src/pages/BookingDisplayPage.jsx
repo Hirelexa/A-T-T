@@ -22,7 +22,7 @@ import {
 } from "lucide-react"
 
 const C = {
-  primary: "#0EA5B7",
+  primary: "#2563EB",
   dark: "#1F2937",
   mid: "#4B5563",
   muted: "#6B7280",

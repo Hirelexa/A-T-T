@@ -55,7 +55,7 @@ export default function CompanyPage() {
             fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.1em",
             padding: "7px 16px", borderRadius: "20px",
           }}
-            onMouseEnter={e => e.currentTarget.style.background = "#E8554A"}
+            onMouseEnter={e => e.currentTarget.style.background = "#2563EB"}
             onMouseLeave={e => e.currentTarget.style.background = "rgba(0,0,0,0.45)"}
           >← BACK</button>
         </div>
@@ -100,7 +100,7 @@ export default function CompanyPage() {
 
               <p style={{ ...bodyText, fontWeight: 700, textAlign: "center", marginTop: "40px", fontSize: "1.1rem", borderTop: "1px solid #E0E0E0", paddingTop: "32px" }}>
                 Make the first step,{" "}
-                <span style={{ color: "#E8554A", cursor: "pointer", textDecoration: "underline" }} onClick={() => navigate("/contact")}>
+                <span style={{ color: "#2563EB", cursor: "pointer", textDecoration: "underline" }} onClick={() => navigate("/contact")}>
                   contact us
                 </span>{" "}
                 and share your project with us!

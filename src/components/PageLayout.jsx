@@ -122,7 +122,7 @@ function HamburgerDrawer({ onClose }) {
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "space-between",
                     padding: "14px 24px", cursor: "pointer",
-                    borderLeft: isActive ? "3px solid #E8554A" : "3px solid transparent",
+                    borderLeft: isActive ? "3px solid #2563EB" : "3px solid transparent",
                     background: isActive ? "#FFF5F4" : "transparent",
                   }}
                   onClick={() => {
@@ -137,7 +137,7 @@ function HamburgerDrawer({ onClose }) {
                 >
                   <span style={{
                     fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 700,
-                    letterSpacing: "0.1em", color: isActive ? "#E8554A" : "#111",
+                    letterSpacing: "0.1em", color: isActive ? "#2563EB" : "#111",
                     textTransform: "uppercase",
                   }}>{translateLabel(item.label)}</span>
                   {item.sub.length > 0 && (
@@ -170,13 +170,13 @@ function HamburgerDrawer({ onClose }) {
                             style={{
                               padding: "11px 24px 11px 36px", cursor: "pointer",
                               fontFamily: "inherit", fontSize: "0.78rem",
-                              color: subActive ? "#E8554A" : "#444",
+                              color: subActive ? "#2563EB" : "#444",
                               fontWeight: subActive ? 700 : 400,
-                              borderLeft: subActive ? "3px solid #E8554A" : "3px solid transparent",
+                              borderLeft: subActive ? "3px solid #2563EB" : "3px solid transparent",
                               letterSpacing: "0.04em",
                             }}
-                            onMouseEnter={e => e.currentTarget.style.color = "#E8554A"}
-                            onMouseLeave={e => e.currentTarget.style.color = subActive ? "#E8554A" : "#444"}
+                            onMouseEnter={e => e.currentTarget.style.color = "#2563EB"}
+                            onMouseLeave={e => e.currentTarget.style.color = subActive ? "#2563EB" : "#444"}
                           >
                             {translateLabel(sub)}
                           </div>
@@ -329,7 +329,7 @@ export default function PageLayout({
       <Ticker />
 
       {titleTicker && (
-        <div style={{ background: "#E8554A", padding: "10px 16px", overflow: "hidden" }}>
+        <div style={{ background: "#2563EB", padding: "10px 16px", overflow: "hidden" }}>
           <div
             className="ticker-inner"
             style={{ color: "#fff", fontSize: "calc(0.72rem + 10px)", fontWeight: 700, letterSpacing: "0.08em" }}

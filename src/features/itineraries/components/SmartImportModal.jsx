@@ -27,22 +27,22 @@ export default function SmartImportModal({ isOpen, onClose }) {
         <div style={{ display: 'flex', gap: 16, marginBottom: 24 }}>
           <button 
             onClick={() => setImportType('pdf')}
-            style={{ flex: 1, height: 50, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', border: importType === 'pdf' ? '1.5px solid #0EA5B7' : '1.5px solid #E5E7EB', color: importType === 'pdf' ? '#4B5563' : '#6B7280', background: '#fff' }}
+            style={{ flex: 1, height: 50, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', border: importType === 'pdf' ? '1.5px solid #2563EB' : '1.5px solid #E5E7EB', color: importType === 'pdf' ? '#4B5563' : '#6B7280', background: '#fff' }}
           >
-            <span style={{ color: importType === 'pdf' ? '#0EA5B7' : '#9CA3AF' }}>📄</span> {t("crm.pdf_to_itinerary", "PDF to itinerary")}
+            <span style={{ color: importType === 'pdf' ? '#2563EB' : '#9CA3AF' }}>📄</span> {t("crm.pdf_to_itinerary", "PDF to itinerary")}
           </button>
           <button 
             onClick={() => setImportType('url')}
-            style={{ flex: 1, height: 50, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', border: importType === 'url' ? '1.5px solid #0EA5B7' : '1.5px solid #E5E7EB', color: importType === 'url' ? '#4B5563' : '#6B7280', background: '#fff' }}
+            style={{ flex: 1, height: 50, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', border: importType === 'url' ? '1.5px solid #2563EB' : '1.5px solid #E5E7EB', color: importType === 'url' ? '#4B5563' : '#6B7280', background: '#fff' }}
           >
-            <span style={{ color: importType === 'url' ? '#0EA5B7' : '#9CA3AF' }}>🔗</span> {t("crm.url_to_itinerary", "URL to itinerary")}
+            <span style={{ color: importType === 'url' ? '#2563EB' : '#9CA3AF' }}>🔗</span> {t("crm.url_to_itinerary", "URL to itinerary")}
           </button>
         </div>
 
         <div style={{ minHeight: 100, marginBottom: 24 }}>
           {importType === 'pdf' ? (
             <div>
-              <button style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #0EA5B7', background: '#fff', color: '#0EA5B7', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <button style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span>↑</span> {t("crm.upload_pdf", "Upload PDF file")}
               </button>
               <p style={{ margin: 0, fontSize: '0.8rem', color: '#6B7280', fontFamily: 'inherit' }}>{t("crm.pdf_limit_info", "PDF only. Up to 32MB.")}</p>
@@ -59,15 +59,15 @@ export default function SmartImportModal({ isOpen, onClose }) {
         </div>
 
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#fff', marginBottom: 32 }}>
-          <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700, flexShrink: 0 }}>i</div>
+          <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700, flexShrink: 0 }}>i</div>
           <p style={{ margin: 0, fontSize: '0.85rem', color: '#6B7280', fontFamily: 'inherit', lineHeight: 1.5 }}>
             {t("crm.smart_import_tips", "For best results, use PDF or URL with clear day-by-day sections.")}<br/>
-            <a href="#" style={{ color: '#0EA5B7', textDecoration: 'none' }}>{t("crm.see_how_it_works", "See how it works?")}</a>
+            <a href="#" style={{ color: '#2563EB', textDecoration: 'none' }}>{t("crm.see_how_it_works", "See how it works?")}</a>
           </p>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-          <button onClick={onClose} style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #0EA5B7', background: '#fff', color: '#4B5563', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={onClose} style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#4B5563', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
             {t("actions.cancel", "Cancel")}
           </button>
           <button style={{ height: 44, padding: '0 24px', borderRadius: 8, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>

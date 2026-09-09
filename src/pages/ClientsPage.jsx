@@ -79,7 +79,7 @@ export default function ClientsPage() {
             fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.1em",
             padding: "7px 16px", borderRadius: "20px",
           }}
-            onMouseEnter={e => e.currentTarget.style.background = "#E8554A"}
+            onMouseEnter={e => e.currentTarget.style.background = "#2563EB"}
             onMouseLeave={e => e.currentTarget.style.background = "rgba(0,0,0,0.45)"}
           >← BACK</button>
         </div>

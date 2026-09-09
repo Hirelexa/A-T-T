@@ -5,7 +5,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi } from "../lib/api"
 
 const C = {
-  primary: "#0EA5B7", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
+  primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
   border: "#E5E7EB", bg: "#F7F8FA", white: "#fff",
   green: "#22C55E", red: "#EF4444",
 }

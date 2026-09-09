@@ -10,7 +10,7 @@ const s = {
   btnGhost: { display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.74rem", fontWeight: 600, background: "#F3F4F6", color: "#4B5563", border: "none", cursor: "pointer" },
   tabBtn: (active) => ({
     padding: "8px 16px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500,
-    color: active ? "#fff" : "#4B5563", background: active ? "#0EA5B7" : "#F3F4F6", border: "none", cursor: "pointer",
+    color: active ? "#fff" : "#4B5563", background: active ? "#2563EB" : "#F3F4F6", border: "none", cursor: "pointer",
   }),
 }
 

@@ -159,7 +159,7 @@ function SubPanel({ items = [], selectedLabel, onSelect, onHover, maxHeight = 35
             lineHeight: "1.3",
             boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
             borderRadius: "10px",
-            background: selectedLabel === item.label ? "#c0392b" : "#E8554A",
+            background: selectedLabel === item.label ? "#1D4ED8" : "#2563EB",
             maxWidth: "210px",
             minWidth: 0,
             flexShrink: 0,
@@ -278,9 +278,9 @@ export function NavRail({ activeTab, onTabChange, tripDetailNav = false, onSignU
             onMouseEnter={() => handleTabHover(tab)}
           >
             <div className="nav-col" onClick={() => handleTabClick(tab)}>
-              <div className="nav-capsule" style={{ background: isActive ? "#FC6A56" : "#EBEBEB" }}>
-                <span className="dot" style={{ background: isActive ? "#fff" : "#000" }} />
-                <span className="vert-text" style={{ fontSize: "1.1rem", color: "#000" }}>
+              <div className="nav-capsule" style={{ background: isActive ? "#2563EB" : "#EEF1F6" }}>
+                <span className="dot" style={{ background: isActive ? "#fff" : "#0F172A" }} />
+                <span className="vert-text" style={{ fontSize: "1.1rem", color: isActive ? "#fff" : "#0F172A" }}>
                   {translateLabel(tab.label)}
                 </span>
               </div>

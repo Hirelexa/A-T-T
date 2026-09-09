@@ -134,7 +134,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button
             onClick={() => { setAddForm(EMPTY_CUSTOM_TRIP); setShowAddTrip(true) }}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 12px", background: "#0EA5B7", border: "none", borderRadius: 6, color: "#fff", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 12px", background: "#2563EB", border: "none", borderRadius: 6, color: "#fff", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
           >
             <Plus size={14} /> {t("crm.add_custom_trip", "Add Custom Trip")}
           </button>
@@ -253,7 +253,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
             <button onClick={() => setShowAddTrip(false)} disabled={savingTrip} style={{ height: 38, padding: "0 16px", background: "#fff", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, color: "#374151", cursor: savingTrip ? "default" : "pointer" }}>
               {t("actions.cancel", "Cancel")}
             </button>
-            <button onClick={handleCreateCustomTrip} disabled={savingTrip} style={{ height: 38, padding: "0 18px", background: "#0EA5B7", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.82rem", cursor: savingTrip ? "default" : "pointer", fontFamily: "inherit", opacity: savingTrip ? 0.6 : 1 }}>
+            <button onClick={handleCreateCustomTrip} disabled={savingTrip} style={{ height: 38, padding: "0 18px", background: "#2563EB", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.82rem", cursor: savingTrip ? "default" : "pointer", fontFamily: "inherit", opacity: savingTrip ? 0.6 : 1 }}>
               {savingTrip ? t("crm.creating", "Adding…") : t("crm.create_trip", "Add to calendar")}
             </button>
           </div>

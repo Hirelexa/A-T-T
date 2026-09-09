@@ -220,7 +220,7 @@ export default function TripsPage() {
                 letterSpacing: "0.08em", padding: 0,
                 display: "flex", alignItems: "center", gap: "6px",
               }}
-              onMouseEnter={e => e.currentTarget.style.color = "#E8554A"}
+              onMouseEnter={e => e.currentTarget.style.color = "#2563EB"}
               onMouseLeave={e => e.currentTarget.style.color = "#555"}
             >← BACK</button>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -244,7 +244,7 @@ export default function TripsPage() {
                 style={{
                   fontSize: "calc(0.72rem + 10px)",
                   padding: "8px 22px",
-                  background: destOpen ? "#c0392b" : "#E8554A",
+                  background: destOpen ? "#1D4ED8" : "#2563EB",
                   cursor: "default",
                 }}
               >
@@ -323,7 +323,7 @@ export default function TripsPage() {
                       <div style={{
                         position: "absolute",
                         ...pos,
-                        background: "#E8554A",
+                        background: "#2563EB",
                         color: "#fff",
                         borderRadius: "999px",
                         padding: "3px 9px",

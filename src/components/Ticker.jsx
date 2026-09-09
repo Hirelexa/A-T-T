@@ -3,8 +3,8 @@ export default function Ticker() {
   return (
     <div
       style={{
-        borderBottom: "1.5px solid #D0D0D0",
-        borderTop: "1.5px solid #D0D0D0",
+        borderBottom: "1.5px solid #E2E5F0",
+        borderTop: "1.5px solid #E2E5F0",
         overflow: "hidden",
         background: "transparent",
         padding: "7px 0",

@@ -338,12 +338,12 @@ export default function BrevoDashboard() {
           <div>
             <div className="flex items-center justify-between mb-6 border-b border-gray-100 pb-4">
               <h3 className="text-base font-bold text-gray-900 tracking-tight flex items-center gap-2">
-                <Compass size={20} className="text-[#0EA5B7]" />
+                <Compass size={20} className="text-[#2563EB]" />
                 <span>{t("brevo.trips_info_title", "Trips Info & Open Travel Packages")}</span>
               </h3>
               <button
                 onClick={() => navigate("/library")}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#0EA5B7] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline cursor-pointer"
               >
                 <span>View Itineraries</span>
                 <ExternalLink size={12} />

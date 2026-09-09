@@ -48,7 +48,7 @@ function AccessDeniedCard({ category }) {
 
 // ─── Design tokens ────────────────────────────────────────
 const C = {
-  primary: "#0EA5B7", primaryHover: "#0C8FA0",
+  primary: "#2563EB", primaryHover: "#1D4ED8",
   dark: "#111827", mid: "#374151", muted: "#6B7280", subtle: "#9CA3AF",
   border: "#E5E7EB", bg: "#F9FAFB", white: "#FFFFFF",
   green: "#22C55E", greenBg: "#DCFCE7", greenText: "#166534",
@@ -1394,7 +1394,7 @@ function WidgetsContent() {
   ]
 
   const embedSnippet = (wid) =>
-    `<script src="${WIDGET_CDN}/${wid}.js"\n  data-api-key="${config?.api_key || "YOUR_API_KEY"}"\n  data-theme="${config?.widget_theme || "light"}"\n  data-color="${config?.primary_color || "#0EA5B7"}"\n></script>`
+    `<script src="${WIDGET_CDN}/${wid}.js"\n  data-api-key="${config?.api_key || "YOUR_API_KEY"}"\n  data-theme="${config?.widget_theme || "light"}"\n  data-color="${config?.primary_color || "#2563EB"}"\n></script>`
 
   return (
     <div style={{ maxWidth: 860, paddingBottom: 60 }}>
@@ -1427,8 +1427,8 @@ function WidgetsContent() {
             <div style={{ display: "flex", alignItems: "center", marginBottom: 18 }}>
               <div style={{ width: 160, fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>Primary Colour</div>
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <input type="color" value={config.primary_color || "#0EA5B7"} onChange={e => setConfig(c => ({ ...c, primary_color: e.target.value }))} style={{ width: 40, height: 40, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3, cursor: "pointer", background: "none" }} />
-                <input type="text" value={config.primary_color || "#0EA5B7"} onChange={e => setConfig(c => ({ ...c, primary_color: e.target.value }))} style={{ ...s.input, width: 110, fontFamily: "monospace" }} />
+                <input type="color" value={config.primary_color || "#2563EB"} onChange={e => setConfig(c => ({ ...c, primary_color: e.target.value }))} style={{ width: 40, height: 40, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3, cursor: "pointer", background: "none" }} />
+                <input type="text" value={config.primary_color || "#2563EB"} onChange={e => setConfig(c => ({ ...c, primary_color: e.target.value }))} style={{ ...s.input, width: 110, fontFamily: "monospace" }} />
               </div>
             </div>
 

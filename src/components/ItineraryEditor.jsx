@@ -650,7 +650,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   }
 
   const hideToggleStyle = {
-    float: "right", color: "#0EA5B7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
+    float: "right", color: "#2563EB", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
   }
 
   const searchBtnStyle = {
@@ -701,7 +701,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               )}
             </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#0EA5B7" }}>🔗 {item.website}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
         )
       case "activity":
@@ -716,7 +716,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>⏳ Duration: {item.duration}</div>}
             </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#0EA5B7" }}>🔗 {item.website}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
         )
       case "transport":
@@ -771,7 +771,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               rel="noreferrer" 
               style={{
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
-                height: 42, padding: "0 24px", background: "#0EA5B7", color: "#fff",
+                height: 42, padding: "0 24px", background: "#2563EB", color: "#fff",
                 borderRadius: 8, fontWeight: 600, fontSize: "0.9rem", textDecoration: "none"
               }}
             >
@@ -973,7 +973,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 700, marginBottom: 4 }}>Auto-Generated Navigation Overview</div>
               {sections.filter(s => s.type !== "title" && s.type !== "overview").map((s, i) => (
                 <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.95rem", fontWeight: 500, color: "#374151" }}>
-                  <span style={{ color: "#0EA5B7" }}>•</span>
+                  <span style={{ color: "#2563EB" }}>•</span>
                   <span>{s.title}</span>
                 </div>
               ))}
@@ -989,7 +989,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
           {sec.type === "aboutUs" && (
             <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 12 }}>
-              <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1rem", fontWeight: 700 }}>
+              <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1rem", fontWeight: 700 }}>
                 {currentUser?.full_name?.[0]?.toUpperCase() || "A"}
               </div>
               <div>
@@ -1048,7 +1048,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       transition: "all 0.2s",
                       position: "relative"
                     }}
-                    onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#0EA5B7" }}
+                    onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#2563EB" }}
                     onMouseLeave={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#E5E7EB" }}
                   >
                     {/* Floating vertical control toolbar for item (Move Up, Move Down, Duplicate, Clear, Delete) */}
@@ -1184,7 +1184,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               })}
               <button 
                 onClick={(e) => { e.stopPropagation(); setEditingItemSectionId(sec.id); setIsAddItemModalOpen(true) }}
-                style={{ height: 38, border: "1.5px dashed #0EA5B7", background: "#fff", color: "#0EA5B7", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 8 }}
+                style={{ height: 38, border: "1.5px dashed #2563EB", background: "#fff", color: "#2563EB", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 8 }}
               >
                 <Plus size={16} /> Add Item
               </button>
@@ -1326,7 +1326,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     const newItem = { id: "inc-" + Math.random().toString(36).substring(2, 9), text: "New inclusion item" }
                     updateSection({ inclusions: [...(editingSection.inclusions || []), newItem] })
                   }}
-                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#0EA5B7", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
+                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
                 >
                   + Add included item
                 </button>
@@ -1364,7 +1364,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     const newItem = { id: "exc-" + Math.random().toString(36).substring(2, 9), text: "New exclusion item" }
                     updateSection({ exclusions: [...(editingSection.exclusions || []), newItem] })
                   }}
-                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#0EA5B7", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
+                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
                 >
                   + Add not included item
                 </button>
@@ -1404,7 +1404,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   const newItem = { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "New Location" }
                   updateSection({ locations: [...(editingSection.locations || []), newItem] })
                 }}
-                style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#0EA5B7", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
+                style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
               >
                 + Add location
               </button>
@@ -1414,7 +1414,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         <button 
           onClick={() => setEditingSection(null)}
-          style={{ width: "100%", marginTop: 12, height: 40, background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+          style={{ width: "100%", marginTop: 12, height: 40, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
         >
           Done
         </button>
@@ -1563,7 +1563,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={{ ...hideToggleStyle, color: "#0EA5B7" }}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
                       <input type="date" value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -1573,7 +1573,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={{ ...hideToggleStyle, color: "#0EA5B7" }}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
                       <input type="date" value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -1697,7 +1697,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#0EA5B7" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
                       <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -1712,7 +1712,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#0EA5B7" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
                       <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -1762,7 +1762,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#0EA5B7" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
                       <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -1781,7 +1781,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#0EA5B7" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
                       <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -1800,7 +1800,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       onClick={() => updateItem({ subscribeUpdates: !item.subscribeUpdates })}
                       style={{ 
                         width: 42, height: 22, borderRadius: 11, 
-                        background: item.subscribeUpdates ? "#0EA5B7" : "#CBD5E1", 
+                        background: item.subscribeUpdates ? "#2563EB" : "#CBD5E1", 
                         position: "relative", cursor: "pointer", transition: "background 0.2s" 
                       }}
                     >
@@ -1897,7 +1897,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                             height: 28,
                             borderRadius: "50%",
                             background: col.hex,
-                            border: isActive ? "2px solid #0EA5B7" : "1.5px solid #CBD5E1",
+                            border: isActive ? "2px solid #2563EB" : "1.5px solid #CBD5E1",
                             cursor: "pointer",
                             transition: "all 0.15s"
                           }}
@@ -1958,7 +1958,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>Add image</span>
             </div>
             <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
-            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#0EA5B7", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
+            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
           </div>
         )}
 
@@ -1977,7 +1977,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               { label: "Booking Button", icon: "🔘" }
             ].map(sub => (
               <div key={sub.label} style={{ height: 74, border: "1px solid #E2E8F0", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer", background: "#fff" }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = "#0EA5B7"}
+                onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
                 onMouseLeave={e => e.currentTarget.style.borderColor = "#E2E8F0"}
               >
                 <span style={{ fontSize: "1.2rem" }}>{sub.icon}</span>
@@ -1989,7 +1989,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         <button 
           onClick={() => { setEditingItemSectionId(null); setEditingItemIndex(null) }}
-          style={{ width: "100%", marginTop: 12, height: 40, background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+          style={{ width: "100%", marginTop: 12, height: 40, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
         >
           Done
         </button>
@@ -2151,11 +2151,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     }}
                     style={{
                       height: 32, padding: "0 16px", borderRadius: 16, border: "1.5px solid #E5E7EB",
-                      background: "#fff", color: "#0EA5B7", fontWeight: 600, fontSize: "0.8rem",
+                      background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.8rem",
                       cursor: "pointer", zIndex: 2, display: "flex", alignItems: "center", gap: 6,
                       boxShadow: "0 2px 4px rgba(0,0,0,0.05)", outline: "none"
                     }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7"; e.currentTarget.style.background = "#F0FDFA" }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                     onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                   >
                     <Plus size={14} /> Add Section
@@ -2194,7 +2194,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <div 
                   onClick={() => addSection("content")}
                   style={{ padding: 20, border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", transition: "all 0.2s" }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7"; e.currentTarget.style.background = "#F0FDFA" }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                 >
                   <div style={{ fontSize: "2rem", marginBottom: 12 }}>📄</div>
@@ -2208,7 +2208,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <div 
                   onClick={() => addSection("map")}
                   style={{ padding: 20, border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", transition: "all 0.2s" }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7"; e.currentTarget.style.background = "#F0FDFA" }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                 >
                   <div style={{ fontSize: "2rem", marginBottom: 12 }}>🗺️</div>

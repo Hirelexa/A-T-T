@@ -120,10 +120,10 @@ export default function TripDetailPage() {
       <div style={{ padding: "28px 32px" }}>
         {trip.program.map((p) => (
           <div key={p.day} style={{ marginBottom: "24px" }}>
-            <div style={{ fontSize: "calc(0.65rem + 10px)", fontWeight: 700, color: "#E8554A", letterSpacing: "0.12em", marginBottom: "4px" }}>{p.day}</div>
+            <div style={{ fontSize: "calc(0.65rem + 10px)", fontWeight: 700, color: "#2563EB", letterSpacing: "0.12em", marginBottom: "4px" }}>{p.day}</div>
             <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#000", marginBottom: "6px", letterSpacing: "0.06em" }}>{p.title}</div>
             <div style={{ fontSize: "calc(0.72rem + 10px)", color: "#4a5a99", lineHeight: 1.6 }}>{p.desc}</div>
-            <div style={{ height: "1px", background: "#D0D0D0", marginTop: "20px" }} />
+            <div style={{ height: "1px", background: "#E2E5F0", marginTop: "20px" }} />
           </div>
         ))}
       </div>
@@ -133,7 +133,7 @@ export default function TripDetailPage() {
         <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "18px" }}>ARCHITECTURAL HIGHLIGHTS</div>
         {trip.highlights.map((h, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
-            <div style={{ width: 8, height: 8, background: "#E8554A", borderRadius: "50%", flexShrink: 0 }} />
+            <div style={{ width: 8, height: 8, background: "#2563EB", borderRadius: "50%", flexShrink: 0 }} />
             <span style={{ fontSize: "calc(0.75rem + 10px)", color: "#000", letterSpacing: "0.06em" }}>{h}</span>
           </div>
         ))}
@@ -144,7 +144,7 @@ export default function TripDetailPage() {
         {trip.hotels.map((h) => (
           <div key={h.name} style={{ marginBottom: "20px" }}>
             <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.06em", marginBottom: "4px" }}>{h.name}</div>
-            <div style={{ fontSize: "calc(0.65rem + 10px)", color: "#E8554A", fontWeight: 700, letterSpacing: "0.1em", marginBottom: "6px" }}>{"★".repeat(h.stars)}</div>
+            <div style={{ fontSize: "calc(0.65rem + 10px)", color: "#2563EB", fontWeight: 700, letterSpacing: "0.1em", marginBottom: "6px" }}>{"★".repeat(h.stars)}</div>
             <div style={{ fontSize: "calc(0.7rem + 10px)", color: "#4a5a99" }}>{h.location}</div>
           </div>
         ))}
@@ -153,18 +153,18 @@ export default function TripDetailPage() {
     "PRICE / TERMS": (
       <div style={{ padding: "28px 32px" }}>
         <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "8px" }}>PRICE</div>
-        <div style={{ fontSize: "calc(2rem + 10px)", fontWeight: 700, color: "#E8554A", marginBottom: "24px" }}>€ {trip.price}</div>
+        <div style={{ fontSize: "calc(2rem + 10px)", fontWeight: 700, color: "#2563EB", marginBottom: "24px" }}>€ {trip.price}</div>
         <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "10px" }}>INCLUDED</div>
         {trip.included.map((it) => (
           <div key={it} style={{ display: "flex", gap: "10px", marginBottom: "8px", fontSize: "calc(0.7rem + 10px)", color: "#4a5a99", alignItems: "center" }}>
             <span style={{ color: "#000" }}>+</span> {it}
           </div>
         ))}
-        <div style={{ height: "1px", background: "#D0D0D0", margin: "16px 0" }} />
+        <div style={{ height: "1px", background: "#E2E5F0", margin: "16px 0" }} />
         <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "10px" }}>NOT INCLUDED</div>
         {trip.notIncluded.map((it) => (
           <div key={it} style={{ display: "flex", gap: "10px", marginBottom: "8px", fontSize: "calc(0.7rem + 10px)", color: "#4a5a99", alignItems: "center" }}>
-            <span style={{ color: "#E8554A" }}>—</span> {it}
+            <span style={{ color: "#2563EB" }}>—</span> {it}
           </div>
         ))}
         <div style={{ marginTop: "28px" }}>
@@ -178,7 +178,7 @@ export default function TripDetailPage() {
       <div style={{ padding: "28px 32px" }}>
         <div style={{ fontSize: "calc(0.72rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.1em", marginBottom: "18px" }}>OPTIONAL ADD-ONS</div>
         {["Private Architecture Consultation", "Extra Night in Hotel", "Photography Workshop", "Architectural Book Set"].map((item) => (
-          <div key={item} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: "1px solid #D0D0D0" }}>
+          <div key={item} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: "1px solid #E2E5F0" }}>
             <span style={{ fontSize: "calc(0.7rem + 10px)", color: "#000" }}>{item}</span>
             <button className="pill-btn" style={{ fontSize: "calc(0.6rem + 10px)", padding: "4px 14px" }}>+ ADD</button>
           </div>
@@ -194,7 +194,7 @@ export default function TripDetailPage() {
       {/* Main: image + right panel */}
       <div style={{ display: "flex", flex: 1, overflow: "hidden", minHeight: 0 }}>
         {/* Left: hero image — fixed, non-scrolling */}
-        <div style={{ flex: "0 0 65%", position: "relative", background: "#D0D0D0" }}>
+        <div style={{ flex: "0 0 65%", position: "relative", background: "#E2E5F0" }}>
           <img
             src={trip.detailImage}
             alt=""
@@ -269,7 +269,7 @@ export default function TripDetailPage() {
           </div>
 
           {/* Tab nav columns */}
-          <div style={{ display: "flex", borderLeft: "1.5px solid #D0D0D0" }}>
+          <div style={{ display: "flex", borderLeft: "1.5px solid #E2E5F0" }}>
             {DETAIL_TABS.map((tab) => (
               <div
                 key={tab}
@@ -277,7 +277,7 @@ export default function TripDetailPage() {
                 onClick={() => setActiveTab(tab)}
                 style={
                   activeTab === tab
-                    ? { background: "#E8554A", color: "#fff" }
+                    ? { background: "#2563EB", color: "#fff" }
                     : {}
                 }
               >
@@ -303,7 +303,7 @@ export default function TripDetailPage() {
       {toast && (
         <div style={{
           position: "fixed", bottom: 24, right: 24, zIndex: 9999,
-          background: toast.ok ? "#22C55E" : "#E8554A", color: "#fff",
+          background: toast.ok ? "#22C55E" : "#2563EB", color: "#fff",
           padding: "12px 20px", borderRadius: 10, fontWeight: 700, fontSize: "0.85rem",
           fontFamily: "inherit", boxShadow: "0 4px 20px rgba(0,0,0,0.25)",
         }}>
@@ -318,7 +318,7 @@ export default function TripDetailPage() {
           onClick={e => e.target === e.currentTarget && setShowBooking(false)}
         >
           <div style={{ background: "#fff", borderRadius: 14, width: 520, maxWidth: "94vw", maxHeight: "86vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.25)" }}>
-            <div style={{ padding: "20px 26px", borderBottom: "1.5px solid #D0D0D0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ padding: "20px 26px", borderBottom: "1.5px solid #E2E5F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ fontSize: "1rem", fontWeight: 700, color: "#000", letterSpacing: "0.04em", fontFamily: "inherit" }}>
                 {booking ? "YOUR BOOKING" : `BOOK: ${trip.title}`}
               </div>
@@ -340,10 +340,10 @@ export default function TripDetailPage() {
                       {departures.map(t => (
                         <label key={t.id} style={{
                           display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
-                          border: selectedTourId === t.id ? "1.5px solid #E8554A" : "1px solid #D0D0D0",
+                          border: selectedTourId === t.id ? "1.5px solid #2563EB" : "1px solid #E2E5F0",
                           borderRadius: 8, cursor: "pointer", fontFamily: "inherit",
                         }}>
-                          <input type="radio" name="tour" checked={selectedTourId === t.id} onChange={() => setSelectedTourId(t.id)} style={{ accentColor: "#E8554A" }} />
+                          <input type="radio" name="tour" checked={selectedTourId === t.id} onChange={() => setSelectedTourId(t.id)} style={{ accentColor: "#2563EB" }} />
                           <div style={{ flex: 1 }}>
                             <div style={{ fontWeight: 700, color: "#000", fontSize: "0.85rem" }}>
                               {new Date(t.departure_date).toLocaleDateString()} → {new Date(t.return_date).toLocaleDateString()}
@@ -384,11 +384,11 @@ export default function TripDetailPage() {
                   )}
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 22 }}>
-                    <input type="text" placeholder="First name" value={participantForm.first_name} onChange={e => setParticipantForm(f => ({ ...f, first_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
-                    <input type="text" placeholder="Last name" value={participantForm.last_name} onChange={e => setParticipantForm(f => ({ ...f, last_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
-                    <input type="text" placeholder="Passport #" value={participantForm.passport_number} onChange={e => setParticipantForm(f => ({ ...f, passport_number: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
-                    <input type="date" value={participantForm.dob} onChange={e => setParticipantForm(f => ({ ...f, dob: e.target.value }))} style={{ flex: "1 1 140px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
-                    <input type="text" placeholder="Nationality" value={participantForm.nationality} onChange={e => setParticipantForm(f => ({ ...f, nationality: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #D0D0D0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="First name" value={participantForm.first_name} onChange={e => setParticipantForm(f => ({ ...f, first_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="Last name" value={participantForm.last_name} onChange={e => setParticipantForm(f => ({ ...f, last_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="Passport #" value={participantForm.passport_number} onChange={e => setParticipantForm(f => ({ ...f, passport_number: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="date" value={participantForm.dob} onChange={e => setParticipantForm(f => ({ ...f, dob: e.target.value }))} style={{ flex: "1 1 140px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <input type="text" placeholder="Nationality" value={participantForm.nationality} onChange={e => setParticipantForm(f => ({ ...f, nationality: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
                     <button onClick={handleAddParticipant} disabled={busy} className="pill-btn" style={{ padding: "0 18px", fontSize: "0.78rem" }}>+ ADD</button>
                   </div>
 
@@ -402,7 +402,7 @@ export default function TripDetailPage() {
                     </div>
                   ) : (
                     <div style={{ fontSize: "0.82rem", color: "#4a5a99", fontFamily: "inherit", marginBottom: 12 }}>
-                      <button onClick={handleViewInvoice} disabled={busy} style={{ background: "none", border: "none", color: "#E8554A", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "0.82rem", padding: 0 }}>Check invoice status</button>
+                      <button onClick={handleViewInvoice} disabled={busy} style={{ background: "none", border: "none", color: "#2563EB", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "0.82rem", padding: 0 }}>Check invoice status</button>
                     </div>
                   )}
                   <button onClick={handleDownloadInvoice} className="pill-btn" style={{ width: "100%", padding: "10px 0", fontSize: "0.8rem" }}>DOWNLOAD INVOICE PDF</button>

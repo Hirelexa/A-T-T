@@ -94,7 +94,7 @@ export default function LanguageSelector({ dark = false }) {
                   padding: "8px 12px",
                   background: "none",
                   border: "none",
-                  color: isSelected ? "#0EA5B7" : "#4B5563",
+                  color: isSelected ? "#2563EB" : "#4B5563",
                   fontSize: "0.8rem",
                   fontWeight: isSelected ? 600 : 500,
                   textAlign: "left",

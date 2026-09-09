@@ -9,7 +9,7 @@ const labelStyle = {
   color: "#000", marginBottom: "6px", fontFamily: "inherit", textTransform: "uppercase",
 }
 const inputStyle = {
-  width: "100%", padding: "12px 14px", border: "1.5px solid #D0D0D0", background: "#f8f8f8",
+  width: "100%", padding: "12px 14px", border: "1.5px solid #E2E5F0", background: "#f8f8f8",
   fontFamily: "inherit", fontSize: "0.85rem", color: "#000", outline: "none",
   borderRadius: "4px", letterSpacing: "0.02em", boxSizing: "border-box",
 }
@@ -60,7 +60,7 @@ export default function LoginPage() {
           width: "100%",
           maxWidth: "360px",
           background: "#fff",
-          border: "1.5px solid #D0D0D0",
+          border: "1.5px solid #E2E5F0",
           borderRadius: "8px",
           padding: "40px 32px",
           display: "flex",

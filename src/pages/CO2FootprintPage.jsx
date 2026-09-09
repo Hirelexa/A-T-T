@@ -6,7 +6,7 @@ const B = ({ children }) => <strong>{children}</strong>
 
 const sectionHead = {
   fontSize: "1.1rem", fontWeight: 700, color: "#111", letterSpacing: "0.02em",
-  fontFamily: "inherit", marginBottom: "14px", borderBottom: "2px solid #E8554A",
+  fontFamily: "inherit", marginBottom: "14px", borderBottom: "2px solid #2563EB",
   paddingBottom: "8px", marginTop: "36px", display: "block",
 }
 const bodyText = { fontSize: "0.95rem", color: "#333", lineHeight: 1.9, fontFamily: "inherit", marginBottom: "12px" }
@@ -66,7 +66,7 @@ export default function CO2FootprintPage() {
             fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.1em",
             padding: "7px 16px", borderRadius: "20px",
           }}
-            onMouseEnter={e => e.currentTarget.style.background = "#E8554A"}
+            onMouseEnter={e => e.currentTarget.style.background = "#2563EB"}
             onMouseLeave={e => e.currentTarget.style.background = "rgba(0,0,0,0.45)"}
           >← BACK</button>
         </div>
@@ -93,24 +93,24 @@ export default function CO2FootprintPage() {
                 <thead>
                   <tr style={{ background: "#F0F2FA" }}>
                     {["Nº", "Date", "Trip", "Nº days", "Destination", "Client", "Co2 offset", "1% of amount paid EU", "Sustainable Travel Certificate"].map(h => (
-                      <th key={h} style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", textAlign: "left", fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{h}</th>
+                      <th key={h} style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", textAlign: "left", fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {CO2_TABLE.map((row, i) => (
                     <tr key={row.no} style={{ background: i % 2 === 0 ? "#fff" : "#FAFAFA" }}>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444" }}>{row.no}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444", whiteSpace: "nowrap" }}>{row.date}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444" }}>{row.trip}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444", textAlign: "center" }}>{row.days}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444" }}>{row.destination}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444" }}>{row.client}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444", whiteSpace: "nowrap" }}>{row.co2}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0", color: "#444" }}>{row.amount}</td>
-                      <td style={{ padding: "10px 12px", border: "1.5px solid #D0D0D0" }}>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444" }}>{row.no}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444", whiteSpace: "nowrap" }}>{row.date}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444" }}>{row.trip}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444", textAlign: "center" }}>{row.days}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444" }}>{row.destination}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444" }}>{row.client}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444", whiteSpace: "nowrap" }}>{row.co2}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0", color: "#444" }}>{row.amount}</td>
+                      <td style={{ padding: "10px 12px", border: "1.5px solid #E2E5F0" }}>
                         {row.certUrl
-                          ? <a href={row.certUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8", fontWeight: 700, textDecoration: "none" }}>See</a>
+                          ? <a href={row.certUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A", fontWeight: 700, textDecoration: "none" }}>See</a>
                           : <B>See</B>}
                       </td>
                     </tr>
@@ -122,7 +122,7 @@ export default function CO2FootprintPage() {
             <span style={{ ...sectionHead, marginTop: 0 }}>Collaboration with Sustainable Travel International</span>
             <p style={bodyText}>
               Our{" "}
-              <a href="https://www.artchitectours.com/corporate-social-responsability/" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>
+              <a href="https://www.artchitectours.com/corporate-social-responsability/" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>
                 partnership with Sustainable Travel International
               </a>{" "}
               allows us to take part in carbon offsetting projects that protect vulnerable ecosystems, promote renewable energy, and support local communities. Through this collaboration, <B>we offset 100% of the CO₂ emissions generated by our trips</B>.
@@ -166,7 +166,7 @@ export default function CO2FootprintPage() {
               Beyond offsetting 100% of CO₂ emissions, we also promote itineraries that respect both natural environments and local cultures. We work with hotels, restaurants and transport providers that apply responsible practices—resource efficiency, use of renewable energy, and community involvement.
             </p>
             <p style={bodyText}>
-              We visit buildings with international certifications like <a href="https://www.usgbc.org/leed" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>LEED</a> or <a href="https://breeam.com/" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>BREEAM</a>, analyse bioclimatic solutions, and showcase urban regeneration success stories.
+              We visit buildings with international certifications like <a href="https://www.usgbc.org/leed" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>LEED</a> or <a href="https://breeam.com/" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>BREEAM</a>, analyse bioclimatic solutions, and showcase urban regeneration success stories.
             </p>
 
             <span style={sectionHead}>How can you contribute to sustainable tourism?</span>

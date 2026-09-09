@@ -4,16 +4,16 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Poppins"', 'Arial', 'Helvetica', '"Helvetica Neue"', 'sans-serif'],
+        sans: ['"Inter"', 'Arial', 'Helvetica', '"Helvetica Neue"', 'sans-serif'],
         mono: ['"Space Mono"', '"Courier New"', 'monospace'],
       },
       colors: {
-        'arch-blue':    '#2346C8',
-        'arch-red':     '#E8554A',
-        'arch-footer':  '#2346C8',
-        'arch-border':  '#C0CAEE',
-        'arch-bg':      '#F0F2FA',
-        'arch-nav-bg':  '#EEF1FA',
+        'arch-blue':    '#0F172A',
+        'arch-red':     '#2563EB',
+        'arch-footer':  '#0F172A',
+        'arch-border':  '#E2E5F0',
+        'arch-bg':      '#F8FAFC',
+        'arch-nav-bg':  '#F5F7FC',
       },
     },
   },

@@ -14,7 +14,7 @@ const ADDON_CATS = ["ROOM_UPGRADE", "TRANSFER", "DINNER", "INSURANCE", "ESIM", "
 const SCHED_KINDS = ["deposit", "at_reservation", "installment", "final"]
 
 const C = {
-  primary: "#0EA5B7", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
+  primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
   border: "#E5E7EB", bg: "#F7F8FA", white: "#fff", green: "#22C55E", red: "#EF4444",
 }
 const label = { display: "block", fontSize: "0.83rem", fontWeight: 600, color: C.dark, marginBottom: 6, fontFamily: "inherit" }

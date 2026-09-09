@@ -6,7 +6,7 @@ const B = ({ children }) => <strong>{children}</strong>
 
 const sectionHead = {
   fontSize: "1.1rem", fontWeight: 700, color: "#111", letterSpacing: "0.02em",
-  fontFamily: "inherit", marginBottom: "14px", borderBottom: "2px solid #E8554A",
+  fontFamily: "inherit", marginBottom: "14px", borderBottom: "2px solid #2563EB",
   paddingBottom: "8px", marginTop: "36px", display: "block",
 }
 const bodyText = { fontSize: "0.95rem", color: "#333", lineHeight: 1.9, fontFamily: "inherit", marginBottom: "12px" }
@@ -51,7 +51,7 @@ export default function UnicefPymasAmigasPage() {
             fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.1em",
             padding: "7px 16px", borderRadius: "20px",
           }}
-            onMouseEnter={e => e.currentTarget.style.background = "#E8554A"}
+            onMouseEnter={e => e.currentTarget.style.background = "#2563EB"}
             onMouseLeave={e => e.currentTarget.style.background = "rgba(0,0,0,0.45)"}
           >← BACK</button>
         </div>
@@ -134,7 +134,7 @@ export default function UnicefPymasAmigasPage() {
               <p style={{ ...bodyText, fontWeight: 700 }}>What is the destination of the funds?</p>
               <p style={bodyText}>
                 Education represents the hopes, dreams and aspirations of children, families, communities and nations around the world. Multiplica entities donate to the{" "}
-                <a href="https://www.unicef.es/colabora/empresas/multiplica/escuelas-para-africa" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>Escuelas para África</a>{" "}initiative.
+                <a href="https://www.unicef.es/colabora/empresas/multiplica/escuelas-para-africa" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>Escuelas para África</a>{" "}initiative.
               </p>
 
               <img
@@ -166,7 +166,7 @@ export default function UnicefPymasAmigasPage() {
               </p>
 
               <div style={{ background: "#F0F2FA", border: "1.5px solid #C0CAEE", borderRadius: "4px", padding: "20px 24px", margin: "20px 0" }}>
-                <p style={{ ...bodyText, fontWeight: 700, fontSize: "1rem", color: "#2346C8", marginBottom: "4px" }}>
+                <p style={{ ...bodyText, fontWeight: 700, fontSize: "1rem", color: "#0F172A", marginBottom: "4px" }}>
                   28.5 million children in 13 countries since 2005
                 </p>
                 <p style={{ ...bodyText, marginBottom: 0 }}>have benefited from Escuelas para África.</p>
@@ -174,7 +174,7 @@ export default function UnicefPymasAmigasPage() {
 
               <p style={bodyText}>
                 For more information click{" "}
-                <a href="https://www.unicef.es/colabora/empresas/pymes-amigas" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>here</a>.
+                <a href="https://www.unicef.es/colabora/empresas/pymes-amigas" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>here</a>.
               </p>
 
             </motion.div>

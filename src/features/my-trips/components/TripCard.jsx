@@ -154,7 +154,7 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
                   width: '100%', padding: '9px 16px', border: 'none',
                   background: 'none', cursor: 'pointer', textAlign: 'left',
                   fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 500,
-                  color: item.danger ? '#E8554A' : '#374151',
+                  color: item.danger ? '#2563EB' : '#374151',
                   borderBottom: i < menuItems.length - 1 ? '1px solid #F3F4F6' : 'none',
                 }}
                 onMouseEnter={e => { e.currentTarget.style.background = item.danger ? '#FEF2F2' : '#F9FAFB' }}
@@ -238,7 +238,7 @@ function ThreeDotsMenu({ tripId, tripTitle, status, onEdit, onPreview }) {
 
 const btnPrimary = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 const btnSecondary = { flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#374151' }
-const btnDanger = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#E8554A', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
+const btnDanger = { flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#2563EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 700, color: '#fff' }
 
 export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }) {
   const navigate = useNavigate()
@@ -285,7 +285,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
           display: 'flex', alignItems: 'stretch',
           marginBottom: 16, height: 180
         }}
-        whileHover={{ y: -4, boxShadow: '0 12px 24px -4px rgba(0,0,0,0.1), 0 4px 10px -2px rgba(0,0,0,0.04)', borderColor: '#0EA5B7' }}
+        whileHover={{ y: -4, boxShadow: '0 12px 24px -4px rgba(0,0,0,0.1), 0 4px 10px -2px rgba(0,0,0,0.04)', borderColor: '#2563EB' }}
       >
         {/* Image */}
         <div style={{ width: 260, flexShrink: 0, position: 'relative', overflow: 'hidden', background: variant === 'draft' ? '#D1D5DB' : '#EEF1FA', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }}>
@@ -328,7 +328,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
             </div>
             
             {variant === 'joined' ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#0EA5B7', fontSize: '0.85rem', fontWeight: 600 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#2563EB', fontSize: '0.85rem', fontWeight: 600 }}>
                 <span>👤</span>
                 {trip.participants?.current || 1} Going
               </div>
@@ -380,7 +380,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: variant === 'draft' ? 'auto' : 4 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: '0.8rem', color: '#6B7280', fontFamily: 'inherit' }}>Owner:</span>
-                <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#0EA5B7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.75rem', flexShrink: 0 }}>
+                <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.75rem', flexShrink: 0 }}>
                   {(trip.owner || 'A')[0].toUpperCase()}
                 </div>
               </div>
@@ -395,7 +395,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
                   a
                 </div>
                 <span style={{ fontSize: '0.75rem', color: '#6B7280', fontFamily: 'inherit', fontWeight: 500 }}>
-                  with <span style={{ color: '#0EA5B7' }}>Artchitectours</span>
+                  with <span style={{ color: '#2563EB' }}>Artchitectours</span>
                 </span>
               </div>
               {manageBtn}
@@ -435,7 +435,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
         background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 12,
         display: 'flex', flexDirection: 'column',
       }}
-      whileHover={{ y: -6, boxShadow: '0 16px 32px -4px rgba(0,0,0,0.1), 0 8px 16px -4px rgba(0,0,0,0.06)', borderColor: '#0EA5B7' }}
+      whileHover={{ y: -6, boxShadow: '0 16px 32px -4px rgba(0,0,0,0.1), 0 8px 16px -4px rgba(0,0,0,0.06)', borderColor: '#2563EB' }}
     >
       <div style={{ height: 160, position: 'relative', overflow: 'hidden', background: '#F0F2FA', flexShrink: 0, borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
         {(trip.gallery?.length > 0 || trip.coverImage) ? (

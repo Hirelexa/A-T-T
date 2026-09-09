@@ -4,11 +4,11 @@ import { aiApi, isAdmin } from "../lib/api"
 
 // ─── Design tokens (matches AccountPage/NetworkPage conventions) ─────────
 const C = {
-  primary: "#0EA5B7", primaryHover: "#0C8FA0",
+  primary: "#2563EB", primaryHover: "#1D4ED8",
   dark: "#111827", mid: "#374151", muted: "#6B7280", subtle: "#9CA3AF",
   border: "#E5E7EB", bg: "#F9FAFB", white: "#FFFFFF",
   green: "#22C55E", red: "#EF4444",
-  userBubble: "#0EA5B7", assistantBubble: "#FFFFFF",
+  userBubble: "#2563EB", assistantBubble: "#FFFFFF",
 }
 
 const s = {

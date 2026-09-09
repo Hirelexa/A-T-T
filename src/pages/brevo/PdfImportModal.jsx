@@ -129,7 +129,7 @@ export default function PdfImportModal({ isOpen, onClose, title, subtitle, onImp
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-3 ${
                   dragActive 
-                    ? "border-[#0EA5B7] bg-teal-50/60 scale-[1.01]" 
+                    ? "border-[#2563EB] bg-teal-50/60 scale-[1.01]" 
                     : selectedFile 
                     ? "border-green-300 bg-green-50/20" 
                     : "border-gray-250 bg-gray-50/50 hover:bg-gray-100/50 hover:border-gray-300"
@@ -144,7 +144,7 @@ export default function PdfImportModal({ isOpen, onClose, title, subtitle, onImp
                 />
 
                 <div className={`w-14 h-14 rounded-full flex items-center justify-center ${
-                  dragActive ? "bg-[#0EA5B7] text-white" : "bg-teal-50 text-[#0EA5B7] border border-teal-100"
+                  dragActive ? "bg-[#2563EB] text-white" : "bg-teal-50 text-[#2563EB] border border-teal-100"
                 }`}>
                   <UploadCloud size={28} />
                 </div>
@@ -166,7 +166,7 @@ export default function PdfImportModal({ isOpen, onClose, title, subtitle, onImp
                     e.stopPropagation()
                     fileInputRef.current?.click()
                   }}
-                  className="mt-1 inline-flex items-center gap-1.5 bg-white border border-gray-250 text-gray-700 hover:border-[#0EA5B7] hover:text-[#0EA5B7] px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                  className="mt-1 inline-flex items-center gap-1.5 bg-white border border-gray-250 text-gray-700 hover:border-[#2563EB] hover:text-[#2563EB] px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
                 >
                   <FileText size={14} />
                   <span>{t("import.browse_btn", "Import from Computer")}</span>
@@ -223,7 +223,7 @@ export default function PdfImportModal({ isOpen, onClose, title, subtitle, onImp
               type="button"
               onClick={handleImportSubmit}
               disabled={!selectedFile || uploading}
-              className="inline-flex items-center gap-2 px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold rounded-lg transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {uploading ? (
                 <>

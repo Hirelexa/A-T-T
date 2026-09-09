@@ -102,7 +102,7 @@ export default function TripCalendarModal({ trip, onClose }) {
             <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Slots</label>
             <input type="number" min={0} value={slots} onChange={e => setSlots(e.target.value)} style={{ height: 36, width: 70, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
           </div>
-          <button onClick={handleAdd} disabled={saving} style={{ height: 36, padding: "0 16px", background: "#0EA5B7", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.82rem", cursor: saving ? "default" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>
+          <button onClick={handleAdd} disabled={saving} style={{ height: 36, padding: "0 16px", background: "#2563EB", border: "none", color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: "0.82rem", cursor: saving ? "default" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>
             {saving ? "Adding…" : "Add date"}
           </button>
         </div>

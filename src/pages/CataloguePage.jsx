@@ -25,7 +25,7 @@ import {
 } from "lucide-react"
 
 const C = {
-  primary: "#0EA5B7", 
+  primary: "#2563EB", 
   dark: "#1F2937", 
   mid: "#4B5563", 
   muted: "#6B7280", 
@@ -160,7 +160,7 @@ function RichTextEditor({ value, onChange, placeholder }) {
           background-color: transparent !important;
         }
         .rte-content a {
-          color: #0ea5b7 !important;
+          color: #2563EB !important;
         }
         .rte-content ul {
           list-style-type: disc !important;
@@ -645,7 +645,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         </>
       }
     >
-      <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #0EA5B7", borderRadius: 8, fontSize: "0.8rem", color: "#03543F" }}>
+      <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.8rem", color: "#03543F" }}>
         <strong>🌐 Multi-Language Web Application Sync:</strong> Trips are automatically published to all 3 web applications (🇬🇧 English .com, 🇪🇸 Spanish .com, 🇫🇷 French .fr). Custom edits saved below will update the content served to the selected web application.
       </div>
 
@@ -655,9 +655,9 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           onClick={() => setTargetLang("es")}
           style={{
             ...s.btnSecondary,
-            background: targetLang === "es" ? "#0EA5B7" : "#fff",
+            background: targetLang === "es" ? "#2563EB" : "#fff",
             color: targetLang === "es" ? "#fff" : C.mid,
-            borderColor: targetLang === "es" ? "#0EA5B7" : C.border,
+            borderColor: targetLang === "es" ? "#2563EB" : C.border,
             fontWeight: 600,
           }}
         >
@@ -668,9 +668,9 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           onClick={() => setTargetLang("fr")}
           style={{
             ...s.btnSecondary,
-            background: targetLang === "fr" ? "#0EA5B7" : "#fff",
+            background: targetLang === "fr" ? "#2563EB" : "#fff",
             color: targetLang === "fr" ? "#fff" : C.mid,
-            borderColor: targetLang === "fr" ? "#0EA5B7" : C.border,
+            borderColor: targetLang === "fr" ? "#2563EB" : C.border,
             fontWeight: 600,
           }}
         >

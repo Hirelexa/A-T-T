@@ -149,7 +149,7 @@ export default function NewsPage({ embed = false }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <Newspaper size={24} color="#0EA5B7" />
+              <Newspaper size={24} color="#2563EB" />
               <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "#111827" }}>
                 {t("nav.news", "Latest Tour News")}
               </h1>
@@ -187,7 +187,7 @@ export default function NewsPage({ embed = false }) {
                 gap: 8,
                 padding: "8px 16px",
                 borderRadius: 8,
-                background: "#0EA5B7",
+                background: "#2563EB",
                 color: "#ffffff",
                 fontSize: "0.85rem",
                 fontWeight: 600,
@@ -299,7 +299,7 @@ export default function NewsPage({ embed = false }) {
                 {/* Actions Footer */}
                 <div style={{ padding: "12px 20px", borderTop: "1px solid #F3F4F6", background: "#FAFAFA", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   {art.url && art.url !== "#" ? (
-                    <a href={art.url} target="_blank" rel="noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: "#0EA5B7", textDecoration: "none", display: "flex", alignItems: "center", gap: 4 }}>
+                    <a href={art.url} target="_blank" rel="noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: "#2563EB", textDecoration: "none", display: "flex", alignItems: "center", gap: 4 }}>
                       {t("news.target_link", "Target Link")} <ExternalLink size={12} />
                     </a>
                   ) : (
@@ -412,7 +412,7 @@ export default function NewsPage({ embed = false }) {
                   <button
                     type="submit"
                     disabled={submitting}
-                    style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
+                    style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#2563EB", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
                   >
                     {submitting ? t("actions.saving", "Saving...") : editingArticle ? t("news.update_article_btn", "Update Article") : t("news.publish_article_modal_btn", "Publish Article")}
                   </button>

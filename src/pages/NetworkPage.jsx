@@ -41,7 +41,7 @@ function PostCard({ post, onConnect, connecting, connectionStatus }) {
 
   return (
     <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24, marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "flex-start", transition: "border-color 0.2s" }}
-         onMouseEnter={(e) => e.currentTarget.style.borderColor = "#0EA5B7"}
+         onMouseEnter={(e) => e.currentTarget.style.borderColor = "#2563EB"}
          onMouseLeave={(e) => e.currentTarget.style.borderColor = "#E5E7EB"}
     >
       <div style={{ flex: 1, paddingRight: 40 }}>
@@ -280,7 +280,7 @@ export default function NetworkPage() {
                       display: "flex", alignItems: "center", justifyContent: "space-between",
                       color: isActive ? "#4B5563" : "#6B7280",
                       fontWeight: isActive ? 600 : 500,
-                      borderLeft: isActive ? "4px solid #0EA5B7" : "4px solid transparent",
+                      borderLeft: isActive ? "4px solid #2563EB" : "4px solid transparent",
                       fontSize: "0.85rem", fontFamily: "inherit"
                     }}
                   >
@@ -304,7 +304,7 @@ export default function NetworkPage() {
                          {t("network.cat_partner_hub", "WeTravel Partner Hub")}
                        </h1>
                        <p style={{ color: "#6B7280", fontSize: "0.85rem", margin: 0 }}>
-                          {t("network.partner_hub_desc", "Access 5,000+ verified partners trusted by other partners and travelers.")} <span style={{ color: "#0EA5B7", cursor: "pointer" }}>{t("common.learn_more", "Learn more")}</span> {t("network.verify_info", "on how we verify them.")}
+                          {t("network.partner_hub_desc", "Access 5,000+ verified partners trusted by other partners and travelers.")} <span style={{ color: "#2563EB", cursor: "pointer" }}>{t("common.learn_more", "Learn more")}</span> {t("network.verify_info", "on how we verify them.")}
                        </p>
                     </div>
                     <button
@@ -328,9 +328,9 @@ export default function NetworkPage() {
                           <div style={{ position: "relative" }}>
                              <button
                                onClick={() => { setShowFilters(f => !f); setShowEditColumns(false) }}
-                               style={{ height: 38, padding: "0 16px", border: showFilters ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 6, background: showFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
+                               style={{ height: 38, padding: "0 16px", border: showFilters ? "1px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 6, background: showFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                              >
-                               {t("actions.filter", "Filters")} {(filterCountry || filterTravelType) && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#0EA5B7" }}>▾</span>
+                               {t("actions.filter", "Filters")} {(filterCountry || filterTravelType) && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#2563EB" }}>▾</span>
                              </button>
                              {showFilters && (
                                <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 260 }}>
@@ -344,14 +344,14 @@ export default function NetworkPage() {
                                  </div>
                                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                                    <button onClick={() => { setFilterCountry(""); setFilterTravelType("") }} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer" }}>{t("actions.clear", "Clear")}</button>
-                                   <button onClick={() => setShowFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>{t("actions.apply", "Apply")}</button>
+                                   <button onClick={() => setShowFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#2563EB", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>{t("actions.apply", "Apply")}</button>
                                  </div>
                                </div>
                              )}
                           </div>
 
                           <div style={{ position: "relative", width: 300 }}>
-                             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7", fontSize: "0.9rem" }}>🔍</span>
+                             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#2563EB", fontSize: "0.9rem" }}>🔍</span>
                              <input
                                type="text"
                                placeholder={t("actions.search", "Search")}
@@ -366,7 +366,7 @@ export default function NetworkPage() {
                        <div style={{ position: "relative" }}>
                           <button
                             onClick={() => { setShowEditColumns(f => !f); setShowFilters(false) }}
-                            style={{ height: 38, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 6, background: showEditColumns ? "#F0FAFB" : "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
+                            style={{ height: 38, padding: "0 16px", border: "1px solid #2563EB", borderRadius: 6, background: showEditColumns ? "#F0FAFB" : "#fff", color: "#2563EB", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                           >
                             {t("network.edit_columns", "Edit Columns")} <span style={{ fontSize: "1.1rem" }}>◫</span>
                           </button>
@@ -383,7 +383,7 @@ export default function NetworkPage() {
                                     type="checkbox"
                                     checked={visibleColumns[col.key]}
                                     onChange={e => setVisibleColumns(v => ({ ...v, [col.key]: e.target.checked }))}
-                                    style={{ accentColor: "#0EA5B7", width: 14, height: 14 }}
+                                    style={{ accentColor: "#2563EB", width: 14, height: 14 }}
                                   />
                                   {col.label}
                                 </label>
@@ -398,7 +398,7 @@ export default function NetworkPage() {
                        <table style={{ width: "100%", minWidth: 900, borderCollapse: "collapse", fontSize: "0.85rem", color: "#4B5563" }}>
                          <thead>
                            <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
-                             <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("form.name", "Name")} <span style={{ color: "#0EA5B7" }}>▲</span></th>
+                             <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("form.name", "Name")} <span style={{ color: "#2563EB" }}>▲</span></th>
                              {visibleColumns.countries   && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.operating_countries", "Operating Countries")}</th>}
                              {visibleColumns.travelTypes && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.travel_types", "Travel Types")}</th>}
                              {visibleColumns.trustLevel  && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.trust_level", "Trust Level")}</th>}
@@ -422,7 +422,7 @@ export default function NetworkPage() {
                                return (
                                  <tr key={partner.id} style={{ borderBottom: "1px solid #E5E7EB" }}>
                                    <td style={{ padding: "20px 24px" }}>
-                                     <span style={{ color: "#0EA5B7", cursor: "pointer", fontWeight: 500 }}>
+                                     <span style={{ color: "#2563EB", cursor: "pointer", fontWeight: 500 }}>
                                        {partner.business_name || "—"}
                                        {partner.website_url && <span style={{ fontSize: "0.75rem", marginLeft: 4 }}>↗</span>}
                                      </span>
@@ -450,14 +450,14 @@ export default function NetworkPage() {
                                    {visibleColumns.trustLevel && (
                                      <td style={{ padding: "20px 24px" }}>
                                        <div style={{ display: "flex", gap: 3 }}>
-                                         {[1,2,3,4].map(i => <div key={i} style={{ width: 14, height: 14, borderRadius: 3, background: i <= partner.trust_level ? "#0EA5B7" : "#E5E7EB" }} />)}
+                                         {[1,2,3,4].map(i => <div key={i} style={{ width: 14, height: 14, borderRadius: 3, background: i <= partner.trust_level ? "#2563EB" : "#E5E7EB" }} />)}
                                        </div>
                                      </td>
                                    )}
                                    {visibleColumns.ratings && (
                                      <td style={{ padding: "20px 24px" }}>
                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                         <span style={{ color: stars > 0 ? "#0EA5B7" : "#E5E7EB", letterSpacing: 2, fontSize: "1rem" }}>{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span>
+                                         <span style={{ color: stars > 0 ? "#2563EB" : "#E5E7EB", letterSpacing: 2, fontSize: "1rem" }}>{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span>
                                          <span style={{ color: "#9CA3AF", fontSize: "0.82rem" }}>({partner.review_count})</span>
                                        </div>
                                      </td>
@@ -486,7 +486,7 @@ export default function NetworkPage() {
                          >
                            ← {t("common.prev", "Prev")}
                          </button>
-                         <span style={{ height: 34, padding: "0 14px", display: "flex", alignItems: "center", background: "#0EA5B7", color: "#fff", borderRadius: 6, fontSize: "0.85rem", fontWeight: 600 }}>
+                         <span style={{ height: 34, padding: "0 14px", display: "flex", alignItems: "center", background: "#2563EB", color: "#fff", borderRadius: 6, fontSize: "0.85rem", fontWeight: 600 }}>
                            {partnersPage}
                          </span>
                          <button
@@ -512,9 +512,9 @@ export default function NetworkPage() {
                        <div style={{ position: "relative" }}>
                          <button
                            onClick={() => setShowMarketplaceFilters(f => !f)}
-                           style={{ height: 42, padding: "0 16px", border: showMarketplaceFilters ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 6, background: showMarketplaceFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
+                           style={{ height: 42, padding: "0 16px", border: showMarketplaceFilters ? "1px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 6, background: showMarketplaceFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                          >
-                           {t("actions.filter", "Filters")} {marketplaceSearch && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#0EA5B7" }}>▾</span>
+                           {t("actions.filter", "Filters")} {marketplaceSearch && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#2563EB" }}>▾</span>
                          </button>
                          {showMarketplaceFilters && (
                            <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 280 }}>
@@ -524,7 +524,7 @@ export default function NetworkPage() {
                              </div>
                              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                                <button onClick={() => setMarketplaceSearch("")} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer" }}>{t("actions.clear", "Clear")}</button>
-                               <button onClick={() => setShowMarketplaceFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>{t("actions.apply", "Apply")}</button>
+                               <button onClick={() => setShowMarketplaceFilters(false)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", background: "#2563EB", color: "#fff", fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", fontWeight: 600 }}>{t("actions.apply", "Apply")}</button>
                              </div>
                            </div>
                          )}
@@ -552,8 +552,8 @@ export default function NetworkPage() {
                              style={{
                                 background: "transparent", border: "none", cursor: "pointer",
                                 padding: "0 0 12px 0", fontSize: "0.9rem", fontWeight: isActive ? 600 : 500,
-                                color: isActive ? "#0EA5B7" : "#6B7280",
-                                borderBottom: isActive ? "2px solid #0EA5B7" : "2px solid transparent",
+                                color: isActive ? "#2563EB" : "#6B7280",
+                                borderBottom: isActive ? "2px solid #2563EB" : "2px solid transparent",
                                 transition: "all 0.2s"
                              }}
                           >
@@ -591,21 +591,21 @@ export default function NetworkPage() {
                        <div>
                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                            <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>{t("network.tab_requested", "Requested Services")}</h2>
-                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("requested")}>{t("common.see_all", "See all")}</span>
+                           <span style={{ color: "#2563EB", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("requested")}>{t("common.see_all", "See all")}</span>
                          </div>
                          <div style={{ marginBottom: 40 }}>
                            {requested.length === 0 ? emptyState("requested") : requested.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
                          </div>
                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                            <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>{t("network.tab_offered", "Offered Services")}</h2>
-                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("offered")}>{t("common.see_all", "See all")}</span>
+                           <span style={{ color: "#2563EB", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("offered")}>{t("common.see_all", "See all")}</span>
                          </div>
                          <div style={{ marginBottom: 40 }}>
                            {offered.length === 0 ? emptyState("offered") : offered.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
                          </div>
                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                            <h2 style={{ fontSize: "1rem", fontWeight: 500, color: "#6B7280" }}>{t("network.tab_networking", "Networking Opportunities")}</h2>
-                           <span style={{ color: "#0EA5B7", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("networking")}>{t("common.see_all", "See all")}</span>
+                           <span style={{ color: "#2563EB", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }} onClick={() => setMarketplaceTab("networking")}>{t("common.see_all", "See all")}</span>
                          </div>
                          <div>
                            {networking.length === 0 ? emptyState("networking") : networking.slice(0, 3).map(p => <PostCard key={p.id} post={p} onConnect={handleConnect} connecting={connectingPostId === p.id} connectionStatus={postConnectionStatus[p.id]} />)}
@@ -636,8 +636,8 @@ export default function NetworkPage() {
                        style={{
                           background: "transparent", border: "none", cursor: "pointer",
                           padding: "0 0 12px 0", fontSize: "0.9rem", fontWeight: connectionTab === "received" ? 600 : 500,
-                          color: connectionTab === "received" ? "#0EA5B7" : "#6B7280",
-                          borderBottom: connectionTab === "received" ? "2px solid #0EA5B7" : "2px solid transparent",
+                          color: connectionTab === "received" ? "#2563EB" : "#6B7280",
+                          borderBottom: connectionTab === "received" ? "2px solid #2563EB" : "2px solid transparent",
                           transition: "all 0.2s"
                        }}
                     >
@@ -648,8 +648,8 @@ export default function NetworkPage() {
                        style={{
                           background: "transparent", border: "none", cursor: "pointer",
                           padding: "0 0 12px 0", fontSize: "0.9rem", fontWeight: connectionTab === "sent" ? 600 : 500,
-                          color: connectionTab === "sent" ? "#0EA5B7" : "#6B7280",
-                          borderBottom: connectionTab === "sent" ? "2px solid #0EA5B7" : "2px solid transparent",
+                          color: connectionTab === "sent" ? "#2563EB" : "#6B7280",
+                          borderBottom: connectionTab === "sent" ? "2px solid #2563EB" : "2px solid transparent",
                           transition: "all 0.2s"
                        }}
                     >
@@ -717,7 +717,7 @@ export default function NetworkPage() {
                             </button>
                             <button
                               onClick={() => handleAddToSupplierList(conn)}
-                              style={{ height: 40, padding: "0 20px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}
+                              style={{ height: 40, padding: "0 20px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "1px solid #2563EB", cursor: "pointer" }}
                             >
                               {t("network.add_to_suppliers", "Add to Supplier list")}
                             </button>
@@ -783,7 +783,7 @@ export default function NetworkPage() {
                       {[{ label: "Post type", step: 1 }, { label: "Post details", step: 2 }, { label: "Target audience", step: 3 }].map((s, i) => (
                         <span key={s.step} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                           {i > 0 && <span style={{ color: "#D1D5DB" }}>❯</span>}
-                          <span style={{ fontWeight: modalStep === s.step ? 700 : 400, color: modalStep >= s.step ? "#0EA5B7" : "#9CA3AF" }}>{s.label}</span>
+                          <span style={{ fontWeight: modalStep === s.step ? 700 : 400, color: modalStep >= s.step ? "#2563EB" : "#9CA3AF" }}>{s.label}</span>
                         </span>
                       ))}
                    </div>
@@ -799,7 +799,7 @@ export default function NetworkPage() {
                            { value: "share",   label: "Share networking opportunities", desc: "I am looking to network with industry partners or connect at a conference." },
                          ].map(opt => (
                            <label key={opt.value} style={{ display: "flex", alignItems: "flex-start", gap: 16, cursor: "pointer" }} onClick={() => setPostType(opt.value)}>
-                             <div style={{ marginTop: 3, flexShrink: 0, width: 18, height: 18, borderRadius: "50%", border: postType === opt.value ? "5px solid #0EA5B7" : "1.5px solid #9CA3AF", boxSizing: "border-box" }} />
+                             <div style={{ marginTop: 3, flexShrink: 0, width: 18, height: 18, borderRadius: "50%", border: postType === opt.value ? "5px solid #2563EB" : "1.5px solid #9CA3AF", boxSizing: "border-box" }} />
                              <div>
                                <div style={{ fontSize: "0.95rem", fontWeight: 500, color: "#4B5563", marginBottom: 4 }}>{opt.label}</div>
                                <div style={{ fontSize: "0.83rem", color: "#6B7280" }}>{opt.desc}</div>
@@ -870,11 +870,11 @@ export default function NetworkPage() {
                    {/* Footer buttons */}
                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 16, marginTop: 28 }}>
                       {modalStep === 1 ? (
-                        <button onClick={() => setIsModalOpen(false)} style={{ height: 42, padding: "0 24px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>
+                        <button onClick={() => setIsModalOpen(false)} style={{ height: 42, padding: "0 24px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "1px solid #2563EB", cursor: "pointer" }}>
                           Cancel
                         </button>
                       ) : (
-                        <button onClick={() => { setPostError(""); setModalStep(s => s - 1) }} style={{ height: 42, padding: "0 24px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>
+                        <button onClick={() => { setPostError(""); setModalStep(s => s - 1) }} style={{ height: 42, padding: "0 24px", borderRadius: 6, background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: "1px solid #2563EB", cursor: "pointer" }}>
                           Back
                         </button>
                       )}

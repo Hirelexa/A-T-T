@@ -176,7 +176,7 @@ export function PaymentPlanModal({
         <a
           href="#learn"
           onClick={(e) => e.preventDefault()}
-          style={{ fontSize: '0.8rem', color: '#0EA5B7', textDecoration: 'none', fontWeight: 500, display: 'inline-block', marginBottom: 20 }}
+          style={{ fontSize: '0.8rem', color: '#2563EB', textDecoration: 'none', fontWeight: 500, display: 'inline-block', marginBottom: 20 }}
         >
           Learn how payment plans work
         </a>
@@ -208,7 +208,7 @@ export function PaymentPlanModal({
                     height: 36,
                     borderRadius: 6,
                     border: selected ? 'none' : '1px solid #E5E7EB',
-                    backgroundColor: selected ? '#0EA5B7' : '#FFFFFF',
+                    backgroundColor: selected ? '#2563EB' : '#FFFFFF',
                     color: selected ? '#FFFFFF' : '#374151',
                     fontWeight: selected ? 700 : 500,
                     fontSize: '0.85rem',
@@ -322,7 +322,7 @@ export function PaymentPlanModal({
               type="checkbox"
               checked={allowPartialPayment}
               onChange={(e) => setAllowPartialPayment(e.target.checked)}
-              style={{ accentColor: '#0EA5B7', width: 16, height: 16 }}
+              style={{ accentColor: '#2563EB', width: 16, height: 16 }}
             />
             Allow partial payment
             <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', border: '1px solid #9CA3AF', color: '#9CA3AF', fontSize: '0.6rem', fontWeight: 700 }}>i</span>
@@ -333,7 +333,7 @@ export function PaymentPlanModal({
               type="checkbox"
               checked={enableAutoBilling}
               onChange={(e) => setEnableAutoBilling(e.target.checked)}
-              style={{ accentColor: '#0EA5B7', width: 16, height: 16 }}
+              style={{ accentColor: '#2563EB', width: 16, height: 16 }}
             />
             Enable auto-billing
             <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', border: '1px solid #9CA3AF', color: '#9CA3AF', fontSize: '0.6rem', fontWeight: 700 }}>i</span>
@@ -344,7 +344,7 @@ export function PaymentPlanModal({
               type="checkbox"
               checked={autoAdjustLateBookings}
               onChange={(e) => setAutoAdjustLateBookings(e.target.checked)}
-              style={{ accentColor: '#0EA5B7', width: 16, height: 16 }}
+              style={{ accentColor: '#2563EB', width: 16, height: 16 }}
             />
             Auto-adjust payment plan for late bookings
           </label>

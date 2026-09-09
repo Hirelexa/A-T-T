@@ -136,7 +136,7 @@ export default function BlogPostsPage({ embed = false }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <BookOpen size={24} color="#0EA5B7" />
+              <BookOpen size={24} color="#2563EB" />
               <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "#111827" }}>
                 Blog Posts & Journal
               </h1>
@@ -174,13 +174,13 @@ export default function BlogPostsPage({ embed = false }) {
                 gap: 8,
                 padding: "8px 16px",
                 borderRadius: 8,
-                background: "#0EA5B7",
+                background: "#2563EB",
                 color: "#ffffff",
                 fontSize: "0.85rem",
                 fontWeight: 600,
                 border: "none",
                 cursor: "pointer",
-                boxShadow: "0 2px 4px rgba(14, 165, 183, 0.2)"
+                boxShadow: "0 2px 4px rgba(37, 99, 235, 0.2)"
               }}
             >
               <Plus size={16} /> Publish Blog Post
@@ -262,7 +262,7 @@ export default function BlogPostsPage({ embed = false }) {
                         <BookOpen size={32} />
                       </div>
                     )}
-                    <span style={{ position: "absolute", top: 12, left: 12, background: "#0EA5B7", color: "#fff", padding: "3px 10px", borderRadius: 20, fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase" }}>
+                    <span style={{ position: "absolute", top: 12, left: 12, background: "#2563EB", color: "#fff", padding: "3px 10px", borderRadius: 20, fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase" }}>
                       {post.tag || "Guide"}
                     </span>
                     <span style={{ position: "absolute", top: 12, right: 12, background: "rgba(0,0,0,0.6)", color: "#fff", padding: "3px 8px", borderRadius: 4, fontSize: "0.68rem", fontWeight: 600 }}>
@@ -286,7 +286,7 @@ export default function BlogPostsPage({ embed = false }) {
                 {/* Footer */}
                 <div style={{ padding: "12px 20px", borderTop: "1px solid #F3F4F6", background: "#FAFAFA", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   {post.url && post.url !== "#" ? (
-                    <a href={post.url} target="_blank" rel="noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: "#0EA5B7", textDecoration: "none", display: "flex", alignItems: "center", gap: 4 }}>
+                    <a href={post.url} target="_blank" rel="noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: "#2563EB", textDecoration: "none", display: "flex", alignItems: "center", gap: 4 }}>
                       Read Article <ExternalLink size={12} />
                     </a>
                   ) : (
@@ -400,7 +400,7 @@ export default function BlogPostsPage({ embed = false }) {
                   <button
                     type="submit"
                     disabled={submitting}
-                    style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
+                    style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#2563EB", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
                   >
                     {submitting ? "Saving..." : editingPost ? "Update Post" : "Publish Post"}
                   </button>

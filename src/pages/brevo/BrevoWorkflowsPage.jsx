@@ -41,7 +41,7 @@ const STEP_TYPES = [
 
 const s = {
   panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
-  btn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, background: "#0EA5B7", color: "#fff", border: "none", cursor: "pointer" },
+  btn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, background: "#2563EB", color: "#fff", border: "none", cursor: "pointer" },
   btnGhost: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 6, fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, background: "#F3F4F6", color: "#4B5563", border: "none", cursor: "pointer" },
   input: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box" },
   textarea: { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #D1D5DB", fontFamily: "inherit", fontSize: "0.82rem", boxSizing: "border-box", minHeight: 90, resize: "vertical" },
@@ -357,8 +357,8 @@ function WorkflowBuilderView({ workflow, lists, allWorkflows, onBack, onReload, 
       <div style={{ ...s.panel, minHeight: 450, background: "#FAFDFD", display: "flex", flexDirection: "column", alignItems: "center", padding: "32px 20px" }}>
         {/* Trigger Node */}
         <div style={{
-          background: "#0EA5B7", color: "#fff", padding: "14px 20px", borderRadius: 12, width: 340, textAlign: "center",
-          boxShadow: "0 4px 6px -1px rgba(14, 165, 183, 0.2)", display: "flex", flexDirection: "column", alignItems: "center", gap: 6
+          background: "#2563EB", color: "#fff", padding: "14px 20px", borderRadius: 12, width: 340, textAlign: "center",
+          boxShadow: "0 4px 6px -1px rgba(37, 99, 235, 0.2)", display: "flex", flexDirection: "column", alignItems: "center", gap: 6
         }}>
           <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, opacity: 0.9 }}>TRIGGER</span>
           <span style={{ fontSize: "0.92rem", fontWeight: 600 }}>{triggerLabel}</span>
@@ -372,7 +372,7 @@ function WorkflowBuilderView({ workflow, lists, allWorkflows, onBack, onReload, 
         {/* Tree flow */}
         {messages.length === 0 ? (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 0" }}>
-            <ArrowDown color="#0EA5B7" size={24} style={{ margin: "8px 0" }} />
+            <ArrowDown color="#2563EB" size={24} style={{ margin: "8px 0" }} />
             <button style={s.btn} onClick={() => { setBranchContext(null); setShowAddModal(true) }}>
               <Plus size={14} /> Add First Step (Rule / Action)
             </button>

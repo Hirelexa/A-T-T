@@ -477,7 +477,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 
 // ─── Design tokens (copied/adapted from AccountPage.jsx) ──
 const C = {
-  primary: "#0EA5B7", primaryHover: "#0C8FA0",
+  primary: "#2563EB", primaryHover: "#1D4ED8",
   dark: "#111827", mid: "#374151", muted: "#6B7280", subtle: "#9CA3AF",
   border: "#E5E7EB", bg: "#F9FAFB", white: "#FFFFFF",
   green: "#22C55E", greenBg: "#DCFCE7", greenText: "#166534",
@@ -675,7 +675,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
       />
       {uploading ? (
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-          <div className="spinner-loader" style={{ width: 28, height: 28, border: `3px solid rgba(14, 165, 183, 0.15)`, borderTop: `3px solid ${C.primary}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+          <div className="spinner-loader" style={{ width: 28, height: 28, border: `3px solid rgba(37, 99, 235, 0.15)`, borderTop: `3px solid ${C.primary}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
           <style dangerouslySetInnerHTML={{__html: `
             @keyframes spin {
               0% { transform: rotate(0deg); }
