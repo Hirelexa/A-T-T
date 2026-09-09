@@ -7,6 +7,7 @@ import SmartImportModal from "../features/itineraries/components/SmartImportModa
 import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser } from "lucide-react"
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
+import CRMPage from "./CRMPage"
 
 const STATUSES = ["Draft", "Shared", "Confirmed"]
 
@@ -3085,17 +3086,15 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         setActiveCategory(embeddedTab)
       }
     } else if (tab) {
-      if (tab === "library") {
-        navigate("/library/library")
-      } else if (tab === "opportunities") {
-        navigate("/library/opportunities")
-      } else if (["itineraries", "archived"].includes(tab)) {
+      if (["itineraries", "library", "opportunities", "archived"].includes(tab)) {
         setActiveCategory(tab)
       }
     } else {
       const path = window.location.pathname
       if (path.startsWith("/library/library") || path.includes("/editor/library")) {
-        navigate("/library/library")
+        setActiveCategory("library")
+      } else if (path.startsWith("/library/opportunities")) {
+        setActiveCategory("opportunities")
       } else if (path.startsWith("/library/archived") || path.startsWith("/archived-itineraries")) {
         setActiveCategory("archived")
       } else {
@@ -3639,7 +3638,10 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
             </div>
           </>
         )}
-
+        {/* ── OPPORTUNITIES TAB ── */}
+        {activeCategory === "opportunities" && (
+          <CRMPage embed={true} embeddedTab="opportunities" />
+        )}
 
       </main>
 

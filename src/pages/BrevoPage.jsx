@@ -11,11 +11,21 @@ import BrevoMessagesPage from "./brevo/BrevoMessagesPage"
 import BrevoAutomationLogsPage from "./brevo/BrevoAutomationLogsPage"
 import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 import BrevoContactsPage from "./brevo/BrevoContactsPage"
+import ItinerariesPage from "./ItinerariesPage"
 
 const SECTIONS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "inquiries", label: "Inquiries" },
   { id: "contacts", label: "Contacts" },
+  {
+    id: "itineraries", label: "Itineraries",
+    subTabs: [
+      { id: "itineraries", label: "Itineraries" },
+      { id: "library", label: "Library" },
+      { id: "opportunities", label: "Opportunities" },
+      { id: "archived", label: "Archived Itineraries" },
+    ],
+  },
   {
     id: "crm", label: "CRM",
     subTabs: [
@@ -71,6 +81,7 @@ export default function BrevoPage() {
     if (activeSection.id === "dashboard") return <BrevoDashboard />
     if (activeSection.id === "inquiries") return <BrevoInquiriesPage />
     if (activeSection.id === "contacts") return <BrevoContactsPage contactId={tabParam} />
+    if (activeSection.id === "itineraries") return <ItinerariesPage embed={true} embeddedTab={activeTab || "itineraries"} />
     if (activeSection.id === "crm") {
       if (activeTab === "segments") return <BrevoSegmentsPage />
       return <BrevoContactsListsPage />

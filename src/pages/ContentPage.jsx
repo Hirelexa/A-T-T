@@ -3086,8 +3086,45 @@ function DiscountCreateModal({ show, onClose, onSave }) {
       title={t("content.create_discount", "Create discount")}
       footer={
         <>
-          <button onClick={onClose} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button>
-          <button onClick={handleSave} disabled={!canSave || saving} style={{ ...s.btnPrimary, opacity: canSave && !saving ? 1 : 0.6 }}>
+          <button
+            onClick={onClose}
+            style={{
+              height: 38,
+              padding: "0 18px",
+              border: "1px solid #E5E7EB",
+              borderRadius: 8,
+              background: "#fff",
+              color: "#374151",
+              fontFamily: "inherit",
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              transition: "all 0.15s ease"
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+            onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+          >
+            {t("actions.cancel", "Cancel")}
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!canSave || saving}
+            style={{
+              height: 38,
+              padding: "0 22px",
+              border: "none",
+              borderRadius: 8,
+              background: "#2563EB",
+              color: "#fff",
+              fontFamily: "inherit",
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              cursor: canSave && !saving ? "pointer" : "not-allowed",
+              opacity: canSave && !saving ? 1 : 0.5,
+              boxShadow: canSave && !saving ? "0 1px 3px rgba(37, 99, 235, 0.2)" : "none",
+              transition: "all 0.15s ease"
+            }}
+          >
             {saving ? t("actions.saving", "Saving…") : t("content.create_discount", "Create discount")}
           </button>
         </>
@@ -3099,12 +3136,48 @@ function DiscountCreateModal({ show, onClose, onSave }) {
       </Field>
 
       <Field label={t("content.discount", "Discount")}>
-        <div style={{ display: "flex", gap: 10 }}>
-          <div style={{ display: "flex", border: `1px solid ${C.border}`, borderRadius: 6, overflow: "hidden", flexShrink: 0 }}>
-            <button type="button" onClick={() => setAmountType("percent")} style={{ padding: "0 14px", height: 42, border: "none", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600, background: amountType === "percent" ? C.primary : "#fff", color: amountType === "percent" ? "#fff" : C.mid }}>%</button>
-            <button type="button" onClick={() => setAmountType("amount")} style={{ padding: "0 14px", height: 42, border: "none", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600, background: amountType === "amount" ? C.primary : "#fff", color: amountType === "amount" ? "#fff" : C.mid }}>$</button>
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <div style={{ display: "inline-flex", background: "#F3F4F6", padding: 3, borderRadius: 8, border: "1px solid #E5E7EB" }}>
+            <button
+              type="button"
+              onClick={() => setAmountType("percent")}
+              style={{
+                padding: "8px 16px",
+                borderRadius: 6,
+                border: "none",
+                cursor: "pointer",
+                fontSize: "0.82rem",
+                fontWeight: 600,
+                fontFamily: "inherit",
+                background: amountType === "percent" ? "#2563EB" : "transparent",
+                color: amountType === "percent" ? "#fff" : "#4B5563",
+                boxShadow: amountType === "percent" ? "0 1px 2px rgba(0,0,0,0.1)" : "none",
+                transition: "all 0.15s ease"
+              }}
+            >
+              % Percentage
+            </button>
+            <button
+              type="button"
+              onClick={() => setAmountType("amount")}
+              style={{
+                padding: "8px 16px",
+                borderRadius: 6,
+                border: "none",
+                cursor: "pointer",
+                fontSize: "0.82rem",
+                fontWeight: 600,
+                fontFamily: "inherit",
+                background: amountType === "amount" ? "#2563EB" : "transparent",
+                color: amountType === "amount" ? "#fff" : "#4B5563",
+                boxShadow: amountType === "amount" ? "0 1px 2px rgba(0,0,0,0.1)" : "none",
+                transition: "all 0.15s ease"
+              }}
+            >
+              $ Fixed Amount
+            </button>
           </div>
-          <input type="number" min={0} style={s.input} value={value} onChange={e => setValue(e.target.value)} placeholder={amountType === "percent" ? "% off" : "Amount off"} />
+          <input type="number" min={0} style={{ ...s.input, flex: 1 }} value={value} onChange={e => setValue(e.target.value)} placeholder={amountType === "percent" ? "% off" : "Amount off"} />
         </div>
       </Field>
 
@@ -3204,7 +3277,34 @@ function DiscountsContent() {
       <PageHeader
         title={t("content.discounts_title", "Global Discounts")}
         subtitle={t("content.discounts_subtitle", "Discount codes that apply across every trip on the website.")}
-        action={admin && <button onClick={() => setShowModal(true)} style={s.btnPrimary}>{Ico.plus()} {t("content.add_discount", "Add a discount")}</button>}
+        action={
+          admin && (
+            <button
+              onClick={() => setShowModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                height: 40,
+                padding: "0 20px",
+                border: "none",
+                borderRadius: 8,
+                background: "#2563EB",
+                color: "#fff",
+                fontFamily: "inherit",
+                fontSize: "0.85rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                boxShadow: "0 1px 3px rgba(37, 99, 235, 0.2)",
+                transition: "all 0.15s ease"
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
+              onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
+            >
+              {Ico.plus()} {t("content.add_discount", "Add a discount")}
+            </button>
+          )
+        }
       />
 
       <div style={s.cardFlat}>
@@ -3226,12 +3326,68 @@ function DiscountsContent() {
             <tbody>
               {discounts.map(d => (
                 <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}` }}>
-                  <td style={{ padding: "16px", fontSize: "0.85rem", fontWeight: 700, color: C.dark }}>{d.code}</td>
-                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{d.type === "percent" ? `${d.value}%` : `$${d.value}`}</td>
+                  <td style={{ padding: "16px" }}>
+                    <span style={{
+                      display: "inline-block",
+                      padding: "4px 10px",
+                      borderRadius: 6,
+                      background: "#F3F4F6",
+                      color: "#1F2937",
+                      fontFamily: "monospace",
+                      fontSize: "0.85rem",
+                      fontWeight: 700,
+                      letterSpacing: "0.04em",
+                      border: "1px solid #E5E7EB"
+                    }}>
+                      {d.code}
+                    </span>
+                  </td>
+                  <td style={{ padding: "16px" }}>
+                    <span style={{
+                      display: "inline-block",
+                      padding: "3px 10px",
+                      borderRadius: 12,
+                      fontSize: "0.78rem",
+                      fontWeight: 600,
+                      background: d.type === "percent" ? "#EFF6FF" : "#ECFDF5",
+                      color: d.type === "percent" ? "#1D4ED8" : "#047857"
+                    }}>
+                      {d.type === "percent" ? `${d.value}% off` : `$${d.value} off`}
+                    </span>
+                  </td>
                   <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{d.used_count}/{d.max_uses ?? "Unlimited"} used</td>
                   <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{describeValidity(d)}</td>
                   <td style={{ padding: "16px", textAlign: "right" }}>
-                    {admin && <button onClick={() => handleDelete(d)} style={{ ...s.btnGhost, color: C.red }}>{t("actions.delete", "Delete")}</button>}
+                    {admin && (
+                      <button
+                        onClick={() => handleDelete(d)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "6px 14px",
+                          borderRadius: 6,
+                          border: "1px solid #FEE2E2",
+                          background: "#FEF2F2",
+                          color: "#DC2626",
+                          fontSize: "0.78rem",
+                          fontWeight: 600,
+                          fontFamily: "inherit",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease"
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.background = "#FEE2E2"
+                          e.currentTarget.style.borderColor = "#FCA5A5"
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.background = "#FEF2F2"
+                          e.currentTarget.style.borderColor = "#FEE2E2"
+                        }}
+                      >
+                        Delete
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

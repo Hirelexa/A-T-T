@@ -89,12 +89,13 @@ const fmtDate = (dStr) => {
   }
 }
 
-export default function CRMPage() {
+export default function CRMPage({ embed = false, embeddedTab = null }) {
   const navigate = useNavigate()
   const { tab } = useParams()
   const { t } = useLanguage()
   
   useEffect(() => {
+    if (embed) return
     if (tab === "website-trips") {
       navigate("/catalogue/trips", { replace: true })
     } else if (tab === "itineraries") {
@@ -104,9 +105,9 @@ export default function CRMPage() {
     } else if (tab === "opportunities" && window.location.pathname.startsWith("/crm")) {
       navigate("/library/opportunities", { replace: true })
     }
-  }, [tab, navigate])
+  }, [tab, navigate, embed])
 
-  const activeCategory = tab || "contacts"
+  const activeCategory = embeddedTab || tab || "contacts"
   const [view, setView] = useState("board")
   
   // Backend Data States
@@ -853,8 +854,8 @@ export default function CRMPage() {
 
   // --- RENDERING DETAIL VIEW ---
   if (selectedOpportunity) {
-    return (
-      <DashboardShell>
+    const oppDetailContent = (
+      <div style={{ display: "flex", flex: 1, height: "100%", width: "100%" }}>
         <motion.main 
           initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}
           style={{ flex: 1, display: "flex", overflow: "hidden", background: "#fff", fontFamily: "inherit" }}
@@ -1073,13 +1074,15 @@ export default function CRMPage() {
             </div>
           )}
         </AnimatePresence>
-      </DashboardShell>
+      </div>
     )
+    if (embed) return oppDetailContent
+    return <DashboardShell>{oppDetailContent}</DashboardShell>
   }
 
   if (selectedContact) {
-    return (
-      <DashboardShell>
+    const contactDetailContent = (
+      <div style={{ display: "flex", flex: 1, height: "100%", width: "100%" }}>
         {/* Contact Details Full Page View */}
         <motion.main 
           initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}
@@ -1292,15 +1295,17 @@ export default function CRMPage() {
             </div>
           )}
         </AnimatePresence>
-      </DashboardShell>
+      </div>
     )
+    if (embed) return contactDetailContent
+    return <DashboardShell>{contactDetailContent}</DashboardShell>
   }
 
   // --- RENDERING MAIN VIEWS ---
-  return (
-    <DashboardShell>
-      {/* Sidebar */}
-      <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: 24 }}>
+  const mainContent = (
+    <div style={{ display: "flex", flex: 1, minWidth: 0, overflow: "hidden", height: "100%" }}>
+      {!embed && (
+        <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: 24 }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
           {(window.location.pathname.startsWith("/library")
             ? [
@@ -1337,6 +1342,7 @@ export default function CRMPage() {
           })}
         </ul>
       </aside>
+      )}
 
       {/* Main Container */}
       <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", display: "flex", flexDirection: "column", overflow: "hidden", background: "#F9FAFB" }}>
@@ -2787,7 +2793,9 @@ export default function CRMPage() {
           </div>
         )}
       </AnimatePresence>
-
-    </DashboardShell>
+    </div>
   )
+
+  if (embed) return mainContent
+  return <DashboardShell>{mainContent}</DashboardShell>
 }
