@@ -6,7 +6,7 @@ import PageLayout from "../components/PageLayout"
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #D0D0D0",
+  border: "1.5px solid #E2E5F0",
   background: "#fff",
   fontFamily: "inherit",
   fontSize: "0.65rem",
@@ -100,7 +100,7 @@ export default function FinlandAlvarAaltoPage() {
   const Field = ({ label, fkey, type = "text", required = true }) => (
     <div style={{ marginBottom: "12px" }}>
       <label style={labelStyle}>
-        {label}{required && <span style={{ color: "#E8554A" }}> *</span>}
+        {label}{required && <span style={{ color: "#2563EB" }}> *</span>}
       </label>
       <input
         type={type}
@@ -115,7 +115,7 @@ export default function FinlandAlvarAaltoPage() {
   const SelectField = ({ label, fkey, options }) => (
     <div style={{ marginBottom: "12px" }}>
       <label style={labelStyle}>
-        {label} <span style={{ color: "#E8554A" }}>*</span>
+        {label} <span style={{ color: "#2563EB" }}>*</span>
       </label>
       <select
         required
@@ -179,10 +179,10 @@ export default function FinlandAlvarAaltoPage() {
           display: "grid",
           gridTemplateColumns: "1fr 360px",
           gap: "0",
-          borderBottom: "1.5px solid #D0D0D0",
+          borderBottom: "1.5px solid #E2E5F0",
         }}>
           {/* Left: description */}
-          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #D0D0D0" }}>
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #E2E5F0" }}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -230,7 +230,7 @@ export default function FinlandAlvarAaltoPage() {
                     fontSize: "0.7rem", fontWeight: 700, color: "#111",
                     letterSpacing: "0.08em", fontFamily: "inherit",
                     textTransform: "uppercase", marginBottom: "14px",
-                    borderBottom: "2px solid #E8554A", paddingBottom: "6px",
+                    borderBottom: "2px solid #2563EB", paddingBottom: "6px",
                   }}>
                     INCLUDES
                   </div>
@@ -253,7 +253,7 @@ export default function FinlandAlvarAaltoPage() {
                     fontSize: "0.7rem", fontWeight: 700, color: "#111",
                     letterSpacing: "0.08em", fontFamily: "inherit",
                     textTransform: "uppercase", marginBottom: "14px", marginTop: "24px",
-                    borderBottom: "2px solid #E8554A", paddingBottom: "6px",
+                    borderBottom: "2px solid #2563EB", paddingBottom: "6px",
                   }}>
                     MAIN INTERIOR VISITS
                   </div>
@@ -277,7 +277,7 @@ export default function FinlandAlvarAaltoPage() {
                     fontSize: "0.7rem", fontWeight: 700, color: "#111",
                     letterSpacing: "0.08em", fontFamily: "inherit",
                     textTransform: "uppercase", marginBottom: "14px",
-                    borderBottom: "2px solid #E8554A", paddingBottom: "6px",
+                    borderBottom: "2px solid #2563EB", paddingBottom: "6px",
                   }}>
                     SUGGESTED ITINERARY<br />8 DAYS THROUGH THE<br />ALVAR AALTO ARCHITECTURE
                   </div>
@@ -311,7 +311,7 @@ export default function FinlandAlvarAaltoPage() {
               fontSize: "0.6rem",
               fontWeight: 700,
               letterSpacing: "0.18em",
-              color: "#E8554A",
+              color: "#2563EB",
               fontFamily: "inherit",
               marginBottom: "16px",
             }}>
@@ -398,13 +398,13 @@ export default function FinlandAlvarAaltoPage() {
         {/* ── Detailed Day-by-Day Itinerary + Map ── */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 433px", gap: "48px", padding: "48px 40px 64px", alignItems: "start" }}>
           <div>
-            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "8px" }}>
+            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#2563EB", fontFamily: "inherit", marginBottom: "8px" }}>
               FULL ITINERARY
             </div>
             <div style={{ fontSize: "clamp(0.9rem, 1.6vw, 1.2rem)", fontWeight: 700, color: "#000", letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: "4px" }}>
               8 DAYS THROUGH THE ALVAR AALTO ARCHITECTURE
             </div>
-            <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
+            <div style={{ width: "40px", height: "3px", background: "#2563EB", marginBottom: "28px" }} />
             {ITINERARY_DETAIL.map((item, i) => (
               <div key={i} style={{ borderBottom: "1px solid #EBEBEB", paddingBottom: "16px" }}>
                 <div style={dayHeadStyle}>{item.day}</div>
@@ -416,7 +416,7 @@ export default function FinlandAlvarAaltoPage() {
           </div>
 
           <div style={{ position: "sticky", top: "20px" }}>
-            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#E8554A", fontFamily: "inherit", marginBottom: "16px", textTransform: "uppercase" }}>
+            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.2em", color: "#2563EB", fontFamily: "inherit", marginBottom: "16px", textTransform: "uppercase" }}>
               LOCATION
             </div>
             <div style={{ overflow: "hidden", height: "283px", width: "433px" }}>

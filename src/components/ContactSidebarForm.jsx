@@ -7,7 +7,7 @@ const labelStyle = {
   color: "#222", fontFamily: "inherit", marginBottom: "5px",
 }
 const inputStyle = {
-  width: "100%", padding: "10px 12px", border: "1px solid #D0D0D0",
+  width: "100%", padding: "10px 12px", border: "1px solid #E2E5F0",
   background: "#fff", fontFamily: "inherit", fontSize: "0.88rem",
   color: "#000", outline: "none", borderRadius: "3px",
   letterSpacing: "0.01em", boxSizing: "border-box",
@@ -53,22 +53,22 @@ export default function ContactSidebarForm() {
 
   const Field = ({ label, k, type = "text", required = true }) => (
     <div style={{ marginBottom: "14px" }}>
-      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
+      <label style={labelStyle}>{label}{required && <span style={{ color: "#2563EB" }}> *</span>}</label>
       <input type={type} required={required} value={form[k]} onChange={set(k)}
         style={inputStyle}
-        onFocus={e => e.currentTarget.style.borderColor = "#2346C8"}
-        onBlur={e => e.currentTarget.style.borderColor = "#D0D0D0"}
+        onFocus={e => e.currentTarget.style.borderColor = "#0F172A"}
+        onBlur={e => e.currentTarget.style.borderColor = "#E2E5F0"}
       />
     </div>
   )
 
   const Select = ({ label, k, options, required = true }) => (
     <div style={{ marginBottom: "14px" }}>
-      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
+      <label style={labelStyle}>{label}{required && <span style={{ color: "#2563EB" }}> *</span>}</label>
       <select required={required} value={form[k]} onChange={set(k)}
         style={{ ...inputStyle, appearance: "none", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none'/%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center", paddingRight: "32px", cursor: "pointer" }}
-        onFocus={e => e.currentTarget.style.borderColor = "#2346C8"}
-        onBlur={e => e.currentTarget.style.borderColor = "#D0D0D0"}
+        onFocus={e => e.currentTarget.style.borderColor = "#0F172A"}
+        onBlur={e => e.currentTarget.style.borderColor = "#E2E5F0"}
       >
         <option value="">Choose one option</option>
         {options.map(o => <option key={o} value={o}>{o}</option>)}
@@ -80,7 +80,7 @@ export default function ContactSidebarForm() {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
         style={{ padding: "60px 20px", textAlign: "center", fontFamily: "inherit" }}>
-        <div style={{ fontSize: "3rem", color: "#E8554A", marginBottom: "16px" }}>✓</div>
+        <div style={{ fontSize: "3rem", color: "#2563EB", marginBottom: "16px" }}>✓</div>
         <p style={{ fontSize: "1rem", fontWeight: 700, color: "#111" }}>Thank you!</p>
         <p style={{ fontSize: "0.88rem", color: "#666", marginTop: "8px" }}>We'll get back to you within 24–48 hours.</p>
       </motion.div>
@@ -102,8 +102,8 @@ export default function ContactSidebarForm() {
         <label style={labelStyle}>Message</label>
         <textarea rows={3} value={form.message} onChange={set("message")}
           style={{ ...inputStyle, resize: "vertical" }}
-          onFocus={e => e.currentTarget.style.borderColor = "#2346C8"}
-          onBlur={e => e.currentTarget.style.borderColor = "#D0D0D0"}
+          onFocus={e => e.currentTarget.style.borderColor = "#0F172A"}
+          onBlur={e => e.currentTarget.style.borderColor = "#E2E5F0"}
         />
       </div>
       <Select label="Subscribe Newsletter" k="newsletter"
@@ -115,23 +115,23 @@ export default function ContactSidebarForm() {
         <strong>Purpose:</strong> solve all doubts raised.<br />
         <strong>Legitimation:</strong> is thanks to your consent.<br />
         <strong>Recipients:</strong> your data is hosted on my Flashactiva hosting platform.<br />
-        You are entitled to correct and update any personal information about you, and to request this information be deleted. More information in <a href="/legal" style={{ color: "#2346C8" }}>LEGAL NOTICE</a>.
+        You are entitled to correct and update any personal information about you, and to request this information be deleted. More information in <a href="/legal" style={{ color: "#0F172A" }}>LEGAL NOTICE</a>.
       </div>
 
       {error && (
-        <div style={{ color: "#E8554A", fontSize: "0.75rem", fontFamily: "inherit", marginBottom: "12px" }}>
+        <div style={{ color: "#2563EB", fontSize: "0.75rem", fontFamily: "inherit", marginBottom: "12px" }}>
           Something went wrong sending your message. Please try again.
         </div>
       )}
       <button type="submit" disabled={submitting} style={{
-        width: "100%", padding: "14px", background: "#E8554A", color: "#fff",
+        width: "100%", padding: "14px", background: "#2563EB", color: "#fff",
         border: "none", fontFamily: "inherit", fontSize: "0.88rem",
         fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase",
         cursor: submitting ? "default" : "pointer", borderRadius: "3px",
         opacity: submitting ? 0.6 : 1,
       }}
-        onMouseEnter={e => { if (!submitting) e.currentTarget.style.background = "#c0392b" }}
-        onMouseLeave={e => { if (!submitting) e.currentTarget.style.background = "#E8554A" }}
+        onMouseEnter={e => { if (!submitting) e.currentTarget.style.background = "#1D4ED8" }}
+        onMouseLeave={e => { if (!submitting) e.currentTarget.style.background = "#2563EB" }}
       >{submitting ? "Sending..." : "Send"}</button>
     </form>
   )

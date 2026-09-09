@@ -122,7 +122,7 @@ export default function CampaignsTab() {
               ) : campaigns.map(c => (
                 <tr key={c.id}>
                   <td style={s.td}>
-                    <button onClick={() => openDetail(c)} style={{ background: "none", border: "none", color: "#0EA5B7", cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, padding: 0 }}>
+                    <button onClick={() => openDetail(c)} style={{ background: "none", border: "none", color: "#2563EB", cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, padding: 0 }}>
                       {c.name}
                     </button>
                   </td>

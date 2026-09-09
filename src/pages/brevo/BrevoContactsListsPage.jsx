@@ -154,7 +154,7 @@ export default function BrevoContactsListsPage() {
           </h2>
           <button 
             onClick={() => setShowListModal(true)}
-            className="inline-flex items-center gap-1 text-[#0EA5B7] hover:text-[#0c8f9f] text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-[#2563EB] hover:text-[#1D4ED8] text-xs font-bold transition-colors cursor-pointer"
           >
             <Plus size={14} />
             <span>{t("contacts_lists.add_list", "Add List")}</span>
@@ -177,7 +177,7 @@ export default function BrevoContactsListsPage() {
                   <td className="py-3.5 px-5">
                     <button 
                       onClick={() => handleOpenListContacts(l)} 
-                      className="text-[#0EA5B7] hover:underline font-bold text-left cursor-pointer"
+                      className="text-[#2563EB] hover:underline font-bold text-left cursor-pointer"
                       title="View list contacts"
                     >
                       {l.name}
@@ -203,14 +203,14 @@ export default function BrevoContactsListsPage() {
                     <div className="flex justify-end gap-1.5">
                       <button
                         onClick={() => handleOpenListContacts(l)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#2563EB] hover:bg-teal-50 transition-all cursor-pointer"
                         title="View Members"
                       >
                         <Eye size={15} />
                       </button>
                       <button
                         onClick={() => setFilterAddList(l)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#2563EB] hover:bg-teal-50 transition-all cursor-pointer"
                         title="Filter & Add Contacts"
                       >
                         <UserPlus size={15} />
@@ -254,7 +254,7 @@ export default function BrevoContactsListsPage() {
           </h2>
           <button 
             onClick={() => setShowFolderModal(true)}
-            className="inline-flex items-center gap-1 text-[#0EA5B7] hover:text-[#0c8f9f] text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-[#2563EB] hover:text-[#1D4ED8] text-xs font-bold transition-colors cursor-pointer"
           >
             <Plus size={14} />
             <span>{t("contacts_lists.add_folder", "Add Folder")}</span>
@@ -333,7 +333,7 @@ export default function BrevoContactsListsPage() {
           <div className="max-h-[350px] overflow-y-auto pr-1">
             {loadingListContacts ? (
               <div className="py-12 text-center text-xs text-gray-400">
-                <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+                <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto mb-2"></div>
                 <span>{t("contacts_lists.loading_members", "Loading list contacts...")}</span>
               </div>
             ) : listContacts.length === 0 ? (
@@ -435,7 +435,7 @@ function FolderModal({ editingFolder, onClose, onCreated, onError }) {
             placeholder="e.g. Travel Promos"
             value={name} 
             onChange={e => setName(e.target.value)} 
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
             autoFocus 
             required
           />
@@ -451,7 +451,7 @@ function FolderModal({ editingFolder, onClose, onCreated, onError }) {
           <button 
             type="submit" 
             disabled={saving} 
-            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+            className="px-4 py-2 bg-[#2563EB] text-white font-semibold rounded-lg hover:bg-[#1D4ED8] transition-colors disabled:opacity-60 cursor-pointer"
           >
             {saving ? t("actions.saving", "Saving…") : (editingFolder ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
@@ -525,7 +525,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
             placeholder="e.g. Autumn Departures"
             value={name} 
             onChange={e => setName(e.target.value)} 
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
             autoFocus 
             required 
           />
@@ -537,7 +537,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
           <select 
             value={folderId} 
             onChange={e => setFolderId(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none focus:border-[#0EA5B7] cursor-pointer"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none focus:border-[#2563EB] cursor-pointer"
           >
             <option value="">{t("contacts_lists.standalone", "No folder (Standalone)")}</option>
             {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -552,7 +552,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
             placeholder="List purpose"
             value={description} 
             onChange={e => setDescription(e.target.value)} 
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
           />
         </div>
 
@@ -568,7 +568,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
                 type="checkbox" 
                 checked={selectedInquiries.length === INQUIRY_TYPES.length} 
                 onChange={toggleSelectAll} 
-                className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
               />
               <span>{t("actions.select_all", "Select All")}</span>
             </label>
@@ -579,7 +579,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
                   type="checkbox" 
                   checked={selectedInquiries.includes(tOption)} 
                   onChange={() => toggleInquiry(tOption)} 
-                  className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                  className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
                 />
                 <span>{tOption}</span>
               </label>
@@ -599,7 +599,7 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+            className="px-4 py-2 bg-[#2563EB] text-white font-semibold rounded-lg hover:bg-[#1D4ED8] transition-colors disabled:opacity-60 cursor-pointer"
           >
             {saving ? t("actions.saving", "Saving…") : (editingList ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
@@ -714,7 +714,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
             onClick={() => setActiveTab("existing")}
             className={`flex-1 pb-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === "existing"
-                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                ? "border-[#2563EB] text-[#2563EB]"
                 : "border-transparent text-gray-400 hover:text-gray-600"
             }`}
           >
@@ -725,7 +725,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
             onClick={() => setActiveTab("manual")}
             className={`flex-1 pb-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === "manual"
-                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                ? "border-[#2563EB] text-[#2563EB]"
                 : "border-transparent text-gray-400 hover:text-gray-600"
             }`}
           >
@@ -743,7 +743,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                 placeholder="name@example.com"
                 value={manualForm.email}
                 onChange={e => setManualForm(prev => ({ ...prev, email: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#0EA5B7]"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#2563EB]"
               />
             </div>
             
@@ -755,7 +755,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                   placeholder="John"
                   value={manualForm.firstName}
                   onChange={e => setManualForm(prev => ({ ...prev, firstName: e.target.value }))}
-                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#0EA5B7]"
+                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -765,7 +765,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                   placeholder="Doe"
                   value={manualForm.lastName}
                   onChange={e => setManualForm(prev => ({ ...prev, lastName: e.target.value }))}
-                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#0EA5B7]"
+                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -778,7 +778,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                   placeholder="+34 600 123 456"
                   value={manualForm.phone}
                   onChange={e => setManualForm(prev => ({ ...prev, phone: e.target.value }))}
-                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#0EA5B7]"
+                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -786,7 +786,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                 <select
                   value={manualForm.language}
                   onChange={e => setManualForm(prev => ({ ...prev, language: e.target.value }))}
-                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none bg-white focus:border-[#0EA5B7] cursor-pointer"
+                  className="px-3 py-2 border border-gray-200 rounded-lg outline-none bg-white focus:border-[#2563EB] cursor-pointer"
                 >
                   <option value="English">English</option>
                   <option value="Spanish">Spanish</option>
@@ -808,7 +808,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
               <button
                 type="submit"
                 disabled={saving || !manualForm.email}
-                className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+                className="px-4 py-2 bg-[#2563EB] text-white font-semibold rounded-lg hover:bg-[#1D4ED8] transition-colors disabled:opacity-60 cursor-pointer"
               >
                 {saving ? t("actions.saving", "Creating…") : t("actions.create_add", "Create & Add")}
               </button>
@@ -820,7 +820,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
               <select
                 value={filters.status}
                 onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
-                className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#0EA5B7] cursor-pointer w-full"
+                className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#2563EB] cursor-pointer w-full"
               >
                 <option value="">{t("contacts_lists.any_status", "Any status")}</option>
                 <option value="subscribed">Subscribed</option>
@@ -830,7 +830,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
               <select
                 value={filters.language}
                 onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
-                className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#0EA5B7] cursor-pointer w-full"
+                className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#2563EB] cursor-pointer w-full"
               >
                 <option value="">{t("contacts_lists.any_language", "Any Language")}</option>
                 <option value="English">English</option>
@@ -843,7 +843,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
               <select
                 value={filters.client_type}
                 onChange={e => setFilters(f => ({ ...f, client_type: e.target.value }))}
-                className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#0EA5B7] cursor-pointer w-full"
+                className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#2563EB] cursor-pointer w-full"
               >
                 <option value="">{t("contacts_lists.any_client_type", "Any Client Type")}</option>
                 <option value="Viajes">Viajes</option>
@@ -855,7 +855,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                 placeholder={t("contacts_lists.search_email_or_name", "Search by email or name…")}
                 value={filters.search}
                 onChange={e => setFilters(f => ({ ...f, search: e.target.value }))}
-                className="col-span-2 px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] w-full"
+                className="col-span-2 px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] w-full"
               />
             </div>
 
@@ -866,7 +866,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                     type="checkbox"
                     checked={results.length > 0 && selected.size === results.length}
                     onChange={toggleSelectAll}
-                    className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                    className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
                   />
                   <span>{t("actions.select_all", "Select All")}</span>
                 </label>
@@ -875,7 +875,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
               <div className="max-h-[240px] overflow-y-auto">
                 {loading ? (
                   <div className="py-8 text-center text-xs text-gray-400">
-                    <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+                    <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto mb-2"></div>
                     <span>{t("contacts_lists.loading_members", "Loading…")}</span>
                   </div>
                 ) : results.length === 0 ? (
@@ -890,7 +890,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                           type="checkbox"
                           checked={selected.has(c.id)}
                           onChange={() => toggle(c.id)}
-                          className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                          className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
                         />
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-gray-800 truncate">
@@ -917,7 +917,7 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
                 type="button"
                 onClick={submitExisting}
                 disabled={saving || selected.size === 0}
-                className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+                className="px-4 py-2 bg-[#2563EB] text-white font-semibold rounded-lg hover:bg-[#1D4ED8] transition-colors disabled:opacity-60 cursor-pointer"
               >
                 {saving ? t("actions.saving", "Adding…") : `${t("contacts_lists.add_selected", "Add selected to list")} (${selected.size})`}
               </button>

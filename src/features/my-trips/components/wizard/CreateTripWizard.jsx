@@ -34,7 +34,7 @@ function YesNo({ value, onChange }) {
       {['Yes', 'No'].map(opt => {
         const active = opt === 'Yes' ? value : !value
         return (
-          <button key={opt} onClick={() => onChange(opt === 'Yes')} style={{ height: 36, padding: '0 18px', border: 'none', cursor: 'pointer', background: active ? '#0EA5B7' : '#fff', color: active ? '#fff' : '#374151', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' }}>
+          <button key={opt} onClick={() => onChange(opt === 'Yes')} style={{ height: 36, padding: '0 18px', border: 'none', cursor: 'pointer', background: active ? '#2563EB' : '#fff', color: active ? '#fff' : '#374151', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, borderRight: opt === 'Yes' ? '1px solid #E5E7EB' : 'none' }}>
             {opt}
           </button>
         )
@@ -45,7 +45,7 @@ function YesNo({ value, onChange }) {
 function RadioOpt({ label, checked, onClick, info }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, cursor: 'pointer' }} onClick={onClick}>
-      <div style={{ width: 16, height: 16, borderRadius: '50%', boxSizing: 'border-box', border: checked ? '5px solid #0EA5B7' : '2px solid #D1D5DB', flexShrink: 0 }} />
+      <div style={{ width: 16, height: 16, borderRadius: '50%', boxSizing: 'border-box', border: checked ? '5px solid #2563EB' : '2px solid #D1D5DB', flexShrink: 0 }} />
       <span style={{ fontSize: '0.8rem', color: '#4B5563', fontFamily: 'inherit' }}>{label}</span>
       {info && <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', border: '1.5px solid #9CA3AF', color: '#9CA3AF', fontSize: '0.6rem', fontWeight: 700 }}>i</span>}
     </div>
@@ -57,7 +57,7 @@ function SideCard({ title, children }) {
       <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: 24, background: '#fff' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#374151', fontWeight: 600 }}>{title}</h4>
-          <Lightbulb size={20} color="#0EA5B7" />
+          <Lightbulb size={20} color="#2563EB" />
         </div>
         <div style={{ fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>{children}</div>
       </div>
@@ -197,7 +197,7 @@ function Step1Basics({ basicsErrors = {} }) {
                 <option value="oneTime">One Time</option>
                 <option value="recurring">Recurring</option>
               </select>
-              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
             </div>
           </div>
         </div>
@@ -296,7 +296,7 @@ function Step1Basics({ basicsErrors = {} }) {
               ))}
             </div>
           )}
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 20px', border: '1.5px dashed #0EA5B7', borderRadius: 8, background: uploading ? '#F9FAFB' : '#fff', color: uploading ? '#9CA3AF' : '#0EA5B7', cursor: uploading ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600 }}>
+          <button onClick={() => fileRef.current?.click()} disabled={uploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 20px', border: '1.5px dashed #2563EB', borderRadius: 8, background: uploading ? '#F9FAFB' : '#fff', color: uploading ? '#9CA3AF' : '#2563EB', cursor: uploading ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600 }}>
             <Upload size={15} />
             {uploading ? 'Uploading...' : 'Upload Photo'}
           </button>
@@ -331,12 +331,12 @@ function Step1Basics({ basicsErrors = {} }) {
             ].map(opt => {
               const active = (d.visibility || 'public') === opt.value
               return (
-                <button key={opt.value} onClick={() => set('visibility', opt.value)} style={{ padding: 20, borderRadius: 8, textAlign: 'left', cursor: 'pointer', border: active ? '1.5px solid #0EA5B7' : '1px solid #E5E7EB', background: '#fff', fontFamily: 'inherit' }}>
+                <button key={opt.value} onClick={() => set('visibility', opt.value)} style={{ padding: 20, borderRadius: 8, textAlign: 'left', cursor: 'pointer', border: active ? '1.5px solid #2563EB' : '1px solid #E5E7EB', background: '#fff', fontFamily: 'inherit' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: active ? '#0EA5B7' : '#374151' }}>{opt.title}</span>
-                    <span style={{ color: active ? '#0EA5B7' : '#D1D5DB' }}>{opt.icon}</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: active ? '#2563EB' : '#374151' }}>{opt.title}</span>
+                    <span style={{ color: active ? '#2563EB' : '#D1D5DB' }}>{opt.icon}</span>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: active ? '#0EA5B7' : '#6B7280', lineHeight: 1.5 }}>{opt.desc}</p>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: active ? '#2563EB' : '#6B7280', lineHeight: 1.5 }}>{opt.desc}</p>
                 </button>
               )
             })}
@@ -390,8 +390,8 @@ function ItemList({ items, setItems, addLabel }) {
         </div>
       ))}
       <button onClick={addItem} style={{ marginTop: 14, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{addLabel}</span>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>{addLabel}</span>
       </button>
     </div>
   )
@@ -457,8 +457,8 @@ function HotelList({ hotels, setHotels }) {
         />
       ))}
       <button onClick={() => setHotels([...hotels, { id: `hotel-${Date.now()}`, image: '', title: '', location: '', price: '', rating: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add hotel</span>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add hotel</span>
       </button>
     </div>
   )
@@ -491,8 +491,8 @@ function TransportList({ transport, setTransport }) {
         />
       ))}
       <button onClick={() => setTransport([...transport, { id: `transport-${Date.now()}`, mode: 'FLIGHTS', departureCity: '', price: '' }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add transport option</span>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add transport option</span>
       </button>
     </div>
   )
@@ -561,8 +561,8 @@ function Step2TripPage() {
           <CustomParagraph key={para.id || i} para={para} updatePara={p => set('customParagraphs', customParagraphs.map((it, idx) => idx === i ? p : it))} deletePara={() => set('customParagraphs', customParagraphs.filter((_, idx) => idx !== i))} />
         ))}
         <button onClick={() => set('customParagraphs', [...customParagraphs, { id: `para-${Date.now()}`, title: '', content: '' }])} style={{ marginBottom: 32, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add custom paragraph</span>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add custom paragraph</span>
         </button>
         {/* What's Included */}
         <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
@@ -643,7 +643,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
               </div>
             </div>
             {/* Package type & min/max pax */}
@@ -655,7 +655,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                     <option value="Shared">Shared</option>
                     <option value="Private">Private</option>
                   </select>
-                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
                 </div>
               </div>
               <div>
@@ -703,7 +703,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                         type="button"
                         title="Edit Payment Plan"
                         onClick={() => setShowPaymentModal(true)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0EA5B7', display: 'flex', padding: 4 }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2563EB', display: 'flex', padding: 4 }}
                       >
                         <Pencil size={15} />
                       </button>
@@ -729,7 +729,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                   <button
                     type="button"
                     onClick={() => setShowPaymentModal(true)}
-                    style={{ height: 36, padding: '0 16px', borderRadius: 6, border: '1px solid #0EA5B7', background: '#FFF', color: '#0EA5B7', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
+                    style={{ height: 36, padding: '0 16px', borderRadius: 6, border: '1px solid #2563EB', background: '#FFF', color: '#2563EB', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
                   >
                     Configure Payment Plan
                   </button>
@@ -781,7 +781,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                         <option key={r.id} value={r.id}>{r.name} ({r.resource_type})</option>
                       ))}
                     </select>
-                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
                   </div>
                 ) : (
                   <>
@@ -803,7 +803,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                   <option value="Unlimited">Unlimited</option>
                   <option value="Limited">Limited</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
               </div>
               {pkg.availability === 'Limited' && (
                 <input type="number" value={pkg.availabilityCount || ''} onChange={e => up('availabilityCount', Number(e.target.value))} placeholder="Max spots" min={0} style={{ ...baseInput, width: 110 }} />
@@ -819,7 +819,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                 <select value={pkg.participantsMin || 1} onChange={e => up('participantsMin', Number(e.target.value))} style={{ ...baseSelect, width: '100%' }}>
                   {[1,2,3,4,5,6,7,8,9,10].map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
               </div>
               <span style={{ fontSize: '0.75rem', color: '#6B7280' }}>min per booking</span>
             </div>
@@ -899,7 +899,7 @@ function AddonRow({ addon, onChange, onDelete }) {
                   <option value="priced_per_booking">Per booking</option>
                   <option value="priced_per_participant">Per participant</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 140 }}>
@@ -909,7 +909,7 @@ function AddonRow({ addon, onChange, onDelete }) {
                   <option value="optional">Optional add-on</option>
                   <option value="mandatory">Mandatory add-on</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
               </div>
             </div>
           </div>
@@ -953,7 +953,7 @@ function AddonRow({ addon, onChange, onDelete }) {
                         type="button"
                         title="Edit Payment Plan"
                         onClick={() => setShowPaymentModal(true)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0EA5B7', display: 'flex', padding: 4 }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2563EB', display: 'flex', padding: 4 }}
                       >
                         <Pencil size={15} />
                       </button>
@@ -979,7 +979,7 @@ function AddonRow({ addon, onChange, onDelete }) {
                   <button
                     type="button"
                     onClick={() => setShowPaymentModal(true)}
-                    style={{ height: 36, padding: '0 16px', borderRadius: 6, border: '1px solid #0EA5B7', background: '#FFF', color: '#0EA5B7', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
+                    style={{ height: 36, padding: '0 16px', borderRadius: 6, border: '1px solid #2563EB', background: '#FFF', color: '#2563EB', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
                   >
                     Configure Payment Plan
                   </button>
@@ -1065,7 +1065,7 @@ function AddQuestionModal({ onSave, onClose }) {
               <option value="checkbox">Multi Choice</option>
               <option value="dropdown">Dropdown</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: 34, color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <span style={{ position: 'absolute', right: 10, top: 34, color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Required?</label>
@@ -1076,7 +1076,7 @@ function AddQuestionModal({ onSave, onClose }) {
           <input value={text} onChange={e => setText(e.target.value)} placeholder="Your question..." style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} autoFocus />
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
-          <button onClick={onClose} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: '1.5px solid #0EA5B7', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#0EA5B7' }}>Cancel</button>
+          <button onClick={onClose} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: '1.5px solid #2563EB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#2563EB' }}>Cancel</button>
           <button onClick={() => { if (text.trim()) { onSave({ id: `q-${Date.now()}`, type, label: text, required, editable: true }); onClose() } }} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#fff' }}>Save Question</button>
         </div>
       </motion.div>
@@ -1112,7 +1112,7 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onUpdateTask, onDelete
               {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </button>
           </div>
-          {dueText && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: isCheckout ? '#9CA3AF' : '#0EA5B7' }}><Clock size={13} /> Due: {dueText}</div>}
+          {dueText && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: isCheckout ? '#9CA3AF' : '#2563EB' }}><Clock size={13} /> Due: {dueText}</div>}
           {!isCheckout && task?.remindersText && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: '#F97316' }}><BellOff size={13} /> {task.remindersText}</div>}
         </div>
       </div>
@@ -1135,8 +1135,8 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onUpdateTask, onDelete
             ))}
           </div>
           <button onClick={onAddQ} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0, marginTop: 20 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-            <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add question</span>
+            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+            <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add question</span>
           </button>
         </>
       )}
@@ -1193,7 +1193,7 @@ function TripPackagesSection({ tripId }) {
               <option value="Shared">Shared</option>
               <option value="Private">Private</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
@@ -1202,8 +1202,8 @@ function TripPackagesSection({ tripId }) {
         </div>
         <textarea value={draft.description} onChange={e => up('description', e.target.value)} placeholder="Package description (optional)" rows={2} style={{ width: '100%', padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
         <button onClick={handleAdd} disabled={saving || !draft.name.trim() || draft.price === ''} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add package'}</span>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add package'}</span>
         </button>
       </div>
     </div>
@@ -1255,8 +1255,8 @@ function TripTasksSection({ tripId }) {
           Mandatory
         </label>
         <button onClick={handleAdd} disabled={saving || !draft.title.trim()} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add task'}</span>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add task'}</span>
         </button>
       </div>
     </div>
@@ -1295,7 +1295,7 @@ function TripItinerarySection({ tripId }) {
       {days.map((day, i) => (
         <div key={day.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
           <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
-          <span style={{ width: 56, flexShrink: 0, fontSize: '0.75rem', fontWeight: 700, color: '#0EA5B7' }}>Day {day.day_number}</span>
+          <span style={{ width: 56, flexShrink: 0, fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Day {day.day_number}</span>
           <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151' }}>{day.title}{day.overnight_city ? ` — overnight in ${day.overnight_city}` : ''}</span>
         </div>
       ))}
@@ -1307,8 +1307,8 @@ function TripItinerarySection({ tripId }) {
         </div>
         <textarea value={draft.description} onChange={e => up('description', e.target.value)} placeholder="Description (optional)" rows={2} style={{ width: '100%', padding: 14, border: '1px solid #E5E7EB', borderRadius: 8, fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
         <button onClick={handleAdd} disabled={saving || draft.day_number === '' || !draft.title.trim()} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add itinerary day'}</span>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>{saving ? 'Adding...' : 'Add itinerary day'}</span>
         </button>
       </div>
     </div>
@@ -1335,8 +1335,8 @@ function Step4AddonsContent() {
               <AddonRow key={addon.id || i} addon={addon} onChange={a => setAddons(addons.map((x, idx) => idx === i ? a : x))} onDelete={() => setAddons(addons.filter((_, idx) => idx !== i))} />
             ))}
             <button onClick={() => setAddons([...addons, { id: `addon-${Date.now()}`, name: '', price: '', enabled: true }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-              <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add add-on</span>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+              <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add add-on</span>
             </button>
           </div>
         )}
@@ -1357,7 +1357,7 @@ function Step4AddonsContent() {
                   <select value={d.carbonPercentage || 1} onChange={e => set('carbonPercentage', Number(e.target.value))} style={{ ...baseSelect, width: '100%' }}>
                     {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
                   </select>
-                  <span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                  <span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
                 </div>
                 <span style={{ fontSize: '0.8rem', color: '#6B7280' }}>% of the trip total</span>
               </div>
@@ -1401,8 +1401,8 @@ function Step5ParticipantInfoContent() {
         <TaskBlock key={task.id} task={task} questions={task.questions} onUpdateTask={t => setTasks(tasks.map(x => x.id === t.id ? t : x))} onDeleteTask={() => setTasks(tasks.filter(t => t.id !== task.id))} onDeleteQ={id => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: t.questions.filter(q => q.id !== id) } : t))} onAddQ={() => setActiveTask(task.id)} />
       ))}
       <button onClick={() => setTasks([...tasks, { id: `task-${Date.now()}`, title: 'New Task', subtitle: 'Information collected after checkout', dueText: 'Specify date', remindersText: 'Auto-reminders inactive', questions: [] }])} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 20px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>
-        <span style={{ width: 22, height: 22, borderRadius: 4, background: '#E0F2FE', color: '#0EA5B7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={13} /></span>
-        <span style={{ fontSize: '0.85rem', color: '#0EA5B7', fontWeight: 600 }}>Add another task</span>
+        <span style={{ width: 22, height: 22, borderRadius: 4, background: '#E0F2FE', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={13} /></span>
+        <span style={{ fontSize: '0.85rem', color: '#2563EB', fontWeight: 600 }}>Add another task</span>
       </button>
       <AnimatePresence>
         {activeTask && <AddQuestionModal onSave={handleAddQ} onClose={() => setActiveTask(null)} />}
@@ -1465,8 +1465,8 @@ function Step6ESignatureContent() {
             <RadioOpt label="Mandatory before checkout" checked={eSign.timing === 'before_checkout'} onClick={() => setESig({ timing: 'before_checkout' })} />
             <RadioOpt label="Right after checkout" checked={(eSign.timing || 'after_checkout') === 'after_checkout'} onClick={() => setESig({ timing: 'after_checkout' })} />
             {(eSign.timing || 'after_checkout') === 'after_checkout' && (
-              <div style={{ marginTop: 12, padding: 16, background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12 }}>
-                <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
+              <div style={{ marginTop: 12, padding: 16, background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #2563EB', display: 'flex', gap: 12 }}>
+                <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
                 <p style={{ margin: 0, fontSize: '0.75rem', color: '#4B5563', lineHeight: 1.6 }}>
                   After checkout, the buyer receives a prompt to sign. All participants receive an email with a link to add their name.
                 </p>
@@ -1526,8 +1526,8 @@ function DiscountModal({ onClose, onSave }) {
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Discount</label>
           <div style={{ display: 'flex', gap: 10 }}>
             <div style={{ display: 'flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
-              <button type="button" onClick={() => setAmountType('percent')} style={{ padding: '10px 14px', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: amountType === 'percent' ? '#0EA5B7' : '#fff', color: amountType === 'percent' ? '#fff' : '#4B5563' }}>%</button>
-              <button type="button" onClick={() => setAmountType('amount')} style={{ padding: '10px 14px', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: amountType === 'amount' ? '#0EA5B7' : '#fff', color: amountType === 'amount' ? '#fff' : '#4B5563' }}>$</button>
+              <button type="button" onClick={() => setAmountType('percent')} style={{ padding: '10px 14px', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: amountType === 'percent' ? '#2563EB' : '#fff', color: amountType === 'percent' ? '#fff' : '#4B5563' }}>%</button>
+              <button type="button" onClick={() => setAmountType('amount')} style={{ padding: '10px 14px', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: amountType === 'amount' ? '#2563EB' : '#fff', color: amountType === 'amount' ? '#fff' : '#4B5563' }}>$</button>
             </div>
             <input type="number" min={0} value={value} onChange={e => setValue(e.target.value)} placeholder={amountType === 'percent' ? '% off' : 'Amount off'} style={{ ...baseInput, flex: 1 }} />
           </div>
@@ -1540,7 +1540,7 @@ function DiscountModal({ onClose, onSave }) {
               <option value="unlimited">Unlimited</option>
               <option value="limited">Limited number of uses</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#0EA5B7', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
           </div>
           {maxUses !== '' && (
             <input type="number" min={1} value={maxUses} onChange={e => setMaxUses(e.target.value)} placeholder="Max uses" style={{ ...baseInput, width: 140, marginTop: 10 }} />
@@ -1576,7 +1576,7 @@ function DiscountModal({ onClose, onSave }) {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
           <button onClick={onClose} style={{ padding: '10px 18px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', color: '#4B5563', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
-          <button onClick={handleSave} disabled={!canSave || saving} style={{ padding: '10px 18px', border: 'none', borderRadius: 8, background: '#0EA5B7', color: '#fff', fontSize: '0.8rem', fontWeight: 600, cursor: canSave && !saving ? 'pointer' : 'not-allowed', opacity: canSave && !saving ? 1 : 0.6 }}>
+          <button onClick={handleSave} disabled={!canSave || saving} style={{ padding: '10px 18px', border: 'none', borderRadius: 8, background: '#2563EB', color: '#fff', fontSize: '0.8rem', fontWeight: 600, cursor: canSave && !saving ? 'pointer' : 'not-allowed', opacity: canSave && !saving ? 1 : 0.6 }}>
             {saving ? 'Saving...' : 'Create discount'}
           </button>
         </div>
@@ -1640,12 +1640,12 @@ function TripDiscountsSection({ tripId }) {
       )}
 
       <button onClick={() => setModalOpen(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-        <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add a trip specific discount</span>
+        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+        <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add a trip specific discount</span>
       </button>
 
-      <div style={{ padding: '14px 18px', background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #0EA5B7', display: 'flex', gap: 12, marginTop: 20 }}>
-        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
+      <div style={{ padding: '14px 18px', background: '#F0FDFA', borderRadius: 8, border: '1.5px solid #2563EB', display: 'flex', gap: 12, marginTop: 20 }}>
+        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>i</div>
         <p style={{ margin: 0, fontSize: '0.8rem', color: '#4B5563', lineHeight: 1.6 }}>
           To create global discount codes that work across all your trips, go to <strong>Settings → Discounts</strong>.
         </p>
@@ -1760,8 +1760,8 @@ function Step4PricingPackagesAddons() {
           <PackageForm key={pkg.id || i} pkg={pkg} onChange={p => setPkgs(packages.map((x, idx) => idx === i ? p : x))} onDelete={packages.length > 1 ? () => setPkgs(packages.filter((_, idx) => idx !== i)) : undefined} isLast={i === packages.length - 1} resources={resources} tripId={editingTripId} />
         ))}
         <button onClick={() => setPkgs([...packages, { id: `pkg-${Date.now()}`, availability: 'Unlimited' }])} style={{ marginTop: 24, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
-          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0EA5B7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-          <span style={{ fontSize: '0.8rem', color: '#0EA5B7', fontWeight: 600 }}>Add another package</span>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+          <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add another package</span>
         </button>
         <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
         <h4 style={{ margin: '0 0 20px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Add-ons & Carbon Offsets</h4>
@@ -1932,7 +1932,7 @@ export default function CreateTripWizard({ onRouteBack }) {
         style={{ fontFamily: 'inherit', paddingBottom: 40 }}
       >
         <div style={{ marginBottom: 20 }}>
-          <button onClick={handleClose} style={{ background: "none", border: "none", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0 }}>
+          <button onClick={handleClose} style={{ background: "none", border: "none", color: "#2563EB", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", padding: 0 }}>
             ← Back
           </button>
         </div>
@@ -1950,18 +1950,18 @@ export default function CreateTripWizard({ onRouteBack }) {
                 return (
                   <button key={n} onClick={() => goToStep(n)} disabled={disabled} title={disabled ? 'Save this trip as a draft first' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', border: 'none', background: isActive ? '#F0FDFA' : 'none', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'inherit', opacity: disabled ? 0.5 : 1 }}>
                     <StepCircle number={n} status={status} />
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isActive ? '#0EA5B7' : isDone ? '#16A34A' : '#9CA3AF', flex: 1 }}>{step.label}</span>
-                    {isActive && <span style={{ color: '#0EA5B7', fontSize: '1rem' }}>›</span>}
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isActive ? '#2563EB' : isDone ? '#16A34A' : '#9CA3AF', flex: 1 }}>{step.label}</span>
+                    {isActive && <span style={{ color: '#2563EB', fontSize: '1rem' }}>›</span>}
                   </button>
                 )
               })}
             </nav>
 
             <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button onClick={handlePreview} style={{ width: '100%', height: 42, borderRadius: 8, border: '1px solid #0EA5B7', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#0EA5B7' }}>
+              <button onClick={handlePreview} style={{ width: '100%', height: 42, borderRadius: 8, border: '1px solid #2563EB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#2563EB' }}>
                 Preview
               </button>
-              <button onClick={attemptPublish} style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}>
+              <button onClick={attemptPublish} style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#2563EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}>
                 Publish
               </button>
               {stepsLeft > 0 && (
@@ -2030,7 +2030,7 @@ export default function CreateTripWizard({ onRouteBack }) {
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setConfirmClose(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
               <button onClick={async () => { await handleSaveDraft(); setConfirmClose(false); closeWizard(); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
-              <button onClick={() => { closeWizard(); setConfirmClose(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#E8554A' }}>Discard</button>
+              <button onClick={() => { closeWizard(); setConfirmClose(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Discard</button>
             </div>
           </ConfirmModal>
         )}
@@ -2058,7 +2058,7 @@ export default function CreateTripWizard({ onRouteBack }) {
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setShowPublishConfirm(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={async () => { await publishFromWizard(); setShowPublishConfirm(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#0EA5B7', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Publish Now</button>
+              <button onClick={async () => { await publishFromWizard(); setShowPublishConfirm(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#2563EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Publish Now</button>
             </div>
           </ConfirmModal>
         )}

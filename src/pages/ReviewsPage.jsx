@@ -136,7 +136,7 @@ export default function ReviewsPage({ embed = false }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <MessageSquareQuote size={24} color="#0EA5B7" />
+              <MessageSquareQuote size={24} color="#2563EB" />
               <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "#111827" }}>
                 Customer Reviews
               </h1>
@@ -174,7 +174,7 @@ export default function ReviewsPage({ embed = false }) {
                 gap: 8,
                 padding: "8px 16px",
                 borderRadius: 8,
-                background: "#0EA5B7",
+                background: "#2563EB",
                 color: "#ffffff",
                 fontSize: "0.85rem",
                 fontWeight: 600,
@@ -363,7 +363,7 @@ export default function ReviewsPage({ embed = false }) {
                   <button
                     type="submit"
                     disabled={submitting}
-                    style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
+                    style={{ padding: "8px 20px", borderRadius: 6, border: "none", background: "#2563EB", color: "#ffffff", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
                   >
                     {submitting ? "Saving..." : editingReview ? "Update Review" : "Add Review"}
                   </button>

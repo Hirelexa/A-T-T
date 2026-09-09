@@ -13,7 +13,7 @@ const CATEGORIES = [
 
 const s = {
   sidebarBtn: (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#0EA5B7" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
+    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#2563EB" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
   }),
 }
 
@@ -602,9 +602,9 @@ export default function PaymentsPage() {
               {/* Add currency */}
               <button 
                 onClick={() => setActiveModal('add_currency')}
-                style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}
+                style={{ height: 160, borderRadius: 12, border: "2px dashed #2563EB", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}
               >
-                <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
+                <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #2563EB", display: "flex", alignItems: "center", justifyContent: "center", color: "#2563EB", fontSize: "1.5rem" }}>+</div>
                 <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>{t("payments.add_currency", "Add a currency")}</span>
               </button>
             </div>
@@ -747,7 +747,7 @@ export default function PaymentsPage() {
                    <button
                      onClick={showAllPayments}
                      disabled={paymentsShowAllLoading}
-                     style={{ background: "none", border: "none", color: "#0EA5B7", fontWeight: 600, cursor: paymentsShowAllLoading ? "default" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4, opacity: paymentsShowAllLoading ? 0.6 : 1 }}
+                     style={{ background: "none", border: "none", color: "#2563EB", fontWeight: 600, cursor: paymentsShowAllLoading ? "default" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4, opacity: paymentsShowAllLoading ? 0.6 : 1 }}
                    >
                      {paymentsShowAllLoading ? "Loading…" : <>Show All <span>→</span></>}
                    </button>
@@ -810,8 +810,8 @@ export default function PaymentsPage() {
             <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
               <div style={{ padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E5E7EB" }}>
                 <div style={{ position: 'relative' }}>
-                  <button onClick={openBusinessFiltersDropdown} style={{ height: 40, padding: "0 16px", border: businessStatusFilter.length > 0 ? "1px solid #0EA5B7" : "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                    {t("payments.filters", "Filters")}{businessStatusFilter.length > 0 && ` (${businessStatusFilter.length})`} <span style={{ color: "#0EA5B7", fontSize: '0.7rem' }}>{activeDropdown === 'businessFilters' ? '▲' : '▼'}</span>
+                  <button onClick={openBusinessFiltersDropdown} style={{ height: 40, padding: "0 16px", border: businessStatusFilter.length > 0 ? "1px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                    {t("payments.filters", "Filters")}{businessStatusFilter.length > 0 && ` (${businessStatusFilter.length})`} <span style={{ color: "#2563EB", fontSize: '0.7rem' }}>{activeDropdown === 'businessFilters' ? '▲' : '▼'}</span>
                   </button>
                   <Dropdown isOpen={activeDropdown === 'businessFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -831,7 +831,7 @@ export default function PaymentsPage() {
                     <button onClick={handleApplyBusinessFilters} style={{ width: '100%', height: 40, background: '#22C55E', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{t("actions.apply", "Apply")}</button>
                   </Dropdown>
                 </div>
-                <button onClick={handleExportBusinessPayments} disabled={filteredBusinessPayments.length === 0} style={{ height: 40, padding: "0 16px", border: "1px solid #0EA5B7", borderRadius: 8, background: "#fff", color: filteredBusinessPayments.length === 0 ? "#9CA3AF" : "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: filteredBusinessPayments.length === 0 ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+                <button onClick={handleExportBusinessPayments} disabled={filteredBusinessPayments.length === 0} style={{ height: 40, padding: "0 16px", border: "1px solid #2563EB", borderRadius: 8, background: "#fff", color: filteredBusinessPayments.length === 0 ? "#9CA3AF" : "#2563EB", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: filteredBusinessPayments.length === 0 ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 8 }}>
                   {t("actions.export", "Export")} <span style={{ fontSize: "1.1rem" }}>⎘</span>
                 </button>
               </div>
@@ -925,9 +925,9 @@ export default function PaymentsPage() {
               {/* Add currency */}
               <button 
                 onClick={() => setActiveModal('add_currency')}
-                style={{ height: 160, borderRadius: 12, border: "2px dashed #0EA5B7", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}
+                style={{ height: 160, borderRadius: 12, border: "2px dashed #2563EB", background: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, cursor: "pointer" }}
               >
-                <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #0EA5B7", display: "flex", alignItems: "center", justifyContent: "center", color: "#0EA5B7", fontSize: "1.5rem" }}>+</div>
+                <div style={{ width: 42, height: 42, borderRadius: "50%", border: "2px solid #2563EB", display: "flex", alignItems: "center", justifyContent: "center", color: "#2563EB", fontSize: "1.5rem" }}>+</div>
                 <span style={{ fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, color: "#6B7280" }}>{t("payments.add_currency", "Add a currency")}</span>
               </button>
             </div>
@@ -935,7 +935,7 @@ export default function PaymentsPage() {
             {/* Local Payout Accounts */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
                <h2 style={{ fontFamily: "inherit", fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("payments.local_payout_accounts", "Local Payout Accounts")}</h2>
-               <button onClick={() => setActiveModal('add_local_payout')} style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #0EA5B7", cursor: "pointer" }}>{t("payments.add_local_payout", "Add Local Payout Account")}</button>
+               <button onClick={() => setActiveModal('add_local_payout')} style={{ height: 36, padding: "0 16px", borderRadius: 6, background: "#fff", color: "#2563EB", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "1px solid #2563EB", cursor: "pointer" }}>{t("payments.add_local_payout", "Add Local Payout Account")}</button>
             </div>
             {payoutAccountsLoading ? (
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "24px", textAlign: "center", color: "#6B7280" }}>Loading payout accounts...</div>
@@ -950,7 +950,7 @@ export default function PaymentsPage() {
                     <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "#111827", marginBottom: 4 }}>{acc.account_name || "Payout Account"}</div>
                     <div style={{ fontSize: "0.8rem", color: "#4B5563" }}>Type: {acc.account_type || "bank_account"}</div>
                     <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>Country: {acc.country || "Spain"}</div>
-                    <div style={{ fontSize: "0.75rem", color: "#0EA5B7", fontWeight: 600, marginTop: 8 }}>{acc.currency || "EUR"} • {acc.is_active ? "Active" : "Inactive"}</div>
+                    <div style={{ fontSize: "0.75rem", color: "#2563EB", fontWeight: 600, marginTop: 8 }}>{acc.currency || "EUR"} • {acc.is_active ? "Active" : "Inactive"}</div>
                   </div>
                 ))}
               </div>
@@ -1019,7 +1019,7 @@ export default function PaymentsPage() {
                     setNewPayoutIban("")
                     showToast("Payout account added successfully")
                   }}
-                  style={{ height: 38, padding: "0 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
+                  style={{ height: 38, padding: "0 20px", borderRadius: 6, border: "none", background: "#2563EB", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
                 >
                   Add Account
                 </button>
@@ -1073,7 +1073,7 @@ export default function PaymentsPage() {
                     setNewWireAccountNum("")
                     showToast("Wire transfer account added successfully")
                   }}
-                  style={{ height: 38, padding: "0 20px", borderRadius: 6, border: "none", background: "#0EA5B7", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
+                  style={{ height: 38, padding: "0 20px", borderRadius: 6, border: "none", background: "#2563EB", color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
                 >
                   Add Account
                 </button>
@@ -1195,7 +1195,7 @@ export default function PaymentsPage() {
                    <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Discount code (optional)</label>
                    <div style={{ display: "flex", gap: 12 }}>
                      <input value={discountCode} onChange={e => setDiscountCode(e.target.value)} placeholder="e.g. SUMMER25" style={{ flex: 1, height: 42, padding: "0 12px", border: "1px solid #E5E7EB", borderRadius: 6, outline: "none", fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }} />
-                     <button type="button" onClick={handleValidateDiscount} disabled={discountChecking || !discountCode.trim()} style={{ height: 42, padding: "0 20px", border: "1px solid #0EA5B7", borderRadius: 6, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: discountChecking ? "default" : "pointer" }}>
+                     <button type="button" onClick={handleValidateDiscount} disabled={discountChecking || !discountCode.trim()} style={{ height: 42, padding: "0 20px", border: "1px solid #2563EB", borderRadius: 6, background: "#fff", color: "#2563EB", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: discountChecking ? "default" : "pointer" }}>
                        {discountChecking ? "Checking..." : "Validate"}
                      </button>
                    </div>
@@ -1210,11 +1210,11 @@ export default function PaymentsPage() {
 
                 <div style={{ marginBottom: 24 }}>
                    <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#4B5563", marginBottom: 8 }}>Upload a document (e.g. Invoice)?</label>
-                   <div style={{ display: "flex", border: "1px solid #0EA5B7", borderRadius: 6, width: "fit-content", overflow: "hidden", marginBottom: 12 }}>
-                     <button style={{ padding: "8px 24px", background: "#0EA5B7", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Yes</button>
-                     <button style={{ padding: "8px 24px", background: "#fff", color: "#0EA5B7", border: "none", borderLeft: "1px solid #0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>No</button>
+                   <div style={{ display: "flex", border: "1px solid #2563EB", borderRadius: 6, width: "fit-content", overflow: "hidden", marginBottom: 12 }}>
+                     <button style={{ padding: "8px 24px", background: "#2563EB", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Yes</button>
+                     <button style={{ padding: "8px 24px", background: "#fff", color: "#2563EB", border: "none", borderLeft: "1px solid #2563EB", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>No</button>
                    </div>
-                   <button style={{ height: 42, padding: "0 24px", background: "#fff", border: "1px solid #0EA5B7", color: "#0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                   <button style={{ height: 42, padding: "0 24px", background: "#fff", border: "1px solid #2563EB", color: "#2563EB", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                      <span>↑</span> Upload document
                    </button>
                    <div style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>PDF only (up to 20 MB)</div>
@@ -1233,12 +1233,12 @@ export default function PaymentsPage() {
                    <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 8 }}>Payment fees (when applicable) are paid by:</div>
                    <div style={{ display: "flex", gap: 16, marginBottom: 16 }}>
                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="payment_fee" /> Organizer</label>
-                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="payment_fee" defaultChecked style={{ accentColor: "#0EA5B7" }} /> Payer <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
+                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="payment_fee" defaultChecked style={{ accentColor: "#2563EB" }} /> Payer <span style={{ color: "#9CA3AF" }}>ⓘ</span></label>
                    </div>
                    <div style={{ fontSize: "0.85rem", color: "#4B5563", marginBottom: 8 }}>WeTravel fee is paid by:</div>
                    <div style={{ display: "flex", gap: 16 }}>
                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="wetravel_fee" /> Organizer</label>
-                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="wetravel_fee" defaultChecked style={{ accentColor: "#0EA5B7" }} /> Payer</label>
+                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", color: "#4B5563", cursor: "pointer" }}><input type="radio" name="wetravel_fee" defaultChecked style={{ accentColor: "#2563EB" }} /> Payer</label>
                    </div>
                 </div>
 
@@ -1279,7 +1279,7 @@ export default function PaymentsPage() {
                    <button onClick={handleStripeCharge} disabled={requestSubmitting} style={{ flex: 1, height: 42, padding: "0 24px", background: "#22C55E", border: "none", borderRadius: 8, color: "#fff", fontWeight: 600, fontSize: "0.85rem", cursor: requestSubmitting ? "default" : "pointer" }}>
                      {requestSubmitting ? "Processing..." : "Charge via Stripe"}
                    </button>
-                   <button onClick={handlePaypalOrder} disabled={requestSubmitting} style={{ flex: 1, height: 42, padding: "0 24px", background: "#fff", border: "1px solid #0EA5B7", borderRadius: 8, color: "#0EA5B7", fontWeight: 600, fontSize: "0.85rem", cursor: requestSubmitting ? "default" : "pointer" }}>
+                   <button onClick={handlePaypalOrder} disabled={requestSubmitting} style={{ flex: 1, height: 42, padding: "0 24px", background: "#fff", border: "1px solid #2563EB", borderRadius: 8, color: "#2563EB", fontWeight: 600, fontSize: "0.85rem", cursor: requestSubmitting ? "default" : "pointer" }}>
                      {requestSubmitting ? "Processing..." : "Charge via PayPal"}
                    </button>
                 </div>
@@ -1297,7 +1297,7 @@ export default function PaymentsPage() {
                             navigator.clipboard.writeText(requestResult.payment_intent_id || "")
                             showToast("Copied Payment Intent ID to clipboard")
                           }}
-                          style={{ marginTop: 10, height: 32, padding: "0 14px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}
+                          style={{ marginTop: 10, height: 32, padding: "0 14px", background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}
                         >
                           Copy Payment Intent ID
                         </button>
@@ -1320,7 +1320,7 @@ export default function PaymentsPage() {
               </div>
             </div>
             {/* Help Chat floating button */}
-            <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+            <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(37,99,235,0.3)", cursor: "pointer" }}>
                💬
                <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
             </div>
@@ -1331,14 +1331,14 @@ export default function PaymentsPage() {
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
              <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
              {/* Logo Top Left */}
-             <div style={{ position: "absolute", top: 24, left: 24, color: "#0EA5B7", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
+             <div style={{ position: "absolute", top: 24, left: 24, color: "#2563EB", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
              
              <div style={{ position: "absolute", top: 24, left: "50%", transform: "translateX(-50%)", fontSize: "0.85rem", color: "#4B5563", fontWeight: 600 }}>Amount <span style={{ color: "#9CA3AF" }}>› Confirmation</span></div>
 
              <div style={{ background: "#fff", width: 400, borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", overflow: "hidden" }}>
                 <div style={{ padding: "32px 24px", textAlign: "center", borderBottom: "1px solid #E5E7EB" }}>
                    <div style={{ fontSize: "0.9rem", color: "#4B5563", fontWeight: 600, marginBottom: 8 }}>You convert</div>
-                   <input defaultValue="€0.00" style={{ border: "none", borderBottom: "2px solid #0EA5B7", width: 140, textAlign: "center", fontSize: "2rem", color: "#0EA5B7", outline: "none", fontFamily: "inherit" }} />
+                   <input defaultValue="€0.00" style={{ border: "none", borderBottom: "2px solid #2563EB", width: 140, textAlign: "center", fontSize: "2rem", color: "#2563EB", outline: "none", fontFamily: "inherit" }} />
                 </div>
                 <div style={{ padding: 24 }}>
                    <div style={{ marginBottom: 16 }}>
@@ -1379,7 +1379,7 @@ export default function PaymentsPage() {
                 </div>
              </div>
              {/* Help Chat */}
-             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(37,99,235,0.3)", cursor: "pointer" }}>
                 💬
                 <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
              </div>
@@ -1399,9 +1399,9 @@ export default function PaymentsPage() {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                          <div>
                             <div style={{ fontSize: "1rem", fontWeight: 700, color: "#4B5563", marginBottom: 8, lineHeight: 1.4 }}>Transfer to My Account</div>
-                            <div style={{ fontSize: "0.8rem", color: "#0EA5B7" }}>Payout account details</div>
+                            <div style={{ fontSize: "0.8rem", color: "#2563EB" }}>Payout account details</div>
                          </div>
-                         <div style={{ color: "#0EA5B7", fontSize: "2rem" }}>👤</div>
+                         <div style={{ color: "#2563EB", fontSize: "2rem" }}>👤</div>
                       </div>
                       <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>Typically 2-5 business days</div>
                    </div>
@@ -1414,7 +1414,7 @@ export default function PaymentsPage() {
           <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "#F9FAFB", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
              <button onClick={() => setActiveModal(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
              {/* Logo Top Left */}
-             <div style={{ position: "absolute", top: 24, left: 24, color: "#0EA5B7", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
+             <div style={{ position: "absolute", top: 24, left: 24, color: "#2563EB", fontSize: "1.5rem", fontWeight: 900, fontStyle: "italic", fontFamily: "cursive" }}>wetravel</div>
              
              {/* Breadcrumb */}
              <div style={{ position: "absolute", top: 24, left: "50%", transform: "translateX(-50%)", fontSize: "0.85rem", color: "#4B5563", fontWeight: 600 }}>Amount <span style={{ color: "#9CA3AF" }}>› Confirmation</span></div>
@@ -1422,7 +1422,7 @@ export default function PaymentsPage() {
              <div style={{ background: "#fff", width: 440, borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.05)", border: "1px solid #E5E7EB", overflow: "hidden" }}>
                 <div style={{ padding: "32px 24px 24px", textAlign: "center", borderBottom: "1px solid #E5E7EB" }}>
                    <div style={{ fontSize: "1.1rem", color: "#4B5563", fontWeight: 600, marginBottom: 12, fontFamily: "inherit" }}>Transfer to Your Account</div>
-                   <input defaultValue="€0.00" style={{ border: "none", borderBottom: "2px solid #0EA5B7", width: 140, textAlign: "center", fontSize: "2.5rem", color: "#0EA5B7", outline: "none", fontFamily: "inherit", paddingBottom: 4 }} />
+                   <input defaultValue="€0.00" style={{ border: "none", borderBottom: "2px solid #2563EB", width: 140, textAlign: "center", fontSize: "2.5rem", color: "#2563EB", outline: "none", fontFamily: "inherit", paddingBottom: 4 }} />
                 </div>
                 
                 <div style={{ padding: 24 }}>
@@ -1461,7 +1461,7 @@ export default function PaymentsPage() {
              </div>
 
              {/* Help Chat */}
-             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(14,165,183,0.3)", cursor: "pointer" }}>
+             <div style={{ position: "fixed", bottom: 24, right: 24, width: 48, height: 48, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", boxShadow: "0 4px 12px rgba(37,99,235,0.3)", cursor: "pointer" }}>
                 💬
                 <div style={{ position: "absolute", top: -4, right: -4, background: "#EF4444", color: "#fff", fontSize: "0.65rem", fontWeight: 700, width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>1</div>
              </div>

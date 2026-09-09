@@ -31,24 +31,24 @@ export default function NewsletterPage() {
               letterSpacing: "0.08em", padding: 0, marginBottom: "28px",
               display: "flex", alignItems: "center", gap: "6px",
             }}
-              onMouseEnter={e => e.currentTarget.style.color = "#E8554A"}
+              onMouseEnter={e => e.currentTarget.style.color = "#2563EB"}
               onMouseLeave={e => e.currentTarget.style.color = "#888"}
             >← BACK</button>
 
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.45 }}>
               <h1 style={{ fontSize: "2rem", fontWeight: 700, letterSpacing: "0.04em", color: "#111", fontFamily: "inherit", marginTop: 0, marginBottom: "10px" }}>Subscribe to our Newsletter</h1>
-              <div style={{ width: "48px", height: "3px", background: "#E8554A", marginBottom: "32px" }} />
+              <div style={{ width: "48px", height: "3px", background: "#2563EB", marginBottom: "32px" }} />
 
               <p style={bodyText}>Stay up to date with upcoming architecture trip departures and special promotions!</p>
 
               <div style={{ background: "#F0F2FA", border: "1.5px solid #C0CAEE", borderRadius: "4px", padding: "24px 28px", margin: "28px 0" }}>
-                <p style={{ ...bodyText, fontWeight: 700, fontSize: "1.05rem", color: "#2346C8", marginBottom: "14px" }}>
+                <p style={{ ...bodyText, fontWeight: 700, fontSize: "1.05rem", color: "#0F172A", marginBottom: "14px" }}>
                   Get a $/€100 discount on your next architectural trip!
                 </p>
                 <p style={{ ...bodyText, fontWeight: 700, marginBottom: "12px" }}>How to participate:</p>
                 <ol style={{ paddingLeft: "22px", margin: 0 }}>
                   {[
-                    <>Follow us on <a href="https://www.instagram.com/artchitectours/" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>Instagram</a> and/or <a href="https://www.facebook.com/artchitectourstravel/" target="_blank" rel="noopener noreferrer" style={{ color: "#2346C8" }}>Facebook</a></>,
+                    <>Follow us on <a href="https://www.instagram.com/artchitectours/" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>Instagram</a> and/or <a href="https://www.facebook.com/artchitectourstravel/" target="_blank" rel="noopener noreferrer" style={{ color: "#0F172A" }}>Facebook</a></>,
                     "Comment on any of our posts",
                     "Tag your friends on Instagram and/or Facebook",
                     "Share our post or story with your friends",

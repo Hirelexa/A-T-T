@@ -49,7 +49,7 @@ function InfoBanner() {
   const { t } = useLanguage()
   return (
     <div style={{ background: "#F0FDFA", border: "1px solid #CCFBF1", borderRadius: 8, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, marginBottom: 28 }}>
-      <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, flexShrink: 0 }}>!</div>
+      <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, flexShrink: 0 }}>!</div>
       <span style={{ fontSize: "0.82rem", color: "#6B7280" }}>{t("reports.info_banner", "This report updates periodically. Recent activity may not be visible yet.")}</span>
     </div>
   )
@@ -77,7 +77,7 @@ function Th({ children, style }) {
   return <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", ...style }}>{children} <span style={{ fontSize: "0.55rem" }}>▼</span></th>
 }
 function Td({ children, link, style }) {
-  return <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: link ? "#0EA5B7" : "#4B5563", cursor: link ? "pointer" : "default", whiteSpace: "nowrap", ...style }}>{children ?? "—"}</td>
+  return <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: link ? "#2563EB" : "#4B5563", cursor: link ? "pointer" : "default", whiteSpace: "nowrap", ...style }}>{children ?? "—"}</td>
 }
 function StatusBadge({ status }) {
   const map = {
@@ -94,7 +94,7 @@ function StatusBadge({ status }) {
   const s = map[status?.toLowerCase()] || { bg: "#F3F4F6", c: "#6B7280" }
   return <span style={{ background: s.bg, color: s.c, padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase" }}>{status || "—"}</span>
 }
-function SimpleBarChart({ data, color = "#0EA5B7", height = 200 }) {
+function SimpleBarChart({ data, color = "#2563EB", height = 200 }) {
   if (!data?.length) return <div style={{ height, display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF", fontSize: "0.8rem" }}>No data</div>
   const max = Math.max(...data.map(d => d.value), 1)
   return (
@@ -135,8 +135,8 @@ function PaginatedTable({ headers, rows, pageSize = 25, onExport }) {
       <div style={{ padding: "10px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid #F3F4F6", fontSize: "0.75rem", color: "#9CA3AF" }}>
         <span>Rows {Math.min((page - 1) * pageSize + 1, total)}–{Math.min(page * pageSize, total)} of {total}</span>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ background: "none", border: "none", cursor: page === 1 ? "default" : "pointer", color: page === 1 ? "#D1D5DB" : "#0EA5B7", fontSize: "1rem" }}>‹</button>
-          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={{ background: "none", border: "none", cursor: page === totalPages ? "default" : "pointer", color: page === totalPages ? "#D1D5DB" : "#0EA5B7", fontSize: "1rem" }}>›</button>
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ background: "none", border: "none", cursor: page === 1 ? "default" : "pointer", color: page === 1 ? "#D1D5DB" : "#2563EB", fontSize: "1rem" }}>‹</button>
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={{ background: "none", border: "none", cursor: page === totalPages ? "default" : "pointer", color: page === totalPages ? "#D1D5DB" : "#2563EB", fontSize: "1rem" }}>›</button>
         </div>
       </div>
     </div>
@@ -211,7 +211,7 @@ function TripsReport({ trips, tours, loading }) {
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
         <SummaryCard label={t("reports.all_trips", "All Trips")}        value={summary.all} />
         <SummaryCard label={t("reports.no_bookings", "No Bookings")}      value={summary.noBookings} />
-        <SummaryCard label={t("reports.partially_booked", "Partially Booked")} value={summary.partial} color="#0EA5B7" />
+        <SummaryCard label={t("reports.partially_booked", "Partially Booked")} value={summary.partial} color="#2563EB" />
         <SummaryCard label={t("reports.sold_out", "Sold Out")}         value={summary.soldOut}  color="#22C55E" />
       </div>
       <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
@@ -248,7 +248,7 @@ function TripsReport({ trips, tours, loading }) {
         <div style={{ marginTop: 32 }}>
           <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>Bookings by Trip</h3>
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "20px 20px 32px" }}>
-            <SimpleBarChart data={chartData} color="#0EA5B7" height={220} />
+            <SimpleBarChart data={chartData} color="#2563EB" height={220} />
           </div>
         </div>
       )}
@@ -316,7 +316,7 @@ function BookingsReport({ bookings, analytics, loading }) {
         <SummaryCard label={t("reports.total_bookings", "Total Bookings")}   value={summary.total} />
         <SummaryCard label={t("status.confirmed", "Confirmed")}        value={summary.confirmed} color="#22C55E" />
         <SummaryCard label={t("dashboard.total_revenue", "Total Revenue")}    value={fmt(summary.revenue, "EUR")} />
-        <SummaryCard label={t("reports.paid_amount", "Paid Amount")}      value={fmt(summary.paid, "EUR")} color="#0EA5B7" />
+        <SummaryCard label={t("reports.paid_amount", "Paid Amount")}      value={fmt(summary.paid, "EUR")} color="#2563EB" />
         <SummaryCard label={t("reports.balance_due", "Balance Due")}      value={fmt(summary.due, "EUR")} color="#F97316" />
       </div>
       <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
@@ -454,7 +454,7 @@ function PackagesAddonsReport({ trips, loading }) {
       <InfoBanner />
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
         <SummaryCard label={t("reports.trips_with_packages", "Trips with Packages/Add-ons")} value={new Set(tripsWithMeta.map(r => r.tripId)).size} />
-        <SummaryCard label={t("reports.total_packages", "Total Packages")} value={packages.length} color="#0EA5B7" />
+        <SummaryCard label={t("reports.total_packages", "Total Packages")} value={packages.length} color="#2563EB" />
         <SummaryCard label={t("reports.total_addons", "Total Add-Ons")}  value={addons.length}   color="#22C55E" />
         <div style={{ flex: 2 }} />
       </div>
@@ -532,7 +532,7 @@ function PaymentsReport({ payments, loading }) {
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
         <SummaryCard label={t("reports.total_payments", "Total Payments")} value={summary.count} />
-        <SummaryCard label={t("reports.total_amount", "Total Amount")}   value={fmt(summary.total)} color="#0EA5B7" />
+        <SummaryCard label={t("reports.total_amount", "Total Amount")}   value={fmt(summary.total)} color="#2563EB" />
         <SummaryCard label="Stripe"         value={fmt(summary.stripe)} />
         <SummaryCard label="PayPal"         value={fmt(summary.paypal)} />
       </div>
@@ -572,7 +572,7 @@ function TransfersReport({ payouts, loading }) {
         rows={(payouts || []).map((p, i) => (
           <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <Td link>{(p.id || "").slice(0, 16)}</Td>
-            <Td color="#0EA5B7">{fmt(p.amount, p.currency || "EUR")}</Td>
+            <Td color="#2563EB">{fmt(p.amount, p.currency || "EUR")}</Td>
             <Td>{p.currency || "EUR"}</Td>
             <Td>{p.stripe_payout_id || p.payout_account_id || "Account"}</Td>
             <td style={{ padding: "12px 16px" }}><StatusBadge status={p.transfer_status || "completed"} /></td>
@@ -601,7 +601,7 @@ function TransactionsReport({ payments, loading }) {
           <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <Td>{t("reports.type_payment", "Payment")}</Td>
             <Td>{p.currency || "USD"}</Td>
-            <Td color="#0EA5B7">{fmt(p.amount, p.currency || "USD")}</Td>
+            <Td color="#2563EB">{fmt(p.amount, p.currency || "USD")}</Td>
             <Td>{fmt(p.amount, p.currency || "USD")}</Td>
             <Td>—</Td>
             <Td>{p.method || "—"}</Td>
@@ -646,7 +646,7 @@ function CashFlowReport({ payments, bookings, loading }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 28 }}>
         <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
           <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.payments_collected_upper", "PAYMENTS COLLECTED")}</div>
-          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#0EA5B7" }}>{fmt(stats.collected)}</div>
+          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#2563EB" }}>{fmt(stats.collected)}</div>
         </div>
         <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
           <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.total_paid_deposits_upper", "TOTAL PAID (DEPOSITS)")}</div>
@@ -699,7 +699,7 @@ function UpcomingPaymentsReport({ bookings, loading }) {
       <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
         <SummaryCard label={t("reports.total_balance_due", "Total Balance Due")} value={fmt(totals.total)} color="#F97316" />
         <SummaryCard label={t("reports.pending_bookings", "Pending Bookings")}  value={upcoming.filter(b => b.status === "pending").length} color="#EF4444" />
-        <SummaryCard label={t("reports.confirmed_with_balance", "Confirmed w/ Balance")} value={upcoming.filter(b => b.status === "confirmed").length} color="#0EA5B7" />
+        <SummaryCard label={t("reports.confirmed_with_balance", "Confirmed w/ Balance")} value={upcoming.filter(b => b.status === "confirmed").length} color="#2563EB" />
       </div>
       <PaginatedTable
         headers={<><Th>{t("reports.booking_id", "Booking ID")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.balance_due", "Balance Due")}</Th><Th>{t("reports.total_price", "Total Price")}</Th><Th>{t("reports.deposit_paid", "Deposit Paid")}</Th><Th>{t("reports.created", "Created")}</Th></>}
@@ -774,7 +774,7 @@ export default function ReportsPage() {
   }, [fetchReportData, REPORT_RELATED_EVENTS])
 
   const sidebarBtn = (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#0EA5B7" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
+    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#2563EB" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
   })
 
   function renderContent() {
@@ -822,8 +822,8 @@ export default function ReportsPage() {
                 <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
                   <span>{t(`reports.cat_${cat.id.replace("-", "_")}`, cat.label)}</span>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {cat.badge && <span style={{ color: "#0EA5B7", fontSize: "0.6rem", fontWeight: 700 }}>{cat.badge}</span>}
-                    {active && <span style={{ color: "#0EA5B7" }}>›</span>}
+                    {cat.badge && <span style={{ color: "#2563EB", fontSize: "0.6rem", fontWeight: 700 }}>{cat.badge}</span>}
+                    {active && <span style={{ color: "#2563EB" }}>›</span>}
                   </div>
                 </button>
               </li>
@@ -838,7 +838,7 @@ export default function ReportsPage() {
               <li key={cat.id}>
                 <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
                   <span>{t(`reports.cat_${cat.id.replace("-", "_")}`, cat.label)}</span>
-                  {active && <span style={{ color: "#0EA5B7" }}>›</span>}
+                  {active && <span style={{ color: "#2563EB" }}>›</span>}
                 </button>
               </li>
             )

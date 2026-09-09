@@ -147,7 +147,7 @@ export default function TransactionalTab() {
       </div>
       <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
         {views.map(v => (
-          <button key={v.id} style={{ ...s.btnSecondary, background: view === v.id ? "#0EA5B7" : "#F3F4F6", color: view === v.id ? "#fff" : "#111" }} onClick={() => setView(v.id)}>
+          <button key={v.id} style={{ ...s.btnSecondary, background: view === v.id ? "#2563EB" : "#F3F4F6", color: view === v.id ? "#fff" : "#111" }} onClick={() => setView(v.id)}>
             {v.label}
           </button>
         ))}

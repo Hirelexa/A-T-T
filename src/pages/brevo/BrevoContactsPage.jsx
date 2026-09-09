@@ -213,13 +213,13 @@ useEffect(() => { loadLists() }, [loadLists])
             onClick={() => setShowImportModal(true)}
             className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 border border-gray-250 text-gray-700 px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all cursor-pointer"
           >
-            <Upload size={16} className="text-[#0EA5B7]" /> 
+            <Upload size={16} className="text-[#2563EB]" /> 
             <span>{t("actions.import_contacts", "Import (PDF)")}</span>
           </button>
           <button 
             type="button"
             onClick={() => setShowContactModal(true)}
-            className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow-md cursor-pointer"
           >
             <Plus size={16} /> 
             <span>{t("actions.new_contact", "New Contact")}</span>
@@ -238,7 +238,7 @@ useEffect(() => { loadLists() }, [loadLists])
               placeholder={t("contacts.search_placeholder", "Search by name or email...")} 
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-all bg-gray-50/50"
+              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-all bg-gray-50/50"
             />
             {searchInput && (
               <button 
@@ -258,7 +258,7 @@ useEffect(() => { loadLists() }, [loadLists])
               <select 
                 value={listFilter} 
                 onChange={e => { setListFilter(e.target.value); setPage(1); }} 
-                className="py-2 pl-3 pr-8 border border-gray-200 rounded-lg text-sm bg-white focus:border-[#0EA5B7] outline-none cursor-pointer"
+                className="py-2 pl-3 pr-8 border border-gray-200 rounded-lg text-sm bg-white focus:border-[#2563EB] outline-none cursor-pointer"
               >
                 <option value="">{t("contacts.all_lists", "All lists")}</option>
                 {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -270,7 +270,7 @@ useEffect(() => { loadLists() }, [loadLists])
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="text-xs font-semibold text-gray-500 hover:text-[#0EA5B7] px-3 py-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
+                className="text-xs font-semibold text-gray-500 hover:text-[#2563EB] px-3 py-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
               >
                 {t("actions.reset_filters", "Reset Filters")}
               </button>
@@ -294,7 +294,7 @@ useEffect(() => { loadLists() }, [loadLists])
               <tr className="bg-gray-50 border-b border-gray-100 whitespace-nowrap">
                 <th className="sticky left-0 top-0 bg-gray-50 z-30 py-4 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 border-r border-gray-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">
                   <div className="flex items-center gap-2">
-                    <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                    <input type="checkbox" className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer" />
                     <span>CONTACT</span>
                   </div>
                 </th>
@@ -324,7 +324,7 @@ useEffect(() => { loadLists() }, [loadLists])
                 <tr>
                   <td colSpan={20} className="py-12 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
+                      <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin"></div>
                       <span>{t("actions.loading", "Loading contacts...")}</span>
                     </div>
                   </td>
@@ -365,7 +365,7 @@ useEffect(() => { loadLists() }, [loadLists])
                   <tr key={c.id} className="hover:bg-gray-50/50 transition-colors group">
                     <td className="sticky left-0 bg-white group-hover:bg-gray-50 z-10 py-4 px-4 border-r border-gray-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">
                       <div className="flex items-center gap-2">
-                        <input type="checkbox" className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer" />
+                        <input type="checkbox" className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer" />
                         <span className="font-bold text-gray-900 text-xs sm:text-sm truncate max-w-[150px]" title={contactDisplayName}>
                           {contactDisplayName}
                         </span>
@@ -403,7 +403,7 @@ useEffect(() => { loadLists() }, [loadLists])
                       <div className="flex justify-end gap-1.5">
                         <button 
                           onClick={() => navigate(`/brevo/contacts/${c.id}`)} 
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-[#2563EB] hover:bg-teal-50 transition-all cursor-pointer"
                           title="View Details (with Description)"
                         >
                           <Eye size={16} />
@@ -534,7 +534,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
             value={email} 
             onChange={e => setEmail(e.target.value)} 
             placeholder="name@company.com"
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
             autoFocus 
             required 
           />
@@ -549,7 +549,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               value={firstName} 
               onChange={e => setFirstName(e.target.value)} 
               placeholder="John"
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
             />
           </div>
           <div>
@@ -559,7 +559,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
               value={lastName} 
               onChange={e => setLastName(e.target.value)} 
               placeholder="Doe"
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
             />
           </div>
         </div>
@@ -572,7 +572,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
             value={phone} 
             onChange={e => setPhone(e.target.value)} 
             placeholder="+1 555 123 4567"
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
           />
         </div>
 
@@ -590,7 +590,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="e.g. Barcelona"
                 value={attrValues.city || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, city: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -600,7 +600,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Details"
                 value={attrValues.description || attrValues.DESCRIPCION || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, description: e.target.value, DESCRIPCION: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -610,7 +610,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Opt-in source"
                 value={attrValues.alta_en_lista || attrValues.ALTA_EN_LA_BD || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, alta_en_lista: e.target.value, ALTA_EN_LA_BD: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -620,7 +620,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Client Category"
                 value={attrValues.tipo_de_cliente || attrValues.TIPO_DE_CONTACTO || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, tipo_de_cliente: e.target.value, TIPO_DE_CONTACTO: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -630,7 +630,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Updates List"
                 value={attrValues.bd_newsletter || attrValues.BD_NEWSLETTER || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, bd_newsletter: e.target.value, BD_NEWSLETTER: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -640,7 +640,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Passport Architect"
                 value={attrValues.passport_architect || attrValues.PASSPORT_ARCHITECT || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, passport_architect: e.target.value, PASSPORT_ARCHITECT: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -650,7 +650,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Discount Rate / Code"
                 value={attrValues.discount || attrValues.DISCOUNT || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, discount: e.target.value, DISCOUNT: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -660,7 +660,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Trips Details"
                 value={attrValues.trips_info || attrValues.TRIPS_INFO || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, trips_info: e.target.value, TRIPS_INFO: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
             <div>
@@ -670,7 +670,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                 placeholder="Passport Number(s)"
                 value={attrValues.passport_number || attrValues.PASSPORT_NUMBER || attrValues.passport_numbers || ""} 
                 onChange={e => setAttrValues(prev => ({ ...prev, passport_number: e.target.value, PASSPORT_NUMBER: e.target.value, passport_numbers: e.target.value }))} 
-                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] transition-colors"
+                className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] transition-colors"
               />
             </div>
           </div>
@@ -687,7 +687,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
                     type="checkbox" 
                     checked={listIds.includes(l.id)} 
                     onChange={() => toggleList(l.id)} 
-                    className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer"
+                    className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
                   />
                   <span>{l.name}</span>
                 </label>
@@ -708,7 +708,7 @@ function ContactModal({ editingContact, lists, onClose, onCreated, onError }) {
           <button 
             type="submit" 
             disabled={saving} 
-            className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
+            className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold rounded-lg transition-colors cursor-pointer"
           >
             {saving ? t("actions.saving", "Saving...") : (editingContact ? t("actions.save", "Save") : t("actions.create", "Create"))}
           </button>
@@ -889,7 +889,7 @@ function ContactViewModal({ contact, lists, onClose }) {
             {!editingExternal && (
               <button
                 onClick={() => setEditingExternal(true)}
-                className="text-[11px] font-bold text-[#0EA5B7] hover:text-[#0c8f9f] cursor-pointer"
+                className="text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer"
               >
                 {externalData ? "Edit" : "Add"}
               </button>
@@ -901,24 +901,24 @@ function ContactViewModal({ contact, lists, onClose }) {
               <div className="grid grid-cols-2 gap-2.5">
                 <input type="text" placeholder="Passport number" value={externalForm.passport_number}
                   onChange={e => setExternalForm(f => ({ ...f, passport_number: e.target.value }))}
-                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                 <input type="text" placeholder="Passport expiry (YYYY-MM-DD)" value={externalForm.passport_expiry}
                   onChange={e => setExternalForm(f => ({ ...f, passport_expiry: e.target.value }))}
-                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                 <input type="text" placeholder="Nationality" value={externalForm.nationality}
                   onChange={e => setExternalForm(f => ({ ...f, nationality: e.target.value }))}
-                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                 <input type="text" placeholder="Document type" value={externalForm.document_type}
                   onChange={e => setExternalForm(f => ({ ...f, document_type: e.target.value }))}
-                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
               </div>
               <textarea placeholder="Notes" value={externalForm.notes}
                 onChange={e => setExternalForm(f => ({ ...f, notes: e.target.value }))}
                 rows={2}
-                className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7] resize-none" />
+                className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] resize-none" />
               <div className="flex justify-end gap-2 pt-1">
                 <button onClick={() => setEditingExternal(false)} className="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer">Cancel</button>
-                <button onClick={saveExternalData} disabled={savingExternal} className="px-3 py-1.5 bg-[#0EA5B7] text-white text-xs font-semibold rounded-lg hover:bg-[#0c8f9f] disabled:opacity-60 cursor-pointer">
+                <button onClick={saveExternalData} disabled={savingExternal} className="px-3 py-1.5 bg-[#2563EB] text-white text-xs font-semibold rounded-lg hover:bg-[#1D4ED8] disabled:opacity-60 cursor-pointer">
                   {savingExternal ? "Saving…" : "Save"}
                 </button>
               </div>
@@ -1175,7 +1175,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
               {!editingOverview && (
                 <button
                   onClick={() => { setEditingOverview(true); setExpanded(p => ({ ...p, overview: true })); }}
-                  className="text-[11px] font-bold text-[#0EA5B7] hover:underline cursor-pointer bg-transparent border-none outline-none"
+                  className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer bg-transparent border-none outline-none"
                 >
                   Edit
                 </button>
@@ -1190,7 +1190,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
                       <select
                         value={overviewForm.status}
                         onChange={e => setOverviewForm(prev => ({ ...prev, status: e.target.value }))}
-                        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#0EA5B7]"
+                        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-[#2563EB]"
                       >
                         <option value="subscribed">Subscribed</option>
                         <option value="unsubscribed">Unsubscribed</option>
@@ -1198,7 +1198,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
                     </div>
                     <div className="flex gap-2 justify-end">
                       <button onClick={() => setEditingOverview(false)} className="px-2 py-1 text-[10px] font-semibold border border-gray-200 rounded hover:bg-gray-50">Cancel</button>
-                      <button onClick={saveOverview} className="px-2.5 py-1 text-[10px] font-semibold bg-[#0EA5B7] text-white rounded hover:bg-[#0c8f9f]">Save</button>
+                      <button onClick={saveOverview} className="px-2.5 py-1 text-[10px] font-semibold bg-[#2563EB] text-white rounded hover:bg-[#1D4ED8]">Save</button>
                     </div>
                   </div>
                 ) : (
@@ -1254,7 +1254,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
               {!editingDetails && (
                 <button
                   onClick={() => { setEditingDetails(true); setExpanded(p => ({ ...p, details: true })); }}
-                  className="text-[11px] font-bold text-[#0EA5B7] hover:underline cursor-pointer bg-transparent border-none outline-none"
+                  className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer bg-transparent border-none outline-none"
                 >
                   Edit
                 </button>
@@ -1266,47 +1266,47 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
                   <div className="space-y-3 pt-1">
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">First Name</label>
-                      <input type="text" value={detailsForm.first_name} onChange={e => setDetailsForm(prev => ({ ...prev, first_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.first_name} onChange={e => setDetailsForm(prev => ({ ...prev, first_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Last Name</label>
-                      <input type="text" value={detailsForm.last_name} onChange={e => setDetailsForm(prev => ({ ...prev, last_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.last_name} onChange={e => setDetailsForm(prev => ({ ...prev, last_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Phone Number</label>
-                      <input type="text" value={detailsForm.phone} onChange={e => setDetailsForm(prev => ({ ...prev, phone: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.phone} onChange={e => setDetailsForm(prev => ({ ...prev, phone: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Company Name</label>
-                      <input type="text" value={detailsForm.company_name} onChange={e => setDetailsForm(prev => ({ ...prev, company_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.company_name} onChange={e => setDetailsForm(prev => ({ ...prev, company_name: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Address Line 1</label>
-                      <input type="text" value={detailsForm.address_line_1} onChange={e => setDetailsForm(prev => ({ ...prev, address_line_1: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.address_line_1} onChange={e => setDetailsForm(prev => ({ ...prev, address_line_1: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Address Line 2</label>
-                      <input type="text" value={detailsForm.address_line_2} onChange={e => setDetailsForm(prev => ({ ...prev, address_line_2: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.address_line_2} onChange={e => setDetailsForm(prev => ({ ...prev, address_line_2: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Postal Code</label>
-                      <input type="text" value={detailsForm.postal_code} onChange={e => setDetailsForm(prev => ({ ...prev, postal_code: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.postal_code} onChange={e => setDetailsForm(prev => ({ ...prev, postal_code: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">City</label>
-                      <input type="text" value={detailsForm.city} onChange={e => setDetailsForm(prev => ({ ...prev, city: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.city} onChange={e => setDetailsForm(prev => ({ ...prev, city: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">State/Region</label>
-                      <input type="text" value={detailsForm.state_region} onChange={e => setDetailsForm(prev => ({ ...prev, state_region: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.state_region} onChange={e => setDetailsForm(prev => ({ ...prev, state_region: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Country</label>
-                      <input type="text" value={detailsForm.country} onChange={e => setDetailsForm(prev => ({ ...prev, country: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={detailsForm.country} onChange={e => setDetailsForm(prev => ({ ...prev, country: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex gap-2 justify-end">
                       <button onClick={() => setEditingDetails(false)} className="px-2 py-1 text-[10px] font-semibold border border-gray-200 rounded hover:bg-gray-50">Cancel</button>
-                      <button onClick={saveDetails} className="px-2.5 py-1 text-[10px] font-semibold bg-[#0EA5B7] text-white rounded hover:bg-[#0c8f9f]">Save</button>
+                      <button onClick={saveDetails} className="px-2.5 py-1 text-[10px] font-semibold bg-[#2563EB] text-white rounded hover:bg-[#1D4ED8]">Save</button>
                     </div>
                   </div>
                 ) : (
@@ -1396,7 +1396,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
               {!editingAdditional && (
                 <button
                   onClick={() => { setEditingAdditional(true); setExpanded(p => ({ ...p, additional: true })); }}
-                  className="text-[11px] font-bold text-[#0EA5B7] hover:underline cursor-pointer bg-transparent border-none outline-none"
+                  className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer bg-transparent border-none outline-none"
                 >
                   Edit
                 </button>
@@ -1408,19 +1408,19 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
                   <div className="space-y-3 pt-1">
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Preferred Activities</label>
-                      <input type="text" value={additionalForm.preferred_activities} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_activities: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={additionalForm.preferred_activities} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_activities: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Preferred Communication Method</label>
-                      <input type="text" value={additionalForm.preferred_communication_method} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_communication_method: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={additionalForm.preferred_communication_method} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_communication_method: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-gray-400 font-bold uppercase">Preferred Destinations</label>
-                      <input type="text" value={additionalForm.preferred_destinations} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_destinations: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#0EA5B7]" />
+                      <input type="text" value={additionalForm.preferred_destinations} onChange={e => setAdditionalForm(prev => ({ ...prev, preferred_destinations: e.target.value }))} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB]" />
                     </div>
                     <div className="flex gap-2 justify-end">
                       <button onClick={() => setEditingAdditional(false)} className="px-2 py-1 text-[10px] font-semibold border border-gray-200 rounded hover:bg-gray-50">Cancel</button>
-                      <button onClick={saveAdditional} className="px-2.5 py-1 text-[10px] font-semibold bg-[#0EA5B7] text-white rounded hover:bg-[#0c8f9f]">Save</button>
+                      <button onClick={saveAdditional} className="px-2.5 py-1 text-[10px] font-semibold bg-[#2563EB] text-white rounded hover:bg-[#1D4ED8]">Save</button>
                     </div>
                   </div>
                 ) : (
@@ -1456,7 +1456,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
             onClick={() => setActiveTab("activity")}
             className={`px-5 py-4.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === "activity"
-                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                ? "border-[#2563EB] text-[#2563EB]"
                 : "border-transparent text-gray-400 hover:text-gray-600"
             }`}
           >
@@ -1466,7 +1466,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
             onClick={() => setActiveTab("emails")}
             className={`px-5 py-4.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === "emails"
-                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                ? "border-[#2563EB] text-[#2563EB]"
                 : "border-transparent text-gray-400 hover:text-gray-600"
             }`}
           >
@@ -1476,7 +1476,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
             onClick={() => setActiveTab("trips")}
             className={`px-5 py-4.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === "trips"
-                ? "border-[#0EA5B7] text-[#0EA5B7]"
+                ? "border-[#2563EB] text-[#2563EB]"
                 : "border-transparent text-gray-400 hover:text-gray-600"
             }`}
           >

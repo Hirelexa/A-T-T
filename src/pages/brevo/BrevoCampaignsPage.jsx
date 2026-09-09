@@ -139,7 +139,7 @@ export default function BrevoCampaignsPage() {
         </div>
         <button 
           onClick={() => { setEditingCampaign(null); setShowModal(true); }}
-          className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
         >
           <Plus size={16} /> 
           <span>{t("actions.new_campaign", "New Campaign")}</span>
@@ -152,7 +152,7 @@ export default function BrevoCampaignsPage() {
         <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
           <input 
             type="checkbox" 
-            className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer w-4 h-4 ml-1"
+            className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer w-4 h-4 ml-1"
           />
 
           {/* Search Box */}
@@ -163,7 +163,7 @@ export default function BrevoCampaignsPage() {
               placeholder="Search for a campaign"
               value={searchTerm}
               onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-              className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors bg-white font-medium"
+              className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors bg-white font-medium"
             />
           </div>
 
@@ -172,7 +172,7 @@ export default function BrevoCampaignsPage() {
             <select
               value={statusFilter}
               onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-              className="px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 outline-none focus:border-[#0EA5B7] bg-white appearance-none cursor-pointer pr-8"
+              className="px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 outline-none focus:border-[#2563EB] bg-white appearance-none cursor-pointer pr-8"
             >
               <option value="all">All statuses</option>
               <option value="sent">Sent</option>
@@ -227,7 +227,7 @@ export default function BrevoCampaignsPage() {
       {/* CAMPAIGN CARDS LIST */}
       {loading ? (
         <div className="py-16 text-center text-xs font-semibold text-gray-400 bg-white border border-gray-200/80 rounded-2xl">
-          <div className="w-5 h-5 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+          <div className="w-5 h-5 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto mb-2"></div>
           <span>Loading campaigns database...</span>
         </div>
       ) : paginatedCampaigns.length === 0 ? (
@@ -271,7 +271,7 @@ export default function BrevoCampaignsPage() {
                 <div className="flex items-start gap-3 min-w-[280px]">
                   <input 
                     type="checkbox" 
-                    className="rounded border-gray-300 text-[#0EA5B7] focus:ring-[#0EA5B7] cursor-pointer w-4 h-4 mt-1 shrink-0"
+                    className="rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer w-4 h-4 mt-1 shrink-0"
                   />
 
                   <div className="flex flex-col">
@@ -568,7 +568,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
               value={name} 
               onChange={e => setName(e.target.value)} 
               placeholder="e.g. Autumn Tour Newsletter" 
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors font-semibold text-gray-800"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors font-semibold text-gray-800"
               required 
             />
           </div>
@@ -578,7 +578,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
             <select 
               value={targetKey} 
               onChange={e => setTargetKey(e.target.value)} 
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#0EA5B7] bg-white font-medium cursor-pointer"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#2563EB] bg-white font-medium cursor-pointer"
               required
             >
               <option value="">Select Target Audience...</option>
@@ -600,7 +600,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
             <select 
               value={templateId} 
               onChange={e => setTemplateId(e.target.value)} 
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#0EA5B7] bg-white font-medium cursor-pointer"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#2563EB] bg-white font-medium cursor-pointer"
             >
               <option value="">(None - Plain Message)</option>
               {templates.map(tItem => (
@@ -616,7 +616,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
               value={sender} 
               onChange={e => setSender(e.target.value)} 
               placeholder="e.g. info@news.artchitectours.com" 
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#0EA5B7] transition-colors"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#2563EB] transition-colors"
             />
           </div>
 
@@ -627,7 +627,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
               value={subject} 
               onChange={e => setSubject(e.target.value)} 
               placeholder="e.g. Discover Japan through its architecture!" 
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#0EA5B7] transition-colors font-semibold text-gray-800"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-[#2563EB] transition-colors font-semibold text-gray-800"
               required 
             />
           </div>
@@ -636,7 +636,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
             <button type="button" onClick={onClose} className="px-4 py-2 border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-50 text-xs">
               Cancel
             </button>
-            <button type="submit" disabled={saving} className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-bold rounded-xl text-xs shadow-md">
+            <button type="submit" disabled={saving} className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold rounded-xl text-xs shadow-md">
               {saving ? "Saving..." : "Save Campaign"}
             </button>
           </div>

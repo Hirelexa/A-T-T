@@ -56,7 +56,7 @@ export default function UpcomingView() {
             title="List view"
             style={{
               padding: '0 16px', border: 'none', cursor: 'pointer',
-              background: viewMode === 'list' ? '#0EA5B7' : '#fff',
+              background: viewMode === 'list' ? '#2563EB' : '#fff',
               color: viewMode === 'list' ? '#fff' : '#6B7280',
               fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
@@ -69,7 +69,7 @@ export default function UpcomingView() {
             title="Calendar view"
             style={{
               padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
-              cursor: 'pointer', background: viewMode === 'calendar' ? '#0EA5B7' : '#fff',
+              cursor: 'pointer', background: viewMode === 'calendar' ? '#2563EB' : '#fff',
               color: viewMode === 'calendar' ? '#fff' : '#6B7280',
               fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
@@ -82,7 +82,7 @@ export default function UpcomingView() {
             title="Grid view"
             style={{
               padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
-              cursor: 'pointer', background: viewMode === 'grid' ? '#0EA5B7' : '#fff',
+              cursor: 'pointer', background: viewMode === 'grid' ? '#2563EB' : '#fff',
               color: viewMode === 'grid' ? '#fff' : '#6B7280',
               fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,

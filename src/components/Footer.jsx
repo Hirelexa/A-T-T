@@ -105,7 +105,7 @@ export default function Footer({ hideNav = false, style = {} }) {
                         background: "none",
                         border: "none",
                         cursor: "pointer",
-                        color: isActive ? "#E8554A" : "#ccc",
+                        color: isActive ? "#2563EB" : "#ccc",
                         fontFamily: "inherit",
                         fontSize: "0.62rem",
                         fontWeight: isActive ? 700 : 400,

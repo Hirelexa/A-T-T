@@ -63,7 +63,7 @@ export default function CalendarView() {
         </h2>
         
         <div style={{ display: 'inline-flex', border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', height: 36, background: '#fff' }}>
-          <button style={{ padding: '0 16px', border: 'none', cursor: 'pointer', background: '#fff', color: '#0EA5B7', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600 }}>
+          <button style={{ padding: '0 16px', border: 'none', cursor: 'pointer', background: '#fff', color: '#2563EB', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600 }}>
             Month
           </button>
           <button style={{ padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB', cursor: 'pointer', background: '#fff', color: '#6B7280', fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 500 }}>
@@ -170,7 +170,7 @@ export default function CalendarView() {
               transition={{ duration: 0.25 }}
               style={{
                 position: 'fixed', right: 0, top: 0, bottom: 0, width: 340,
-                background: '#fff', borderLeft: '2px solid #D0D0D0', zIndex: 201,
+                background: '#fff', borderLeft: '2px solid #E2E5F0', zIndex: 201,
                 display: 'flex', flexDirection: 'column', fontFamily: 'inherit',
               }}
             >
@@ -204,7 +204,7 @@ export default function CalendarView() {
               <div style={{ padding: '14px 20px', borderTop: '1px solid #E5E7EB', display: 'flex', gap: 8 }}>
                 <button
                   onClick={() => { openPreview(selectedTrip.id); setSelectedTrip(null) }}
-                  style={{ flex: 1, height: 38, borderRadius: 6, background: '#F0F2FA', color: '#000', border: '1.5px solid #D0D0D0', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
+                  style={{ flex: 1, height: 38, borderRadius: 6, background: '#F0F2FA', color: '#000', border: '1.5px solid #E2E5F0', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.65rem', fontWeight: 700 }}
                 >
                   Preview
                 </button>

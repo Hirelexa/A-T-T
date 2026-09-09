@@ -18,7 +18,7 @@ const labelStyle = {
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #D0D0D0",
+  border: "1.5px solid #E2E5F0",
   background: "#fff",
   fontFamily: "inherit",
   fontSize: "0.65rem",
@@ -37,7 +37,7 @@ const sectionHead = {
   fontFamily: "inherit",
   textTransform: "uppercase",
   marginBottom: "14px",
-  borderBottom: "2px solid #E8554A",
+  borderBottom: "2px solid #2563EB",
   paddingBottom: "6px",
 }
 
@@ -88,7 +88,7 @@ export default function ContactPage() {
 
   const Field = ({ label, fkey, type = "text", required = true }) => (
     <div style={{ marginBottom: "12px" }}>
-      <label style={labelStyle}>{label}{required && <span style={{ color: "#E8554A" }}> *</span>}</label>
+      <label style={labelStyle}>{label}{required && <span style={{ color: "#2563EB" }}> *</span>}</label>
       <input
         type={type}
         required={required}
@@ -101,7 +101,7 @@ export default function ContactPage() {
 
   const SelectField = ({ label, fkey, options }) => (
     <div style={{ marginBottom: "12px" }}>
-      <label style={labelStyle}>{label} <span style={{ color: "#E8554A" }}>*</span></label>
+      <label style={labelStyle}>{label} <span style={{ color: "#2563EB" }}>*</span></label>
       <select
         required
         value={form[fkey]}
@@ -156,7 +156,7 @@ export default function ContactPage() {
 
         {/* Sub-nav */}
         <div style={{
-          borderBottom: "1.5px solid #D0D0D0",
+          borderBottom: "1.5px solid #E2E5F0",
           display: "flex",
           gap: "0",
           overflowX: "auto",
@@ -174,7 +174,7 @@ export default function ContactPage() {
               style={{
                 background: "none",
                 border: "none",
-                borderRight: "1.5px solid #D0D0D0",
+                borderRight: "1.5px solid #E2E5F0",
                 padding: "12px 20px",
                 fontFamily: "inherit",
                 fontSize: "0.6rem",
@@ -185,7 +185,7 @@ export default function ContactPage() {
                 cursor: "pointer",
                 whiteSpace: "nowrap",
               }}
-              onMouseEnter={e => { e.currentTarget.style.color = "#E8554A" }}
+              onMouseEnter={e => { e.currentTarget.style.color = "#2563EB" }}
               onMouseLeave={e => { e.currentTarget.style.color = "#333" }}
             >
               {item.label}
@@ -194,17 +194,17 @@ export default function ContactPage() {
         </div>
 
         {/* Two-column layout */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", borderBottom: "1.5px solid #D0D0D0" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", borderBottom: "1.5px solid #E2E5F0" }}>
 
           {/* Left: contact info */}
-          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #D0D0D0" }}>
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #E2E5F0" }}>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.5 }}>
 
               <h2 style={{ fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.1em", marginBottom: "6px", marginTop: 0, color: "#111", fontFamily: "inherit" }}>
                 Artchitectours offers tours, trips and events related to architecture, urban planning and design all over the world.
               </h2>
 
-              <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "28px" }} />
+              <div style={{ width: "40px", height: "3px", background: "#2563EB", marginBottom: "28px" }} />
 
               <p style={bodyText}>
                 <strong>Do you want to receive information about one of our services or destinations?</strong>
@@ -246,7 +246,7 @@ export default function ContactPage() {
 
           {/* Right: contact form */}
           <div style={{ padding: "40px 32px", background: "#F8F8F8" }}>
-            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.18em", color: "#E8554A", fontFamily: "inherit", marginBottom: "4px" }}>
+            <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.18em", color: "#2563EB", fontFamily: "inherit", marginBottom: "4px" }}>
               CONTACT FORM
             </div>
             <div style={{ fontSize: "0.58rem", color: "#888", fontFamily: "inherit", marginBottom: "20px", letterSpacing: "0.04em" }}>
@@ -295,7 +295,7 @@ export default function ContactPage() {
                   options={["English", "French", "Spanish", "Portuguese"]}
                 />
                 {error && (
-                  <div style={{ color: "#E8554A", fontSize: "0.6rem", fontFamily: "inherit", marginBottom: "10px" }}>
+                  <div style={{ color: "#2563EB", fontSize: "0.6rem", fontFamily: "inherit", marginBottom: "10px" }}>
                     Something went wrong sending your message. Please try again.
                   </div>
                 )}

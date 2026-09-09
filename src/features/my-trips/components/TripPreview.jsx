@@ -128,7 +128,7 @@ export default function TripPreview() {
                   <PreviewSection title="Tags">
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {trip.tags.map(tag => (
-                        <span key={tag} style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.62rem', fontWeight: 700, background: '#F0F2FA', color: TAG_COLORS[tag] || '#000', border: `1.5px solid ${TAG_COLORS[tag] || '#D0D0D0'}40`, fontFamily: 'inherit', textTransform: 'capitalize' }}>
+                        <span key={tag} style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.62rem', fontWeight: 700, background: '#F0F2FA', color: TAG_COLORS[tag] || '#000', border: `1.5px solid ${TAG_COLORS[tag] || '#E2E5F0'}40`, fontFamily: 'inherit', textTransform: 'capitalize' }}>
                           {tag}
                         </span>
                       ))}
@@ -193,10 +193,10 @@ export default function TripPreview() {
                       )}
                       {trip.notIncludedItems?.length > 0 && (
                         <div>
-                          <p style={{ margin: '0 0 8px', fontSize: '0.62rem', fontWeight: 700, color: '#E8554A', fontFamily: 'inherit', textTransform: 'uppercase', letterSpacing: '0.08em' }}>✕ Not Included</p>
+                          <p style={{ margin: '0 0 8px', fontSize: '0.62rem', fontWeight: 700, color: '#2563EB', fontFamily: 'inherit', textTransform: 'uppercase', letterSpacing: '0.08em' }}>✕ Not Included</p>
                           {trip.notIncludedItems.map((item, i) => (
                             <p key={i} style={{ margin: '0 0 5px', fontSize: '0.72rem', color: '#374151', fontFamily: 'inherit', display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                              <span style={{ color: '#E8554A', flexShrink: 0 }}>✕</span> {item.label || item}
+                              <span style={{ color: '#2563EB', flexShrink: 0 }}>✕</span> {item.label || item}
                             </p>
                           ))}
                         </div>

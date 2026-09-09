@@ -4,8 +4,8 @@ import PageLayout from "../components/PageLayout"
 
 const bodyText = { fontSize: "0.65rem", color: "#444", lineHeight: 1.85, fontFamily: "inherit", marginBottom: "10px" }
 const boldText = { ...bodyText, fontWeight: 700, color: "#222" }
-const redHead = { fontSize: "0.78rem", fontWeight: 700, color: "#c0392b", fontFamily: "inherit", marginBottom: "8px", marginTop: "28px" }
-const sectionHead = { fontSize: "0.7rem", fontWeight: 700, color: "#111", letterSpacing: "0.08em", fontFamily: "inherit", textTransform: "uppercase", marginBottom: "14px", borderBottom: "2px solid #E8554A", paddingBottom: "6px" }
+const redHead = { fontSize: "0.78rem", fontWeight: 700, color: "#1D4ED8", fontFamily: "inherit", marginBottom: "8px", marginTop: "28px" }
+const sectionHead = { fontSize: "0.7rem", fontWeight: 700, color: "#111", letterSpacing: "0.08em", fontFamily: "inherit", textTransform: "uppercase", marginBottom: "14px", borderBottom: "2px solid #2563EB", paddingBottom: "6px" }
 const B = ({ children }) => <strong>{children}</strong>
 
 export default function TailorMadePage() {
@@ -78,7 +78,7 @@ export default function TailorMadePage() {
           <p style={bodyText}>
             Trips, activities, seminars and events for Technical Architecture Schools, Universities, and Postgraduate Courses.
           </p>
-          <p style={{ fontSize: "0.65rem", color: "#c0392b", fontFamily: "inherit", marginBottom: "20px", cursor: "pointer" }}
+          <p style={{ fontSize: "0.65rem", color: "#1D4ED8", fontFamily: "inherit", marginBottom: "20px", cursor: "pointer" }}
             onClick={() => navigate("/services/student-trips")}>
             Read more +
           </p>
@@ -87,7 +87,7 @@ export default function TailorMadePage() {
           <p style={bodyText}>
             Travel, activities, seminars and events aimed at professionals, schools and companies in the construction sector or related to art and design.
           </p>
-          <p style={{ fontSize: "0.65rem", color: "#c0392b", fontFamily: "inherit", marginBottom: "20px", cursor: "pointer" }}
+          <p style={{ fontSize: "0.65rem", color: "#1D4ED8", fontFamily: "inherit", marginBottom: "20px", cursor: "pointer" }}
             onClick={() => navigate("/services/professionals")}>
             Read more +
           </p>
@@ -96,15 +96,15 @@ export default function TailorMadePage() {
           <p style={bodyText}>
             Travel, activities, seminars and monothematic events for professionals or lovers of architecture, art and design.
           </p>
-          <p style={{ fontSize: "0.65rem", color: "#c0392b", fontFamily: "inherit", marginBottom: "32px", cursor: "pointer" }}>
+          <p style={{ fontSize: "0.65rem", color: "#1D4ED8", fontFamily: "inherit", marginBottom: "32px", cursor: "pointer" }}>
             Read more +
           </p>
 
-          <div style={{ borderTop: "1.5px solid #D0D0D0", paddingTop: "28px" }}>
+          <div style={{ borderTop: "1.5px solid #E2E5F0", paddingTop: "28px" }}>
             <p style={{ ...boldText, textAlign: "center" }}>
               Make the first step,{" "}
               <span
-                style={{ color: "#c0392b", cursor: "pointer", textDecoration: "underline" }}
+                style={{ color: "#1D4ED8", cursor: "pointer", textDecoration: "underline" }}
                 onClick={() => navigate("/contact")}
               >
                 contact us

@@ -5,11 +5,11 @@ export const s = {
   subTabs: { display: "flex", gap: 4, marginBottom: 18, borderBottom: "1px solid #E5E7EB" },
   subTabBtn: (active) => ({
     padding: "10px 16px", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600,
-    color: active ? "#0EA5B7" : "#6B7280", background: "none", border: "none",
-    borderBottom: active ? "2px solid #0EA5B7" : "2px solid transparent", cursor: "pointer",
+    color: active ? "#2563EB" : "#6B7280", background: "none", border: "none",
+    borderBottom: active ? "2px solid #2563EB" : "2px solid transparent", cursor: "pointer",
   }),
   btnPrimary: {
-    padding: "8px 16px", borderRadius: 6, background: "#0EA5B7", color: "#fff", border: "none",
+    padding: "8px 16px", borderRadius: 6, background: "#2563EB", color: "#fff", border: "none",
     fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer",
   },
   btnSecondary: {

@@ -29,7 +29,7 @@ function toDateInput(value) {
 
 const s = {
   sidebarBtn: (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#0EA5B7" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
+    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500, color: active ? "#2563EB" : "#4B5563", background: active ? "#F3F4F6" : "transparent", border: "none", cursor: "pointer", textAlign: "left",
   }),
 }
 
@@ -315,7 +315,7 @@ export default function InventoryPage() {
                   </div>
 
                   {admin && (
-                    <button onClick={openCreateResource} style={{ height: 40, padding: "0 24px", border: "1.5px solid #0EA5B7", borderRadius: 4, background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
+                    <button onClick={openCreateResource} style={{ height: 40, padding: "0 24px", border: "1.5px solid #2563EB", borderRadius: 4, background: "#fff", color: "#2563EB", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
                       + Create a resource
                     </button>
                   )}
@@ -395,14 +395,14 @@ export default function InventoryPage() {
                         <td style={{ padding: "16px" }}>{toDateInput(tour.departure_date)}</td>
                         <td style={{ padding: "16px" }}>{toDateInput(tour.return_date)}</td>
                         <td style={{ padding: "16px" }}>
-                          <span style={{ background: "#F0FDFA", color: "#0EA5B7", padding: "3px 10px", borderRadius: 12, fontSize: "0.76rem", fontWeight: 600, textTransform: "capitalize" }}>{tour.status}</span>
+                          <span style={{ background: "#F0FDFA", color: "#2563EB", padding: "3px 10px", borderRadius: 12, fontSize: "0.76rem", fontWeight: 600, textTransform: "capitalize" }}>{tour.status}</span>
                         </td>
                         <td style={{ padding: "16px" }}>{tour.booked_slots ?? 0} / {tour.available_slots ?? 0}</td>
                         <td style={{ padding: "16px" }}>{guide ? guideLabel(guide) : <span style={{ color: "#9CA3AF" }}>Unassigned</span>}</td>
                         <td style={{ padding: "16px", textAlign: "right", whiteSpace: "nowrap" }}>
                           {admin && (
                             <>
-                              <button onClick={() => openAssignGuide(tour)} style={{ marginRight: 8, height: 30, padding: "0 12px", borderRadius: 4, border: "1px solid #0EA5B7", background: "#fff", color: "#0EA5B7", fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, cursor: "pointer" }}>
+                              <button onClick={() => openAssignGuide(tour)} style={{ marginRight: 8, height: 30, padding: "0 12px", borderRadius: 4, border: "1px solid #2563EB", background: "#fff", color: "#2563EB", fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, cursor: "pointer" }}>
                                 Assign Guide
                               </button>
                               <button onClick={() => openEditTour(tour)} style={{ marginRight: 8, height: 30, padding: "0 12px", borderRadius: 4, border: "1px solid #E5E7EB", background: "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.76rem", fontWeight: 600, cursor: "pointer" }}>
@@ -454,8 +454,8 @@ export default function InventoryPage() {
                       <div style={{ fontSize: "0.95rem", color: "#4B5563", fontWeight: 600 }}>Accommodation</div>
                    </div>
 
-                   <div style={{ background: "#F0FDFA", border: "1.5px solid #0EA5B7", borderRadius: 6, padding: 16, display: "flex", gap: 12, marginBottom: 24 }}>
-                      <div style={{ color: "#0EA5B7", fontSize: "1.1rem" }}>ⓘ</div>
+                   <div style={{ background: "#F0FDFA", border: "1.5px solid #2563EB", borderRadius: 6, padding: 16, display: "flex", gap: 12, marginBottom: 24 }}>
+                      <div style={{ color: "#2563EB", fontSize: "1.1rem" }}>ⓘ</div>
                       <div style={{ fontSize: "0.85rem", color: "#4B5563", lineHeight: 1.5 }}>
                          Rooms are booked for the full trip duration. E.g. a trip from Aug 1-4 blocks a room Aug 1 with a checkout on Aug 4. It's available for new bookings on Aug 4.
                       </div>
@@ -488,8 +488,8 @@ export default function InventoryPage() {
                    <div style={{ marginBottom: 8 }}>
                       <label style={{ display: "block", fontSize: "0.85rem", color: "#4B5563", marginBottom: 12 }}>Can this room be shared between participants from different bookings (dorm style)?</label>
                       <div style={{ display: "flex", border: "1px solid #E5E7EB", borderRadius: 6, width: "fit-content", overflow: "hidden" }}>
-                         <button onClick={() => setResourceForm(f => ({ ...f, shareable: true }))} style={{ padding: "8px 20px", background: resourceForm.shareable ? "#0EA5B7" : "#fff", color: resourceForm.shareable ? "#fff" : "#4B5563", border: "none", fontSize: "0.85rem", cursor: "pointer" }}>Yes</button>
-                         <button onClick={() => setResourceForm(f => ({ ...f, shareable: false }))} style={{ padding: "8px 20px", background: !resourceForm.shareable ? "#0EA5B7" : "#fff", color: !resourceForm.shareable ? "#fff" : "#4B5563", border: "none", borderLeft: "1px solid #E5E7EB", fontSize: "0.85rem", cursor: "pointer" }}>No</button>
+                         <button onClick={() => setResourceForm(f => ({ ...f, shareable: true }))} style={{ padding: "8px 20px", background: resourceForm.shareable ? "#2563EB" : "#fff", color: resourceForm.shareable ? "#fff" : "#4B5563", border: "none", fontSize: "0.85rem", cursor: "pointer" }}>Yes</button>
+                         <button onClick={() => setResourceForm(f => ({ ...f, shareable: false }))} style={{ padding: "8px 20px", background: !resourceForm.shareable ? "#2563EB" : "#fff", color: !resourceForm.shareable ? "#fff" : "#4B5563", border: "none", borderLeft: "1px solid #E5E7EB", fontSize: "0.85rem", cursor: "pointer" }}>No</button>
                       </div>
                    </div>
 
@@ -497,7 +497,7 @@ export default function InventoryPage() {
                 </div>
 
                 <div style={{ padding: "20px 32px", borderTop: "1px solid #E5E7EB", display: "flex", justifyContent: "space-between", background: "#F9FAFB" }}>
-                   <button onClick={() => setResourceModalOpen(false)} style={{ height: 40, padding: "0 24px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
+                   <button onClick={() => setResourceModalOpen(false)} style={{ height: 40, padding: "0 24px", background: "#fff", color: "#2563EB", border: "1px solid #2563EB", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
                    <button
                      onClick={handleSubmitResource}
                      disabled={resourceSubmitting}
@@ -555,7 +555,7 @@ export default function InventoryPage() {
             {tourError && <p style={{ color: "#EF4444", fontSize: "0.83rem", marginTop: 4, marginBottom: 0 }}>{tourError}</p>}
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24 }}>
-              <button onClick={() => setTourModalOpen(false)} style={{ height: 40, padding: "0 20px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
+              <button onClick={() => setTourModalOpen(false)} style={{ height: 40, padding: "0 20px", background: "#fff", color: "#2563EB", border: "1px solid #2563EB", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
               <button
                 onClick={handleSubmitTour}
                 disabled={tourSubmitting}
@@ -585,7 +585,7 @@ export default function InventoryPage() {
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 20 }}>
-              <button onClick={() => setAssignModalTourId(null)} style={{ height: 40, padding: "0 20px", background: "#fff", color: "#0EA5B7", border: "1px solid #0EA5B7", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
+              <button onClick={() => setAssignModalTourId(null)} style={{ height: 40, padding: "0 20px", background: "#fff", color: "#2563EB", border: "1px solid #2563EB", borderRadius: 6, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
               <button
                 onClick={handleAssignGuide}
                 disabled={assignSubmitting}

@@ -78,7 +78,7 @@ export default function NextDeparturesPage() {
             }}>
               Explore our upcoming scheduled trips around the world
             </div>
-            <div style={{ width: "48px", height: "3px", background: "#E8554A", margin: "0 auto" }} />
+            <div style={{ width: "48px", height: "3px", background: "#2563EB", margin: "0 auto" }} />
           </motion.div>
 
           {/* YouTube embed */}
@@ -92,7 +92,7 @@ export default function NextDeparturesPage() {
               width: "100%",
               maxWidth: "580px",
               aspectRatio: "16 / 9",
-              border: "1.5px solid #D0D0D0",
+              border: "1.5px solid #E2E5F0",
               overflow: "hidden",
             }}>
               <iframe
@@ -113,7 +113,7 @@ export default function NextDeparturesPage() {
             display: "grid",
             gridTemplateColumns: "repeat(3, 1fr)",
             gap: "0",
-            border: "1.5px solid #D0D0D0",
+            border: "1.5px solid #E2E5F0",
           }}>
             {trips.map((trip, i) => (
               <motion.div
@@ -125,8 +125,8 @@ export default function NextDeparturesPage() {
                 onClick={() => navigate(`/trips/${trip.id}`)}
                 style={{
                   cursor: "pointer",
-                  borderRight: (i + 1) % 3 !== 0 ? "1.5px solid #D0D0D0" : "none",
-                  borderTop: i >= 3 ? "1.5px solid #D0D0D0" : "none",
+                  borderRight: (i + 1) % 3 !== 0 ? "1.5px solid #E2E5F0" : "none",
+                  borderTop: i >= 3 ? "1.5px solid #E2E5F0" : "none",
                   display: "flex",
                   flexDirection: "column",
                   background: "#fff",
@@ -160,7 +160,7 @@ export default function NextDeparturesPage() {
                     bottom: "12px",
                     left: i % 2 === 0 ? "10px" : "auto",
                     right: i % 2 !== 0 ? "10px" : "auto",
-                    background: "#E8554A",
+                    background: "#2563EB",
                     color: "#fff",
                     borderRadius: "999px",
                     padding: "5px 12px",

@@ -220,7 +220,7 @@ export default function BrevoSegmentsPage() {
         </h2>
         {loading ? (
           <div className="py-8 text-center text-xs text-gray-400">
-            <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+            <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto mb-2"></div>
             <span>{t("segments.loading_predefined", "Loading predefined segments...")}</span>
           </div>
         ) : (
@@ -235,7 +235,7 @@ export default function BrevoSegmentsPage() {
                     <span className="text-lg font-bold text-gray-800">{seg.contact_count}</span>
                     <button 
                       onClick={() => handleFetchPredefinedContacts(seg)} 
-                      className="p-1 rounded text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-colors cursor-pointer"
+                      className="p-1 rounded text-gray-400 hover:text-[#2563EB] hover:bg-teal-50 transition-colors cursor-pointer"
                       title="View Contacts"
                     >
                       <Eye size={15} />
@@ -261,7 +261,7 @@ export default function BrevoSegmentsPage() {
           </h2>
           <button 
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center justify-center gap-1 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
           >
             <Plus size={13} />
             <span>{t("actions.new_segment", "New Segment")}</span>
@@ -285,7 +285,7 @@ export default function BrevoSegmentsPage() {
                     <span className="text-lg font-bold text-gray-800 mr-1">{seg.contact_count}</span>
                     <button 
                       onClick={() => handleFetchCustomContacts(seg)} 
-                      className="p-1 rounded text-gray-400 hover:text-[#0EA5B7] hover:bg-teal-50 transition-colors cursor-pointer"
+                      className="p-1 rounded text-gray-400 hover:text-[#2563EB] hover:bg-teal-50 transition-colors cursor-pointer"
                       title="View Contacts"
                     >
                       <Eye size={15} />
@@ -397,7 +397,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
             placeholder="e.g. English Speakers"
             value={name} 
             onChange={e => setName(e.target.value)} 
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors"
             autoFocus 
             required 
           />
@@ -410,7 +410,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
             <select 
               value={category} 
               onChange={e => setCategory(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7]"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#2563EB]"
             >
               {CATEGORY_OPTIONS.map(([value, labelOption]) => <option key={value} value={value}>{t("segments.category." + value, labelOption)}</option>)}
             </select>
@@ -420,7 +420,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
             <select 
               value={match} 
               onChange={e => setMatch(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7]"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#2563EB]"
             >
               <option value="all">{t("segments.match_all", "All conditions (AND)")}</option>
               <option value="any">{t("segments.match_any", "Any condition (OR)")}</option>
@@ -438,7 +438,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                 <select 
                   value={c.field} 
                   onChange={e => updateCondition(idx, { field: e.target.value })}
-                  className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                  className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
                 >
                   {FIELD_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
                 </select>
@@ -447,7 +447,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                 <select 
                   value={c.operator} 
                   onChange={e => updateCondition(idx, { operator: e.target.value })}
-                  className="w-24 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                  className="w-24 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
                 >
                   {OPERATORS_BY_FIELD[c.field].map(op => <option key={op.value} value={op.value}>{op.label}</option>)}
                 </select>
@@ -457,7 +457,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                   <select
                     value={c.value}
                     onChange={e => updateCondition(idx, { value: e.target.value })}
-                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
                   >
                     <option value="subscribed">{t("form.status.subscribed", "Subscribed")}</option>
                     <option value="unsubscribed">{t("form.status.unsubscribed", "Unsubscribed")}</option>
@@ -466,7 +466,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                   <select
                     value={c.value}
                     onChange={e => updateCondition(idx, { value: e.target.value })}
-                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#0EA5B7]"
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
                   >
                     <option value="true">True</option>
                     <option value="false">False</option>
@@ -477,7 +477,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                     value={c.value}
                     onChange={e => updateCondition(idx, { value: e.target.value })}
                     placeholder={c.field === "tags" ? "e.g. passport_member" : "value..."}
-                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs outline-none focus:border-[#0EA5B7] bg-white text-gray-800"
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs outline-none focus:border-[#2563EB] bg-white text-gray-800"
                   />
                 )}
 
@@ -496,7 +496,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
           <button 
             type="button" 
             onClick={addCondition} 
-            className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#0EA5B7] hover:text-[#0c8f9f] font-bold p-1 rounded transition-colors cursor-pointer"
+            className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#2563EB] hover:text-[#1D4ED8] font-bold p-1 rounded transition-colors cursor-pointer"
           >
             <PlusCircle size={14} />
             <span>{t("actions.add_condition", "Add Condition")}</span>
@@ -515,7 +515,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
           <button 
             type="submit" 
             disabled={saving} 
-            className="px-4 py-2 bg-[#0EA5B7] text-white font-semibold rounded-lg hover:bg-[#0c8f9f] transition-colors disabled:opacity-60 cursor-pointer"
+            className="px-4 py-2 bg-[#2563EB] text-white font-semibold rounded-lg hover:bg-[#1D4ED8] transition-colors disabled:opacity-60 cursor-pointer"
           >
             {saving ? t("actions.saving", "Saving…") : (editingSegment ? t("actions.update", "Update") : t("actions.create", "Create"))}
           </button>
@@ -532,7 +532,7 @@ function SegmentContactsModal({ segment, contacts, loading, onClose }) {
       <div className="max-h-[300px] overflow-y-auto pr-1">
         {loading ? (
           <div className="py-12 text-center text-xs text-gray-400">
-            <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin mx-auto mb-2"></div>
+            <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto mb-2"></div>
             <span>{t("actions.loading", "Loading contacts...")}</span>
           </div>
         ) : contacts.length === 0 ? (

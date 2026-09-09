@@ -60,7 +60,7 @@ const s = {
   sidebarBtn: (active) => ({
     width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
     padding: "12px 16px", fontFamily: "inherit", fontSize: "0.85rem",
-    fontWeight: active ? 600 : 500, color: active ? "#0EA5B7" : "#4B5563",
+    fontWeight: active ? 600 : 500, color: active ? "#2563EB" : "#4B5563",
     background: "transparent", border: "none", cursor: "pointer", textAlign: "left", transition: "all 0.15s",
   }),
   iconBtn: {
@@ -80,7 +80,7 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
     return () => document.removeEventListener("mousedown", fn)
   }, [])
 
-  let bg = "#E0F2FE", color = "#0EA5B7"
+  let bg = "#E0F2FE", color = "#2563EB"
   if (currentStatus === "Shared")    { bg = "#FFF7ED"; color = "#F97316" }
   if (currentStatus === "Confirmed") { bg = "#DCFCE7"; color = "#22C55E" }
 
@@ -117,7 +117,7 @@ function StatusDropdown({ currentStatus, onStatusChange }) {
                 style={{
                   width: "100%", padding: "8px 16px", border: "none",
                   background: st === currentStatus ? "#E0F2FE" : "#fff",
-                  color: st === currentStatus ? "#0EA5B7" : "#4B5563",
+                  color: st === currentStatus ? "#2563EB" : "#4B5563",
                   cursor: "pointer", textAlign: "left", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 500,
                 }}
                 onMouseEnter={e => { if (st !== currentStatus) e.currentTarget.style.background = "#F9FAFB" }}
@@ -208,7 +208,7 @@ function ThreeDotsMenu({ options, onOpenChange }) {
 function OwnerAvatar({ initial }) {
   return (
     <div style={{
-      width: 28, height: 28, borderRadius: "50%", background: "#0EA5B7", color: "#fff",
+      width: 28, height: 28, borderRadius: "50%", background: "#2563EB", color: "#fff",
       display: "flex", alignItems: "center", justifyContent: "center",
       fontSize: "0.75rem", fontWeight: 700, fontFamily: "inherit",
     }}>
@@ -348,15 +348,15 @@ function FiltersPopover({ filters, onApply }) {
       <button
         onClick={() => setIsOpen(!isOpen)}
         style={{
-          height: 42, padding: "0 16px", minWidth: 140, border: `1.5px solid ${activeCount > 0 ? "#0EA5B7" : "#E5E7EB"}`,
+          height: 42, padding: "0 16px", minWidth: 140, border: `1.5px solid ${activeCount > 0 ? "#2563EB" : "#E5E7EB"}`,
           borderRadius: 8, background: activeCount > 0 ? "#E0F2FE" : "#fff",
           fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 500,
-          color: activeCount > 0 ? "#0EA5B7" : "#6B7280",
+          color: activeCount > 0 ? "#2563EB" : "#6B7280",
           cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
         }}
       >
-        Filters {activeCount > 0 && <span style={{ background: "#0EA5B7", color: "#fff", borderRadius: "50%", width: 18, height: 18, fontSize: "0.7rem", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{activeCount}</span>}
-        <ChevronDown size={16} color="#0EA5B7" style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
+        Filters {activeCount > 0 && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 18, height: 18, fontSize: "0.7rem", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{activeCount}</span>}
+        <ChevronDown size={16} color="#2563EB" style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
       </button>
       <AnimatePresence>
         {isOpen && (
@@ -387,7 +387,7 @@ function FiltersPopover({ filters, onApply }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {STATUSES.map(st => (
                   <label key={st} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-                    <input type="checkbox" checked={local.statuses.includes(st)} onChange={() => toggleStatus(st)} style={{ accentColor: "#0EA5B7", width: 16, height: 16, cursor: "pointer" }} />
+                    <input type="checkbox" checked={local.statuses.includes(st)} onChange={() => toggleStatus(st)} style={{ accentColor: "#2563EB", width: 16, height: 16, cursor: "pointer" }} />
                     <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }}>{st}</span>
                   </label>
                 ))}
@@ -397,7 +397,7 @@ function FiltersPopover({ filters, onApply }) {
             <div style={{ marginBottom: 20 }}>
               <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Owner</div>
               <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-                <input type="checkbox" checked={local.onlyMine} onChange={e => setLocal(prev => ({ ...prev, onlyMine: e.target.checked }))} style={{ accentColor: "#0EA5B7", width: 16, height: 16, cursor: "pointer" }} />
+                <input type="checkbox" checked={local.onlyMine} onChange={e => setLocal(prev => ({ ...prev, onlyMine: e.target.checked }))} style={{ accentColor: "#2563EB", width: 16, height: 16, cursor: "pointer" }} />
                 <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit" }}>Only mine</span>
               </label>
             </div>
@@ -420,7 +420,7 @@ const BLOCK_TYPES = [
   { value: "activity",      label: "Activity",      color: "#10B981", bg: "#ECFDF5" },
   { value: "meal",          label: "Meal",          color: "#D97706", bg: "#FEF3C7" },
   { value: "transport",     label: "Transport",     color: "#4F46E5", bg: "#EEF2FF" },
-  { value: "flight",        label: "Flight",        color: "#0EA5B7", bg: "#ECFEFF" },
+  { value: "flight",        label: "Flight",        color: "#2563EB", bg: "#ECFEFF" },
   { value: "information",   label: "Information",   color: "#2563EB", bg: "#EFF6FF" },
   { value: "text",          label: "Text",          color: "#6B7280", bg: "#F3F4F6" },
   { value: "highlight",     label: "Highlight",     color: "#EF4444", bg: "#FEF2F2" },
@@ -521,7 +521,7 @@ function blockTypeMeta(value) {
   if (value === "pricing") return { value: "pricing", label: "Pricing", color: "#8B5CF6", bg: "#F5F3FF" }
   if (value === "contact") return { value: "contact", label: "Contact", color: "#6B7280", bg: "#F9FAFB" }
   if (value === "location") return { value: "location", label: "Location", color: "#F97316", bg: "#FFF7ED" }
-  if (value === "overview") return { value: "overview", label: "Overview", color: "#0EA5B7", bg: "#E0F2FE" }
+  if (value === "overview") return { value: "overview", label: "Overview", color: "#2563EB", bg: "#E0F2FE" }
   return { value: "custom", label: "Custom", color: "#9CA3AF", bg: "#F3F4F6" }
 }
 
@@ -637,7 +637,7 @@ function BlockFormModal({ block, onClose, onSave }) {
               onChange={e => { set("name", e.target.value); setNameError("") }}
               placeholder="e.g. Standard Hotel Description"
               style={{ ...inputStyle, height: 42, padding: "0 14px", borderColor: nameError ? "#EF4444" : "#E5E7EB" }}
-              onFocus={e => { if (!nameError) e.target.style.borderColor = "#0EA5B7" }}
+              onFocus={e => { if (!nameError) e.target.style.borderColor = "#2563EB" }}
               onBlur={e => { e.target.style.borderColor = nameError ? "#EF4444" : "#E5E7EB" }}
             />
             {nameError && <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#EF4444", fontFamily: "inherit" }}>{nameError}</p>}
@@ -678,7 +678,7 @@ function BlockFormModal({ block, onClose, onSave }) {
               onChange={e => set("content", e.target.value)}
               placeholder={t("crm.block_desc_placeholder", "Write the reusable content for this block...") + "\n\n" + t("crm.block_desc_hint", "This text will be available to copy and paste into any itinerary document.")}
               style={{ ...inputStyle, resize: "vertical", minHeight: 180, lineHeight: 1.6 }}
-              onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+              onFocus={e => e.target.style.borderColor = "#2563EB"}
               onBlur={e => e.target.style.borderColor = "#E5E7EB"}
             />
             <p style={{ margin: "6px 0 0", fontSize: "0.75rem", color: "#9CA3AF", fontFamily: "inherit" }}>
@@ -694,7 +694,7 @@ function BlockFormModal({ block, onClose, onSave }) {
               {t("actions.cancel", "Cancel")}
             </button>
             <button type="submit" disabled={saving}
-              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
+              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
             >
               {saving ? t("crm.saving", "Saving...") : isEdit ? t("crm.save_changes", "Save Changes") : t("crm.create_block", "Create Block")}
             </button>
@@ -762,7 +762,7 @@ function BlockPreviewModal({ block, onClose, onEdit }) {
               {t("actions.close", "Close")}
             </button>
             <button onClick={() => { onClose(); onEdit(block) }}
-              style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
+              style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
             >
               {t("actions.edit", "Edit")}
             </button>
@@ -816,7 +816,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
     outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
   }
 
-  let statusBg = "#E0F2FE", statusColor = "#0EA5B7"
+  let statusBg = "#E0F2FE", statusColor = "#2563EB"
   if (form.status === "Shared")    { statusBg = "#FFF7ED"; statusColor = "#F97316" }
   if (form.status === "Confirmed") { statusBg = "#DCFCE7"; statusColor = "#22C55E" }
 
@@ -872,7 +872,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                 onChange={e => { set("name", e.target.value); setNameError("") }}
                 placeholder="e.g. Paris - Summer 2026"
                 style={{ ...inputStyle, borderColor: nameError ? "#EF4444" : "#E5E7EB" }}
-                onFocus={e => { if (!nameError) e.target.style.borderColor = "#0EA5B7" }}
+                onFocus={e => { if (!nameError) e.target.style.borderColor = "#2563EB" }}
                 onBlur={e => { e.target.style.borderColor = nameError ? "#EF4444" : "#E5E7EB" }}
               />
               {nameError && <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#EF4444", fontFamily: "inherit" }}>{nameError}</p>}
@@ -888,7 +888,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                 onChange={e => set("customer_name", e.target.value)}
                 placeholder={t("crm.customer_name_placeholder", "Customer name (optional)")}
                 style={inputStyle}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -904,7 +904,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                 onChange={e => set("customer_email", e.target.value)}
                 placeholder={t("crm.customer_email_placeholder", "Customer email (optional - required for email notifications)")}
                 style={inputStyle}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -932,7 +932,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                 {t("crm.owner", "Owner")}
               </label>
               <div style={{ height: 42, padding: "0 14px", border: "1.5px solid #F3F4F6", borderRadius: 8, background: "#F9FAFB", display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
+                <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
                   {ownerInitial}
                 </div>
                 <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -957,7 +957,7 @@ function CreateItineraryModal({ onClose, onConfirm, currentUser }) {
                   padding: "10px 14px",
                   resize: "vertical"
                 }}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -1035,7 +1035,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
     outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
   }
 
-  let statusBg = "#E0F2FE", statusColor = "#0EA5B7"
+  let statusBg = "#E0F2FE", statusColor = "#2563EB"
   if (form.status === "Shared")    { statusBg = "#FFF7ED"; statusColor = "#F97316" }
   if (form.status === "Confirmed") { statusBg = "#DCFCE7"; statusColor = "#22C55E" }
 
@@ -1090,7 +1090,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                 onChange={e => { set("name", e.target.value); setNameError("") }}
                 placeholder="e.g. Paris - Summer 2026"
                 style={{ ...inputStyle, borderColor: nameError ? "#EF4444" : "#E5E7EB" }}
-                onFocus={e => { if (!nameError) e.target.style.borderColor = "#0EA5B7" }}
+                onFocus={e => { if (!nameError) e.target.style.borderColor = "#2563EB" }}
                 onBlur={e => { e.target.style.borderColor = nameError ? "#EF4444" : "#E5E7EB" }}
               />
               {nameError && <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#EF4444", fontFamily: "inherit" }}>{nameError}</p>}
@@ -1106,7 +1106,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                 onChange={e => set("customer_name", e.target.value)}
                 placeholder={t("crm.customer_name_placeholder", "Customer name (optional)")}
                 style={inputStyle}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -1122,7 +1122,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                 onChange={e => set("customer_email", e.target.value)}
                 placeholder={t("crm.customer_email_placeholder", "Customer email (optional - required for email notifications)")}
                 style={inputStyle}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -1150,7 +1150,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                 {t("crm.owner", "Owner")}
               </label>
               <div style={{ height: 42, padding: "0 14px", border: "1.5px solid #F3F4F6", borderRadius: 8, background: "#F9FAFB", display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
+                <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
                   {ownerInitial}
                 </div>
                 <span style={{ fontSize: "0.85rem", color: "#4B5563", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -1175,7 +1175,7 @@ function EditItineraryModal({ doc, onClose, onConfirm, currentUser }) {
                   padding: "10px 14px",
                   resize: "vertical"
                 }}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -1211,7 +1211,7 @@ function ViewItineraryModal({ doc, onClose }) {
     return () => document.removeEventListener("keydown", fn)
   }, [onClose])
 
-  let statusBg = "#E0F2FE", statusColor = "#0EA5B7"
+  let statusBg = "#E0F2FE", statusColor = "#2563EB"
   if (doc.status === "Shared")    { statusBg = "#FFF7ED"; statusColor = "#F97316" }
   if (doc.status === "Confirmed") { statusBg = "#DCFCE7"; statusColor = "#22C55E" }
 
@@ -1398,7 +1398,7 @@ function RecordPaymentModal({ doc, onClose, onConfirm }) {
                 placeholder="0.00"
                 style={inputStyle}
                 required
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -1446,7 +1446,7 @@ function RecordPaymentModal({ doc, onClose, onConfirm }) {
                 onChange={e => set("provider_ref", e.target.value)}
                 placeholder="TXN-98213-NY"
                 style={inputStyle}
-                onFocus={e => e.target.style.borderColor = "#0EA5B7"}
+                onFocus={e => e.target.style.borderColor = "#2563EB"}
                 onBlur={e => e.target.style.borderColor = "#E5E7EB"}
               />
             </div>
@@ -1464,7 +1464,7 @@ function RecordPaymentModal({ doc, onClose, onConfirm }) {
             <button
               type="submit"
               disabled={saving}
-              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#0EA5B7", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
+              style={{ height: 42, padding: "0 24px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.75 : 1 }}
             >
               {saving ? "Saving..." : "Record Payment"}
             </button>
@@ -1517,7 +1517,7 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
         <span style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}>
           <span>🗨</span> {formatUpdated(row.updated_at || row.created_at)}
         </span>
-        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#0EA5B7", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700 }}>
+        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700 }}>
           {row.owner_initial || "?"}
         </div>
       </div>
@@ -1900,7 +1900,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
   }
 
   const hideToggleStyle = {
-    float: "right", color: "#0EA5B7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
+    float: "right", color: "#2563EB", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
   }
 
   const searchBtnStyle = {
@@ -1932,7 +1932,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               )}
             </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#0EA5B7" }}>🔗 {item.website}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
         )
       case "activity":
@@ -1947,7 +1947,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>⏳ Duration: {item.duration}</div>}
             </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#0EA5B7" }}>🔗 {item.website}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
         )
       case "transport":
@@ -2002,7 +2002,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               rel="noreferrer" 
               style={{
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
-                height: 42, padding: "0 24px", background: "#0EA5B7", color: "#fff",
+                height: 42, padding: "0 24px", background: "#2563EB", color: "#fff",
                 borderRadius: 8, fontWeight: 600, fontSize: "0.9rem", textDecoration: "none"
               }}
             >
@@ -2410,7 +2410,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                             height: 28,
                             borderRadius: "50%",
                             background: col.hex,
-                            border: isActive ? "2px solid #0EA5B7" : "1.5px solid #CBD5E1",
+                            border: isActive ? "2px solid #2563EB" : "1.5px solid #CBD5E1",
                             cursor: "pointer",
                             transition: "all 0.15s"
                           }}
@@ -2472,7 +2472,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>Add image</span>
             </div>
             <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
-            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#0EA5B7", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
+            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
           </div>
         )}
       </div>
@@ -2574,7 +2574,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", 
               justifyContent: "center", gap: 6, cursor: "pointer", transition: "all 0.2s", marginTop: 12
             }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = "#0EA5B7" }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB" }}
             onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB" }}
           >
             <div style={{ border: "1px solid #94A3B8", borderRadius: 4, width: 20, height: 20, display: "flex", alignItems: "center", justifyContent: "center", color: "#64748B" }}>
@@ -2610,7 +2610,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
 
         <button 
           onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
-          style={{ width: "100%", marginTop: 12, height: 40, background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+          style={{ width: "100%", marginTop: 12, height: 40, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
         >
           Done
         </button>
@@ -2635,7 +2635,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
           </button>
         </div>
         <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{block.name}</div>
-        <button onClick={handleSave} style={{ background: "#0EA5B7", border: "none", color: "#fff", height: 38, padding: "0 20px", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem" }}>
+        <button onClick={handleSave} style={{ background: "#2563EB", border: "none", color: "#fff", height: 38, padding: "0 20px", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem" }}>
           {t("actions.done", "Done")}
         </button>
       </div>
@@ -2794,7 +2794,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   {form.title || "Untitled Block"}
                 </h2>
                 {form.subtitle && (
-                  <p style={{ margin: "10px 0 0", fontSize: "0.85rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: form.image ? "#E2E8F0" : "#0EA5B7" }}>
+                  <p style={{ margin: "10px 0 0", fontSize: "0.85rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: form.image ? "#E2E8F0" : "#2563EB" }}>
                     {form.subtitle}
                   </p>
                 )}
@@ -2811,7 +2811,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                 <div 
                   onClick={() => { setEditMode("section"); setActiveItemIndex(null) }}
                   style={{ cursor: "pointer", padding: "8px", borderRadius: 6, border: "2px dashed transparent", marginBottom: 24, transition: "border-color 0.2s" }}
-                  onMouseEnter={e => e.currentTarget.style.borderColor = "#0EA5B7"}
+                  onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
                   onMouseLeave={e => e.currentTarget.style.borderColor = "transparent"}
                 >
                   <p style={{ margin: 0, fontSize: "1.08rem", color: "#374151", lineHeight: 1.6 }}>
@@ -2837,7 +2837,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                         transition: "all 0.2s",
                         position: "relative"
                       }}
-                      onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#0EA5B7" }}
+                      onMouseEnter={e => { if (!isItemActive) e.currentTarget.style.borderColor = "#2563EB" }}
                       onMouseLeave={e => { if (!isItemActive) e.currentTarget.style.borderColor = "transparent" }}
                     >
                       {/* Floating vertical control toolbar for item (Move Up, Move Down, Duplicate, Clear, Delete) */}
@@ -2977,8 +2977,8 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setIsAddModalOpen(true) }}
                   style={{ 
-                    width: "100%", height: 38, border: "1.5px dashed #0EA5B7", borderRadius: 8, 
-                    background: "#fff", color: "#0EA5B7", fontWeight: 600, cursor: "pointer", 
+                    width: "100%", height: 38, border: "1.5px dashed #2563EB", borderRadius: 8, 
+                    background: "#fff", color: "#2563EB", fontWeight: 600, cursor: "pointer", 
                     fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", 
                     gap: 6, marginTop: 8 
                   }}
@@ -3044,7 +3044,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                     color: "#475569"
                   }}
                   onMouseEnter={e => {
-                    e.currentTarget.style.color = "#0EA5B7"
+                    e.currentTarget.style.color = "#2563EB"
                     e.currentTarget.style.transform = "scale(1.05)"
                   }}
                   onMouseLeave={e => {
@@ -3327,7 +3327,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
   ]
 
   const cardGroups = [
-    { title: "Draft",     color: "#0EA5B7", bg: "#E0F2FE" },
+    { title: "Draft",     color: "#2563EB", bg: "#E0F2FE" },
     { title: "Shared",    color: "#F97316", bg: "#FFF7ED" },
     { title: "Confirmed", color: "#22C55E", bg: "#DCFCE7" },
   ]
@@ -3392,7 +3392,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
               <div style={{ position: "relative", flex: 1, maxWidth: 360 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
                 <input
                   placeholder={t("crm.search_itineraries_placeholder", "Search for itineraries and customers")}
                   value={searchTerm}
@@ -3505,9 +3505,9 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
               </div>
               <button 
                 onClick={() => setAddBlockTypeModalOpen(true)}
-                style={{ height: 40, padding: "0 18px", background: "#0EA5B7", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", transition: "background 0.2s" }}
-                onMouseEnter={e => e.currentTarget.style.background = "#0C8E9E"}
-                onMouseLeave={e => e.currentTarget.style.background = "#0EA5B7"}
+                style={{ height: 40, padding: "0 18px", background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", transition: "background 0.2s" }}
+                onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
+                onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
               >
                 <span>+</span> {t("crm.create_block", "Create Block")}
               </button>
@@ -3515,7 +3515,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
 
             {/* Search */}
             <div style={{ position: "relative", marginBottom: 24 }}>
-              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#0EA5B7" }}>🔍</span>
+              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
               <input
                 value={libSearch}
                 onChange={e => setLibSearch(e.target.value)}
@@ -3715,7 +3715,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
                       color: "#475569"
                     }}
                     onMouseEnter={e => {
-                      e.currentTarget.style.color = "#0EA5B7"
+                      e.currentTarget.style.color = "#2563EB"
                       e.currentTarget.style.transform = "scale(1.05)"
                     }}
                     onMouseLeave={e => {

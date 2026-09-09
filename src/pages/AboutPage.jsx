@@ -23,9 +23,9 @@ export default function AboutPage() {
             width: "100%",
             height: "calc(100vh - 36px - 72px)",
             overflow: "hidden",
-            borderTop: "1.5px solid #D0D0D0",
-            borderBottom: "1.5px solid #D0D0D0",
-            borderLeft: "1.5px solid #D0D0D0",
+            borderTop: "1.5px solid #E2E5F0",
+            borderBottom: "1.5px solid #E2E5F0",
+            borderLeft: "1.5px solid #E2E5F0",
           }}
         >
           <img

@@ -85,7 +85,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
         width: "380px",
         flexShrink: 0,
         background: "#fff",
-        borderLeft: "1.5px solid #D0D0D0",
+        borderLeft: "1.5px solid #E2E5F0",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -100,7 +100,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
 
       {/* Mode toggle */}
       {(mode === "signup" || mode === "login") && (
-        <div style={{ display: "flex", marginBottom: "28px", border: "1.5px solid #D0D0D0", borderRadius: "999px", overflow: "hidden" }}>
+        <div style={{ display: "flex", marginBottom: "28px", border: "1.5px solid #E2E5F0", borderRadius: "999px", overflow: "hidden" }}>
           {["signup", "login"].map((m) => (
             <button
               key={m}
@@ -156,7 +156,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
                 <button
                   type="button"
                   onClick={() => { setMode("login"); setForgotSent(false); setForgotEmail("") }}
-                  style={{ marginTop: "20px", padding: "10px 0", width: "100%", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                  style={{ marginTop: "20px", padding: "10px 0", width: "100%", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #E2E5F0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
                 >
                   BACK TO LOG IN
                 </button>
@@ -179,7 +179,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
                   <button
                     type="button"
                     onClick={() => { setMode("login"); setError("") }}
-                    style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                    style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #E2E5F0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
                   >
                     BACK
                   </button>
@@ -216,7 +216,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
               <button
                 type="button"
                 onClick={() => { setMode("login"); setError("") }}
-                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #E2E5F0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
               >
                 BACK
               </button>
@@ -273,7 +273,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
               <button
                 type="button"
                 onClick={onBack}
-                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #D0D0D0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
+                style={{ flex: 1, padding: "10px 0", fontSize: "0.68rem", background: "transparent", border: "1.5px solid #E2E5F0", borderRadius: "999px", color: "#000", fontFamily: "inherit", fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", textTransform: "uppercase" }}
               >
                 BACK
               </button>
@@ -290,7 +290,7 @@ const labelStyle = {
   color: "#000", marginBottom: "6px", fontFamily: "inherit", textTransform: "uppercase",
 }
 const inputStyle = {
-  width: "100%", padding: "10px 14px", border: "1.5px solid #D0D0D0", background: "#f8f8f8",
+  width: "100%", padding: "10px 14px", border: "1.5px solid #E2E5F0", background: "#f8f8f8",
   fontFamily: "inherit", fontSize: "0.75rem", color: "#000", outline: "none",
   borderRadius: "2px", letterSpacing: "0.04em",
 }

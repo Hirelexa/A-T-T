@@ -75,8 +75,8 @@ export function DashboardShell({ children }) {
                       onClick={() => navigate(item.path)}
                       style={{ 
                         display: "inline-flex", alignItems: "center", height: 64, padding: "0 4px", fontFamily: "inherit", 
-                        fontSize: "0.85rem", fontWeight: 600, color: active ? "#0EA5B7" : "#4B5563", 
-                        background: "none", border: "none", borderBottom: active ? "3px solid #0EA5B7" : "3px solid transparent", 
+                        fontSize: "0.85rem", fontWeight: 600, color: active ? "#2563EB" : "#4B5563",
+                        background: "none", border: "none", borderBottom: active ? "3px solid #2563EB" : "3px solid transparent",
                         cursor: "pointer", whiteSpace: "nowrap", transition: "color 0.2s" 
                       }}
                     >
@@ -95,7 +95,7 @@ export function DashboardShell({ children }) {
             <button 
               onClick={() => setDropdownOpen(!dropdownOpen)} 
               title="Profile menu" 
-              style={{ width: 32, height: 32, borderRadius: "50%", background: "#111", color: "#fff", fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 700, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+              style={{ width: 32, height: 32, borderRadius: "50%", background: "#0F172A", color: "#fff", fontFamily: "inherit", fontSize: "0.75rem", fontWeight: 700, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
             >
               {initial}
             </button>

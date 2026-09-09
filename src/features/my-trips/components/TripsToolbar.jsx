@@ -59,7 +59,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
             fontFamily: 'inherit', fontSize: '0.85rem', color: '#111',
             outline: 'none', boxSizing: 'border-box',
           }}
-          onFocus={e => { e.target.style.borderColor = '#0EA5B7' }}
+          onFocus={e => { e.target.style.borderColor = '#2563EB' }}
           onBlur={e => { e.target.style.borderColor = '#E5E7EB' }}
         />
         {searchQuery && (
@@ -83,7 +83,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
           >
             Filters
             {activeFilterCount > 0 && (
-              <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#0EA5B7', color: '#fff', fontSize: '0.7rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#2563EB', color: '#fff', fontSize: '0.7rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                 {activeFilterCount}
               </span>
             )}
@@ -113,7 +113,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
                 {/* Owner */}
                 <div style={{ marginBottom: 16 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
-                    <input type="checkbox" checked={filters.owner} onChange={e => setFilters(prev => ({ ...prev, owner: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', cursor: 'pointer', borderRadius: 4 }} />
+                    <input type="checkbox" checked={filters.owner} onChange={e => setFilters(prev => ({ ...prev, owner: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#2563EB', cursor: 'pointer', borderRadius: 4 }} />
                     <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#4B5563', fontFamily: 'inherit' }}>Owner</span>
                   </label>
                   {filters.owner && (
@@ -129,21 +129,21 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
                 {/* Availability */}
                 <div style={{ marginBottom: 16 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
-                    <input type="checkbox" checked={filters.availability} onChange={e => setFilters(prev => ({ ...prev, availability: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', cursor: 'pointer', borderRadius: 4 }} />
+                    <input type="checkbox" checked={filters.availability} onChange={e => setFilters(prev => ({ ...prev, availability: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#2563EB', cursor: 'pointer', borderRadius: 4 }} />
                     <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#4B5563', fontFamily: 'inherit' }}>Availability</span>
                   </label>
                   {filters.availability && (
                     <div style={{ border: '1px solid #D1D5DB', borderRadius: 6, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 10, background: '#fff', maxHeight: 120, overflowY: 'auto' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                        <input type="checkbox" checked={availList.noBooking} onChange={e => setAvailList(p => ({...p, noBooking: e.target.checked}))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', borderRadius: 4 }} />
+                        <input type="checkbox" checked={availList.noBooking} onChange={e => setAvailList(p => ({...p, noBooking: e.target.checked}))} style={{ width: 16, height: 16, accentColor: '#2563EB', borderRadius: 4 }} />
                         <span style={{ fontSize: '0.85rem', color: '#6B7280', fontFamily: 'inherit' }}>No Booking</span>
                       </label>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                        <input type="checkbox" checked={availList.partiallyBooked} onChange={e => setAvailList(p => ({...p, partiallyBooked: e.target.checked}))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', borderRadius: 4 }} />
+                        <input type="checkbox" checked={availList.partiallyBooked} onChange={e => setAvailList(p => ({...p, partiallyBooked: e.target.checked}))} style={{ width: 16, height: 16, accentColor: '#2563EB', borderRadius: 4 }} />
                         <span style={{ fontSize: '0.85rem', color: '#6B7280', fontFamily: 'inherit' }}>Partially Booked</span>
                       </label>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                        <input type="checkbox" checked={availList.soldOut} onChange={e => setAvailList(p => ({...p, soldOut: e.target.checked}))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', borderRadius: 4 }} />
+                        <input type="checkbox" checked={availList.soldOut} onChange={e => setAvailList(p => ({...p, soldOut: e.target.checked}))} style={{ width: 16, height: 16, accentColor: '#2563EB', borderRadius: 4 }} />
                         <span style={{ fontSize: '0.85rem', color: '#6B7280', fontFamily: 'inherit' }}>Sold Out</span>
                       </label>
                     </div>
@@ -153,7 +153,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
                 {/* Departure Date */}
                 <div style={{ marginBottom: 16 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
-                    <input type="checkbox" checked={filters.departureDate} onChange={e => setFilters(prev => ({ ...prev, departureDate: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', cursor: 'pointer', borderRadius: 4 }} />
+                    <input type="checkbox" checked={filters.departureDate} onChange={e => setFilters(prev => ({ ...prev, departureDate: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#2563EB', cursor: 'pointer', borderRadius: 4 }} />
                     <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#4B5563', fontFamily: 'inherit' }}>Departure Date</span>
                   </label>
                   {filters.departureDate && (
@@ -166,7 +166,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
                         <input type="text" placeholder="Start Date" style={{ width: '40%', border: 'none', outline: 'none', fontSize: '0.8rem', color: '#6B7280', fontFamily: 'inherit' }} />
                         <span style={{ color: '#9CA3AF' }}>→</span>
                         <input type="text" placeholder="End Date" style={{ width: '40%', border: 'none', outline: 'none', fontSize: '0.8rem', color: '#6B7280', fontFamily: 'inherit' }} />
-                        <Calendar size={16} color="#0EA5B7" />
+                        <Calendar size={16} color="#2563EB" />
                       </div>
                     </div>
                   )}
@@ -175,7 +175,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
                 {/* Trip Status */}
                 <div style={{ marginBottom: 20 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
-                    <input type="checkbox" checked={filters.tripStatus} onChange={e => setFilters(prev => ({ ...prev, tripStatus: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#0EA5B7', cursor: 'pointer', borderRadius: 4 }} />
+                    <input type="checkbox" checked={filters.tripStatus} onChange={e => setFilters(prev => ({ ...prev, tripStatus: e.target.checked }))} style={{ width: 16, height: 16, accentColor: '#2563EB', cursor: 'pointer', borderRadius: 4 }} />
                     <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#4B5563', fontFamily: 'inherit' }}>Trip Status</span>
                   </label>
                   {filters.tripStatus && (
@@ -260,7 +260,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
             title="List view"
             style={{
               padding: '0 16px', border: 'none', cursor: 'pointer',
-              background: viewMode === 'list' ? '#0EA5B7' : '#fff',
+              background: viewMode === 'list' ? '#2563EB' : '#fff',
               color: viewMode === 'list' ? '#fff' : '#6B7280',
               fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
@@ -273,7 +273,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
             title="Calendar view"
             style={{
               padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
-              cursor: 'pointer', background: viewMode === 'calendar' ? '#0EA5B7' : '#fff',
+              cursor: 'pointer', background: viewMode === 'calendar' ? '#2563EB' : '#fff',
               color: viewMode === 'calendar' ? '#fff' : '#6B7280',
               fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
@@ -286,7 +286,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
             title="Grid view"
             style={{
               padding: '0 16px', border: 'none', borderLeft: '1px solid #E5E7EB',
-              cursor: 'pointer', background: viewMode === 'grid' ? '#0EA5B7' : '#fff',
+              cursor: 'pointer', background: viewMode === 'grid' ? '#2563EB' : '#fff',
               color: viewMode === 'grid' ? '#fff' : '#6B7280',
               fontFamily: 'inherit', fontSize: '0.85rem', fontWeight: 600,
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,

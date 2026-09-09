@@ -49,7 +49,7 @@ export default function SegmentsTab() {
                   {seg.description && (
                     <div style={{ fontSize: "0.78rem", color: "#6B7280", marginBottom: 10 }}>{seg.description}</div>
                   )}
-                  <div style={{ fontSize: "1.3rem", fontWeight: 700, color: "#0EA5B7" }}>{seg.contacts_count}</div>
+                  <div style={{ fontSize: "1.3rem", fontWeight: 700, color: "#2563EB" }}>{seg.contacts_count}</div>
                   <div style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>contacts</div>
                 </div>
               ))}

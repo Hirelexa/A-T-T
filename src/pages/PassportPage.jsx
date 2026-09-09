@@ -6,7 +6,7 @@ import PageLayout from "../components/PageLayout"
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #D0D0D0",
+  border: "1.5px solid #E2E5F0",
   background: "#fff",
   fontFamily: "inherit",
   fontSize: "0.85rem",
@@ -56,7 +56,7 @@ export default function PassportPage() {
 
   const Field = ({ label, fkey, type = "text" }) => (
     <div>
-      <label style={labelStyle}>{label} <span style={{ color: "#E8554A" }}>*</span></label>
+      <label style={labelStyle}>{label} <span style={{ color: "#2563EB" }}>*</span></label>
       <input
         type={type}
         required
@@ -268,7 +268,7 @@ export default function PassportPage() {
           </motion.div>
         </div>
 
-        <div style={{ borderTop: "1.5px solid #D0D0D0" }} />
+        <div style={{ borderTop: "1.5px solid #E2E5F0" }} />
 
         {/* Registration form */}
         <motion.div

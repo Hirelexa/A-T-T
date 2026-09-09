@@ -3,8 +3,8 @@ export const STATUS_CONFIG = {
   active:      { label: 'Active',      color: '#16A34A', bg: '#DCFCE7', dot: '#16A34A' },
   past:        { label: 'Past',        color: '#2563EB', bg: '#DBEAFE', dot: '#2563EB' },
   draft:       { label: 'Draft',       color: '#D97706', bg: '#FEF3C7', dot: '#D97706' },
-  deactivated: { label: 'Deactivated', color: '#E8554A', bg: '#FEE2E2', dot: '#E8554A' },
-  archived:    { label: 'Deactivated', color: '#E8554A', bg: '#FEE2E2', dot: '#E8554A' },
+  deactivated: { label: 'Deactivated', color: '#EF4444', bg: '#FEE2E2', dot: '#EF4444' },
+  archived:    { label: 'Deactivated', color: '#EF4444', bg: '#FEE2E2', dot: '#EF4444' },
 }
 
 const MONTH_NAMES = {
@@ -205,7 +205,7 @@ export function getAvailabilityColor(trip) {
   if (!trip.participants) return '#6B7280'
   const { current, max } = trip.participants
   const remaining = max - current
-  if (remaining <= 0) return '#E8554A'
+  if (remaining <= 0) return '#EF4444'
   if (remaining <= 3) return '#D97706'
   return '#16A34A'
 }

@@ -27,8 +27,8 @@ export default function WizardProgress({ currentStep, onStepClick }) {
               <div style={{
                 width: 32, height: 32, borderRadius: '50%', display: 'flex',
                 alignItems: 'center', justifyContent: 'center',
-                background: done ? '#000' : active ? '#E8554A' : '#F0F2FA',
-                border: `2px solid ${done ? '#000' : active ? '#E8554A' : '#D1D5DB'}`,
+                background: done ? '#000' : active ? '#2563EB' : '#F0F2FA',
+                border: `2px solid ${done ? '#000' : active ? '#2563EB' : '#D1D5DB'}`,
                 color: done || active ? '#fff' : '#9CA3AF',
                 fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit',
                 transition: 'all 0.2s',
@@ -37,7 +37,7 @@ export default function WizardProgress({ currentStep, onStepClick }) {
               </div>
               <span style={{
                 fontSize: '0.58rem', fontWeight: active ? 700 : 500,
-                color: active ? '#E8554A' : done ? '#000' : '#9CA3AF',
+                color: active ? '#2563EB' : done ? '#000' : '#9CA3AF',
                 fontFamily: 'inherit', letterSpacing: '0.04em', textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
               }}>

@@ -31,7 +31,7 @@ export default function DestinationPageTemplate({
         marginBottom: "5px",
         textTransform: "uppercase",
       }}>
-        {label} <span style={{ color: "#E8554A" }}>*</span>
+        {label} <span style={{ color: "#2563EB" }}>*</span>
       </label>
       {multiline ? (
         <textarea
@@ -139,10 +139,10 @@ export default function DestinationPageTemplate({
           display: "grid",
           gridTemplateColumns: "1fr 360px",
           gap: "0",
-          borderBottom: "1.5px solid #D0D0D0",
+          borderBottom: "1.5px solid #E2E5F0",
         }}>
           {/* Left: tagline + description */}
-          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #D0D0D0" }}>
+          <div style={{ padding: "48px 40px", borderRight: "1.5px solid #E2E5F0" }}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -158,7 +158,7 @@ export default function DestinationPageTemplate({
               }}>
                 {tagline}
               </div>
-              <div style={{ width: "40px", height: "3px", background: "#E8554A", marginBottom: "20px" }} />
+              <div style={{ width: "40px", height: "3px", background: "#2563EB", marginBottom: "20px" }} />
               <div style={{
                 fontSize: "0.68rem",
                 color: "#556080",
@@ -178,7 +178,7 @@ export default function DestinationPageTemplate({
               fontSize: "0.6rem",
               fontWeight: 700,
               letterSpacing: "0.18em",
-              color: "#E8554A",
+              color: "#2563EB",
               fontFamily: "inherit",
               marginBottom: "16px",
             }}>
@@ -245,7 +245,7 @@ export default function DestinationPageTemplate({
                 fontSize: "0.6rem",
                 fontWeight: 700,
                 letterSpacing: "0.2em",
-                color: "#E8554A",
+                color: "#2563EB",
                 fontFamily: "inherit",
                 marginBottom: "10px",
               }}>
@@ -260,14 +260,14 @@ export default function DestinationPageTemplate({
               }}>
                 FEATURED TRIPS
               </div>
-              <div style={{ width: "40px", height: "3px", background: "#E8554A", margin: "12px auto 0" }} />
+              <div style={{ width: "40px", height: "3px", background: "#2563EB", margin: "12px auto 0" }} />
             </div>
 
             <div style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
               gap: "0",
-              border: "1.5px solid #D0D0D0",
+              border: "1.5px solid #E2E5F0",
             }}>
               {destinations.map((dest, i) => (
                 <motion.div
@@ -279,8 +279,8 @@ export default function DestinationPageTemplate({
                   onClick={() => navigate("/coming-soon")}
                   style={{
                     cursor: "pointer",
-                    borderRight: "1.5px solid #D0D0D0",
-                    borderBottom: "1.5px solid #D0D0D0",
+                    borderRight: "1.5px solid #E2E5F0",
+                    borderBottom: "1.5px solid #E2E5F0",
                     display: "flex",
                     flexDirection: "column",
                     background: "#fff",
@@ -328,7 +328,7 @@ export default function DestinationPageTemplate({
 const inputStyle = {
   width: "100%",
   padding: "8px 10px",
-  border: "1.5px solid #D0D0D0",
+  border: "1.5px solid #E2E5F0",
   background: "#fff",
   fontFamily: "inherit",
   fontSize: "0.65rem",

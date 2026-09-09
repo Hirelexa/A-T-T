@@ -41,7 +41,7 @@ export default function ComingSoonPage() {
           <div style={{
             width: "48px",
             height: "3px",
-            background: "#E8554A",
+            background: "#2563EB",
             margin: "0 auto 20px",
           }} />
 
@@ -59,7 +59,7 @@ export default function ComingSoonPage() {
             onClick={() => navigate(-1)}
             style={{
               background: "transparent",
-              border: "1.5px solid #D0D0D0",
+              border: "1.5px solid #E2E5F0",
               borderRadius: "999px",
               padding: "10px 28px",
               fontFamily: "inherit",

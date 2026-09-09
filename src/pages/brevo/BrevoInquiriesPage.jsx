@@ -254,7 +254,7 @@ export default function BrevoInquiriesPage() {
               onClick={() => setInquiryStatusFilter(tab.key)}
               className={`p-4 rounded-xl text-left transition-all outline-none border cursor-pointer ${
                 isActive 
-                  ? "bg-gray-50 border-[#0EA5B7] ring-2 ring-[#0EA5B7]/10" 
+                  ? "bg-gray-50 border-[#2563EB] ring-2 ring-[#2563EB]/10" 
                   : `bg-white hover:bg-gray-50/50 ${tab.border}`
               }`}
             >
@@ -273,7 +273,7 @@ export default function BrevoInquiriesPage() {
             placeholder={t("inquiries.search_placeholder", "Search inquiries (name, email, city, message...)")}
             value={inquirySearch}
             onChange={e => setInquirySearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 border border-gray-250 rounded-lg text-xs sm:text-sm bg-white outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-all text-gray-700"
+            className="w-full pl-9 pr-4 py-2 border border-gray-250 rounded-lg text-xs sm:text-sm bg-white outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-all text-gray-700"
           />
           {inquirySearch && (
             <button 
@@ -312,7 +312,7 @@ export default function BrevoInquiriesPage() {
                 <tr>
                   <td colSpan={12} className="py-16 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#0EA5B7] border-t-transparent animate-spin"></div>
+                      <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin"></div>
                       <span>{t("actions.loading", "Loading inquiries...")}</span>
                     </div>
                   </td>
@@ -347,7 +347,7 @@ export default function BrevoInquiriesPage() {
                     <td className="py-3.5 px-4 font-semibold text-gray-900">{firstNameVal}</td>
                     <td className="py-3.5 px-4 font-semibold text-gray-900">{lastNameVal}</td>
                     <td className="py-3.5 px-4">
-                      <a href={`mailto:${i.email}`} className="text-[#0EA5B7] hover:underline font-medium">{i.email}</a>
+                      <a href={`mailto:${i.email}`} className="text-[#2563EB] hover:underline font-medium">{i.email}</a>
                     </td>
                     <td className="py-3.5 px-4 text-gray-600">{i.phone || "—"}</td>
                     <td className="py-3.5 px-4 text-gray-600">
@@ -372,7 +372,7 @@ export default function BrevoInquiriesPage() {
                       <select
                         value={i.status}
                         onChange={e => handleUpdateInquiryStatus(i.id, e.target.value)}
-                        className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
+                        className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#2563EB] text-gray-700"
                       >
                         <option value="received">Received</option>
                         <option value="in_review">In Review</option>
@@ -390,7 +390,7 @@ export default function BrevoInquiriesPage() {
                       <div className="flex justify-end gap-1.5">
                         <button 
                           onClick={() => handleOpenInquiry(i)} 
-                          className="p-1.5 rounded-lg text-gray-450 hover:text-[#0EA5B7] hover:bg-teal-50 transition-all cursor-pointer"
+                          className="p-1.5 rounded-lg text-gray-450 hover:text-[#2563EB] hover:bg-teal-50 transition-all cursor-pointer"
                           title="View & Reply"
                         >
                           <Eye size={16} />
@@ -458,7 +458,7 @@ export default function BrevoInquiriesPage() {
                        handleUpdateInquiryStatus(selectedInquiry.id, e.target.value)
                        setSelectedInquiry(prev => ({ ...prev, status: e.target.value }))
                      }}
-                     className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
+                     className="py-1 px-2.5 border border-gray-200 rounded-lg text-xs bg-white outline-none cursor-pointer focus:border-[#2563EB] text-gray-700"
                   >
                     <option value="received">{t("status.received", "Received")}</option>
                     <option value="in_review">{t("status.in_review", "In Review")}</option>
@@ -476,7 +476,7 @@ export default function BrevoInquiriesPage() {
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.email_address", "Email address")}</span>
-                  <a href={`mailto:${selectedInquiry.email}`} className="text-[#0EA5B7] hover:underline font-semibold block truncate">{selectedInquiry.email}</a>
+                  <a href={`mailto:${selectedInquiry.email}`} className="text-[#2563EB] hover:underline font-semibold block truncate">{selectedInquiry.email}</a>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.phone", "Phone")}</span>
@@ -562,7 +562,7 @@ export default function BrevoInquiriesPage() {
               {/* Send email reply Section */}
               <div className="pt-4 border-t border-gray-100">
                 <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                  <MessageSquare size={14} className="text-[#0EA5B7]" />
+                  <MessageSquare size={14} className="text-[#2563EB]" />
                   <span>{t("inquiries.send_email_reply", "Send Email Reply")}</span>
                 </h4>
 
@@ -583,7 +583,7 @@ export default function BrevoInquiriesPage() {
                         value={replySubject}
                         onChange={e => setReplySubject(e.target.value)}
                         disabled={replySending}
-                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors bg-white text-gray-800 font-semibold"
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors bg-white text-gray-800 font-semibold"
                       />
                     </div>
                     <div>
@@ -593,7 +593,7 @@ export default function BrevoInquiriesPage() {
                         value={replyBody}
                         onChange={e => setReplyBody(e.target.value)}
                         disabled={replySending}
-                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors bg-white text-gray-800 min-h-[80px] resize-y font-medium"
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors bg-white text-gray-800 min-h-[80px] resize-y font-medium"
                       />
                     </div>
                     
@@ -608,7 +608,7 @@ export default function BrevoInquiriesPage() {
                       <button
                         onClick={handleSendInquiryReply}
                         disabled={replySending}
-                        className="inline-flex items-center justify-center gap-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
                       >
                         <Send size={12} />
                         <span>{replySending ? t("actions.sending", "Sending Reply...") : t("inquiries.send_reply_btn", "Send Reply Email")}</span>
@@ -656,7 +656,7 @@ export default function BrevoInquiriesPage() {
                     type="text"
                     value={editingInquiry.firstName || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, firstName: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
@@ -665,7 +665,7 @@ export default function BrevoInquiriesPage() {
                     type="text"
                     value={editingInquiry.lastName || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, lastName: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
               </div>
@@ -677,7 +677,7 @@ export default function BrevoInquiriesPage() {
                     type="email"
                     value={editingInquiry.email || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, email: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
@@ -686,7 +686,7 @@ export default function BrevoInquiriesPage() {
                     type="text"
                     value={editingInquiry.phone || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, phone: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
               </div>
@@ -698,7 +698,7 @@ export default function BrevoInquiriesPage() {
                     type="text"
                     value={editingInquiry.city || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, city: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
@@ -707,7 +707,7 @@ export default function BrevoInquiriesPage() {
                     type="number"
                     value={editingInquiry.groupSize || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, groupSize: e.target.value ? Number(e.target.value) : "" })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
               </div>
@@ -719,7 +719,7 @@ export default function BrevoInquiriesPage() {
                     type="text"
                     value={editingInquiry.language || ""}
                     onChange={e => setEditingInquiry({ ...editingInquiry, language: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 font-semibold"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 font-semibold"
                   />
                 </div>
                 <div>
@@ -727,7 +727,7 @@ export default function BrevoInquiriesPage() {
                   <select
                     value={editingInquiry.subscribeNewsletter !== undefined ? String(editingInquiry.subscribeNewsletter) : "false"}
                     onChange={e => setEditingInquiry({ ...editingInquiry, subscribeNewsletter: e.target.value === "true" })}
-                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#0EA5B7] text-gray-700"
+                    className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm bg-white outline-none cursor-pointer focus:border-[#2563EB] text-gray-700"
                   >
                     <option value="true">{t("form.yes_subscribed", "Yes (Subscribed)")}</option>
                     <option value="false">{t("form.no", "No")}</option>
@@ -741,7 +741,7 @@ export default function BrevoInquiriesPage() {
                   value={editingInquiry.message || ""}
                   onChange={e => setEditingInquiry({ ...editingInquiry, message: e.target.value })}
                   rows={4}
-                  className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#0EA5B7] focus:ring-2 focus:ring-[#0EA5B7]/10 transition-colors text-gray-700 resize-y font-medium"
+                  className="w-full px-3 py-2 border border-gray-250 rounded-lg text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors text-gray-700 resize-y font-medium"
                 />
               </div>
             </div>
@@ -756,7 +756,7 @@ export default function BrevoInquiriesPage() {
               </button>
               <button 
                 onClick={handleSaveEditInquiry} 
-                className="px-5 py-2 bg-[#0EA5B7] hover:bg-[#0c8f9f] text-white font-semibold rounded-lg transition-colors cursor-pointer"
+                className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 {t("actions.save_changes", "Save Changes")}
               </button>
