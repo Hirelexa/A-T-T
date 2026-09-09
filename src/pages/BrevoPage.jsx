@@ -36,8 +36,8 @@ const SECTIONS = [
   {
     id: "marketing", label: "Marketing",
     subTabs: [
+      { id: "templates", label: "Newsletters & Templates" },
       { id: "campaigns", label: "Campaigns" },
-      { id: "templates", label: "Templates" },
     ],
   },
   {
@@ -124,7 +124,7 @@ export default function BrevoPage() {
                 onClick={() => navigate(`/brevo/${activeSection.id}/${tOption.id}`)}
                 style={s.subTab(tOption.id === activeTab)}
               >
-                {t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
+                {tOption.id === "templates" ? "Newsletters & Templates" : t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
               </button>
             ))}
           </div>

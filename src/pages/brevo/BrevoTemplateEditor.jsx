@@ -1,4 +1,4 @@
-import { useState, useRef } from "react"
+import { useState } from "react"
 import { 
   ArrowLeft, 
   Eye, 
@@ -6,60 +6,44 @@ import {
   HelpCircle, 
   Smile, 
   Code, 
-  MoreVertical, 
   Edit3,
   CheckCircle,
   XCircle,
-  X,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  List,
-  ListOrdered,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  FileUp,
+  Layout,
+  Sparkles,
   Palette,
-  FileText
+  ExternalLink
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoTemplatesApi } from "../../lib/brevoApi"
+import NewsletterBuilder from "./newsletter/NewsletterBuilder"
+import TemplateGalleryModal from "./newsletter/TemplateGalleryModal"
+import { generateEmailHtml } from "./newsletter/emailHtmlGenerator"
+import { PREDEFINED_TEMPLATES } from "./newsletter/newsletterTemplates"
 
 export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
   const { t } = useLanguage()
 
-  // Form states — every field starts genuinely blank for a new template
-  // (template === null). Previously these fell back to realistic-looking
-  // fake content (a fake subject line, a fake sender, a whole fake "South
-  // Africa/Japan/Milan" campaign body), which is indistinguishable from real
-  // client data at a glance. Editing an existing template still pre-fills
-  // from that template's real saved values, unchanged.
-  const [templateName, setTemplateName] = useState(template?.name || "")
+  // Form states
+  const [templateName, setTemplateName] = useState(template?.name || "New Newsletter Template")
   const [editingName, setEditingName] = useState(false)
 
-  const [senderEmail, setSenderEmail] = useState(template?.sender_email || "")
-  const [senderName, setSenderName] = useState(template?.sender_name || "")
+  const [senderEmail, setSenderEmail] = useState(template?.sender_email || "info@artchitectours.com")
+  const [senderName, setSenderName] = useState(template?.sender_name || "Artchitectours")
   const [subjectLine, setSubjectLine] = useState(template?.subject || "")
   const [previewText, setPreviewText] = useState(template?.preview_text || "")
 
-  const defaultHtmlContent = template?.content || ""
+  const defaultHtmlContent = template?.content || generateEmailHtml(PREDEFINED_TEMPLATES[0].blocks, PREDEFINED_TEMPLATES[0].globalStyles)
 
   const [emailHtml, setEmailHtml] = useState(defaultHtmlContent)
-  const [showContentModal, setShowContentModal] = useState(false)
+  const [viewMode, setViewMode] = useState(template ? "settings" : "builder") // "settings" | "builder"
+  const [showGalleryModal, setShowGalleryModal] = useState(false)
   const [showCodeView, setShowCodeView] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
-  const [replyTo, setReplyTo] = useState(template?.reply_to || "")
+  const [replyTo, setReplyTo] = useState(template?.reply_to || "info@artchitectours.com")
   
   const [saving, setSaving] = useState(false)
-  const [uploading, setUploading] = useState(false)
   const [toast, setToast] = useState(null)
-
-  const fileInputRef = useRef(null)
 
   const showToast = (message, type = "success") => {
     setToast({ message, type })
@@ -75,7 +59,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
     try {
       const payload = {
         name: templateName,
-        subject: subjectLine,
+        subject: subjectLine || templateName,
         sender_name: senderName,
         sender_email: senderEmail,
         preview_text: previewText,
@@ -108,28 +92,33 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
     if (field === "preview") setPreviewText(prev => prev + ` {{ ${tagStr} }}`)
   }
 
-  // WordPad Format Actions
-  const execCmd = (command, value = null) => {
-    document.execCommand(command, false, value)
+  const handleSelectPredefinedTemplate = (selectedTmpl) => {
+    const html = generateEmailHtml(selectedTmpl.blocks, selectedTmpl.globalStyles)
+    setEmailHtml(html)
+    if (!template) {
+      setTemplateName(selectedTmpl.name)
+      if (selectedTmpl.subject) setSubjectLine(selectedTmpl.subject)
+      if (selectedTmpl.previewText) setPreviewText(selectedTmpl.previewText)
+    }
+    setShowGalleryModal(false)
+    showToast(`Loaded template "${selectedTmpl.name}"`)
   }
 
-  const handleUploadImage = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setUploading(true)
-    try {
-      const res = await brevoTemplatesApi.uploadFile(file)
-      if (res.url) {
-        execCmd("insertHTML", `<img src="${res.url}" style="max-width:100%; height:auto; margin: 12px 0; border-radius: 8px;" alt="${file.name}" />`)
-      }
-    } catch (err) {
-      // Fallback local Object URL if API upload fails in offline test mode
-      const localUrl = URL.createObjectURL(file)
-      execCmd("insertHTML", `<img src="${localUrl}" style="max-width:100%; height:auto; margin: 12px 0; border-radius: 8px;" alt="${file.name}" />`)
-    } finally {
-      setUploading(false)
-      e.target.value = ""
-    }
+  // If in visual builder mode, render the full Brevo-like Newsletter Builder
+  if (viewMode === "builder") {
+    return (
+      <NewsletterBuilder
+        initialHtml={emailHtml}
+        title={templateName || "Design Newsletter"}
+        subtitle="Visual drag-and-drop newsletter and email template designer"
+        onBack={() => setViewMode("settings")}
+        onSave={(updatedHtml) => {
+          setEmailHtml(updatedHtml)
+          setViewMode("settings")
+          showToast("Newsletter layout updated")
+        }}
+      />
+    )
   }
 
   return (
@@ -155,7 +144,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                 onChange={e => setTemplateName(e.target.value)}
                 onBlur={() => setEditingName(false)}
                 onKeyDown={e => e.key === "Enter" && setEditingName(false)}
-                className="text-base font-extrabold text-gray-900 px-2 py-1 border border-purple-300 rounded-lg outline-none focus:ring-2 focus:ring-purple-200"
+                className="text-base font-extrabold text-gray-900 px-2 py-1 border border-blue-400 rounded-lg outline-none focus:ring-2 focus:ring-blue-200"
                 autoFocus
               />
             ) : (
@@ -163,16 +152,16 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                 onClick={() => setEditingName(true)}
                 className="flex items-center gap-1.5 cursor-pointer group"
               >
-                <h1 className="text-base font-extrabold text-gray-900 tracking-tight group-hover:text-purple-600 transition-colors">
+                <h1 className="text-base font-extrabold text-gray-900 tracking-tight group-hover:text-[#2563EB] transition-colors">
                   {templateName}
                 </h1>
-                <Edit3 size={13} className="text-gray-400 group-hover:text-purple-600" />
+                <Edit3 size={13} className="text-gray-400 group-hover:text-[#2563EB]" />
               </div>
             )}
 
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-150">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-              <span>Active</span>
+              <span>Ready</span>
             </span>
           </div>
         </div>
@@ -181,21 +170,20 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setShowContentModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-250 hover:bg-gray-50 text-gray-700 text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer"
+            onClick={() => setViewMode("builder")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer"
           >
-            <Eye size={14} className="text-gray-500" />
-            <span>Preview & test</span>
+            <Layout size={14} />
+            <span>Design Newsletter (Visual Builder)</span>
           </button>
 
           <div className="relative inline-flex">
             <button
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
             >
-              <span>{saving ? "Saving..." : "Save"}</span>
-              <ChevronDown size={14} />
+              <span>{saving ? "Saving..." : "Save Template"}</span>
             </button>
           </div>
         </div>
@@ -204,39 +192,53 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
       {/* Main Split Grid Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 items-start">
 
-        {/* LEFT PANEL: Content Live Email Preview Box (7 cols) */}
+        {/* LEFT PANEL: Live Email Preview Box (7 cols) */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 flex flex-col h-[calc(100vh-140px)]">
           {/* Header */}
           <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-3">
-            <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wide">Content</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wide">
+                Email Design Preview
+              </h2>
+              <span className="text-[11px] text-gray-400">
+                (Standard 600px Container)
+              </span>
+            </div>
+            
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 cursor-pointer"
-                title="Options"
+                onClick={() => setShowGalleryModal(true)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-50 border border-gray-250 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
               >
-                <MoreVertical size={16} />
+                <Sparkles size={13} className="text-[#2563EB]" />
+                <span>Templates</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setShowContentModal(true)}
-                className="px-3 py-1 bg-white border border-gray-250 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                onClick={() => setViewMode("builder")}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 bg-[#2563EB] text-white rounded-lg text-xs font-bold hover:bg-[#1D4ED8] transition-colors cursor-pointer shadow-sm"
               >
-                Edit
+                <Layout size={13} />
+                <span>Edit in Builder</span>
               </button>
             </div>
           </div>
 
-          {/* Scrollable Live Preview Card Canvas */}
-          <div className="flex-1 overflow-y-auto bg-gray-50/50 border border-gray-200/60 rounded-xl p-4 sm:p-6 shadow-inner">
+          {/* Scrollable Live Preview Box */}
+          <div className="flex-1 overflow-y-auto bg-gray-100/70 border border-gray-200 rounded-xl p-4 shadow-inner flex justify-center">
             {emailHtml.trim() ? (
-              <div
-                className="bg-white rounded-xl shadow-sm border border-gray-150 p-6 max-w-xl mx-auto prose prose-sm leading-relaxed text-gray-800"
-                dangerouslySetInnerHTML={{ __html: emailHtml }}
-              />
+              <div className="w-full max-w-[600px] bg-white rounded-xl shadow-md overflow-hidden border border-gray-200">
+                <iframe
+                  srcDoc={emailHtml}
+                  title="Template Preview"
+                  className="w-full min-h-[620px] border-0"
+                />
+              </div>
             ) : (
-              <div className="bg-white rounded-xl shadow-sm border border-dashed border-gray-250 p-10 max-w-xl mx-auto text-center text-sm text-gray-400">
-                No content yet — click <strong>Edit</strong> above to write this email.
+              <div className="bg-white rounded-xl shadow-sm border border-dashed border-gray-250 p-10 max-w-xl mx-auto text-center text-sm text-gray-400 self-center">
+                No content yet — click <strong>Edit in Builder</strong> above to design this email.
               </div>
             )}
           </div>
@@ -245,18 +247,27 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
         {/* RIGHT PANEL: Email Configuration Form (5 cols) */}
         <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 space-y-5">
           
+          <div className="border-b border-gray-100 pb-3">
+            <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wide">
+              Campaign & Sender Settings
+            </h2>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Set default envelope credentials and inbox preview copy
+            </p>
+          </div>
+
           {/* Sender email */}
           <div>
             <label className="flex items-center gap-1 text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
               <span>Sender email *</span>
-              <HelpCircle size={13} className="text-gray-400 cursor-pointer" />
+              <HelpCircle size={13} className="text-gray-400" />
             </label>
             <input
               type="email"
               value={senderEmail}
               onChange={e => setSenderEmail(e.target.value)}
-              placeholder="e.g. hello@yourdomain.com"
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-100 transition-colors"
+              placeholder="e.g. info@artchitectours.com"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-colors"
             />
           </div>
 
@@ -264,14 +275,14 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
           <div>
             <label className="flex items-center gap-1 text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
               <span>Sender name *</span>
-              <HelpCircle size={13} className="text-gray-400 cursor-pointer" />
+              <HelpCircle size={13} className="text-gray-400" />
             </label>
             <input
               type="text"
               value={senderName}
               onChange={e => setSenderName(e.target.value)}
-              placeholder="e.g. Artchitectours"
-              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-100 transition-colors"
+              placeholder="e.g. Artchitectours Travel"
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-colors"
             />
           </div>
 
@@ -279,20 +290,20 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
           <div>
             <label className="flex items-center gap-1 text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
               <span>Subject line *</span>
-              <HelpCircle size={13} className="text-gray-400 cursor-pointer" />
+              <HelpCircle size={13} className="text-gray-400" />
             </label>
-            <div className="relative border border-gray-200 rounded-xl focus-within:border-purple-600 focus-within:ring-2 focus-within:ring-purple-100 transition-colors bg-white">
+            <div className="relative border border-gray-200 rounded-xl focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-blue-100 transition-colors bg-white">
               <textarea
                 rows={3}
                 value={subjectLine}
                 onChange={e => setSubjectLine(e.target.value)}
-                placeholder="We're starting the year with plenty of activity..."
+                placeholder="Architectural discovery and curated journeys..."
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium text-gray-800 outline-none resize-none bg-transparent"
               />
               <div className="flex items-center gap-2 px-3 pb-2 justify-start">
                 <button
                   type="button"
-                  onClick={() => insertEmoji("subject", "😊")}
+                  onClick={() => insertEmoji("subject", "✨")}
                   className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
                   title="Add emoji"
                 >
@@ -300,7 +311,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => insertTag("subject", "FIRSTNAME")}
+                  onClick={() => insertTag("subject", "first_name")}
                   className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
                   title="Add placeholder attribute tag"
                 >
@@ -314,20 +325,20 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
           <div>
             <label className="flex items-center gap-1 text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
               <span>Preview text</span>
-              <HelpCircle size={13} className="text-gray-400 cursor-pointer" />
+              <HelpCircle size={13} className="text-gray-400" />
             </label>
-            <div className="relative border border-gray-200 rounded-xl focus-within:border-purple-600 focus-within:ring-2 focus-within:ring-purple-100 transition-colors bg-white">
+            <div className="relative border border-gray-200 rounded-xl focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-blue-100 transition-colors bg-white">
               <textarea
                 rows={3}
                 value={previewText}
                 onChange={e => setPreviewText(e.target.value)}
-                placeholder="Enter summary preview text shown in email inbox list..."
+                placeholder="Brief summary text shown in inbox preview before opening..."
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium text-gray-800 outline-none resize-none bg-transparent"
               />
               <div className="flex items-center gap-2 px-3 pb-2 justify-start">
                 <button
                   type="button"
-                  onClick={() => insertEmoji("preview", "✨")}
+                  onClick={() => insertEmoji("preview", "🏛️")}
                   className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
                   title="Add emoji"
                 >
@@ -335,7 +346,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => insertTag("preview", "FIRSTNAME")}
+                  onClick={() => insertTag("preview", "first_name")}
                   className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
                   title="Add placeholder attribute tag"
                 >
@@ -343,18 +354,14 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                 </button>
               </div>
             </div>
-            <p className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium mt-2">
-              <span className="text-amber-500">💡</span>
-              <span>Keep it under 35 characters to make sure it is not truncated.</span>
-            </p>
           </div>
 
-          {/* Advanced Settings Collapsible */}
+          {/* Advanced Settings */}
           <div className="pt-3 border-t border-gray-100">
             <button
               type="button"
               onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center gap-1.5 text-xs font-bold text-purple-700 hover:text-purple-800 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer"
             >
               <span>{showAdvanced ? "Hide advanced settings" : "Show advanced settings"}</span>
               <ChevronDown size={14} className={`transition-transform duration-200 ${showAdvanced ? "rotate-180" : ""}`} />
@@ -368,7 +375,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                     type="email"
                     value={replyTo}
                     onChange={e => setReplyTo(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs font-medium outline-none focus:border-purple-600 bg-white"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs font-medium outline-none focus:border-[#2563EB] bg-white"
                   />
                 </div>
               </div>
@@ -379,240 +386,12 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
 
       </div>
 
-      {/* WORDPAD RICH TEXT EDITOR MODAL */}
-      {showContentModal && (
-        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={() => setShowContentModal(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-              <div className="flex items-center gap-2">
-                <FileText size={18} className="text-purple-600" />
-                <h3 className="text-base font-bold text-gray-900">WordPad Template Content Editor</h3>
-              </div>
-              <button 
-                onClick={() => setShowContentModal(false)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-6 flex-1 overflow-y-auto space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Visual Rich Text & Layout Editor</span>
-                
-                {/* HTML View Mode Toggle */}
-                <button
-                  type="button"
-                  onClick={() => setShowCodeView(!showCodeView)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                    showCodeView ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-white text-gray-700 border-gray-250 hover:bg-gray-50"
-                  }`}
-                >
-                  <Code size={13} />
-                  <span>{showCodeView ? "Switch to WordPad Visual" : "Switch to HTML Code View"}</span>
-                </button>
-              </div>
-
-              {showCodeView ? (
-                /* Raw HTML Code Editor */
-                <textarea
-                  rows={14}
-                  value={emailHtml}
-                  onChange={e => setEmailHtml(e.target.value)}
-                  className="w-full p-4 font-mono text-xs border border-gray-200 rounded-xl outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-100 bg-gray-900 text-gray-100 leading-relaxed"
-                />
-              ) : (
-                /* WordPad Visual WYSIWYG Editor */
-                <div className="border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col bg-white">
-                  
-                  {/* WORDPAD TOOLBAR */}
-                  <div className="flex flex-wrap items-center gap-1.5 p-3 bg-gray-50/90 border-b border-gray-200 text-gray-700">
-                    
-                    {/* Headings Dropdown */}
-                    <select
-                      onChange={e => {
-                        const val = e.target.value
-                        if (val) execCmd("formatBlock", `<${val}>`)
-                      }}
-                      className="px-2.5 py-1.5 bg-white border border-gray-250 rounded-lg text-xs font-semibold text-gray-800 outline-none cursor-pointer"
-                      defaultValue=""
-                    >
-                      <option value="" disabled>Format / Heading</option>
-                      <option value="p">Paragraph</option>
-                      <option value="h1">Heading 1 (Large)</option>
-                      <option value="h2">Heading 2 (Medium)</option>
-                      <option value="h3">Heading 3 (Small)</option>
-                    </select>
-
-                    <div className="w-[1px] h-5 bg-gray-300 mx-1" />
-
-                    {/* Text Styling (Bold, Italic, Underline, Strikethrough) */}
-                    <button
-                      type="button"
-                      onClick={() => execCmd("bold")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 font-bold transition-colors cursor-pointer"
-                      title="Bold (Ctrl+B)"
-                    >
-                      <Bold size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("italic")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 italic transition-colors cursor-pointer"
-                      title="Italic (Ctrl+I)"
-                    >
-                      <Italic size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("underline")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 underline transition-colors cursor-pointer"
-                      title="Underline (Ctrl+U)"
-                    >
-                      <Underline size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("strikeThrough")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 line-through transition-colors cursor-pointer"
-                      title="Strikethrough"
-                    >
-                      <Strikethrough size={14} />
-                    </button>
-
-                    <div className="w-[1px] h-5 bg-gray-300 mx-1" />
-
-                    {/* Alignments (Left, Center, Right, Justify/Stretch) */}
-                    <button
-                      type="button"
-                      onClick={() => execCmd("justifyLeft")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Align Left"
-                    >
-                      <AlignLeft size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("justifyCenter")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Align Center"
-                    >
-                      <AlignCenter size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("justifyRight")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Align Right"
-                    >
-                      <AlignRight size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("justifyFull")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Stretch / Justify"
-                    >
-                      <AlignJustify size={14} />
-                    </button>
-
-                    <div className="w-[1px] h-5 bg-gray-300 mx-1" />
-
-                    {/* Lists (Points & Numbering) */}
-                    <button
-                      type="button"
-                      onClick={() => execCmd("insertUnorderedList")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Bullet Points List"
-                    >
-                      <List size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => execCmd("insertOrderedList")}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Numbered List"
-                    >
-                      <ListOrdered size={14} />
-                    </button>
-
-                    <div className="w-[1px] h-5 bg-gray-300 mx-1" />
-
-                    {/* Media Inserts & Attachments */}
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
-                      title="Upload Image from Computer"
-                    >
-                      <FileUp size={13} className="text-purple-600" />
-                      <span>{uploading ? "Uploading..." : "Upload Image"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = prompt("Enter image URL:")
-                        if (url) execCmd("insertImage", url)
-                      }}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Insert Image URL"
-                    >
-                      <ImageIcon size={14} />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = prompt("Enter link URL (e.g. https://example.com):")
-                        if (url) execCmd("createLink", url)
-                      }}
-                      className="p-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-purple-700 transition-colors cursor-pointer"
-                      title="Insert Hyperlink"
-                    >
-                      <LinkIcon size={14} />
-                    </button>
-
-                    {/* Text Color Picker */}
-                    <label className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer" title="Text Color">
-                      <Palette size={13} className="text-purple-600" />
-                      <input
-                        type="color"
-                        onChange={e => execCmd("foreColor", e.target.value)}
-                        className="w-4 h-4 rounded border-0 p-0 cursor-pointer bg-transparent"
-                      />
-                    </label>
-
-                    <input type="file" ref={fileInputRef} onChange={handleUploadImage} accept="image/*" className="hidden" />
-                  </div>
-
-                  {/* WORDPAD CONTENT EDITABLE SHEET */}
-                  <div
-                    contentEditable
-                    onInput={e => setEmailHtml(e.currentTarget.innerHTML)}
-                    dangerouslySetInnerHTML={{ __html: emailHtml }}
-                    className="min-h-[300px] max-h-[450px] overflow-y-auto bg-white p-6 outline-none font-sans text-sm leading-relaxed text-gray-900 select-text prose prose-sm max-w-none focus:ring-1 focus:ring-purple-200"
-                    placeholder="Type template content here..."
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
-              <button
-                type="button"
-                onClick={() => setShowContentModal(false)}
-                className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-md"
-              >
-                Done Editing
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Template Gallery Modal */}
+      <TemplateGalleryModal
+        isOpen={showGalleryModal}
+        onClose={() => setShowGalleryModal(false)}
+        onSelectTemplate={handleSelectPredefinedTemplate}
+      />
 
       {/* Toast Notification */}
       {toast && (
