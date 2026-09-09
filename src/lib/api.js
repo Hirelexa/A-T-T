@@ -146,6 +146,13 @@ export const motApi = {
   getBooking:    (id)      => json(`/mot/admin/bookings/${id}`),
   markSchedulePaid: (bookingId, rowId) =>
     json(`/mot/admin/bookings/${bookingId}/schedule/${rowId}/mark-paid`, { method: "POST" }),
+  chargeScheduleRow: (bookingId, rowId) =>
+    json(`/mot/admin/bookings/${bookingId}/schedule/${rowId}/charge`, { method: "POST" }),
+  runAutoCharges: () => json(`/mot/admin/run-auto-charges`, { method: "POST" }),
+  approveBooking: (id, note) =>
+    json(`/mot/admin/bookings/${id}/approve`, { method: "POST", body: JSON.stringify({ note: note || null }) }),
+  declineBooking: (id, note) =>
+    json(`/mot/admin/bookings/${id}/decline`, { method: "POST", body: JSON.stringify({ note: note || null }) }),
 }
 
 // ── CRM ─────────────────────────────────────────────────
