@@ -43,6 +43,9 @@ function blankTrip() {
     min_pax: 2, max_pax: 12, activity_level: "MEDIUM",
     city_nights: [{ city: "", country: "", nights: 1 }],
     deposit_per_person: 0, pre_night_price_per_person: 0,
+    duration_flex_days: 0, extra_night_land_price_per_person: 0,
+    flight_service_fee: 80, flight_card_fee_percent: 2.5,
+    packages: [],
     booking_conditions: [], cancellation_terms: [],
     payment_schedule_template: [
       { name: "Hotels & flights", kind: "at_reservation", offset_days: 0, percent: null, amount: null },
@@ -151,6 +154,34 @@ function MotList({ showToast }) {
     try { setDetail(await motApi.markSchedulePaid(detail.id, rowId)); load() }
     catch (e) { showToast(e.message, "error") }
   }
+  const chargeRow = async (rowId) => {
+    if (!window.confirm("Charge this installment to the customer's saved card now?")) return
+    try { setDetail(await motApi.chargeScheduleRow(detail.id, rowId)); showToast("Charged"); load() }
+    catch (e) { showToast(e.message || "Charge failed", "error") }
+  }
+  const runAutoCharges = async () => {
+    try {
+      const r = await motApi.runAutoCharges()
+      showToast(`Auto-charge sweep: ${r.charged} charged, ${r.failed} failed of ${r.candidates}`)
+      if (detail) setDetail(await motApi.getBooking(detail.id))
+      load()
+    } catch (e) { showToast(e.message || "Sweep failed", "error") }
+  }
+  const [approving, setApproving] = useState(false)
+  const decide = async (approve) => {
+    const note = window.prompt(approve
+      ? "Optional note to the customer (confirmation email):"
+      : "Reason for declining (sent to the customer):", "")
+    if (note === null) return
+    setApproving(true)
+    try {
+      const fn = approve ? motApi.approveBooking : motApi.declineBooking
+      setDetail(await fn(detail.id, note))
+      showToast(approve ? "Booking approved" : "Booking declined")
+      load()
+    } catch (e) { showToast(e.message || "Action failed", "error") }
+    finally { setApproving(false) }
+  }
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "32px 24px" }}>
@@ -159,9 +190,14 @@ function MotList({ showToast }) {
         <button style={btn(C.green)} onClick={() => navigate("/mot/new")}>+ New MOT trip</button>
       </div>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center" }}>
         <button style={chip(view === "trips")} onClick={() => setView("trips")}>Trips ({trips.length})</button>
         <button style={chip(view === "bookings")} onClick={() => setView("bookings")}>Bookings ({bookings.length})</button>
+        {view === "bookings" && (
+          <button style={{ ...ghostBtn, marginLeft: "auto" }} onClick={runAutoCharges} title="Charge every due installment for auto-charge bookings">
+            Run auto-charges
+          </button>
+        )}
       </div>
 
       {loading ? <p style={{ color: C.subtle }}>Loading…</p> : view === "trips" ? (
@@ -199,12 +235,16 @@ function MotList({ showToast }) {
         <div style={{ ...card, padding: 0, overflow: "hidden" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead style={{ background: C.bg }}>
-              <tr><th style={th}>Ref</th><th style={th}>Trip</th><th style={th}>Customer</th><th style={th}>Start</th><th style={th}>Pax</th><th style={th}>Total</th><th style={th}>Paid</th><th style={th}>Status</th></tr>
+              <tr><th style={th}>Ref</th><th style={th}>Trip</th><th style={th}>Customer</th><th style={th}>Start</th><th style={th}>Pax</th><th style={th}>Total</th><th style={th}>Paid</th><th style={th}>Approval</th><th style={th}>Status</th></tr>
             </thead>
             <tbody>
               {bookings.length === 0 ? (
-                <tr><td style={{ ...td, textAlign: "center", color: C.subtle, padding: 40 }} colSpan={8}>No MOT bookings yet.</td></tr>
-              ) : bookings.map((b) => (
+                <tr><td style={{ ...td, textAlign: "center", color: C.subtle, padding: 40 }} colSpan={9}>No MOT bookings yet.</td></tr>
+              ) : bookings.map((b) => {
+                const ap = b.approval_status || "pending"
+                const apMap = { approved: { bg: "#DCFCE7", c: "#166534" }, declined: { bg: "#FEE2E2", c: "#991B1B" }, pending: { bg: "#FEF9C3", c: "#854D0E" } }
+                const am = apMap[ap] || apMap.pending
+                return (
                 <tr key={b.id} style={{ borderTop: `1px solid ${C.border}`, cursor: "pointer" }} onClick={() => openDetail(b.id)}>
                   <td style={{ ...td, fontWeight: 600 }}>{b.reference || b.id.slice(0, 8)}</td>
                   <td style={td}>{b.trip_title || "—"}</td>
@@ -213,9 +253,10 @@ function MotList({ showToast }) {
                   <td style={td}>{b.num_pax}</td>
                   <td style={td}>{money(b.grand_total, b.currency)}</td>
                   <td style={td}>{money(b.paid_amount, b.currency)}</td>
+                  <td style={td}><span style={{ padding: "2px 8px", borderRadius: 999, fontSize: "0.72rem", fontWeight: 700, background: am.bg, color: am.c }}>{ap}</span></td>
                   <td style={td}>{b.payment_status}</td>
                 </tr>
-              ))}
+              )})}
             </tbody>
           </table>
         </div>
@@ -229,12 +270,43 @@ function MotList({ showToast }) {
               <button style={linkBtn} onClick={() => setDetail(null)}>Close</button>
             </div>
             <p style={{ color: C.muted, fontSize: "0.85rem", margin: "0 0 4px" }}>{detail.trip_title}</p>
-            <p style={{ color: C.subtle, fontSize: "0.8rem", margin: "0 0 16px" }}>{detail.customer_name} · {detail.customer_email} · {detail.customer_phone || "no phone"}</p>
+            <p style={{ color: C.subtle, fontSize: "0.8rem", margin: "0 0 12px" }}>{detail.customer_name} · {detail.customer_email} · {detail.customer_phone || "no phone"}</p>
+
+            {(() => {
+              const ap = detail.approval_status || "pending"
+              const map = { approved: { bg: "#DCFCE7", c: "#166534", t: "Approved" }, declined: { bg: "#FEE2E2", c: "#991B1B", t: "Declined" }, pending: { bg: "#FEF9C3", c: "#854D0E", t: "Awaiting confirmation" } }
+              const m = map[ap] || map.pending
+              return (
+                <div style={{ ...card, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <div>
+                    <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: "0.74rem", fontWeight: 700, background: m.bg, color: m.c }}>{m.t}</span>
+                    {detail.admin_note ? <div style={{ fontSize: "0.76rem", color: C.subtle, marginTop: 6 }}>Note: {detail.admin_note}</div> : null}
+                  </div>
+                  {ap !== "approved" && (
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button style={btn(C.green, approving)} disabled={approving} onClick={() => decide(true)}>Approve</button>
+                      {ap !== "declined" && <button style={ghostBtn} disabled={approving} onClick={() => decide(false)}>Decline</button>}
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+
+            {detail.selected_package ? (
+              <div style={{ ...card, fontSize: "0.82rem" }}>
+                <h3 style={sectionTitle}>Package</h3>
+                <div><strong>{detail.selected_package.name}</strong> — {money(detail.selected_package.price, detail.currency)}/pp</div>
+                {detail.selected_package.description ? <div style={{ color: C.subtle, marginTop: 4 }}>{detail.selected_package.description}</div> : null}
+              </div>
+            ) : null}
 
             <div style={card}>
               <h3 style={sectionTitle}>Price breakdown</h3>
-              {[["Land", detail.land_price], ["Hotels", detail.hotels_price], ["Flights", detail.flights_price],
+              {[["Land", detail.land_price], ["Duration change", detail.duration_adjust_amount],
+                ["Hotels", detail.hotels_price], ["Flights", detail.flights_price],
+                ["Flight fees", detail.flight_fees_amount],
                 ["Add-ons", detail.addons_price], ["Extra night", detail.pre_night_price], ["Discount", -(detail.discount_amount || 0)]]
+                .filter(([k, v]) => k !== "Duration change" && k !== "Flight fees" ? true : Number(v || 0) !== 0)
                 .map(([k, v]) => (
                   <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", padding: "3px 0" }}>
                     <span style={{ color: C.muted }}>{k}</span><span>{money(v, detail.currency)}</span>
@@ -253,6 +325,13 @@ function MotList({ showToast }) {
 
             <div style={card}>
               <h3 style={sectionTitle}>Payment schedule</h3>
+              <div style={{ fontSize: "0.78rem", color: C.subtle, marginBottom: 8 }}>
+                Plan: <strong style={{ color: C.dark }}>{detail.payment_plan === "full" ? "Full payment" : "Deposit per person"}</strong>
+                {" · "}
+                Auto-charge: <strong style={{ color: detail.auto_charge_enabled && detail.has_saved_card ? C.green : C.dark }}>
+                  {detail.auto_charge_enabled ? (detail.has_saved_card ? "on (card saved)" : "on (no card saved)") : "off"}
+                </strong>
+              </div>
               {(detail.schedule || []).map((s) => (
                 <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderTop: `1px solid ${C.border}` }}>
                   <div>
@@ -261,7 +340,14 @@ function MotList({ showToast }) {
                   </div>
                   <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                     <span style={{ fontSize: "0.84rem" }}>{money(s.amount, s.currency)}</span>
-                    {s.status !== "PAID" ? <button style={linkBtn} onClick={() => markPaid(s.id)}>Mark paid</button> : <span style={{ color: C.green, fontSize: "0.76rem" }}>✓</span>}
+                    {s.status !== "PAID" ? (
+                      <>
+                        {detail.has_saved_card && (
+                          <button style={linkBtn} onClick={() => chargeRow(s.id)}>Charge now</button>
+                        )}
+                        <button style={linkBtn} onClick={() => markPaid(s.id)}>Mark paid</button>
+                      </>
+                    ) : <span style={{ color: C.green, fontSize: "0.76rem" }}>✓</span>}
                   </div>
                 </div>
               ))}
@@ -272,8 +358,15 @@ function MotList({ showToast }) {
               {(detail.selected_hotels || []).map((h, i) => (
                 <div key={i} style={{ fontSize: "0.82rem", padding: "3px 0" }}>{h.city}: {h.name || h.hotel_id} — {h.nights}n × {money(h.price_per_night, detail.currency)}</div>
               ))}
-              {detail.selected_flights ? <div style={{ fontSize: "0.82rem", padding: "3px 0" }}>Flight: {detail.selected_flights.summary || detail.selected_flights.provider} — {money(detail.selected_flights.total_price, detail.currency)}</div> : null}
-              {detail.flight_needed && !detail.selected_flights ? <div style={{ fontSize: "0.82rem", color: C.muted }}>Flight requested — notes: {detail.flight_notes || "—"}</div> : null}
+              {detail.selected_flights ? <div style={{ fontSize: "0.82rem", padding: "3px 0" }}>Flight ({detail.flight_mode || "recommended"}): {detail.selected_flights.summary || detail.selected_flights.provider} — {money(detail.selected_flights.total_price, detail.currency)}{detail.flight_fees_amount ? ` (+ ${money(detail.flight_fees_amount, detail.currency)} fees)` : ""}</div> : null}
+              {detail.flight_needed && !detail.selected_flights ? (
+                <div style={{ fontSize: "0.82rem", color: C.dark, marginTop: 4 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                    {detail.flight_mode === "arrange" ? "Flight: arrange for customer (manual)" : "Flight: customer will decide"}
+                  </div>
+                  <pre style={{ margin: 0, fontFamily: "inherit", fontSize: "0.8rem", color: C.muted, whiteSpace: "pre-wrap" }}>{detail.flight_notes || "—"}</pre>
+                </div>
+              ) : null}
             </div>
 
             <div style={card}>
@@ -342,6 +435,20 @@ function MotBuilder({ showToast }) {
     city_nights: (t.city_nights || []).filter((c) => c.city).map((c) => ({ city: c.city, country: c.country || null, nights: Number(c.nights) || 1 })),
     deposit_per_person: Number(t.deposit_per_person) || 0,
     pre_night_price_per_person: Number(t.pre_night_price_per_person) || 0,
+    duration_flex_days: Number(t.duration_flex_days) || 0,
+    extra_night_land_price_per_person: Number(t.extra_night_land_price_per_person) || 0,
+    flight_service_fee: Number(t.flight_service_fee) || 0,
+    flight_card_fee_percent: Number(t.flight_card_fee_percent) || 0,
+    packages: (t.packages || []).filter((p) => (p.name || "").trim()).map((p, i) => ({
+      id: p.id || `pkg${i}`,
+      name: p.name,
+      price: Number(p.price) || 0,
+      description: p.description || null,
+      deposit_amount: p.deposit_amount === "" || p.deposit_amount == null ? null : Number(p.deposit_amount),
+      currency: p.currency || t.currency,
+      min_pax: p.min_pax === "" || p.min_pax == null ? null : Number(p.min_pax),
+      max_pax: p.max_pax === "" || p.max_pax == null ? null : Number(p.max_pax),
+    })),
     booking_conditions: (t.booking_conditions || []).filter(Boolean),
     cancellation_terms: (t.cancellation_terms || []).filter(Boolean),
     payment_schedule_template: (t.payment_schedule_template || []).map((r) => ({
@@ -465,6 +572,15 @@ function MotBuilder({ showToast }) {
           <div><label style={label}>Deposit /pp</label><input type="number" min={0} style={input} value={t.deposit_per_person} onChange={(e) => set({ deposit_per_person: e.target.value })} /></div>
           <div><label style={label}>Extra night /pp</label><input type="number" min={0} style={input} value={t.pre_night_price_per_person} onChange={(e) => set({ pre_night_price_per_person: e.target.value })} /></div>
         </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12, marginBottom: 14 }}>
+          <div><label style={label}>Duration flex (± nights)</label><input type="number" min={0} style={input} value={t.duration_flex_days} onChange={(e) => set({ duration_flex_days: e.target.value })} /></div>
+          <div><label style={label}>Extend/reduce €/night /pp</label><input type="number" min={0} style={input} value={t.extra_night_land_price_per_person} onChange={(e) => set({ extra_night_land_price_per_person: e.target.value })} /></div>
+          <div><label style={label}>Flight processing fee</label><input type="number" min={0} style={input} value={t.flight_service_fee} onChange={(e) => set({ flight_service_fee: e.target.value })} /></div>
+          <div><label style={label}>Flight card fee %</label><input type="number" min={0} step="0.1" style={input} value={t.flight_card_fee_percent} onChange={(e) => set({ flight_card_fee_percent: e.target.value })} /></div>
+        </div>
+        <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 14px" }}>
+          "Duration flex" lets the customer extend or reduce the trip by up to N nights; the €/night rate is the land-price change per night per person. Flight fees apply only when a customer picks a recommended flight to book through us.
+        </p>
         <label style={label}>Season months</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
           {MONTHS.map((m) => <button key={m} type="button" style={chip(t.season_months.includes(m))} onClick={() => toggle("season_months", m)}>{m.slice(0, 3)}</button>)}
@@ -487,6 +603,30 @@ function MotBuilder({ showToast }) {
           </div>
         ))}
         <button type="button" style={linkBtn} onClick={() => set({ city_nights: [...(t.city_nights || []), { city: "", country: "", nights: 1 }] })}>+ Add city</button>
+      </div>
+
+      {/* Packages */}
+      <div style={card}>
+        <h3 style={sectionTitle}>Packages</h3>
+        <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 12px" }}>
+          Optional. When set, the customer picks one package on the wizard and its price becomes the per-person land base (instead of "Starting price /pp").
+        </p>
+        {(t.packages || []).map((p, i) => (
+          <div key={i} style={{ borderTop: `1px solid ${C.border}`, paddingTop: 12, marginTop: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "2fr 100px 110px 40px", gap: 10, marginBottom: 8 }}>
+              <input style={input} placeholder="Package name" value={p.name || ""} onChange={(e) => { const n = [...t.packages]; n[i] = { ...p, name: e.target.value }; set({ packages: n }) }} />
+              <input type="number" min={0} style={input} placeholder="Price /pp" value={p.price ?? ""} onChange={(e) => { const n = [...t.packages]; n[i] = { ...p, price: e.target.value }; set({ packages: n }) }} />
+              <input type="number" min={0} style={input} placeholder="Deposit /pp" value={p.deposit_amount ?? ""} onChange={(e) => { const n = [...t.packages]; n[i] = { ...p, deposit_amount: e.target.value }; set({ packages: n }) }} />
+              <button type="button" style={dangerLink} onClick={() => set({ packages: t.packages.filter((_, j) => j !== i) })}>✕</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px", gap: 10, marginBottom: 8 }}>
+              <input style={input} placeholder="Short description" value={p.description || ""} onChange={(e) => { const n = [...t.packages]; n[i] = { ...p, description: e.target.value }; set({ packages: n }) }} />
+              <input type="number" min={1} style={input} placeholder="min pax" value={p.min_pax ?? ""} onChange={(e) => { const n = [...t.packages]; n[i] = { ...p, min_pax: e.target.value }; set({ packages: n }) }} />
+              <input type="number" min={1} style={input} placeholder="max pax" value={p.max_pax ?? ""} onChange={(e) => { const n = [...t.packages]; n[i] = { ...p, max_pax: e.target.value }; set({ packages: n }) }} />
+            </div>
+          </div>
+        ))}
+        <button type="button" style={{ ...linkBtn, marginTop: 12 }} onClick={() => set({ packages: [...(t.packages || []), { id: `pkg${Date.now()}`, name: "", price: 0, description: "", deposit_amount: "", currency: t.currency, min_pax: "", max_pax: "" }] })}>+ Add package</button>
       </div>
 
       {/* Itinerary */}

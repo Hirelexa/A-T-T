@@ -186,6 +186,22 @@ function BookingDetailDrawer({ booking, onClose, onStatusChange }) {
         >
           {Object.keys(BOOKING_STATUS_COLOR).map(st => <option key={st} value={st}>{st}</option>)}
         </select>
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <button
+            style={{ ...s.btnPrimary, background: C.green, opacity: booking.status === "confirmed" ? 0.5 : 1 }}
+            disabled={booking.status === "confirmed"}
+            onClick={() => onStatusChange(booking.id, "confirmed")}
+          >
+            Approve / Confirm
+          </button>
+          <button
+            style={{ ...s.btnSecondary, color: C.red, borderColor: C.red, opacity: booking.status === "cancelled" ? 0.5 : 1 }}
+            disabled={booking.status === "cancelled"}
+            onClick={() => { if (window.confirm("Reject and cancel this booking?")) onStatusChange(booking.id, "cancelled") }}
+          >
+            Reject / Cancel
+          </button>
+        </div>
       </div>
 
       {booking.notes && (
@@ -229,6 +245,7 @@ function TripBookingsTab({ tripId, showToast }) {
           <div style={{ flex: 1.5 }}>AMOUNT</div>
           <div style={{ flex: 1.5 }}>STATUS</div>
           <div style={{ flex: 1.5 }}>BOOKED ON</div>
+          <div style={{ flex: 1.6 }}>ACTIONS</div>
         </div>
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading bookings…</div>
@@ -244,6 +261,24 @@ function TripBookingsTab({ tripId, showToast }) {
             <div style={{ flex: 1.5, color: C.mid }}>{fmtMoney(b.total_price)}</div>
             <div style={{ flex: 1.5 }}><span style={s.badge(BOOKING_STATUS_COLOR[b.status] || "gray")}>{b.status}</span></div>
             <div style={{ flex: 1.5, color: C.muted }}>{fmtDate(b.created_at)}</div>
+            <div style={{ flex: 1.6, display: "flex", gap: 6 }} onClick={e => e.stopPropagation()}>
+              {b.status !== "confirmed" && b.status !== "cancelled" && (
+                <button
+                  style={{ ...s.btnSecondary, height: 30, padding: "0 10px", color: C.green, borderColor: C.green }}
+                  onClick={() => handleStatusChange(b.id, "confirmed")}
+                >
+                  Approve
+                </button>
+              )}
+              {b.status !== "cancelled" && (
+                <button
+                  style={{ ...s.btnSecondary, height: 30, padding: "0 10px", color: C.red, borderColor: C.red }}
+                  onClick={() => { if (window.confirm("Reject and cancel this booking?")) handleStatusChange(b.id, "cancelled") }}
+                >
+                  Reject
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </div>
