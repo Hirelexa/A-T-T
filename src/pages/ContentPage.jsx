@@ -754,6 +754,7 @@ function HeroMediaEditor({ value, module, onChange, uploadingSlot, onUploadFile,
   // Switching between the image family and the video family clears the slots so
   // an image never lingers in a video field (or vice-versa); video <-> videos keeps them.
   const setMode = (nextMode) => {
+    if (nextMode === mode) return
     const keep = (mode !== "image") === (nextMode !== "image")
     onChange(JSON.stringify({ mode: nextMode, items: keep ? items : [] }))
   }
@@ -1021,7 +1022,8 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                       const nextJson = JSON.stringify({ mode, items: nextItems })
                       updateSectionField(cfgSec.key, f.name, nextJson)
                       api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
-                        .then(load).catch(() => {})
+                        .then(() => { showToast("Hero media cleared"); load() })
+                        .catch(err => showToast(err.message || "Clear failed", false))
                     }}
                   />
                 ) : (f.type === "image" || f.type === "video") ? (

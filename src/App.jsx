@@ -52,6 +52,8 @@ export default function App() {
         <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
         <Route path="/reports/:tab?" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
         <Route path="/network/:tab?" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
+        <Route path="/newsletters" element={<Navigate to="/brevo/marketing/templates" replace />} />
+        <Route path="/newsletter" element={<Navigate to="/brevo/marketing/templates" replace />} />
         <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute requireAdmin><BrevoPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />

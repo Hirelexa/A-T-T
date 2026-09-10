@@ -16,10 +16,13 @@ import {
   ChevronDown, 
   Inbox, 
   CheckCircle, 
-  XCircle 
+  XCircle,
+  Sparkles,
+  Layout
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoCampaignsApi, brevoContactsApi, brevoTemplatesApi, brevoSegmentsApi } from "../../lib/brevoApi"
+import NewsletterBuilder from "./newsletter/NewsletterBuilder"
 
 const getShortNumericId = (id) => {
   if (!id) return "368"
@@ -500,6 +503,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
   )
   const [templateId, setTemplateId] = useState(editingCampaign?.template_id || "")
   const [saving, setSaving] = useState(false)
+  const [showBuilder, setShowBuilder] = useState(false)
 
   // Auto-fill subject if a template is selected
   useEffect(() => {
@@ -546,6 +550,51 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
     } finally {
       setSaving(false)
     }
+  }
+
+  if (showBuilder) {
+    const activeTemplate = templates.find(tItem => tItem.id === templateId)
+    return (
+      <div className="fixed inset-0 z-50 bg-white">
+        <NewsletterBuilder
+          initialHtml={activeTemplate?.content || ""}
+          title={`Newsletter Design: ${name || "Campaign"}`}
+          subtitle="Design the visual email template for this campaign"
+          onBack={() => setShowBuilder(false)}
+          onSave={async (compiledHtml) => {
+            try {
+              let savedTpl
+              if (templateId && activeTemplate && !activeTemplate.is_predefined) {
+                savedTpl = await brevoTemplatesApi.update(templateId, {
+                  name: activeTemplate.name,
+                  subject: subject || activeTemplate.subject || name,
+                  sender_name: "Artchitectours",
+                  sender_email: sender || "info@artchitectours.com",
+                  content: compiledHtml
+                })
+              } else {
+                savedTpl = await brevoTemplatesApi.create({
+                  name: `${name || "Campaign"} Newsletter`,
+                  subject: subject || name || "Artchitectours Newsletter",
+                  sender_name: "Artchitectours",
+                  sender_email: sender || "info@artchitectours.com",
+                  content: compiledHtml
+                })
+                setTemplateId(savedTpl.id)
+                templates.push(savedTpl)
+              }
+              if (!subject && savedTpl?.subject) {
+                setSubject(savedTpl.subject)
+              }
+              setShowBuilder(false)
+            } catch (err) {
+              onError(err.message || "Failed to save campaign template")
+              setShowBuilder(false)
+            }
+          }}
+        />
+      </div>
+    )
   }
 
   return (
@@ -596,7 +645,17 @@ function CampaignModal({ editingCampaign, lists, segments, templates, onClose, o
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Template Layout</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500">Template Layout</label>
+              <button
+                type="button"
+                onClick={() => setShowBuilder(true)}
+                className="text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Sparkles size={12} />
+                <span>{templateId ? "Customize in Builder" : "Design Newsletter"}</span>
+              </button>
+            </div>
             <select 
               value={templateId} 
               onChange={e => setTemplateId(e.target.value)} 
