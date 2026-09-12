@@ -46,6 +46,7 @@ function blankTrip() {
     duration_flex_days: 0, extra_night_land_price_per_person: 0,
     flight_service_fee: 80, flight_card_fee_percent: 2.5,
     packages: [],
+    hotels: [],
     booking_conditions: [], cancellation_terms: [],
     payment_schedule_template: [
       { name: "Hotels & flights", kind: "at_reservation", offset_days: 0, percent: null, amount: null },
@@ -449,6 +450,16 @@ function MotBuilder({ showToast }) {
       min_pax: p.min_pax === "" || p.min_pax == null ? null : Number(p.min_pax),
       max_pax: p.max_pax === "" || p.max_pax == null ? null : Number(p.max_pax),
     })),
+    hotels: (t.hotels || []).filter((h) => (h.name || "").trim() && (h.city || "").trim()).map((h, i) => ({
+      id: h.id || `hotel${i}`,
+      city: h.city,
+      name: h.name,
+      location: h.location || null,
+      price_per_night: Number(h.price_per_night) || 0,
+      currency: h.currency || t.currency,
+      rating: h.rating === "" || h.rating == null ? 4.5 : Number(h.rating),
+      image_url: h.image_url || null,
+    })),
     booking_conditions: (t.booking_conditions || []).filter(Boolean),
     cancellation_terms: (t.cancellation_terms || []).filter(Boolean),
     payment_schedule_template: (t.payment_schedule_template || []).map((r) => ({
@@ -603,6 +614,28 @@ function MotBuilder({ showToast }) {
           </div>
         ))}
         <button type="button" style={linkBtn} onClick={() => set({ city_nights: [...(t.city_nights || []), { city: "", country: "", nights: 1 }] })}>+ Add city</button>
+      </div>
+
+      {/* Hotels */}
+      <div style={card}>
+        <h3 style={sectionTitle}>Hotels</h3>
+        <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 12px" }}>
+          The customer picks one of these on the wizard's Hotels step, per city above. Add as many options as you want for each city.
+        </p>
+        {(t.hotels || []).map((h, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr 1.4fr 100px 90px 40px", gap: 10, marginBottom: 8, alignItems: "center" }}>
+            <select style={input} value={h.city || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, city: e.target.value }; set({ hotels: n }) }}>
+              <option value="">City…</option>
+              {(t.city_nights || []).filter((c) => c.city).map((c) => <option key={c.city} value={c.city}>{c.city}</option>)}
+            </select>
+            <input style={input} placeholder="Hotel name" value={h.name || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, name: e.target.value }; set({ hotels: n }) }} />
+            <input style={input} placeholder="Location" value={h.location || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, location: e.target.value }; set({ hotels: n }) }} />
+            <input type="number" min={0} style={input} placeholder="Price/night" value={h.price_per_night ?? ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, price_per_night: e.target.value }; set({ hotels: n }) }} />
+            <input type="number" min={0} max={10} step={0.1} style={input} placeholder="Rating" value={h.rating ?? ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, rating: e.target.value }; set({ hotels: n }) }} />
+            <button type="button" style={dangerLink} onClick={() => set({ hotels: t.hotels.filter((_, j) => j !== i) })}>✕</button>
+          </div>
+        ))}
+        <button type="button" style={linkBtn} onClick={() => set({ hotels: [...(t.hotels || []), { city: t.city_nights?.[0]?.city || "", name: "", location: "", price_per_night: "", currency: t.currency, rating: 4.5 }] })}>+ Add hotel</button>
       </div>
 
       {/* Packages */}
