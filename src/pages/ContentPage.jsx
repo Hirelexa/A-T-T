@@ -61,6 +61,14 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Fast Marquee Text", type: "text" },
       ] },
+      { key: "build_your_trip", label: "Build Your Trip (below Scheduled Packages)", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Subheading", type: "text" },
+        { name: "body", label: "Intro Line", type: "textarea" },
+      ], hasItems: true, itemsLabel: "The 4 Steps (in display order)", itemFields: ["title", "body"], itemFieldLabels: { title: "Step Heading", body: "Step Text" } },
+      { key: "build_your_trip_cta", label: "Build Your Trip — Button", fields: [
+        { name: "title", label: "Button Text (links to the Make Your Own Trip builder)", type: "text" },
+      ] },
       { key: "proposed_trips", label: "Proposed Architecture Trips", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },

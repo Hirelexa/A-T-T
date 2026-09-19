@@ -47,6 +47,36 @@ const formatDateStr = (dateInput) => {
   }
 }
 
+const formatDateTimeStr = (dateInput) => {
+  if (!dateInput) return "—"
+  const d = new Date(dateInput)
+  if (isNaN(d.getTime())) return String(dateInput)
+  return `${formatDateStr(d)}, ${d.toLocaleTimeString()}`
+}
+
+// "es" -> "Spanish", "fr" -> "French". Uses the browser's own language names, so any
+// language code a booking site sends works without keeping a hardcoded list here.
+const languageName = (code) => {
+  if (!code) return ""
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(String(code)) || ""
+  } catch {
+    return ""
+  }
+}
+
+// "Spanish Booked Trip" / "English Booked Tour". The language is the one stored on the
+// booking (sent by the site it was made from). Bookings that pre-date language tracking
+// simply read "Booked Trip" — a language is never guessed.
+const bookedLabel = (kind, languageOrCode) => {
+  const noun = kind === "tour" ? "Tour" : "Trip"
+  const value = String(languageOrCode || "").trim()
+  // A language code ("es", "pt-br") is looked up; anything longer is already a name ("English").
+  const isCode = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(value)
+  const lang = isCode ? languageName(value) : value
+  return lang ? `${lang} Booked ${noun}` : `Booked ${noun}`
+}
+
 function Dropdown({ isOpen, onClose, children, style }) {
   const ref = useRef()
   useEffect(() => {
@@ -116,17 +146,23 @@ export default function PaymentsPage() {
       raw = [];
     }
 
+    // Everything below comes from the stored booking (payment -> booking -> tour -> trip,
+    // plus the customer), as returned by GET /payments. trip vs tour is the trip's own
+    // tripType, and the language is the one the booking site sent when it was made.
     const mapped = raw.map(p => {
-      const bId = String(p.booking_id || "").toLowerCase();
-      const isTour = (bId.startsWith("g") || bId.startsWith("tb-")) || Number(p.amount) === 408.8;
+      const kind = p.booking_kind === "tour" ? "tour" : "trip";
       return {
-        icon: isTour ? "🏛️" : "✈️",
-        type: isTour ? "tour" : "trip",
+        icon: kind === "tour" ? "🏛️" : "✈️",
+        type: kind,
+        typeLabel: bookedLabel(kind, p.booking_language),
         amount: `€${Number(p.amount || 0).toFixed(2)}`,
         currency: p.currency || "EUR",
-        customer: p.customer_email || p.customer_id || "",
-        trip: p.booking_id || "",
-        date: formatDateStr(p.created_at),
+        customerName: p.customer_name || "",
+        customerEmail: p.customer_email || "",
+        trip: p.trip_title || "",
+        tripRef: p.booking_id ? String(p.booking_id).slice(0, 8).toUpperCase() : "",
+        departure: p.departure_date ? formatDateStr(p.departure_date) : "",
+        date: formatDateStr(p.booking_date || p.created_at),
         status: p.status || "",
         id: p.id,
       };
@@ -150,18 +186,24 @@ export default function PaymentsPage() {
           const bookingIdMatch = msg.match(/Booking ID:\s*(G[0-9]+)/i);
           const totalMatch = msg.match(/Total Amount Paid\/Due:\s*€?\s*([0-9.,]+)/i);
           const payMethodMatch = msg.match(/Payment Method:\s*([^\n]+)/i);
-          const bId = bookingIdMatch ? bookingIdMatch[1] : (i.id ? `G${i.id}` : `TB-${Math.floor(100000 + Math.random()*900000)}`);
+          // Only real values: a booking id and a total from the inquiry itself (no invented ones).
+          const bId = bookingIdMatch ? bookingIdMatch[1] : (i.id ? `G${i.id}` : null);
+          const total = totalMatch ? parseFloat(totalMatch[1].replace(",", ".")) : Number(i.totalPrice);
           const isBank = payMethodMatch ? payMethodMatch[1].toLowerCase().includes("bank") : false;
 
-          if (!seenIds.has(bId)) {
+          if (bId && Number.isFinite(total) && !seenIds.has(bId)) {
             seenIds.add(bId);
             extraMapped.push({
               icon: "🏛️",
               type: "tour",
-              amount: `€${totalMatch ? parseFloat(totalMatch[1].replace(",", ".")).toFixed(2) : Number(i.totalPrice || 408.80).toFixed(2)}`,
+              typeLabel: bookedLabel("tour", i.language),
+              amount: `€${total.toFixed(2)}`,
               currency: "EUR",
-              customer: `${i.name || `${i.firstName || ""} ${i.lastName || ""}`.trim() || i.email || "Customer"} (${i.email || ""})`,
-              trip: `${bId} - ${i.city ? `${i.city} Tour` : "Architecture Tour"}`,
+              customerName: i.name || `${i.firstName || ""} ${i.lastName || ""}`.trim(),
+              customerEmail: i.email || "",
+              trip: `${bId} - ${i.city ? `${i.city} Tour` : (i.destination || "Tour")}`,
+              tripRef: "",
+              departure: "",
               date: formatDateStr(i.createdAt || i.created_at),
               status: isBank ? "pending" : "confirmed",
               id: bId,
@@ -179,15 +221,20 @@ export default function PaymentsPage() {
       if (localStr) {
         const list = JSON.parse(localStr);
         list.forEach(b => {
-          if (!seenIds.has(b.id)) {
+          const total = Number(b.totalPrice ?? b.subtotal);
+          if (b.id && Number.isFinite(total) && !seenIds.has(b.id)) {
             seenIds.add(b.id);
             extraMapped.push({
               icon: "🏛️",
               type: "tour",
-              amount: `€${Number(b.totalPrice || b.subtotal || 400).toFixed(2)}`,
+              typeLabel: bookedLabel("tour", b.language),
+              amount: `€${total.toFixed(2)}`,
               currency: "EUR",
-              customer: `${b.fullName || ""} (${b.email || ""})`,
-              trip: `${b.id} - ${b.tourCity || ""} Tour`,
+              customerName: b.fullName || "",
+              customerEmail: b.email || "",
+              trip: `${b.id} - ${b.tourCity || ""} Tour`.trim(),
+              tripRef: "",
+              departure: "",
               date: formatDateStr(b.createdAt),
               status: b.status || (b.paymentMethod === "bank" ? "pending" : "confirmed"),
               id: b.id,
@@ -457,14 +504,26 @@ export default function PaymentsPage() {
 
   // Payment details modal
   const [selectedPaymentId, setSelectedPaymentId] = useState(null)
+  const [paymentDetail, setPaymentDetail] = useState(null)
+  const [paymentDetailLoading, setPaymentDetailLoading] = useState(false)
+  const [paymentDetailError, setPaymentDetailError] = useState("")
   const openPaymentDetails = (payment) => {
     if (!payment.id) { showToast("No payment ID available for this row", "error"); return }
     setSelectedPaymentId(payment.id)
+    setPaymentDetail(null)
+    setPaymentDetailError("")
     setActiveModal("payment_details")
+    setPaymentDetailLoading(true)
+    // Full booking/customer/participant/payment history for this payment, from the backend.
+    paymentsApi.details(payment.id)
+      .then(data => setPaymentDetail(data))
+      .catch(err => setPaymentDetailError(err.message || "Could not load payment details"))
+      .finally(() => setPaymentDetailLoading(false))
   }
 
   // Refund modal
   const [refundPaymentId, setRefundPaymentId] = useState(null)
+  const [refundMethod, setRefundMethod] = useState(null)
   const [refundAmount, setRefundAmount] = useState("")
   const [refundReason, setRefundReason] = useState("")
   const [refundSubmitting, setRefundSubmitting] = useState(false)
@@ -472,6 +531,7 @@ export default function PaymentsPage() {
 
   const openRefundModal = (payment) => {
     setRefundPaymentId(payment.id)
+    setRefundMethod(payment.method || payment.payment_method || null)
     setRefundAmount(String(parseFloat(String(payment.amount).replace(/[^0-9.]/g, "")) || ""))
     setRefundReason("")
     setRefundResult(null)
@@ -485,7 +545,12 @@ export default function PaymentsPage() {
       return
     }
     setRefundSubmitting(true)
-    paymentsApi.refund({ payment_id: refundPaymentId, amount: Number(refundAmount), reason: refundReason || undefined })
+    // PayPal is the active payment processor — only payments still labeled
+    // "card"/"stripe" (from before the PayPal switch) go through the legacy
+    // Stripe refund path.
+    const isLegacyStripe = refundMethod === "card" || refundMethod === "stripe"
+    const refundCall = isLegacyStripe ? paymentsApi.refund : paymentsApi.paypalRefund
+    refundCall({ payment_id: refundPaymentId, amount: Number(refundAmount), reason: refundReason || undefined })
       .then(data => {
         setRefundResult(data)
         showToast("Refund processed")
@@ -672,16 +737,18 @@ export default function PaymentsPage() {
               </div>
             </div>
 
-            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", marginBottom: 48 }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
+            {/* overflowX:auto (not hidden) so a narrow screen scrolls sideways instead of silently
+                clipping the right-hand Date / actions columns. */}
+            <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflowX: "auto", marginBottom: 48 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
                 <thead>
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>Type</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.amount", "Amount")}</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.customer", "Customer")}</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.trip", "Trip / Booking")}</th>
-                    <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit" }}>{t("payments.date", "Date")}</th>
-                    <th style={{ padding: "16px 24px" }}></th>
+                    <th style={{ padding: "16px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", whiteSpace: "nowrap" }}>Type</th>
+                    <th style={{ padding: "16px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", whiteSpace: "nowrap" }}>{t("payments.amount", "Amount")}</th>
+                    <th style={{ padding: "16px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", whiteSpace: "nowrap" }}>{t("payments.customer", "Customer")}</th>
+                    <th style={{ padding: "16px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", whiteSpace: "nowrap" }}>{t("payments.trip", "Trip / Booking")}</th>
+                    <th style={{ padding: "16px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontFamily: "inherit", whiteSpace: "nowrap" }}>{t("payments.date", "Date")}</th>
+                    <th style={{ padding: "16px 16px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -706,19 +773,35 @@ export default function PaymentsPage() {
                         onClick={() => openPaymentDetails(p)}
                         style={{ borderBottom: "1px solid #E5E7EB", cursor: "pointer" }}
                       >
-                        <td style={{ padding: "16px 24px" }}>
+                        <td style={{ padding: "16px 16px", whiteSpace: "nowrap" }}>
                           <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 6, fontSize: "0.72rem", fontWeight: 700, background: p.type === "tour" ? "#E0F2FE" : "#F3E8FF", color: p.type === "tour" ? "#0369A1" : "#7E22CE", letterSpacing: "0.03em" }}>
-                            {p.type === "tour" ? "TOUR" : "TRIP"}
+                            {p.typeLabel}
                           </span>
                         </td>
-                        <td style={{ padding: "16px 24px", display: "flex", alignItems: "center", gap: 12, color: "#4B5563", fontWeight: 500 }}>
-                          <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
-                          {p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span>
+                        <td style={{ padding: "16px 16px", color: "#4B5563", fontWeight: 500, whiteSpace: "nowrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            <span style={{ fontSize: "1.1rem", color: "#9CA3AF" }}>{p.icon}</span>
+                            <span>{p.amount} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{p.currency}</span></span>
+                          </div>
                         </td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.customer}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.trip}</td>
-                        <td style={{ padding: "16px 24px", color: "#6B7280" }}>{p.date}</td>
-                        <td style={{ padding: "16px 24px", textAlign: "right", position: "relative" }} onClick={(e) => e.stopPropagation()}>
+                        <td style={{ padding: "16px 16px", color: "#6B7280", maxWidth: 200 }}>
+                          <div style={{ color: "#374151", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={p.customerName || p.customerEmail || ""}>{p.customerName || p.customerEmail || "—"}</div>
+                          {p.customerName && p.customerEmail && (
+                            <div style={{ fontSize: "0.75rem", color: "#9CA3AF", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={p.customerEmail}>{p.customerEmail}</div>
+                          )}
+                        </td>
+                        <td style={{ padding: "16px 16px", color: "#6B7280", maxWidth: 250 }}>
+                          <div style={{ color: "#374151", fontWeight: 500, whiteSpace: "normal", lineHeight: 1.35 }}>{p.trip || "—"}</div>
+                          {(p.tripRef || p.departure) && (
+                            <div style={{ fontSize: "0.75rem", color: "#9CA3AF", whiteSpace: "nowrap" }}>
+                              {p.tripRef && <>Ref {p.tripRef}</>}
+                              {p.tripRef && p.departure && " · "}
+                              {p.departure && <>Departs {p.departure}</>}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: "16px 16px", color: "#6B7280", whiteSpace: "nowrap" }}>{p.date || "—"}</td>
+                        <td style={{ padding: "16px 16px", textAlign: "right", position: "relative" }} onClick={(e) => e.stopPropagation()}>
                           <button onClick={(e) => toggleDropdown(`payment-${i}`, e)} style={{ background: "none", border: "none", color: "#D1D5DB", cursor: "pointer", fontSize: "1.1rem" }}>⋮</button>
                           <Dropdown isOpen={activeDropdown === `payment-${i}`} onClose={() => setActiveDropdown(null)} style={{ right: 0, left: "auto", width: 180, padding: 8 }}>
                             <button
@@ -1469,44 +1552,168 @@ export default function PaymentsPage() {
         )}
 
         {activeModal === 'payment_details' && (() => {
-          const detail = paymentsById[selectedPaymentId]
-          const row = [
-            ["Amount", detail ? `${Number(detail.amount || 0).toFixed(2)} ${detail.currency || "EUR"}` : "—"],
-            ["Status", detail?.status || "—"],
-            ["Method", detail?.method || "—"],
-            ["Provider ref", detail?.provider_ref || "—"],
-            ["Stripe payment intent", detail?.stripe_payment_intent_id || "—"],
-            ["Stripe checkout session", detail?.stripe_checkout_session_id || "—"],
-            ["Refund status", detail?.refund_status || "none"],
-            ["Refunded amount", detail?.refunded_amount ? `${Number(detail.refunded_amount).toFixed(2)} ${detail?.currency || "EUR"}` : "—"],
-            ["Customer name", detail?.customer_name || "—"],
-            ["Customer email", detail?.customer_email || "—"],
-            ["Booking ID", detail?.booking_id || "—"],
-            ["Created", detail?.created_at ? `${formatDateStr(detail.created_at)}, ${new Date(detail.created_at).toLocaleTimeString()}` : "—"],
-            ["Payment ID", detail?.id || selectedPaymentId],
-          ]
+          // Full details from GET /payments/{id}/details; the list row is shown while it loads.
+          const detail = paymentDetail || paymentsById[selectedPaymentId]
+          const cur = detail?.currency || "EUR"
+          const money = (v) => (v === null || v === undefined || v === "") ? "—" : `${Number(v).toFixed(2)} ${cur}`
+          const txt = (v) => (v === null || v === undefined || v === "") ? "—" : v
+          const kind = detail?.booking_kind === "tour" ? "tour" : "trip"
+          const isPaypal = String(detail?.method || "").toLowerCase() === "paypal"
+          const sections = detail ? [
+            { title: "Booking", rows: [
+              ["Booked from", bookedLabel(kind, detail.booking_language)],
+              ["Site language", languageName(detail.booking_language) || "Not recorded"],
+              [kind === "tour" ? "Tour" : "Trip", txt(detail.trip_title)],
+              ["Destination", txt(detail.trip_destination)],
+              ["Trip reference", txt(detail.trip_ref)],
+              ["Departure", detail.departure_date ? formatDateStr(detail.departure_date) : "—"],
+              ["Return", detail.return_date ? formatDateStr(detail.return_date) : "—"],
+              ["Travelers", txt(detail.travelers)],
+              ["Package", detail.package_name ? `${detail.package_name}${detail.package_price != null ? ` (${money(detail.package_price)} per person)` : ""}` : "—"],
+              ["Discount code", detail.discount_code ? `${detail.discount_code} (${detail.discount_type === "percent" ? `${detail.discount_value}%` : money(detail.discount_value)})` : "—"],
+              ["Booking status", txt(detail.booking_status)],
+              ["Booking date", formatDateTimeStr(detail.booking_date)],
+              ["Booking ID", txt(detail.booking_id)],
+              ["Invoice", txt(detail.invoice_number)],
+            ]},
+            { title: "Customer", rows: [
+              ["Name", txt(detail.customer_name)],
+              ["Email", txt(detail.customer_email)],
+              ["Phone", txt(detail.customer_phone)],
+            ]},
+            { title: "Payment", rows: [
+              ["Amount", money(detail.amount)],
+              ["Status", txt(detail.status)],
+              ["Method", txt(detail.method)],
+              [isPaypal ? "PayPal reference" : "Provider reference", txt(detail.provider_ref)],
+              ...(detail.stripe_payment_intent_id ? [["Stripe payment intent", detail.stripe_payment_intent_id]] : []),
+              ...(detail.stripe_checkout_session_id ? [["Stripe checkout session", detail.stripe_checkout_session_id]] : []),
+              ["Receipt", detail.receipt_url ? <a href={detail.receipt_url} target="_blank" rel="noreferrer" style={{ color: "#2563EB" }}>Open receipt</a> : "—"],
+              ["Refund status", txt(detail.refund_status || "none")],
+              ["Refunded (this payment)", detail.refunded_amount ? money(detail.refunded_amount) : "—"],
+              ["Paid on", formatDateTimeStr(detail.created_at)],
+              ["Payment ID", txt(detail.id || selectedPaymentId)],
+            ]},
+            ...(paymentDetail ? [{ title: "Booking totals", rows: [
+              ["Trip total", money(paymentDetail.total_price)],
+              ["Paid so far", money(paymentDetail.amount_paid)],
+              ["Refunded", money(paymentDetail.total_refunded)],
+              ["Balance due", money(paymentDetail.balance_due)],
+            ]}] : []),
+          ] : []
+
+          const th = { textAlign: "left", padding: "8px 10px", fontSize: "0.72rem", color: "#9CA3AF", fontWeight: 600, borderBottom: "1px solid #F3F4F6" }
+          const td = { padding: "8px 10px", fontSize: "0.8rem", color: "#4B5563", borderBottom: "1px solid #F9FAFB", verticalAlign: "top" }
+          const heading = (title, count) => (
+            <div style={{ margin: "22px 0 6px", fontSize: "0.78rem", fontWeight: 700, color: "#374151", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+              {title}{count !== undefined ? ` (${count})` : ""}
+            </div>
+          )
+          const participants = paymentDetail?.participants || []
+          const bookingPayments = paymentDetail?.booking_payments || []
+          const refunds = paymentDetail?.refunds || []
+
           return (
             <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(17,24,39,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
-              <div style={{ background: "#fff", width: 460, maxHeight: "80vh", overflowY: "auto", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.15)", border: "1px solid #E5E7EB" }}>
-                <div style={{ padding: "20px 24px", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, background: "#fff" }}>
-                  <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>Payment Details</div>
+              <div style={{ background: "#fff", width: 680, maxWidth: "94vw", maxHeight: "88vh", overflowY: "auto", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.15)", border: "1px solid #E5E7EB" }}>
+                <div style={{ padding: "20px 24px", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, background: "#fff", zIndex: 1 }}>
+                  <div>
+                    <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>Payment Details</div>
+                    {detail && <div style={{ fontSize: "0.8rem", color: "#9CA3AF", marginTop: 2 }}>{bookedLabel(kind, detail.booking_language)} · {money(detail.amount)}</div>}
+                  </div>
                   <button onClick={() => setActiveModal(null)} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
                 </div>
                 <div style={{ padding: "8px 24px 24px" }}>
                   {!detail ? (
-                    <div style={{ padding: "24px 0", textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>Payment data not found.</div>
+                    <div style={{ padding: "24px 0", textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>
+                      {paymentDetailLoading ? "Loading payment details…" : (paymentDetailError || "Payment data not found.")}
+                    </div>
                   ) : (
-                    row.map(([label, value]) => (
-                      <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid #F3F4F6" }}>
-                        <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontWeight: 600, flexShrink: 0 }}>{label}</span>
-                        <span style={{ fontSize: "0.85rem", color: "#4B5563", fontWeight: 500, textAlign: "right", wordBreak: "break-all" }}>{value}</span>
-                      </div>
-                    ))
+                    <>
+                      {paymentDetailLoading && <div style={{ padding: "8px 0", fontSize: "0.75rem", color: "#9CA3AF" }}>Loading full booking details…</div>}
+                      {paymentDetailError && <div style={{ padding: "8px 0", fontSize: "0.78rem", color: "#EF4444" }}>{paymentDetailError}</div>}
+
+                      {sections.map(sec => (
+                        <div key={sec.title}>
+                          {heading(sec.title)}
+                          {sec.rows.map(([label, value]) => (
+                            <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "8px 0", borderBottom: "1px solid #F3F4F6" }}>
+                              <span style={{ fontSize: "0.8rem", color: "#9CA3AF", fontWeight: 600, flexShrink: 0 }}>{label}</span>
+                              <span style={{ fontSize: "0.85rem", color: "#4B5563", fontWeight: 500, textAlign: "right", wordBreak: "break-word" }}>{value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+
+                      {paymentDetail && (
+                        <>
+                          {heading("Travelers", participants.length)}
+                          {participants.length === 0 ? (
+                            <div style={{ fontSize: "0.8rem", color: "#9CA3AF" }}>No traveler details were recorded for this booking.</div>
+                          ) : (
+                            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                              <thead><tr><th style={th}>Name</th><th style={th}>Email</th><th style={th}>Phone</th><th style={th}>Add-ons</th></tr></thead>
+                              <tbody>
+                                {participants.map((p, i) => (
+                                  <tr key={i}>
+                                    <td style={td}>{p.name || "—"}</td>
+                                    <td style={td}>{p.email || "—"}</td>
+                                    <td style={td}>{p.phone || "—"}</td>
+                                    <td style={td}>{(p.addons || []).map(a => typeof a === "string" ? a : (a?.name || "")).filter(Boolean).join(", ") || "—"}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+
+                          {heading("All payments for this booking", bookingPayments.length)}
+                          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                            <thead><tr><th style={th}>Date</th><th style={th}>Amount</th><th style={th}>Method</th><th style={th}>Status</th><th style={th}>Reference</th></tr></thead>
+                            <tbody>
+                              {bookingPayments.map(bp => (
+                                <tr key={bp.id} style={{ background: bp.id === detail.id ? "#F9FAFB" : "transparent" }}>
+                                  <td style={td}>{formatDateTimeStr(bp.created_at)}</td>
+                                  <td style={td}>{Number(bp.amount || 0).toFixed(2)} {bp.currency || cur}</td>
+                                  <td style={td}>{bp.method || "—"}</td>
+                                  <td style={td}>{bp.status || "—"}</td>
+                                  <td style={{ ...td, wordBreak: "break-all" }}>{bp.provider_ref || "—"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+
+                          {refunds.length > 0 && (
+                            <>
+                              {heading("Refunds", refunds.length)}
+                              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                                <thead><tr><th style={th}>Amount</th><th style={th}>Status</th><th style={th}>Reason</th></tr></thead>
+                                <tbody>
+                                  {refunds.map(r => (
+                                    <tr key={r.id}>
+                                      <td style={td}>{Number(r.amount || 0).toFixed(2)} {cur}</td>
+                                      <td style={td}>{r.status || "—"}</td>
+                                      <td style={td}>{r.reason || "—"}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </>
+                          )}
+
+                          {paymentDetail.booking_notes && (
+                            <>
+                              {heading("Booking notes")}
+                              <div style={{ fontSize: "0.8rem", color: "#4B5563", whiteSpace: "pre-wrap" }}>{paymentDetail.booking_notes}</div>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </>
                   )}
                   {detail?.id && (
                     <button
-                      onClick={() => { setActiveModal(null); openRefundModal({ id: detail.id }) }}
-                      style={{ width: "100%", marginTop: 20, height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}
+                      onClick={() => { setActiveModal(null); openRefundModal(detail) }}
+                      style={{ width: "100%", marginTop: 24, height: 42, background: "#22C55E", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit" }}
                     >
                       Refund this payment
                     </button>
