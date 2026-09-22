@@ -1571,6 +1571,7 @@ export default function PaymentsPage() {
               ["Travelers", txt(detail.travelers)],
               ["Package", detail.package_name ? `${detail.package_name}${detail.package_price != null ? ` (${money(detail.package_price)} per person)` : ""}` : "—"],
               ["Discount code", detail.discount_code ? `${detail.discount_code} (${detail.discount_type === "percent" ? `${detail.discount_value}%` : money(detail.discount_value)})` : "—"],
+              ["Promotion password", txt(detail.promotion_password)],
               ["Booking status", txt(detail.booking_status)],
               ["Booking date", formatDateTimeStr(detail.booking_date)],
               ["Booking ID", txt(detail.booking_id)],

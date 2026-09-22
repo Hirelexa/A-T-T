@@ -3047,11 +3047,14 @@ function PageGalleriesContent() {
 }
 
 // ════════════════════════════════════════
-//  DISCOUNTS (Global Discount Codes)
+// ════════════════════════════════════════
+//  DISCOUNTS & PROMOTION PASSWORDS
 // ════════════════════════════════════════
 function DiscountCreateModal({ show, onClose, onSave }) {
   const { t } = useLanguage()
+  const [category, setCategory] = useState("discount") // "discount" | "promotion_password"
   const [code, setCode] = useState("")
+  const [description, setDescription] = useState("")
   const [amountType, setAmountType] = useState("percent")
   const [value, setValue] = useState("")
   const [maxUses, setMaxUses] = useState("")
@@ -3063,18 +3066,21 @@ function DiscountCreateModal({ show, onClose, onSave }) {
 
   useEffect(() => {
     if (show) {
-      setCode(""); setAmountType("percent"); setValue(""); setMaxUses("")
+      setCategory("discount")
+      setCode(""); setDescription(""); setAmountType("percent"); setValue("0"); setMaxUses("")
       setValidityType("always"); setValidFrom(""); setExpiresAt(""); setDaysBeforeStart("")
     }
   }, [show])
 
-  const canSave = code.trim().length > 0 && value !== "" && Number(value) > 0
+  const canSave = code.trim().length > 0 && value !== "" && Number(value) >= 0
 
   const handleSave = async () => {
     if (!canSave) return
     setSaving(true)
     try {
       await onSave({
+        category,
+        description: description.trim() || null,
         code: code.trim().toUpperCase(),
         type: amountType,
         value: Number(value),
@@ -3089,11 +3095,13 @@ function DiscountCreateModal({ show, onClose, onSave }) {
     }
   }
 
+  const isPromo = category === "promotion_password"
+
   return (
     <Modal
       show={show}
       onClose={onClose}
-      title={t("content.create_discount", "Create discount")}
+      title={isPromo ? "Create Promotion Password" : "Create Discount Code"}
       footer={
         <>
           <button
@@ -3124,28 +3132,96 @@ function DiscountCreateModal({ show, onClose, onSave }) {
               padding: "0 22px",
               border: "none",
               borderRadius: 8,
-              background: "#2563EB",
+              background: isPromo ? "#D97706" : "#2563EB",
               color: "#fff",
               fontFamily: "inherit",
               fontSize: "0.82rem",
               fontWeight: 600,
               cursor: canSave && !saving ? "pointer" : "not-allowed",
               opacity: canSave && !saving ? 1 : 0.5,
-              boxShadow: canSave && !saving ? "0 1px 3px rgba(37, 99, 235, 0.2)" : "none",
+              boxShadow: canSave && !saving ? "0 1px 3px rgba(0, 0, 0, 0.2)" : "none",
               transition: "all 0.15s ease"
             }}
           >
-            {saving ? t("actions.saving", "Saving…") : t("content.create_discount", "Create discount")}
+            {saving ? t("actions.saving", "Saving…") : isPromo ? "Create Promotion Password" : "Create Discount Code"}
           </button>
         </>
       }
     >
-      <Field label={t("content.code", "Code")}>
-        <input type="text" style={s.input} value={code} onChange={e => setCode(e.target.value.slice(0, 24))} placeholder="e.g. ARCHIHUNTER" maxLength={24} />
+      {/* Category selector */}
+      <Field label="What would you like to create?">
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <button
+            type="button"
+            onClick={() => setCategory("discount")}
+            style={{
+              padding: "10px 14px",
+              borderRadius: 8,
+              border: category === "discount" ? "2px solid #2563EB" : "1px solid #E5E7EB",
+              background: category === "discount" ? "#EFF6FF" : "#fff",
+              color: category === "discount" ? "#1E40AF" : "#4B5563",
+              fontWeight: 700,
+              fontSize: "0.82rem",
+              fontFamily: "inherit",
+              textAlign: "left",
+              cursor: "pointer",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2
+            }}
+          >
+            <span>🏷️ Discount Code</span>
+            <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Public voucher / campaign</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCategory("promotion_password")}
+            style={{
+              padding: "10px 14px",
+              borderRadius: 8,
+              border: category === "promotion_password" ? "2px solid #D97706" : "1px solid #E5E7EB",
+              background: category === "promotion_password" ? "#FEF3C7" : "#fff",
+              color: category === "promotion_password" ? "#92400E" : "#4B5563",
+              fontWeight: 700,
+              fontSize: "0.82rem",
+              fontFamily: "inherit",
+              textAlign: "left",
+              cursor: "pointer",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2
+            }}
+          >
+            <span>🛡️ Promotion Password</span>
+            <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Institutional / Partner code</span>
+          </button>
+        </div>
+      </Field>
+
+      <Field label={isPromo ? "Promotion Password / Code" : "Discount Code"}>
+        <input
+          type="text"
+          style={{ ...s.input, textTransform: "uppercase", fontFamily: "monospace", letterSpacing: "0.05em", fontWeight: 700 }}
+          value={code}
+          onChange={e => setCode(e.target.value.slice(0, 24))}
+          placeholder={isPromo ? "e.g. COAM2026 or RIBA-DELEGATION" : "e.g. SUMMER20"}
+          maxLength={24}
+        />
         <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 4, textAlign: "right" }}>{code.length}/24</div>
       </Field>
 
-      <Field label={t("content.discount", "Discount")}>
+      <Field label={isPromo ? "Organization / Partner / University (Optional Note)" : "Description / Campaign Note (Optional)"}>
+        <input
+          type="text"
+          style={s.input}
+          value={description}
+          onChange={e => setDescription(e.target.value)}
+          placeholder={isPromo ? "e.g. Official College of Architects of Madrid (COAM)" : "e.g. Spring 2026 Earlybird Campaign"}
+        />
+      </Field>
+
+      <Field label={isPromo ? "Price Discount for this Partner (Set 0 for access only)" : t("content.discount", "Discount")}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <div style={{ display: "inline-flex", background: "#F3F4F6", padding: 3, borderRadius: 8, border: "1px solid #E5E7EB" }}>
             <button
@@ -3159,7 +3235,7 @@ function DiscountCreateModal({ show, onClose, onSave }) {
                 fontSize: "0.82rem",
                 fontWeight: 600,
                 fontFamily: "inherit",
-                background: amountType === "percent" ? "#2563EB" : "transparent",
+                background: amountType === "percent" ? (isPromo ? "#D97706" : "#2563EB") : "transparent",
                 color: amountType === "percent" ? "#fff" : "#4B5563",
                 boxShadow: amountType === "percent" ? "0 1px 2px rgba(0,0,0,0.1)" : "none",
                 transition: "all 0.15s ease"
@@ -3178,16 +3254,23 @@ function DiscountCreateModal({ show, onClose, onSave }) {
                 fontSize: "0.82rem",
                 fontWeight: 600,
                 fontFamily: "inherit",
-                background: amountType === "amount" ? "#2563EB" : "transparent",
+                background: amountType === "amount" ? (isPromo ? "#D97706" : "#2563EB") : "transparent",
                 color: amountType === "amount" ? "#fff" : "#4B5563",
                 boxShadow: amountType === "amount" ? "0 1px 2px rgba(0,0,0,0.1)" : "none",
                 transition: "all 0.15s ease"
               }}
             >
-              $ Fixed Amount
+              € Fixed Amount
             </button>
           </div>
-          <input type="number" min={0} style={{ ...s.input, flex: 1 }} value={value} onChange={e => setValue(e.target.value)} placeholder={amountType === "percent" ? "% off" : "Amount off"} />
+          <input
+            type="number"
+            min={0}
+            style={{ ...s.input, flex: 1 }}
+            value={value}
+            onChange={e => setValue(e.target.value)}
+            placeholder={amountType === "percent" ? "% off" : "Amount off"}
+          />
         </div>
       </Field>
 
@@ -3238,6 +3321,7 @@ function DiscountsContent() {
   const admin = isAdmin()
   const [discounts, setDiscounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [filterCategory, setFilterCategory] = useState("all") // "all" | "discount" | "promotion_password"
   const [showModal, setShowModal] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
@@ -3254,7 +3338,7 @@ function DiscountsContent() {
   const handleCreate = async (payload) => {
     try {
       await paymentsApi.createDiscount(payload)
-      showToast(t("content.discount_created", "Discount created"))
+      showToast(payload.category === "promotion_password" ? "Promotion password created" : "Discount code created")
       setShowModal(false)
       load()
     } catch (e) {
@@ -3263,9 +3347,10 @@ function DiscountsContent() {
   }
 
   const handleDelete = (d) => {
-    if (!window.confirm(`Delete discount code "${d.code}"? This cannot be undone.`)) return
+    const isPromo = d.category === "promotion_password"
+    if (!window.confirm(`Delete ${isPromo ? "promotion password" : "discount code"} "${d.code}"? This cannot be undone.`)) return
     paymentsApi.deleteDiscount(d.id)
-      .then(() => { showToast(t("content.discount_deleted", "Discount deleted")); load() })
+      .then(() => { showToast(isPromo ? "Promotion password deleted" : "Discount code deleted"); load() })
       .catch(e => showToast(e.message, false))
   }
 
@@ -3281,12 +3366,18 @@ function DiscountsContent() {
     return "Always valid"
   }
 
+  const filtered = discounts.filter(d => {
+    if (filterCategory === "discount") return d.category !== "promotion_password"
+    if (filterCategory === "promotion_password") return d.category === "promotion_password"
+    return true
+  })
+
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 1000 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title={t("content.discounts_title", "Global Discounts")}
-        subtitle={t("content.discounts_subtitle", "Discount codes that apply across every trip on the website.")}
+        title="Discounts & Promotion Passwords"
+        subtitle="Create public discount codes and private institutional promotion passwords (COAM, RIBA, Universities, etc.)."
         action={
           admin && (
             <button
@@ -3311,22 +3402,51 @@ function DiscountsContent() {
               onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
               onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
             >
-              {Ico.plus()} {t("content.add_discount", "Add a discount")}
+              {Ico.plus()} Create Code / Password
             </button>
           )
         }
       />
 
+      {/* Category Filter Pills */}
+      <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+        {[
+          { key: "all", label: `All (${discounts.length})` },
+          { key: "discount", label: `🏷️ Discount Codes (${discounts.filter(d => d.category !== "promotion_password").length})` },
+          { key: "promotion_password", label: `🛡️ Promotion Passwords (${discounts.filter(d => d.category === "promotion_password").length})` },
+        ].map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => setFilterCategory(tab.key)}
+            style={{
+              padding: "6px 14px",
+              borderRadius: 20,
+              border: filterCategory === tab.key ? "1px solid #2563EB" : "1px solid #E5E7EB",
+              background: filterCategory === tab.key ? "#EFF6FF" : "#fff",
+              color: filterCategory === tab.key ? "#1E40AF" : "#4B5563",
+              fontWeight: 600,
+              fontSize: "0.8rem",
+              fontFamily: "inherit",
+              cursor: "pointer",
+              transition: "all 0.15s ease"
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div style={s.cardFlat}>
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
-        ) : discounts.length === 0 ? (
-          <EmptyState emoji="🏷️" title={t("content.no_discounts", "No global discounts yet")} subtitle={t("content.no_discounts_sub", "Create one to offer a code that works on every trip.")} />
+        ) : filtered.length === 0 ? (
+          <EmptyState emoji="🏷️" title="No codes found" subtitle="Create your first discount code or promotion password." />
         ) : (
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ background: C.bg, borderBottom: `1px solid ${C.border}` }}>
-                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Code</th>
+                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Type & Code</th>
+                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Organization / Note</th>
                 <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Discount</th>
                 <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Used</th>
                 <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "0.7rem", fontWeight: 700, color: C.subtle, textTransform: "uppercase" }}>Validity</th>
@@ -3334,73 +3454,97 @@ function DiscountsContent() {
               </tr>
             </thead>
             <tbody>
-              {discounts.map(d => (
-                <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}` }}>
-                  <td style={{ padding: "16px" }}>
-                    <span style={{
-                      display: "inline-block",
-                      padding: "4px 10px",
-                      borderRadius: 6,
-                      background: "#F3F4F6",
-                      color: "#1F2937",
-                      fontFamily: "monospace",
-                      fontSize: "0.85rem",
-                      fontWeight: 700,
-                      letterSpacing: "0.04em",
-                      border: "1px solid #E5E7EB"
-                    }}>
-                      {d.code}
-                    </span>
-                  </td>
-                  <td style={{ padding: "16px" }}>
-                    <span style={{
-                      display: "inline-block",
-                      padding: "3px 10px",
-                      borderRadius: 12,
-                      fontSize: "0.78rem",
-                      fontWeight: 600,
-                      background: d.type === "percent" ? "#EFF6FF" : "#ECFDF5",
-                      color: d.type === "percent" ? "#1D4ED8" : "#047857"
-                    }}>
-                      {d.type === "percent" ? `${d.value}% off` : `$${d.value} off`}
-                    </span>
-                  </td>
-                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{d.used_count}/{d.max_uses ?? "Unlimited"} used</td>
-                  <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{describeValidity(d)}</td>
-                  <td style={{ padding: "16px", textAlign: "right" }}>
-                    {admin && (
-                      <button
-                        onClick={() => handleDelete(d)}
-                        style={{
+              {filtered.map(d => {
+                const isPromo = d.category === "promotion_password"
+                return (
+                  <tr key={d.id} style={{ borderBottom: `1px solid ${C.border}` }}>
+                    <td style={{ padding: "16px" }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                        <span style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: 6,
-                          padding: "6px 14px",
+                          gap: 4,
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          fontSize: "0.7rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.04em",
+                          background: isPromo ? "#FEF3C7" : "#EFF6FF",
+                          color: isPromo ? "#92400E" : "#1E40AF",
+                          border: isPromo ? "1px solid #FDE68A" : "1px solid #DBEAFE",
+                        }}>
+                          {isPromo ? "🛡️ Promo Password" : "🏷️ Discount Code"}
+                        </span>
+                        <span style={{
+                          display: "inline-block",
+                          padding: "4px 10px",
                           borderRadius: 6,
-                          border: "1px solid #FEE2E2",
-                          background: "#FEF2F2",
-                          color: "#DC2626",
-                          fontSize: "0.78rem",
-                          fontWeight: 600,
-                          fontFamily: "inherit",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease"
-                        }}
-                        onMouseEnter={e => {
-                          e.currentTarget.style.background = "#FEE2E2"
-                          e.currentTarget.style.borderColor = "#FCA5A5"
-                        }}
-                        onMouseLeave={e => {
-                          e.currentTarget.style.background = "#FEF2F2"
-                          e.currentTarget.style.borderColor = "#FEE2E2"
-                        }}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                          background: "#F3F4F6",
+                          color: "#1F2937",
+                          fontFamily: "monospace",
+                          fontSize: "0.85rem",
+                          fontWeight: 700,
+                          letterSpacing: "0.04em",
+                          border: "1px solid #E5E7EB"
+                        }}>
+                          {d.code}
+                        </span>
+                      </div>
+                    </td>
+                    <td style={{ padding: "16px", fontSize: "0.82rem", color: d.description ? C.dark : C.subtle }}>
+                      {d.description || "—"}
+                    </td>
+                    <td style={{ padding: "16px" }}>
+                      <span style={{
+                        display: "inline-block",
+                        padding: "3px 10px",
+                        borderRadius: 12,
+                        fontSize: "0.78rem",
+                        fontWeight: 600,
+                        background: Number(d.value) > 0 ? (d.type === "percent" ? "#EFF6FF" : "#ECFDF5") : "#F3F4F6",
+                        color: Number(d.value) > 0 ? (d.type === "percent" ? "#1D4ED8" : "#047857") : "#6B7280"
+                      }}>
+                        {Number(d.value) > 0 ? (d.type === "percent" ? `${d.value}% off` : `€${d.value} off`) : "Access Only"}
+                      </span>
+                    </td>
+                    <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{d.used_count}/{d.max_uses ?? "Unlimited"} used</td>
+                    <td style={{ padding: "16px", fontSize: "0.85rem", color: C.mid }}>{describeValidity(d)}</td>
+                    <td style={{ padding: "16px", textAlign: "right" }}>
+                      {admin && (
+                        <button
+                          onClick={() => handleDelete(d)}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 14px",
+                            borderRadius: 6,
+                            border: "1px solid #FEE2E2",
+                            background: "#FEF2F2",
+                            color: "#DC2626",
+                            fontSize: "0.78rem",
+                            fontWeight: 600,
+                            fontFamily: "inherit",
+                            cursor: "pointer",
+                            transition: "all 0.15s ease"
+                          }}
+                          onMouseEnter={e => {
+                            e.currentTarget.style.background = "#FEE2E2"
+                            e.currentTarget.style.borderColor = "#FCA5A5"
+                          }}
+                          onMouseLeave={e => {
+                            e.currentTarget.style.background = "#FEF2F2"
+                            e.currentTarget.style.borderColor = "#FEE2E2"
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         )}
