@@ -1056,13 +1056,14 @@ function PaymentSettingsContent() {
 
 
 // ════════════════════════════════════════
-//  DISCOUNTS
+//  DISCOUNTS & PROMOTION PASSWORDS
 // ════════════════════════════════════════
 function DiscountsContent() {
   const [discounts, setDiscounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [filterCategory, setFilterCategory] = useState("all") // "all" | "discount" | "promotion_password"
   const [showModal, setShowModal] = useState(false)
-  const [form, setForm] = useState({ code: "", type: "percentage", value: "", max_uses: "", expires_at: "" })
+  const [form, setForm] = useState({ category: "discount", description: "", code: "", type: "percentage", value: "0", max_uses: "", expires_at: "" })
   const [saving, setSaving] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
@@ -1073,37 +1074,87 @@ function DiscountsContent() {
   useEffect(() => { load() }, [load])
 
   const handleCreate = () => {
-    if (!form.code || !form.value) { showToast("Code and value are required", false); return }
+    if (!form.code || form.value === "") { showToast("Code and value are required", false); return }
     setSaving(true)
-    portalApi.createDiscount({ code: form.code.toUpperCase(), type: form.type, value: Number(form.value), max_uses: form.max_uses ? +form.max_uses : null, expires_at: form.expires_at || null })
-      .then(d => { setDiscounts(ds => [d, ...ds]); setShowModal(false); setForm({ code: "", type: "percentage", value: "", max_uses: "", expires_at: "" }); showToast("Discount created") })
+    portalApi.createDiscount({
+      category: form.category,
+      description: form.description.trim() || null,
+      code: form.code.toUpperCase(),
+      type: form.type,
+      value: Number(form.value),
+      max_uses: form.max_uses ? +form.max_uses : null,
+      expires_at: form.expires_at || null,
+    })
+      .then(d => {
+        setDiscounts(ds => [d, ...ds])
+        setShowModal(false)
+        setForm({ category: "discount", description: "", code: "", type: "percentage", value: "0", max_uses: "", expires_at: "" })
+        showToast(form.category === "promotion_password" ? "Promotion password created" : "Discount code created")
+      })
       .catch(e => showToast(e.message, false))
       .finally(() => setSaving(false))
   }
 
-  const handleDelete = (id) => {
-    if (!window.confirm("Delete this discount?")) return
-    portalApi.deleteDiscount(id)
-      .then(() => { setDiscounts(ds => ds.filter(d => d.id !== id)); showToast("Discount deleted") })
+  const handleDelete = (d) => {
+    const isPromo = d.category === "promotion_password"
+    if (!window.confirm(`Delete ${isPromo ? "promotion password" : "discount code"} "${d.code}"?`)) return
+    portalApi.deleteDiscount(d.id)
+      .then(() => { setDiscounts(ds => ds.filter(item => item.id !== d.id)); showToast(isPromo ? "Promotion password deleted" : "Discount code deleted") })
       .catch(e => showToast(e.message, false))
   }
 
   const isExpired = (d) => d.expires_at && new Date(d.expires_at) < new Date()
 
+  const isPromo = form.category === "promotion_password"
+
+  const filtered = discounts.filter(d => {
+    if (filterCategory === "discount") return d.category !== "promotion_password"
+    if (filterCategory === "promotion_password") return d.category === "promotion_password"
+    return true
+  })
+
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 950 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title="Global Discounts"
-        subtitle="Create and manage discount codes for your trips."
-        action={<button onClick={() => setShowModal(true)} style={s.btnPrimary}>+ Create Discount</button>}
+        title="Discounts & Promotion Passwords"
+        subtitle="Create and manage public discount codes and private institutional promotion passwords (COAM, RIBA, Universities, etc.)."
+        action={<button onClick={() => setShowModal(true)} style={s.btnPrimary}>+ Create Code / Password</button>}
       />
+
+      {/* Category Filter Pills */}
+      <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+        {[
+          { key: "all", label: `All (${discounts.length})` },
+          { key: "discount", label: `🏷️ Discount Codes (${discounts.filter(d => d.category !== "promotion_password").length})` },
+          { key: "promotion_password", label: `🛡️ Promotion Passwords (${discounts.filter(d => d.category === "promotion_password").length})` },
+        ].map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => setFilterCategory(tab.key)}
+            style={{
+              padding: "6px 14px",
+              borderRadius: 20,
+              border: filterCategory === tab.key ? "1px solid #2563EB" : "1px solid #E5E7EB",
+              background: filterCategory === tab.key ? "#EFF6FF" : "#fff",
+              color: filterCategory === tab.key ? "#1E40AF" : "#4B5563",
+              fontWeight: 600,
+              fontSize: "0.8rem",
+              fontFamily: "inherit",
+              cursor: "pointer",
+              transition: "all 0.15s ease"
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       <div style={s.cardFlat}>
         <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 2 }}>CODE</div>
-          <div style={{ flex: 1 }}>TYPE</div>
-          <div style={{ flex: 1 }}>VALUE</div>
+          <div style={{ flex: 2 }}>TYPE & CODE</div>
+          <div style={{ flex: 2 }}>ORGANIZATION / NOTE</div>
+          <div style={{ flex: 1 }}>DISCOUNT</div>
           <div style={{ flex: 1 }}>USAGE</div>
           <div style={{ flex: 1.5 }}>EXPIRES</div>
           <div style={{ flex: 1 }}>STATUS</div>
@@ -1112,29 +1163,121 @@ function DiscountsContent() {
 
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
-        ) : discounts.length === 0 ? (
-          <EmptyState emoji={Ico.tag()} title="No discounts yet" subtitle="Create your first discount code to offer promotions." />
-        ) : discounts.map(d => (
-          <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "13px 20px", borderBottom: `1px solid ${C.bg}`, fontSize: "0.85rem" }}>
-            <div style={{ flex: 2, fontWeight: 700, color: C.dark, fontFamily: "monospace", letterSpacing: "0.05em" }}>{d.code}</div>
-            <div style={{ flex: 1, color: C.muted, textTransform: "capitalize", fontFamily: "inherit" }}>{d.type}</div>
-            <div style={{ flex: 1, fontWeight: 600, color: C.dark, fontFamily: "inherit" }}>{d.type === "percentage" ? `${d.value}%` : `${d.value} EUR`}</div>
-            <div style={{ flex: 1, color: C.muted, fontFamily: "inherit" }}>{d.used_count}/{d.max_uses ?? "∞"}</div>
-            <div style={{ flex: 1.5, color: C.muted, fontFamily: "inherit" }}>{d.expires_at ? new Date(d.expires_at).toLocaleDateString() : "Never"}</div>
-            <div style={{ flex: 1 }}><Badge label={isExpired(d) ? "Expired" : "Active"} color={isExpired(d) ? "red" : "green"} /></div>
-            <button onClick={() => handleDelete(d.id)} style={{ ...s.btnIcon, color: C.red, width: 44 }}>{Ico.trash(C.red)}</button>
-          </div>
-        ))}
+        ) : filtered.length === 0 ? (
+          <EmptyState emoji={Ico.tag()} title="No codes yet" subtitle="Create your first discount code or promotion password." />
+        ) : filtered.map(d => {
+          const promo = d.category === "promotion_password"
+          return (
+            <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "13px 20px", borderBottom: `1px solid ${C.bg}`, fontSize: "0.85rem" }}>
+              <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                <span style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2px 8px",
+                  borderRadius: 4,
+                  fontSize: "0.68rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  background: promo ? "#FEF3C7" : "#EFF6FF",
+                  color: promo ? "#92400E" : "#1E40AF",
+                  border: promo ? "1px solid #FDE68A" : "1px solid #DBEAFE",
+                }}>
+                  {promo ? "🛡️ Promo Password" : "🏷️ Discount Code"}
+                </span>
+                <span style={{ fontWeight: 700, color: C.dark, fontFamily: "monospace", letterSpacing: "0.05em" }}>{d.code}</span>
+              </div>
+              <div style={{ flex: 2, color: d.description ? C.dark : C.subtle, fontSize: "0.82rem" }}>
+                {d.description || "—"}
+              </div>
+              <div style={{ flex: 1, fontWeight: 600, color: C.dark, fontFamily: "inherit" }}>
+                {Number(d.value) > 0 ? (d.type === "percentage" || d.type === "percent" ? `${d.value}%` : `${d.value} EUR`) : "Access Only"}
+              </div>
+              <div style={{ flex: 1, color: C.muted, fontFamily: "inherit" }}>{d.used_count}/{d.max_uses ?? "∞"}</div>
+              <div style={{ flex: 1.5, color: C.muted, fontFamily: "inherit" }}>{d.expires_at ? new Date(d.expires_at).toLocaleDateString() : "Never"}</div>
+              <div style={{ flex: 1 }}><Badge label={isExpired(d) ? "Expired" : "Active"} color={isExpired(d) ? "red" : "green"} /></div>
+              <button onClick={() => handleDelete(d)} style={{ ...s.btnIcon, color: C.red, width: 44 }}>{Ico.trash(C.red)}</button>
+            </div>
+          )
+        })}
       </div>
 
-      <Modal show={showModal} onClose={() => setShowModal(false)} title="Create Discount Code"
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleCreate} disabled={saving} style={s.btnPrimary}>{saving ? "Creating…" : "Create Discount"}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={isPromo ? "Create Promotion Password" : "Create Discount Code"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleCreate} disabled={saving} style={s.btnPrimary}>{saving ? "Creating…" : isPromo ? "Create Password" : "Create Discount"}</button></>}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-          <Field label="Discount Code">
-            <input type="text" style={{ ...s.input, textTransform: "uppercase", fontFamily: "monospace", letterSpacing: "0.05em" }} value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="e.g. SUMMER20" />
+          {/* Category selector */}
+          <Field label="What would you like to create?">
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setForm(f => ({ ...f, category: "discount" }))}
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: 8,
+                  border: form.category === "discount" ? "2px solid #2563EB" : "1px solid #E5E7EB",
+                  background: form.category === "discount" ? "#EFF6FF" : "#fff",
+                  color: form.category === "discount" ? "#1E40AF" : "#4B5563",
+                  fontWeight: 700,
+                  fontSize: "0.82rem",
+                  fontFamily: "inherit",
+                  textAlign: "left",
+                  cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2
+                }}
+              >
+                <span>🏷️ Discount Code</span>
+                <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Public voucher / coupon</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setForm(f => ({ ...f, category: "promotion_password" }))}
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: 8,
+                  border: form.category === "promotion_password" ? "2px solid #D97706" : "1px solid #E5E7EB",
+                  background: form.category === "promotion_password" ? "#FEF3C7" : "#fff",
+                  color: form.category === "promotion_password" ? "#92400E" : "#4B5563",
+                  fontWeight: 700,
+                  fontSize: "0.82rem",
+                  fontFamily: "inherit",
+                  textAlign: "left",
+                  cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2
+                }}
+              >
+                <span>🛡️ Promotion Password</span>
+                <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Institutional / Partner access</span>
+              </button>
+            </div>
           </Field>
-          <Field label="Type">
+
+          <Field label={isPromo ? "Promotion Password / Code" : "Discount Code"}>
+            <input
+              type="text"
+              style={{ ...s.input, textTransform: "uppercase", fontFamily: "monospace", letterSpacing: "0.05em", fontWeight: 700 }}
+              value={form.code}
+              onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+              placeholder={isPromo ? "e.g. COAM2026 or RIBA" : "e.g. SUMMER20"}
+            />
+          </Field>
+
+          <Field label={isPromo ? "Organization / Partner / University (Optional Note)" : "Description / Campaign Note (Optional)"}>
+            <input
+              type="text"
+              style={s.input}
+              value={form.description}
+              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+              placeholder={isPromo ? "e.g. Official College of Architects of Madrid (COAM)" : "e.g. Spring Campaign"}
+            />
+          </Field>
+
+          <Field label={isPromo ? "Discount for this Partner (Set 0 for access only)" : "Type"}>
             <div style={{ display: "flex", gap: 20 }}>
               {["percentage", "amount"].map(t => (
                 <label key={t} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.875rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>
@@ -1145,7 +1288,7 @@ function DiscountsContent() {
             </div>
           </Field>
           <Field label={`Value ${form.type === "percentage" ? "(%)" : "(EUR)"}`}>
-            <input type="number" min="0" style={{ ...s.input, width: 140 }} value={form.value} onChange={e => setForm(f => ({ ...f, value: e.target.value }))} placeholder="e.g. 15" />
+            <input type="number" min="0" style={{ ...s.input, width: 140 }} value={form.value} onChange={e => setForm(f => ({ ...f, value: e.target.value }))} placeholder="e.g. 10" />
           </Field>
           <Field label="Max Uses (leave empty for unlimited)">
             <input type="number" min="1" style={{ ...s.input, width: 140 }} value={form.max_uses} onChange={e => setForm(f => ({ ...f, max_uses: e.target.value }))} placeholder="Unlimited" />
