@@ -45,7 +45,9 @@ function blankTrip() {
     deposit_per_person: 0, pre_night_price_per_person: 0,
     duration_flex_days: 0, extra_night_land_price_per_person: 0,
     flight_service_fee: 80, flight_card_fee_percent: 2.5,
+    co2_min_amount: 1, co2_max_amount: 10000,
     packages: [],
+    hotels: [],
     booking_conditions: [], cancellation_terms: [],
     payment_schedule_template: [
       { name: "Hotels & flights", kind: "at_reservation", offset_days: 0, percent: null, amount: null },
@@ -305,8 +307,9 @@ function MotList({ showToast }) {
               {[["Land", detail.land_price], ["Duration change", detail.duration_adjust_amount],
                 ["Hotels", detail.hotels_price], ["Flights", detail.flights_price],
                 ["Flight fees", detail.flight_fees_amount],
-                ["Add-ons", detail.addons_price], ["Extra night", detail.pre_night_price], ["Discount", -(detail.discount_amount || 0)]]
-                .filter(([k, v]) => k !== "Duration change" && k !== "Flight fees" ? true : Number(v || 0) !== 0)
+                ["Add-ons", detail.addons_price], ["Extra night", detail.pre_night_price],
+                ["Save Carbon CO₂ (voluntary)", detail.co2_offset_amount], ["Discount", -(detail.discount_amount || 0)]]
+                .filter(([k, v]) => k !== "Duration change" && k !== "Flight fees" && k !== "Save Carbon CO₂ (voluntary)" ? true : Number(v || 0) !== 0)
                 .map(([k, v]) => (
                   <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", padding: "3px 0" }}>
                     <span style={{ color: C.muted }}>{k}</span><span>{money(v, detail.currency)}</span>
@@ -439,6 +442,8 @@ function MotBuilder({ showToast }) {
     extra_night_land_price_per_person: Number(t.extra_night_land_price_per_person) || 0,
     flight_service_fee: Number(t.flight_service_fee) || 0,
     flight_card_fee_percent: Number(t.flight_card_fee_percent) || 0,
+    co2_min_amount: t.co2_min_amount === "" || t.co2_min_amount == null ? 1 : Number(t.co2_min_amount),
+    co2_max_amount: t.co2_max_amount === "" || t.co2_max_amount == null ? 10000 : Number(t.co2_max_amount),
     packages: (t.packages || []).filter((p) => (p.name || "").trim()).map((p, i) => ({
       id: p.id || `pkg${i}`,
       name: p.name,
@@ -448,6 +453,16 @@ function MotBuilder({ showToast }) {
       currency: p.currency || t.currency,
       min_pax: p.min_pax === "" || p.min_pax == null ? null : Number(p.min_pax),
       max_pax: p.max_pax === "" || p.max_pax == null ? null : Number(p.max_pax),
+    })),
+    hotels: (t.hotels || []).filter((h) => (h.name || "").trim() && (h.city || "").trim()).map((h, i) => ({
+      id: h.id || `hotel${i}`,
+      city: h.city,
+      name: h.name,
+      location: h.location || null,
+      price_per_night: Number(h.price_per_night) || 0,
+      currency: h.currency || t.currency,
+      rating: h.rating === "" || h.rating == null ? 4.5 : Number(h.rating),
+      image_url: h.image_url || null,
     })),
     booking_conditions: (t.booking_conditions || []).filter(Boolean),
     cancellation_terms: (t.cancellation_terms || []).filter(Boolean),
@@ -578,8 +593,18 @@ function MotBuilder({ showToast }) {
           <div><label style={label}>Flight processing fee</label><input type="number" min={0} style={input} value={t.flight_service_fee} onChange={(e) => set({ flight_service_fee: e.target.value })} /></div>
           <div><label style={label}>Flight card fee %</label><input type="number" min={0} step="0.1" style={input} value={t.flight_card_fee_percent} onChange={(e) => set({ flight_card_fee_percent: e.target.value })} /></div>
         </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 12, marginBottom: 14 }}>
+          <div>
+            <label style={label}>CO₂ voluntary contribution min ({t.currency})</label>
+            <input type="number" min={0} step="0.5" style={input} value={t.co2_min_amount ?? 1} onChange={(e) => set({ co2_min_amount: e.target.value })} />
+          </div>
+          <div>
+            <label style={label}>CO₂ voluntary contribution max ({t.currency})</label>
+            <input type="number" min={1} step="1" style={input} value={t.co2_max_amount ?? 10000} onChange={(e) => set({ co2_max_amount: e.target.value })} />
+          </div>
+        </div>
         <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 14px" }}>
-          "Duration flex" lets the customer extend or reduce the trip by up to N nights; the €/night rate is the land-price change per night per person. Flight fees apply only when a customer picks a recommended flight to book through us.
+          "Duration flex" lets the customer extend or reduce the trip by up to N nights; the €/night rate is the land-price change per night per person. Flight fees apply only when a customer picks a recommended flight to book through us. CO₂ bounds set the voluntary contribution range accepted in the Add-ons step.
         </p>
         <label style={label}>Season months</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
@@ -603,6 +628,28 @@ function MotBuilder({ showToast }) {
           </div>
         ))}
         <button type="button" style={linkBtn} onClick={() => set({ city_nights: [...(t.city_nights || []), { city: "", country: "", nights: 1 }] })}>+ Add city</button>
+      </div>
+
+      {/* Hotels */}
+      <div style={card}>
+        <h3 style={sectionTitle}>Hotels</h3>
+        <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 12px" }}>
+          The customer picks one of these on the wizard's Hotels step, per city above. Add as many options as you want for each city.
+        </p>
+        {(t.hotels || []).map((h, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr 1.4fr 100px 90px 40px", gap: 10, marginBottom: 8, alignItems: "center" }}>
+            <select style={input} value={h.city || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, city: e.target.value }; set({ hotels: n }) }}>
+              <option value="">City…</option>
+              {(t.city_nights || []).filter((c) => c.city).map((c) => <option key={c.city} value={c.city}>{c.city}</option>)}
+            </select>
+            <input style={input} placeholder="Hotel name" value={h.name || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, name: e.target.value }; set({ hotels: n }) }} />
+            <input style={input} placeholder="Location" value={h.location || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, location: e.target.value }; set({ hotels: n }) }} />
+            <input type="number" min={0} style={input} placeholder="Price/night" value={h.price_per_night ?? ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, price_per_night: e.target.value }; set({ hotels: n }) }} />
+            <input type="number" min={0} max={10} step={0.1} style={input} placeholder="Rating" value={h.rating ?? ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, rating: e.target.value }; set({ hotels: n }) }} />
+            <button type="button" style={dangerLink} onClick={() => set({ hotels: t.hotels.filter((_, j) => j !== i) })}>✕</button>
+          </div>
+        ))}
+        <button type="button" style={linkBtn} onClick={() => set({ hotels: [...(t.hotels || []), { city: t.city_nights?.[0]?.city || "", name: "", location: "", price_per_night: "", currency: t.currency, rating: 4.5 }] })}>+ Add hotel</button>
       </div>
 
       {/* Packages */}

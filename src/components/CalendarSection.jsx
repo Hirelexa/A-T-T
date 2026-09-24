@@ -22,7 +22,17 @@ const EMPTY_CUSTOM_TRIP = {
   trip_id: "", destination: "", departure_date: "", return_date: "", available_slots: 10,
 }
 
-export default function CalendarSection({ trips, tours, loading, onChange }) {
+const SCHEDULED_PACKAGES = [
+  { id: "sched-fin", trip_destination: "Finland: Alvar Aalto", departure_date: "2026-08-22T00:00:00Z", return_date: "2026-08-30T00:00:00Z", booked_slots: 0, available_slots: 11 },
+  { id: "sched-arg", trip_destination: "Argentina + Uruguay", departure_date: "2026-11-18T00:00:00Z", return_date: "2026-11-29T00:00:00Z", booked_slots: 4, available_slots: 16 },
+  { id: "sched-mor", trip_destination: "Morocco: Casablanca & Rabat", departure_date: "2026-12-05T00:00:00Z", return_date: "2026-12-10T00:00:00Z", booked_slots: 10, available_slots: 12 },
+  { id: "sched-brz", trip_destination: "Brazil: Special Inhotim Edition", departure_date: "2027-01-21T00:00:00Z", return_date: "2027-01-30T00:00:00Z", booked_slots: 3, available_slots: 18 },
+  { id: "sched-jap", trip_destination: "Japan: Tradition & Contemporary", departure_date: "2027-03-17T00:00:00Z", return_date: "2027-03-28T00:00:00Z", booked_slots: 0, available_slots: 25 },
+  { id: "sched-fra", trip_destination: "South of France", departure_date: "2027-04-20T00:00:00Z", return_date: "2027-04-24T00:00:00Z", booked_slots: 0, available_slots: 15 },
+  { id: "sched-chi", trip_destination: "Chicago: Wright & Mies", departure_date: "2027-05-08T00:00:00Z", return_date: "2027-05-15T00:00:00Z", booked_slots: 0, available_slots: 20 },
+]
+
+export default function CalendarSection({ trips = [], tours = [], loading, onChange }) {
   const { t } = useLanguage()
   const [year, setYear] = useState(new Date().getFullYear())
   const [showAddTrip, setShowAddTrip] = useState(false)
@@ -41,7 +51,7 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
       .catch(() => setDestinations([]))
   }, [showAddTrip, destinations.length])
 
-  const selectedTrip = trips.find(tr => String(tr.id) === String(addForm.trip_id))
+  const selectedTrip = (trips || []).find(tr => String(tr.id) === String(addForm.trip_id))
 
   // Destination options: the master list, plus the selected trip's own
   // destination if it isn't already in it — so the dropdown always shows the
@@ -91,14 +101,82 @@ export default function CalendarSection({ trips, tours, loading, onChange }) {
 
   const monthSlots = Array.from({ length: 12 }, (_, i) => ({ year, month: i }))
 
-  const tripsById = new Map(trips.map(t => [t.id, t]))
+  const tripsById = new Map((trips || []).map(t => [t.id, t]))
 
-  // Include initial scheduled packages alongside any dynamically created tours with departure dates
-  const allTours = [...SCHEDULED_PACKAGES]
-  for (const t of tours) {
+  // Aggregate curated scheduled packages, real tour rows, and trip departure dates
+  const allTours = []
+  const seenTourKeys = new Set()
+
+  // 1. Curated 7 scheduled packages matching the public website calendar
+  for (const pkg of SCHEDULED_PACKAGES) {
+    const key = `pkg-${pkg.id}`
+    if (!seenTourKeys.has(key)) {
+      seenTourKeys.add(key)
+      allTours.push(pkg)
+    }
+  }
+
+  // 2. Real Tour rows from toursApi (Manage Dates / Scheduled Tours)
+  const DUMMY_SEED_NAMES = new Set(["brasil", "tokyo", "marseille", "japan", "brazil", "south of france", "france", "argentina", "morocco", "chicago", "finland", "helsinki"])
+
+  for (const t of (tours || [])) {
     if (!t.departure_date) continue
-    if (!allTours.some(st => st.id === t.id)) {
-      allTours.push(t)
+    const trip = tripsById.get(t.trip_id)
+    const title = t.trip_destination || trip?.destination || t.title || "Unknown trip"
+    if (DUMMY_SEED_NAMES.has(title.trim().toLowerCase())) continue
+    const key = `tour-${t.id || t.departure_date}-${title}`
+    if (!seenTourKeys.has(key)) {
+      seenTourKeys.add(key)
+      allTours.push({
+        ...t,
+        trip_destination: title,
+      })
+    }
+  }
+
+  // 3. Trips created via Destination -> Trip with departure dates or departures list
+  for (const trip of (trips || [])) {
+    const title = trip.destination || trip.title || "Unknown trip"
+    if (DUMMY_SEED_NAMES.has(title.trim().toLowerCase())) continue
+    if (Array.isArray(trip.departures) && trip.departures.length > 0) {
+      for (const d of trip.departures) {
+        const depDate = d.date || d.departure_date
+        if (!depDate) continue
+        const key = `trip-dep-${trip.id || trip.slug}-${depDate}`
+        const alreadyInTours = (tours || []).some(
+          t => (t.trip_id === trip.id || t.trip_id === trip.slug) && t.departure_date === depDate
+        )
+        if (!alreadyInTours && !seenTourKeys.has(key)) {
+          seenTourKeys.add(key)
+          allTours.push({
+            id: d.tourId || `trip-dep-${trip.id}-${depDate}`,
+            trip_id: trip.id,
+            trip_destination: title,
+            departure_date: depDate,
+            return_date: d.returnDate || d.return_date || trip.return_date,
+            booked_slots: d.bookedSlots || d.booked_slots || 0,
+            available_slots: d.availableSlots || d.available_slots || 10,
+          })
+        }
+      }
+    } else if (trip.departure_date || trip.departureDate) {
+      const depDate = trip.departure_date || trip.departureDate
+      const key = `trip-single-${trip.id || trip.slug}-${depDate}`
+      const alreadyInTours = (tours || []).some(
+        t => (t.trip_id === trip.id || t.trip_id === trip.slug) && t.departure_date === depDate
+      )
+      if (!alreadyInTours && !seenTourKeys.has(key)) {
+        seenTourKeys.add(key)
+        allTours.push({
+          id: `trip-single-${trip.id}`,
+          trip_id: trip.id,
+          trip_destination: title,
+          departure_date: depDate,
+          return_date: trip.return_date || trip.returnDate,
+          booked_slots: 0,
+          available_slots: 10,
+        })
+      }
     }
   }
 
