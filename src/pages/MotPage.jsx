@@ -463,6 +463,7 @@ function MotBuilder({ showToast }) {
       currency: h.currency || t.currency,
       rating: h.rating === "" || h.rating == null ? 4.5 : Number(h.rating),
       image_url: h.image_url || null,
+      bed_type: h.bed_type || null,
     })),
     booking_conditions: (t.booking_conditions || []).filter(Boolean),
     cancellation_terms: (t.cancellation_terms || []).filter(Boolean),
@@ -637,16 +638,28 @@ function MotBuilder({ showToast }) {
           The customer picks one of these on the wizard's Hotels step, per city above. Add as many options as you want for each city.
         </p>
         {(t.hotels || []).map((h, i) => (
-          <div key={i} style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr 1.4fr 100px 90px 40px", gap: 10, marginBottom: 8, alignItems: "center" }}>
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr 1.4fr 130px 100px 90px 40px", gap: 10, marginBottom: 8, alignItems: "center" }}>
             <select style={input} value={h.city || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, city: e.target.value }; set({ hotels: n }) }}>
               <option value="">City…</option>
               {(t.city_nights || []).filter((c) => c.city).map((c) => <option key={c.city} value={c.city}>{c.city}</option>)}
             </select>
             <input style={input} placeholder="Hotel name" value={h.name || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, name: e.target.value }; set({ hotels: n }) }} />
             <input style={input} placeholder="Location" value={h.location || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, location: e.target.value }; set({ hotels: n }) }} />
+            {/* Bed configuration shown to customers in the wizard — leave unset if unknown */}
+            <select style={input} title="Bed type" value={h.bed_type || ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, bed_type: e.target.value || null }; set({ hotels: n }) }}>
+              <option value="">Bed type…</option>
+              <option value="SINGLE">Single bed</option>
+              <option value="DOUBLE">Double bed</option>
+              <option value="TWIN">Twin beds</option>
+              <option value="TRIPLE">Triple</option>
+            </select>
             <input type="number" min={0} style={input} placeholder="Price/night" value={h.price_per_night ?? ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, price_per_night: e.target.value }; set({ hotels: n }) }} />
             <input type="number" min={0} max={10} step={0.1} style={input} placeholder="Rating" value={h.rating ?? ""} onChange={(e) => { const n = [...t.hotels]; n[i] = { ...h, rating: e.target.value }; set({ hotels: n }) }} />
             <button type="button" style={dangerLink} onClick={() => set({ hotels: t.hotels.filter((_, j) => j !== i) })}>✕</button>
+            {/* Hotel photo — shown on the wizard's Hotels step (trip sites EN / FR / ES) */}
+            <div style={{ gridColumn: "1 / -1", marginTop: -2, marginBottom: 6 }}>
+              <ImageField value={h.image_url} onChange={(url) => { const n = [...t.hotels]; n[i] = { ...h, image_url: url || null }; set({ hotels: n }) }} showToast={showToast} />
+            </div>
           </div>
         ))}
         <button type="button" style={linkBtn} onClick={() => set({ hotels: [...(t.hotels || []), { city: t.city_nights?.[0]?.city || "", name: "", location: "", price_per_night: "", currency: t.currency, rating: 4.5 }] })}>+ Add hotel</button>
