@@ -1334,7 +1334,7 @@ function FormsContent({ module }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 680, marginBottom: 32 }}>
           {openForm.fields.map((f, idx) => {
             const fForm = fieldForms[f.id] || { label: "", field_type: "text", required: false, options: "" }
-            const showOptions = ["select", "radio", "checkbox-group"].includes(fForm.field_type)
+            const showOptions = ["select", "radio", "checkbox-group", "content"].includes(fForm.field_type)
             return (
               <div key={f.id} style={{ ...s.card, display: "flex", flexDirection: "column", gap: 12, borderLeft: `4px solid ${C.primary}` }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -1362,6 +1362,7 @@ function FormsContent({ module }) {
                         <option value="number">Number</option>
                         <option value="select">Dropdown Select</option>
                         <option value="checkbox">Single Checkbox</option>
+                        <option value="content">Text block (read-only)</option>
                       </select>
                     </Field>
                   ) : (
@@ -1372,8 +1373,15 @@ function FormsContent({ module }) {
                 </div>
 
                 {showOptions && (
-                  <Field label={t("content.options_one_per_line", "Options (one per line)")}>
-                    <textarea style={{ ...s.textarea, minHeight: 60 }} value={fForm.options} onChange={e => updateFieldForm(f.id, "options", e.target.value)} placeholder="e.g. Tours&#10;Workshops" />
+                  <Field label={fForm.field_type === "content"
+                    ? t("content.text_block_lines", "Text lines (one per line — \"Term: text\" shows the term in bold, [Link text](url) makes a link)")
+                    : t("content.options_one_per_line", "Options (one per line)")}>
+                    <textarea
+                      style={{ ...s.textarea, minHeight: fForm.field_type === "content" ? 140 : 60 }}
+                      value={fForm.options}
+                      onChange={e => updateFieldForm(f.id, "options", e.target.value)}
+                      placeholder={fForm.field_type === "content" ? "Registrar: Arquitectura Lúdica S.L.\nMore information in [Legal Notice](/about)" : "e.g. Tours\nWorkshops"}
+                    />
                   </Field>
                 )}
 
@@ -1416,6 +1424,7 @@ function FormsContent({ module }) {
                   <option value="number">Number</option>
                   <option value="select">Dropdown Select</option>
                   <option value="checkbox">Single Checkbox</option>
+                  <option value="content">Text block (read-only)</option>
                 </select>
               </Field>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 16 }}>
