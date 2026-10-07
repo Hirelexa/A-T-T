@@ -11,6 +11,7 @@ import CalendarSection from "../components/CalendarSection"
 // The sidebar only shows tabs relevant to the module currently selected in
 // the Content Module dropdown.
 const TABS = [
+  { id: "hero-section", label: "Hero Section", modules: ["trips", "tours"], pageKey: "home" },
   { id: "home-page", label: "Home Page", modules: ["trips", "tours"], pageKey: "home" },
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
@@ -46,7 +47,7 @@ const TRIPS_PAGE_CONFIGS = {
   home: {
     slug: "home",
     sections: [
-      { key: "hero", label: "Hero", fields: [
+      { key: "hero", label: "Hero Section", fields: [
         { name: "title", label: "Hero Heading", type: "textarea" },
         { name: "media_json", label: "Hero Media", type: "heroMedia" },
       ] },
@@ -61,19 +62,30 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Fast Marquee Text", type: "text" },
       ] },
-      { key: "build_your_trip", label: "Build Your Trip (below Scheduled Packages)", fields: [
+      { key: "build_your_trip", label: "Build Your Trip", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },
-        { name: "body", label: "Intro Line", type: "textarea" },
-      ], hasItems: true, itemsLabel: "The 4 Steps (in display order)", itemFields: ["title", "body"], itemFieldLabels: { title: "Step Heading", body: "Step Text" } },
-      { key: "build_your_trip_cta", label: "Build Your Trip — Button", fields: [
+        { name: "body", label: "Intro Line / Description", type: "textarea" },
+      ], hasItems: true, itemsLabel: "The Process Steps (in display order)", itemFields: ["title", "body"], itemFieldLabels: { title: "Step Heading", body: "Step Text" } },
+      { key: "build_your_trip_cta", label: "Build Your Trip — Button & Footer Content", fields: [
         { name: "title", label: "Button Text (links to the Make Your Own Trip builder)", type: "text" },
+        { name: "body", label: "Content Displayed Below Section", type: "textarea" },
       ] },
+      { key: "customize_your_trip", label: "Customize Your Trip", fields: [
+        { name: "title", label: "Section Heading", type: "text" },
+        { name: "subtitle", label: "Subheading / Supporting Text", type: "text" },
+        { name: "body", label: "Content / Intro Paragraph", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Featured Custom Trips / Content (leave empty to display default MOT trips)", itemFields: ["title", "subtitle", "body", "link_url", "image_url"], itemFieldLabels: { title: "Trip Title", subtitle: "Destination / Eyebrow", body: "Starting Price / Info", link_url: "Customizer Link Slug", image_url: "Cover Image" } },
       { key: "proposed_trips", label: "Proposed Architecture Trips", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Closing Paragraph", type: "textarea" },
       ], hasItems: true, itemsLabel: "The 4 Trip Links (in display order)", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Label (admin reference only)", link_url: "Trip Link" } },
+      { key: "faq", label: "FAQ Section", fields: [
+        { name: "subtitle", label: "Eyebrow / Tag (e.g. FAQ)", type: "text" },
+        { name: "title", label: "Section Heading (e.g. Frequently asked questions)", type: "text" },
+        { name: "body", label: "Supporting Content / Intro", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Questions & Answers", itemFields: ["title", "body"], itemFieldLabels: { title: "Question", body: "Answer" } },
     ],
   },
   services: {
