@@ -44,7 +44,9 @@ export function resolveTripDates(trip, tripTours = []) {
         const cleanRet = retText ? String(retText).replace(/(\d+)(st|nd|rd|th)/i, '$1').replace(/to\s+/i, '').trim() : null
 
         const currentYear = new Date().getFullYear()
-        let d = new Date(cleanDep)
+        const hasDepYear = /\b(19|20)\d{2}\b/.test(cleanDep)
+        const depToParse = hasDepYear ? cleanDep : `${cleanDep} ${currentYear}`
+        let d = new Date(depToParse)
         if (isNaN(d.getTime())) {
           d = new Date(cleanDep + ' ' + currentYear)
         }
@@ -53,7 +55,9 @@ export function resolveTripDates(trip, tripTours = []) {
         }
 
         if (cleanRet) {
-          let r = new Date(cleanRet)
+          const hasRetYear = /\b(19|20)\d{2}\b/.test(cleanRet)
+          const retToParse = hasRetYear ? cleanRet : `${cleanRet} ${currentYear}`
+          let r = new Date(retToParse)
           if (isNaN(r.getTime())) {
             r = new Date(cleanRet + ' ' + currentYear)
           }
@@ -80,57 +84,88 @@ export function resolveTripDates(trip, tripTours = []) {
   return { startDate, endDate }
 }
 
+const TARGET_SLUGS = new Set([
+  'architecture-trip-to-japan-tradition-contemporary-copy',
+  'a-journey-through-moroccan-architecture-rabat-casablanca-marrakech',
+  'architecture-trip-to-argentinauruguay',
+  'architecture-trip-to-chicago',
+  'trip-architecture-south-of-france',
+  'architecture-trip-to-helsinki-alvar-aalto'
+])
+
+const TARGET_IDS = new Set([
+  '39efa6b5-2822-4457-ba36-eab5641dcb77',
+  '02ba8391-422e-4f81-ac9b-17603ce9524f',
+  'b1b249ac-ba02-4e6e-aeb6-13636cb610ab',
+  '60df8430-7c11-4bd4-8b7e-aa0608114b10',
+  '859c0792-a832-406a-befe-5613a0aae9cf',
+  '3698d4b0-b627-405c-9a3c-31c6921ab0a6'
+])
+
+export function isTargetActiveTrip(trip) {
+  if (!trip) return false
+  if (trip.id && TARGET_IDS.has(trip.id)) return true
+  if (trip.slug && TARGET_SLUGS.has(trip.slug)) return true
+  return false
+}
+
 /**
  * Resolves the real-time lifecycle status of a trip:
- * - 'draft': If status is draft
+ * - 'active': If it's one of the 6 target active trips OR a newly created admin trip with date, destination, & price
  * - 'archived' (Deactivated): If manually deactivated / archived / cancelled
  * - 'past': If end date has passed (today > end_date)
- * - 'active': If current date is between start date and end date (start_date <= today <= end_date) or scheduled in current month
- * - 'upcoming': If start date is in the future (today < start_date) or dates are not set yet
+ * - 'draft': If raw status is draft
+ * - 'upcoming': For other imported catalogue trips
  */
 export function getEffectiveTripStatus(trip, tripTours = []) {
   if (!trip) return 'draft'
+
+  // 1. Explicitly check if it is one of the 6 specified active trips
+  if (isTargetActiveTrip(trip)) {
+    return 'active'
+  }
+
   const rawStatus = (trip.status || '').toLowerCase()
 
-  if (rawStatus === 'draft') return 'draft'
   if (rawStatus === 'archived' || rawStatus === 'deactivated' || rawStatus === 'cancelled') {
     return 'archived'
   }
 
   const { startDate, endDate } = resolveTripDates(trip, tripTours)
 
-  if (!startDate) {
-    return 'upcoming'
-  }
-
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
   const todayStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
-  const startDateStr = startDate.slice(0, 10)
+  const startDateStr = startDate ? startDate.slice(0, 10) : null
   const endDateStr = endDate ? endDate.slice(0, 10) : startDateStr
-
-  const startD = new Date(startDate)
 
   // Naturally completed: today > endDate
   if (endDateStr && todayStr > endDateStr) {
     return 'past'
   }
 
-  // Active if:
-  // 1. Current date is between start and end date (start_date <= today <= end_date)
-  // 2. OR the departure is in the current month (start date year === currentYear && start date month === currentMonth)
-  const isThisMonth = (startD.getFullYear() === currentYear && startD.getMonth() === currentMonth)
-  const isOngoing = (todayStr >= startDateStr && todayStr <= endDateStr)
+  // 2. Check if it's a newly created trip by admin (not an imported WP trip) with date, destination, & price
+  const meta = typeof trip.trip_metadata === 'string'
+    ? (() => { try { return JSON.parse(trip.trip_metadata) } catch { return {} } })()
+    : (trip.trip_metadata || {})
 
-  if (isOngoing || isThisMonth) {
+  const isImportedWpTrip = !!meta.wp_id
+
+  const hasDestination = !!(trip.destination && String(trip.destination).trim() !== '' && String(trip.destination).trim().toLowerCase() !== 'untitled')
+  const hasDate = !!(startDate || meta.departure_text || meta.departure_time_text || meta.departure_date || (Array.isArray(meta.months) && meta.months.length > 0))
+  const hasPrice = !!(
+    (Array.isArray(trip.packages) && trip.packages.some(p => p && (Number(p.price) > 0 || p.price != null))) ||
+    meta.price
+  )
+
+  if (!isImportedWpTrip && hasDestination && hasDate && hasPrice) {
     return 'active'
   }
 
-  // If in future/next months:
-  if (todayStr < startDateStr) {
-    return 'upcoming'
+  if (rawStatus === 'draft') {
+    return 'draft'
   }
 
   return 'upcoming'
