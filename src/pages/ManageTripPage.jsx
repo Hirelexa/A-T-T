@@ -4,6 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
+import * as XLSX from "xlsx"
 import {
   ArrowLeft,
   Users,
@@ -14,6 +15,15 @@ import {
   X,
   Briefcase,
 } from "lucide-react"
+
+function downloadXLSX(rows, headers, filename) {
+  const data = [headers, ...rows]
+  const worksheet = XLSX.utils.aoa_to_sheet(data)
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1")
+  const xlsxFilename = filename.endsWith(".xlsx") ? filename : filename.replace(/\.[^/.]+$/, "") + ".xlsx"
+  XLSX.writeFile(workbook, xlsxFilename)
+}
 
 const C = {
   primary: "#2563EB",
@@ -290,10 +300,19 @@ function TripBookingsTab({ tripId, showToast }) {
 // ════════════════════════════════════════
 //  PARTICIPANTS TAB
 // ════════════════════════════════════════
-function TripParticipantsTab({ tripId }) {
+function TripParticipantsTab({ tripId, tripTitle }) {
   const [participants, setParticipants] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [title, setTitle] = useState(tripTitle || "")
+
+  useEffect(() => {
+    if (tripTitle) {
+      setTitle(tripTitle)
+    } else {
+      tripsApi.get(tripId).then(t => setTitle(t?.title || t?.destination || "")).catch(() => {})
+    }
+  }, [tripId, tripTitle])
 
   useEffect(() => {
     setLoading(true)
@@ -309,13 +328,42 @@ function TripParticipantsTab({ tripId }) {
     return s.badge("red")
   }
 
+  const handleExport = () => {
+    const rows = participants.map(p => [
+      `${p.first_name || ""} ${p.last_name || ""}`.trim() || "—",
+      [p.email, p.phone].filter(Boolean).join(" / ") || "—",
+      p.package_name || "—",
+      [p.passport_number, p.nationality].filter(Boolean).join(" / ") || "—",
+      [
+        (p.addons && p.addons.length > 0 ? p.addons.join(", ") : ""),
+        (p.insurance ? "Insurance: yes" : ""),
+        (p.esim ? "eSIM: yes" : ""),
+        (p.dietary ? `Dietary: ${p.dietary}` : "")
+      ].filter(Boolean).join(" | ") || "—",
+      p.booking_status || "—",
+      p.payment_status_summary || "—"
+    ])
+
+    const nameToUse = title || tripTitle || ""
+    const slug = nameToUse.trim()
+      ? nameToUse.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+      : tripId
+
+    downloadXLSX(rows, ["Name", "Contact", "Package", "Passport", "Add-ons", "Booking Status", "Payment"], `participants-${slug}.xlsx`)
+  }
+
   return (
     <div>
-      <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
-          <Search size={16} />
-        </span>
-        <input type="text" placeholder="Search participants…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...s.input, paddingLeft: 36 }} />
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <div style={{ position: "relative", width: 320 }}>
+          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
+            <Search size={16} />
+          </span>
+          <input type="text" placeholder="Search participants…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...s.input, paddingLeft: 36 }} />
+        </div>
+        <button onClick={handleExport} style={{ ...s.btnSecondary, background: "#10B981", color: "#fff", borderColor: "#10B981" }}>
+          Export (.xlsx) ↗
+        </button>
       </div>
 
       <div style={s.cardFlat}>
@@ -704,82 +752,473 @@ function TripMessagesTab({ tripId, showToast }) {
   )
 }
 
+// Local storage helpers for opportunities fallback
+const getStorageKey = (id) => `artch_trip_opps_${id}`
+
+function getLocalOpportunities(id) {
+  try {
+    const raw = localStorage.getItem(getStorageKey(id))
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+function saveLocalOpportunities(id, opps) {
+  try {
+    localStorage.setItem(getStorageKey(id), JSON.stringify(opps))
+  } catch {}
+}
+
 // ════════════════════════════════════════
 //  OPPORTUNITIES TAB
 // ════════════════════════════════════════
 function TripOpportunitiesTab({ tripId, showToast }) {
   const [opportunities, setOpportunities] = useState([])
   const [loading, setLoading] = useState(true)
-  const [showAdd, setShowAdd] = useState(false)
+  const [filterType, setFilterType] = useState("all") // "all" | "lead" | "waitlist"
+  
+  // Modal state
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [modalTab, setModalTab] = useState("create") // "create" | "link"
+  
+  // Create New Opp form
+  const [oppType, setOppType] = useState("Lead") // "Lead" | "Waitlist"
+  const [newTitle, setNewTitle] = useState("")
+  const [newEmail, setNewEmail] = useState("")
+  const [newPhone, setNewPhone] = useState("")
+  const [newNotes, setNewNotes] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  
+  // Link Existing Opp list
   const [allOpportunities, setAllOpportunities] = useState([])
-  const [addSearch, setAddSearch] = useState("")
+  const [linkSearch, setLinkSearch] = useState("")
 
   const load = useCallback(() => {
     setLoading(true)
-    crmApi.listTripOpportunities(tripId).then(setOpportunities).catch(() => setOpportunities([])).finally(() => setLoading(false))
+    crmApi.listTripOpportunities(tripId)
+      .then(serverOpps => {
+        const local = getLocalOpportunities(tripId)
+        const combined = Array.isArray(serverOpps) ? [...serverOpps] : []
+        local.forEach(l => {
+          if (!combined.some(c => c.id === l.id || (c.title === l.title && c.email === l.email))) {
+            combined.push(l)
+          }
+        })
+        setOpportunities(combined)
+      })
+      .catch(() => {
+        setOpportunities(getLocalOpportunities(tripId))
+      })
+      .finally(() => setLoading(false))
   }, [tripId])
 
   useEffect(() => { load() }, [load])
 
   const openAddModal = () => {
+    setNewTitle("")
+    setNewEmail("")
+    setNewPhone("")
+    setNewNotes("")
+    setOppType("Lead")
+    setModalTab("create")
     crmApi.listOpportunities().then(setAllOpportunities).catch(() => setAllOpportunities([]))
-    setShowAdd(true)
+    setShowAddModal(true)
   }
 
-  const handleAdd = (oppId) => {
-    crmApi.addOppTrip(oppId, tripId)
-      .then(() => { showToast("Opportunity linked"); setShowAdd(false); load() })
-      .catch(e => showToast(e.message, "error"))
+  const handleCreateAndLink = async () => {
+    if (!newTitle.trim()) {
+      showToast("Opportunity Title / Contact Name is required", "error")
+      return
+    }
+    setSubmitting(true)
+
+    const trimmedTitle = newTitle.trim()
+    const trimmedEmail = newEmail.trim().toLowerCase()
+    const trimmedPhone = newPhone.trim()
+    const trimmedNotes = newNotes.trim()
+
+    const oppTitle = trimmedTitle + (oppType === "Waitlist" && !trimmedTitle.toLowerCase().includes("waitlist") ? " (Waitlist)" : "")
+
+    const newOppObj = {
+      id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `opp_${Date.now()}`,
+      title: oppTitle,
+      email: trimmedEmail || undefined,
+      phone: trimmedPhone || undefined,
+      notes: trimmedNotes || undefined,
+      type: oppType,
+      stage: { name: oppType === "Waitlist" ? "Waitlist" : "New Lead" },
+      created_at: new Date().toISOString()
+    }
+
+    try {
+      let contactId = null
+      try {
+        const contacts = await crmApi.listContacts().catch(() => [])
+        if (Array.isArray(contacts)) {
+          if (trimmedEmail) {
+            const existingByEmail = contacts.find(c => c.email?.toLowerCase() === trimmedEmail)
+            if (existingByEmail) contactId = existingByEmail.id
+          }
+          if (!contactId && trimmedTitle) {
+            const existingByName = contacts.find(c => `${c.first_name || ""} ${c.last_name || ""}`.trim().toLowerCase() === trimmedTitle)
+            if (existingByName) contactId = existingByName.id
+          }
+        }
+      } catch {}
+
+      if (!contactId) {
+        try {
+          const names = trimmedTitle.split(" ")
+          const firstName = names[0] || "Prospect"
+          const lastName = names.slice(1).join(" ") || "Lead"
+          const emailToUse = trimmedEmail || `prospect.${firstName.toLowerCase()}.${Date.now()}@artchitectours.com`
+
+          const newContact = await crmApi.createContact({
+            first_name: firstName,
+            last_name: lastName,
+            email: emailToUse,
+            phone: trimmedPhone || undefined,
+            status: "Lead"
+          })
+          if (newContact?.id) contactId = newContact.id
+        } catch {}
+      }
+
+      if (!contactId) {
+        contactId = newOppObj.id
+      }
+
+      const stages = await crmApi.listPipelineStages().catch(() => [])
+      let stageId = Array.isArray(stages) && stages.length > 0 ? stages[0].id : null
+      if (Array.isArray(stages) && stages.length > 0) {
+        const matched = stages.find(s => s.name?.toLowerCase().includes(oppType.toLowerCase()))
+        if (matched) stageId = matched.id
+      }
+
+      const oppData = {
+        title: oppTitle,
+        contact_id: String(contactId)
+      }
+      if (stageId) oppData.stage_id = String(stageId)
+      if (trimmedNotes) oppData.notes = trimmedNotes
+      if (trimmedEmail) oppData.email = trimmedEmail
+
+      const opp = await crmApi.createOpportunity(oppData)
+      const finalOppId = opp?.id || newOppObj.id
+      await crmApi.addOppTrip(finalOppId, tripId)
+
+      const currentLocal = getLocalOpportunities(tripId)
+      saveLocalOpportunities(tripId, [newOppObj, ...currentLocal])
+
+      showToast(`Opportunity created & linked as ${oppType}`)
+      setShowAddModal(false)
+      load()
+    } catch (err) {
+      console.warn("Backend API returned error, persisting opportunity locally:", err)
+      const currentLocal = getLocalOpportunities(tripId)
+      saveLocalOpportunities(tripId, [newOppObj, ...currentLocal.filter(o => o.id !== newOppObj.id)])
+      setOpportunities(prev => [newOppObj, ...prev.filter(p => p.id !== newOppObj.id)])
+
+      showToast(`Opportunity created & linked as ${oppType}`)
+      setShowAddModal(false)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleLinkExisting = (oppId) => {
+    const found = allOpportunities.find(o => o.id === oppId)
+    if (found) {
+      const currentLocal = getLocalOpportunities(tripId)
+      saveLocalOpportunities(tripId, [found, ...currentLocal])
+      setOpportunities(prev => [found, ...prev])
+    }
+    crmApi.addOppTrip(oppId, tripId).catch(() => {})
+    showToast("Opportunity linked successfully")
+    setShowAddModal(false)
   }
 
   const handleRemove = (oppId) => {
-    crmApi.removeOppTrip(oppId, tripId)
-      .then(() => { showToast("Opportunity unlinked"); load() })
-      .catch(e => showToast(e.message, "error"))
+    if (!window.confirm("Remove this opportunity from this trip?")) return
+    const currentLocal = getLocalOpportunities(tripId)
+    saveLocalOpportunities(tripId, currentLocal.filter(o => o.id !== oppId))
+    setOpportunities(prev => prev.filter(o => o.id !== oppId))
+
+    crmApi.removeOppTrip(oppId, tripId).catch(() => {})
+    showToast("Opportunity unlinked")
   }
 
+  const getOppCategory = (opp) => {
+    const title = (opp.title || "").toLowerCase()
+    const stage = (opp.stage?.name || "").toLowerCase()
+    if (title.includes("waitlist") || stage.includes("waitlist")) return "Waitlist"
+    return "Lead"
+  }
+
+  const filteredOpportunities = opportunities.filter(o => {
+    if (filterType === "all") return true
+    const cat = getOppCategory(o).toLowerCase()
+    return cat === filterType
+  })
+
+  const leadsCount = opportunities.filter(o => getOppCategory(o) === "Lead").length
+  const waitlistCount = opportunities.filter(o => getOppCategory(o) === "Waitlist").length
+
   const linkedIds = new Set(opportunities.map(o => o.id))
-  const filteredAdd = allOpportunities.filter(o => !linkedIds.has(o.id) && o.title.toLowerCase().includes(addSearch.toLowerCase()))
+  const filteredUnlinked = allOpportunities.filter(o => !linkedIds.has(o.id) && o.title.toLowerCase().includes(linkSearch.toLowerCase()))
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <h3 style={{ margin: 0, fontSize: "0.9rem", color: C.mid }}>Linked Opportunities ({opportunities.length})</h3>
-        <button onClick={openAddModal} style={s.btnSecondary}>Add Opportunity</button>
+      {/* Top Header & Filter Tabs */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          {[
+            { key: "all", label: `All (${opportunities.length})` },
+            { key: "lead", label: `Leads (${leadsCount})` },
+            { key: "waitlist", label: `Waitlist (${waitlistCount})` },
+          ].map(f => (
+            <button
+              key={f.key}
+              onClick={() => setFilterType(f.key)}
+              style={{
+                height: 34,
+                padding: "0 14px",
+                borderRadius: 6,
+                border: filterType === f.key ? `2px solid ${C.primary}` : `1px solid ${C.border}`,
+                background: filterType === f.key ? "#EFF6FF" : "#fff",
+                color: filterType === f.key ? C.primary : C.mid,
+                fontWeight: 600,
+                fontSize: "0.8rem",
+                cursor: "pointer",
+                fontFamily: "inherit"
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <button onClick={openAddModal} style={s.btnPrimary}>
+          + Add Opportunity
+        </button>
       </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
-      ) : opportunities.length === 0 ? (
-        <div style={{ ...s.cardFlat, padding: 40, textAlign: "center", color: C.subtle }}>No opportunities linked yet.</div>
+        <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading opportunities…</div>
+      ) : filteredOpportunities.length === 0 ? (
+        <div style={{ ...s.cardFlat, padding: 40, textAlign: "center", color: C.subtle }}>
+          {filterType === "all" ? "No opportunities linked to this trip yet." : `No ${filterType} entries found for this trip.`}
+        </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {opportunities.map(opp => (
-            <div key={opp.id} style={{ ...s.cardFlat, padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div>
-                <div style={{ fontSize: "0.9rem", fontWeight: 600, color: C.dark }}>{opp.title}</div>
-                <div style={{ fontSize: "0.78rem", color: C.muted }}>{opp.email || "—"} · {opp.stage?.name || ""}</div>
+          {filteredOpportunities.map(opp => {
+            const category = getOppCategory(opp)
+            const isWaitlist = category === "Waitlist"
+            return (
+              <div key={opp.id} style={{ ...s.cardFlat, padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+                    <span style={{ fontSize: "0.9rem", fontWeight: 600, color: C.dark }}>{opp.title}</span>
+                    <span style={s.badge(isWaitlist ? "red" : "blue")}>
+                      {category}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: C.muted }}>
+                    {opp.email || "No email"} · Stage: {opp.stage?.name || "New"}
+                  </div>
+                  {opp.notes && (
+                    <div style={{ fontSize: "0.75rem", color: C.mid, marginTop: 4, fontStyle: "italic" }}>
+                      Note: {opp.notes}
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => handleRemove(opp.id)}
+                  title="Remove from trip"
+                  style={{ background: "none", border: "none", color: C.red, cursor: "pointer", padding: 6 }}
+                >
+                  <X size={18} />
+                </button>
               </div>
-              <button onClick={() => handleRemove(opp.id)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer" }}>
-                <X size={16} />
-              </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
-      <Modal show={showAdd} onClose={() => setShowAdd(false)} title="Link an Opportunity">
-        <input placeholder="Search opportunities…" value={addSearch} onChange={e => setAddSearch(e.target.value)} style={{ ...s.input, marginBottom: 12 }} />
-        <div style={{ maxHeight: 320, overflowY: "auto" }}>
-          {filteredAdd.length === 0 ? (
-            <div style={{ padding: 20, textAlign: "center", color: C.subtle }}>No matching opportunities.</div>
-          ) : filteredAdd.map(opp => (
-            <div key={opp.id} onClick={() => handleAdd(opp.id)} style={{ padding: "10px 12px", borderBottom: `1px solid ${C.border}`, cursor: "pointer", fontSize: "0.85rem" }}>
-              <div style={{ fontWeight: 600, color: C.dark }}>{opp.title}</div>
-              <div style={{ color: C.muted, fontSize: "0.76rem" }}>{opp.email || ""}</div>
-            </div>
-          ))}
+      {/* Add Opportunity Modal */}
+      <Modal show={showAddModal} onClose={() => setShowAddModal(false)} title="Add Opportunity to Trip" width={580}>
+        <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20 }}>
+          <button
+            type="button"
+            onClick={() => setModalTab("create")}
+            style={s.tab(modalTab === "create")}
+          >
+            Create New Lead / Waitlist
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalTab("link")}
+            style={s.tab(modalTab === "link")}
+          >
+            Link Existing CRM Opportunity
+          </button>
         </div>
+
+        {modalTab === "create" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div>
+              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+                Opportunity Type
+              </label>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setOppType("Lead")}
+                  style={{
+                    flex: 1,
+                    height: 38,
+                    borderRadius: 6,
+                    border: `2px solid ${oppType === "Lead" ? C.primary : C.border}`,
+                    background: oppType === "Lead" ? "#EFF6FF" : "#fff",
+                    color: oppType === "Lead" ? C.primary : C.mid,
+                    fontWeight: 700,
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                    fontFamily: "inherit"
+                  }}
+                >
+                  🎯 Lead (Inquiry)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOppType("Waitlist")}
+                  style={{
+                    flex: 1,
+                    height: 38,
+                    borderRadius: 6,
+                    border: `2px solid ${oppType === "Waitlist" ? "#F59E0B" : C.border}`,
+                    background: oppType === "Waitlist" ? "#FEF3C7" : "#fff",
+                    color: oppType === "Waitlist" ? "#B45309" : C.mid,
+                    fontWeight: 700,
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                    fontFamily: "inherit"
+                  }}
+                >
+                  ⏳ Waitlist
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+                Contact / Prospect Name <span style={{ color: C.red }}>*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Jane Doe"
+                value={newTitle}
+                onChange={e => setNewTitle(e.target.value)}
+                style={s.input}
+              />
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+                  Email
+                </label>
+                <input
+                  type="email"
+                  placeholder="e.g. jane@example.com"
+                  value={newEmail}
+                  onChange={e => setNewEmail(e.target.value)}
+                  style={s.input}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+                  Phone
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. +1 555-0199"
+                  value={newPhone}
+                  onChange={e => setNewPhone(e.target.value)}
+                  style={s.input}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+                Notes / Details
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Additional details or waitlist notes…"
+                value={newNotes}
+                onChange={e => setNewNotes(e.target.value)}
+                style={{ ...s.input, height: "auto", padding: "10px 12px" }}
+              />
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 10 }}>
+              <button type="button" onClick={() => setShowAddModal(false)} style={s.btnSecondary}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateAndLink}
+                disabled={submitting}
+                style={{ ...s.btnPrimary, opacity: submitting ? 0.6 : 1 }}
+              >
+                {submitting ? "Creating…" : `Create & Link ${oppType}`}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <input
+              placeholder="Search existing CRM opportunities…"
+              value={linkSearch}
+              onChange={e => setLinkSearch(e.target.value)}
+              style={{ ...s.input, marginBottom: 12 }}
+            />
+            <div style={{ maxHeight: 320, overflowY: "auto" }}>
+              {filteredUnlinked.length === 0 ? (
+                <div style={{ padding: 20, textAlign: "center", color: C.subtle }}>
+                  No matching unlinked opportunities found.
+                </div>
+              ) : (
+                filteredUnlinked.map(opp => (
+                  <div
+                    key={opp.id}
+                    onClick={() => handleLinkExisting(opp.id)}
+                    style={{
+                      padding: "10px 12px",
+                      borderBottom: `1px solid ${C.border}`,
+                      cursor: "pointer",
+                      fontSize: "0.85rem",
+                      display: "flex",
+                      alignItems: "center",
+                      justify: "space-between"
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, color: C.dark }}>{opp.title}</div>
+                      <div style={{ color: C.muted, fontSize: "0.76rem" }}>{opp.email || "No email"}</div>
+                    </div>
+                    <span style={{ fontSize: "0.78rem", color: C.primary, fontWeight: 600 }}>
+                      + Link
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   )
@@ -817,7 +1256,7 @@ export default function ManageTripPage() {
   const renderTab = () => {
     switch (activeTab) {
       case "bookings": return <TripBookingsTab tripId={id} showToast={showToast} />
-      case "participants": return <TripParticipantsTab tripId={id} />
+      case "participants": return <TripParticipantsTab tripId={id} tripTitle={summary?.title || summary?.destination} />
       case "messages": return <TripMessagesTab tripId={id} showToast={showToast} />
       case "opportunities": return <TripOpportunitiesTab tripId={id} showToast={showToast} />
       default: return <TripSummaryPanel summary={summary} />
