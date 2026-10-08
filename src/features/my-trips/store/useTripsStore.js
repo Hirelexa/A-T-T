@@ -505,6 +505,10 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  finishWizardPublish: () => {
+    set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
+  },
+
   publishFromWizard: async () => {
     const { editingTripId, wizardData } = get()
     const validationErrors = validateTripBasics(wizardData)
@@ -528,11 +532,14 @@ const useTripsStore = create((set, get) => ({
         await tripsApi.publish(tripId)
       }
       await get().fetchTripsFromAPI()
-      set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
+      const publishedTrip = get().trips.find(t => t.id === tripId)
+      set({ isLoading: false })
       get().addToast({ type: 'success', message: 'Trip published successfully!' })
+      return publishedTrip || { id: tripId, title: wizardData.title, slug: wizardData.slug }
     } catch (err) {
       set({ isLoading: false })
       get().addToast({ type: 'error', message: 'Failed to publish trip.' })
+      throw err
     }
   },
 

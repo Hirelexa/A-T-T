@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { analyticsApi, tripsApi, bookingsApi, paymentsApi, toursApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
+import * as XLSX from "xlsx"
 
 // ─── Constants ───────────────────────────────────────────
 const PERF_CATEGORIES = [
@@ -30,10 +31,13 @@ function fmtDate(d) {
   if (!d) return "—"
   return String(d).slice(0, 10)
 }
-function downloadCSV(rows, headers, filename) {
-  const csv = [headers.join(","), ...rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))].join("\n")
-  const blob = new Blob([csv], { type: "text/csv" })
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click()
+function downloadXLSX(rows, headers, filename) {
+  const data = [headers, ...rows]
+  const worksheet = XLSX.utils.aoa_to_sheet(data)
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Report")
+  const xlsxFilename = filename.endsWith(".xlsx") ? filename : filename.replace(/\.[^/.]+$/, "") + ".xlsx"
+  XLSX.writeFile(workbook, xlsxFilename)
 }
 
 // ─── Shared UI ───────────────────────────────────────────
@@ -60,6 +64,181 @@ function ExportBtn({ onClick }) {
     <button onClick={onClick} style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
       {t("actions.export", "Export")} ↗
     </button>
+  )
+}
+function TripFilterDropdown({ trips = [], selectedTripId, onSelectTrip }) {
+  const { t } = useLanguage()
+  const [isOpen, setIsOpen] = useState(false)
+  const [filterSearch, setFilterSearch] = useState("")
+  const dropdownRef = useRef(null)
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  const selectedTrip = useMemo(() => {
+    return trips.find(t => t.id === selectedTripId)
+  }, [trips, selectedTripId])
+
+  const filteredTrips = useMemo(() => {
+    if (!Array.isArray(trips)) return []
+    const sorted = [...trips].sort((a, b) => (a.title || a.destination || "").localeCompare(b.title || b.destination || ""))
+    if (!filterSearch.trim()) return sorted
+    const q = filterSearch.toLowerCase()
+    return sorted.filter(t => (
+      t.title?.toLowerCase().includes(q) ||
+      t.destination?.toLowerCase().includes(q) ||
+      t.id?.toLowerCase().includes(q)
+    ))
+  }, [trips, filterSearch])
+
+  const selectedLabel = selectedTrip
+    ? (selectedTrip.title || selectedTrip.destination || selectedTrip.id)
+    : t("reports.all_trips_filter", "All Trips")
+
+  return (
+    <div ref={dropdownRef} style={{ position: "relative", minWidth: 220, display: "inline-block" }}>
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(!isOpen)
+          setFilterSearch("")
+        }}
+        style={{
+          height: 38,
+          padding: "0 14px",
+          borderRadius: 6,
+          border: "1px solid #E5E7EB",
+          fontSize: "0.82rem",
+          background: "#fff",
+          color: "#374151",
+          fontFamily: "inherit",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          width: "100%",
+          textAlign: "left",
+          outline: "none"
+        }}
+      >
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>
+          {selectedLabel}
+        </span>
+        <span style={{ fontSize: "0.55rem", color: "#6B7280" }}>▼</span>
+      </button>
+
+      {isOpen && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 4px)",
+            left: 0,
+            zIndex: 50,
+            minWidth: 280,
+            maxWidth: 360,
+            maxHeight: 320,
+            background: "#fff",
+            border: "1px solid #E5E7EB",
+            borderRadius: 8,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.12)",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden"
+          }}
+        >
+          {/* Search Bar Inside Dropdown */}
+          <div style={{ padding: "8px", borderBottom: "1px solid #F3F4F6", background: "#F9FAFB" }}>
+            <input
+              type="text"
+              autoFocus
+              value={filterSearch}
+              onChange={e => setFilterSearch(e.target.value)}
+              placeholder={t("reports.search_trip_placeholder", "Search trip...")}
+              style={{
+                width: "100%",
+                height: 32,
+                padding: "0 10px",
+                borderRadius: 4,
+                border: "1px solid #D1D5DB",
+                fontSize: "0.78rem",
+                outline: "none",
+                fontFamily: "inherit",
+                boxSizing: "border-box"
+              }}
+            />
+          </div>
+
+          {/* Scrollable Trip Options List */}
+          <div style={{ overflowY: "auto", flex: 1, padding: "4px 0" }}>
+            <div
+              onClick={() => {
+                onSelectTrip("")
+                setIsOpen(false)
+              }}
+              style={{
+                padding: "8px 14px",
+                fontSize: "0.8rem",
+                color: !selectedTripId ? "#2563EB" : "#374151",
+                fontWeight: !selectedTripId ? 600 : 400,
+                background: !selectedTripId ? "#EFF6FF" : "transparent",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justify: "space-between"
+              }}
+            >
+              <span>{t("reports.all_trips_filter", "All Trips")}</span>
+              {!selectedTripId && <span style={{ fontSize: "0.85rem", color: "#2563EB" }}>✓</span>}
+            </div>
+
+            {filteredTrips.length === 0 ? (
+              <div style={{ padding: "12px 14px", fontSize: "0.78rem", color: "#9CA3AF", textAlign: "center" }}>
+                {t("reports.no_trips_found", "No trips found")}
+              </div>
+            ) : (
+              filteredTrips.map(tr => {
+                const isSelected = tr.id === selectedTripId
+                const label = tr.title || tr.destination || tr.id
+                return (
+                  <div
+                    key={tr.id}
+                    onClick={() => {
+                      onSelectTrip(tr.id)
+                      setIsOpen(false)
+                    }}
+                    style={{
+                      padding: "8px 14px",
+                      fontSize: "0.8rem",
+                      color: isSelected ? "#2563EB" : "#374151",
+                      fontWeight: isSelected ? 600 : 400,
+                      background: isSelected ? "#EFF6FF" : "transparent",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justify: "space-between",
+                      gap: 8
+                    }}
+                  >
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {label}
+                    </span>
+                    {isSelected && <span style={{ fontSize: "0.85rem", color: "#2563EB" }}>✓</span>}
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 function EmptyRow({ cols, msg }) {
@@ -147,6 +326,7 @@ function PaginatedTable({ headers, rows, pageSize = 25, onExport }) {
 function TripsReport({ trips, tours, loading }) {
   const { t } = useLanguage()
   const [search, setSearch] = useState("")
+  const [selectedTripId, setSelectedTripId] = useState("")
 
   const toursByTrip = useMemo(() => {
     const map = {}
@@ -163,18 +343,21 @@ function TripsReport({ trips, tours, loading }) {
   const filtered = useMemo(() => {
     if (!Array.isArray(trips)) return []
     let list = trips
+    if (selectedTripId) {
+      list = list.filter(t => t.id === selectedTripId)
+    }
     if (search.trim()) {
       const q = search.toLowerCase()
       list = list.filter(t => t.title?.toLowerCase().includes(q) || t.destination?.toLowerCase().includes(q) || t.id?.toLowerCase().includes(q))
     }
     return list
-  }, [trips, search])
+  }, [trips, search, selectedTripId])
 
   const summary = useMemo(() => {
-    if (!Array.isArray(trips)) return { all: 0, noBookings: 0, partial: 0, soldOut: 0 }
-    const all = trips.length
+    if (!Array.isArray(filtered)) return { all: 0, noBookings: 0, partial: 0, soldOut: 0 }
+    const all = filtered.length
     let noBookings = 0, partial = 0, soldOut = 0
-    trips.forEach(t => {
+    filtered.forEach(t => {
       const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
       if (tb.booked === 0) noBookings++
       else if (tb.available > 0 && tb.booked >= tb.available) soldOut++
@@ -182,15 +365,15 @@ function TripsReport({ trips, tours, loading }) {
       else noBookings++
     })
     return { all, noBookings, partial, soldOut }
-  }, [trips, toursByTrip])
+  }, [filtered, toursByTrip])
 
   const chartData = useMemo(() => {
-    if (!Array.isArray(trips)) return []
-    return trips.slice(0, 12).map(t => ({
+    if (!Array.isArray(filtered)) return []
+    return filtered.slice(0, 12).map(t => ({
       label: (t.title || "").slice(0, 14),
       value: (toursByTrip[t.id]?.booked || 0),
     }))
-  }, [trips, toursByTrip])
+  }, [filtered, toursByTrip])
 
   const csvRows = filtered.map(t => {
     const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
@@ -202,11 +385,12 @@ function TripsReport({ trips, tours, loading }) {
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.trips_report", "Trips Report")}</h1>
-        <ExportBtn onClick={() => downloadCSV(csvRows, ["Title","ID","Status","Destination","Start","End","Duration","Max Pax","Bookings"], "trips-report.csv")} />
+        <ExportBtn onClick={() => downloadXLSX(csvRows, ["Title","ID","Status","Destination","Start","End","Duration","Max Pax","Bookings"], "trips-report.xlsx")} />
       </div>
       <InfoBanner />
-      <div style={{ marginBottom: 28 }}>
+      <div style={{ display: "flex", gap: 12, marginBottom: 28, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_placeholder", "Search by title, destination or ID…")} style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
+        <TripFilterDropdown trips={trips} selectedTripId={selectedTripId} onSelectTrip={setSelectedTripId} />
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
         <SummaryCard label={t("reports.all_trips", "All Trips")}        value={summary.all} />
@@ -306,7 +490,7 @@ function BookingsReport({ bookings, analytics, loading }) {
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.bookings_report", "Bookings Report")}</h1>
-        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Status","Total","Paid","Balance Due","Created At"], "bookings-report.csv")} />
+        <ExportBtn onClick={() => downloadXLSX(csvRows, ["ID","Status","Total","Paid","Balance Due","Created At"], "bookings-report.xlsx")} />
       </div>
       <InfoBanner />
       <div style={{ marginBottom: 28 }}>
@@ -373,7 +557,7 @@ function TravelersReport({ bookings, loading }) {
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.travelers_report", "Travelers Report")}</h1>
-        <ExportBtn onClick={() => downloadCSV(csvRows, ["First Name","Last Name","Passport","Booking ID","Status","Created At"], "travelers-report.csv")} />
+        <ExportBtn onClick={() => downloadXLSX(csvRows, ["First Name","Last Name","Passport","Booking ID","Status","Created At"], "travelers-report.xlsx")} />
       </div>
       <InfoBanner />
       <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
@@ -503,16 +687,58 @@ function PackagesAddonsReport({ trips, loading }) {
 }
 
 // ─── PAYMENTS REPORT ──────────────────────────────────────
-function PaymentsReport({ payments, loading }) {
+function PaymentsReport({ payments, trips = [], bookings = [], loading }) {
   const { t } = useLanguage()
   const [search, setSearch] = useState("")
+  const [selectedTripId, setSelectedTripId] = useState("")
+
+  const bookingMap = useMemo(() => {
+    const map = {}
+    if (Array.isArray(bookings)) {
+      bookings.forEach(b => {
+        if (b.id) map[b.id] = b
+      })
+    }
+    return map
+  }, [bookings])
+
+  const tripOptions = useMemo(() => {
+    if (!Array.isArray(trips)) return []
+    return [...trips].sort((a, b) => (a.title || a.destination || "").localeCompare(b.title || b.destination || ""))
+  }, [trips])
 
   const filtered = useMemo(() => {
     if (!Array.isArray(payments)) return []
-    if (!search.trim()) return payments
-    const q = search.toLowerCase()
-    return payments.filter(p => p.id?.toLowerCase().includes(q) || p.method?.toLowerCase().includes(q) || p.status?.toLowerCase().includes(q))
-  }, [payments, search])
+    return payments.filter(p => {
+      // Trip filter
+      if (selectedTripId) {
+        const b = p.booking_id ? bookingMap[p.booking_id] : null
+        const pTripId = p.trip_id || b?.trip_id
+        if (pTripId) {
+          if (pTripId !== selectedTripId) return false
+        } else if (p.trip_title) {
+          const tripObj = trips.find(t => t.id === selectedTripId)
+          if (tripObj && p.trip_title.toLowerCase() !== tripObj.title?.toLowerCase()) return false
+        } else {
+          return false
+        }
+      }
+
+      // Search filter
+      if (search.trim()) {
+        const q = search.toLowerCase()
+        const matchSearch = (
+          p.id?.toLowerCase().includes(q) ||
+          p.method?.toLowerCase().includes(q) ||
+          p.status?.toLowerCase().includes(q) ||
+          p.trip_title?.toLowerCase().includes(q)
+        )
+        if (!matchSearch) return false
+      }
+
+      return true
+    })
+  }, [payments, search, selectedTripId, bookingMap, trips])
 
   const summary = useMemo(() => {
     const total = filtered.reduce((s, p) => s + (p.amount || 0), 0)
@@ -521,14 +747,14 @@ function PaymentsReport({ payments, loading }) {
     return { total, stripe, paypal, count: filtered.length }
   }, [filtered])
 
-  const csvRows = filtered.map(p => [p.id, p.amount, p.currency, p.method, p.status, fmtDate(p.created_at)])
+  const xlsxRows = filtered.map(p => [p.id, p.amount, p.currency, p.method, p.status, fmtDate(p.created_at)])
 
   if (loading) return <Loading />
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.payments", "Payments")}</h1>
-        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Currency","Method","Status","Date"], "payments.csv")} />
+        <ExportBtn onClick={() => downloadXLSX(xlsxRows, ["ID","Amount","Currency","Method","Status","Date"], "payments-report.xlsx")} />
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
         <SummaryCard label={t("reports.total_payments", "Total Payments")} value={summary.count} />
@@ -536,8 +762,14 @@ function PaymentsReport({ payments, loading }) {
         <SummaryCard label="Stripe"         value={fmt(summary.stripe)} />
         <SummaryCard label="PayPal"         value={fmt(summary.paypal)} />
       </div>
-      <div style={{ marginBottom: 20 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_payments_placeholder", "Search by method, status…")} style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 300, outline: "none", fontFamily: "inherit" }} />
+      <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder={t("reports.search_payments_placeholder", "Search by method, status…")}
+          style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 280, outline: "none", fontFamily: "inherit" }}
+        />
+        <TripFilterDropdown trips={trips} selectedTripId={selectedTripId} onSelectTrip={setSelectedTripId} />
       </div>
       <PaginatedTable
         headers={<><Th>{t("reports.payment_id", "Payment ID")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.method", "Method")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.date", "Date")}</Th></>}
@@ -559,13 +791,13 @@ function PaymentsReport({ payments, loading }) {
 // ─── TRANSFERS REPORT ─────────────────────────────────────
 function TransfersReport({ payouts, loading }) {
   const { t } = useLanguage()
-  const csvRows = (payouts || []).map(p => [p.id, p.amount, p.currency, p.stripe_payout_id || p.payout_account_id, p.transfer_status, fmtDate(p.created_at)])
+  const xlsxRows = (payouts || []).map(p => [p.id, p.amount, p.currency, p.stripe_payout_id || p.payout_account_id, p.transfer_status, fmtDate(p.created_at)])
   if (loading) return <Loading />
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.transfers", "Transfers")}</h1>
-        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Currency","Recipient Account","Status","Date"], "transfers-report.csv")} />
+        <ExportBtn onClick={() => downloadXLSX(xlsxRows, ["ID","Amount","Currency","Recipient Account","Status","Date"], "transfers-report.xlsx")} />
       </div>
       <PaginatedTable
         headers={<><Th>{t("reports.transfer_id", "Payout ID")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.recipient", "Recipient Account")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.date", "Date")}</Th></>}
@@ -587,13 +819,13 @@ function TransfersReport({ payouts, loading }) {
 // ─── TRANSACTIONS REPORT ──────────────────────────────────
 function TransactionsReport({ payments, loading }) {
   const { t } = useLanguage()
-  const csvRows = (payments || []).map(p => [p.id, p.amount, p.amount, "—", p.method, fmtDate(p.created_at)])
+  const xlsxRows = (payments || []).map(p => [p.id, p.amount, p.amount, "—", p.method, fmtDate(p.created_at)])
   if (loading) return <Loading />
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.transactions", "Transactions")}</h1>
-        <ExportBtn onClick={() => downloadCSV(csvRows, ["ID","Amount","Net","Fee","Method","Date"], "transactions.csv")} />
+        <ExportBtn onClick={() => downloadXLSX(xlsxRows, ["ID","Amount","Net","Fee","Method","Date"], "transactions-report.xlsx")} />
       </div>
       <PaginatedTable
         headers={<><Th>{t("reports.type", "Type")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.net", "Net")}</Th><Th>{t("reports.fee", "Fee")}</Th><Th>{t("reports.method", "Method")}</Th><Th>{t("reports.date", "Date")}</Th></>}
@@ -783,7 +1015,7 @@ export default function ReportsPage() {
     if (activeCategory === "bookings")        return <BookingsReport        bookings={p.bookings} analytics={p.analytics} loading={loading} />
     if (activeCategory === "travelers")       return <TravelersReport       bookings={p.bookings} loading={loading} />
     if (activeCategory === "packages-addons") return <PackagesAddonsReport  trips={p.trips}    loading={loading} />
-    if (activeCategory === "payments")        return <PaymentsReport        payments={p.payments} loading={loading} />
+    if (activeCategory === "payments")        return <PaymentsReport        payments={p.payments} trips={p.trips} bookings={p.bookings} loading={loading} />
     if (activeCategory === "transactions")    return <TransactionsReport    payments={p.payments} loading={loading} />
     if (activeCategory === "transfers")       return <TransfersReport       payouts={p.payouts}   loading={loading} />
     if (activeCategory === "cash-flow")       return <CashFlowReport        payments={p.payments} bookings={p.bookings} loading={loading} />

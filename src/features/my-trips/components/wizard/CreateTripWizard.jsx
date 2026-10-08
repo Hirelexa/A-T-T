@@ -1676,18 +1676,11 @@ function Step7SettingsContent() {
       {/* Who pays fees */}
       <div style={{ marginBottom: 32 }}>
         <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 16 }}>Who pays the fees?</label>
-        <div style={{ marginBottom: 20 }}>
+        <div>
           <span style={{ display: 'block', fontSize: '0.8rem', color: '#6B7280', marginBottom: 10 }}>Payment fees are paid by:</span>
           <div style={{ display: 'flex', gap: 24 }}>
             <RadioOpt label="Organizer" checked={settings.whoPays === 'organizer'} onClick={() => setSetting('whoPays', 'organizer')} />
             <RadioOpt label="Participant" checked={(settings.whoPays || 'participant') === 'participant'} onClick={() => setSetting('whoPays', 'participant')} info />
-          </div>
-        </div>
-        <div>
-          <span style={{ display: 'block', fontSize: '0.8rem', color: '#6B7280', marginBottom: 10 }}>Platform fee is paid by:</span>
-          <div style={{ display: 'flex', gap: 24 }}>
-            <RadioOpt label="Organizer" checked={settings.howFee === 'organizer'} onClick={() => setSetting('howFee', 'organizer')} />
-            <RadioOpt label="Participant" checked={(settings.howFee || 'participant') === 'participant'} onClick={() => setSetting('howFee', 'participant')} />
           </div>
         </div>
       </div>
@@ -1820,8 +1813,8 @@ function ConfirmModal({ title, onClose, children }) {
   return (
     <>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 620 }} onClick={onClose} />
-      <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 621, background: '#fff', borderRadius: 12, padding: 24, width: 420, maxWidth: '90vw', fontFamily: 'inherit', boxShadow: '0 16px 48px rgba(0,0,0,0.15)' }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+      <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 621, background: '#fff', borderRadius: 12, padding: '18px 20px', width: 420, maxWidth: '92vw', maxHeight: '90vh', overflowY: 'auto', fontFamily: 'inherit', boxShadow: '0 16px 48px rgba(0,0,0,0.15)', boxSizing: 'border-box' }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
           <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.1rem' }}>✕</button>
         </div>
@@ -1831,19 +1824,57 @@ function ConfirmModal({ title, onClose, children }) {
   )
 }
 
+function slugify(text) {
+  if (!text) return ''
+  return text
+    .toString()
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function getPublishedTripUrl(tripOrData) {
+  const slug = tripOrData?.slug || slugify(tripOrData?.title || '')
+  const origin = (typeof window !== 'undefined' && window.location.hostname === 'localhost')
+    ? 'http://localhost:8080'
+    : 'https://artchitectourstravel.com'
+  return `${origin}/trips/${slug}`
+}
+
 export default function CreateTripWizard({ onRouteBack }) {
   const {
     isWizardOpen, wizardStep, setWizardStep, closeWizard,
-    saveDraft, autoSaveDraft, publishFromWizard,
+    saveDraft, autoSaveDraft, publishFromWizard, finishWizardPublish,
     editingTripId, wizardData, openPreview, addToast,
   } = useTripsStore()
 
   const [autoSaveMsg, setAutoSaveMsg] = useState('')
   const [saving, setSaving] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [showPublishConfirm, setShowPublishConfirm] = useState(false)
+  const [isPublishedSuccess, setIsPublishedSuccess] = useState(false)
+  const [publishedUrl, setPublishedUrl] = useState('')
+  const [copied, setCopied] = useState(false)
   const [prevStep, setPrevStep] = useState(wizardStep)
   const [basicsErrors, setBasicsErrors] = useState({})
+
+  const currentTripUrl = getPublishedTripUrl(wizardData)
+
+  const handleCopyLink = (urlToCopy) => {
+    const text = urlToCopy || publishedUrl || currentTripUrl
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2500)
+      }).catch(() => {})
+    } else {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    }
+  }
 
   const isDir = wizardStep > prevStep
   const goToStep = n => {
@@ -2039,27 +2070,119 @@ export default function CreateTripWizard({ onRouteBack }) {
       {/* Publish confirm */}
       <AnimatePresence>
         {showPublishConfirm && (
-          <ConfirmModal title="Publish Trip" onClose={() => setShowPublishConfirm(false)}>
-            <p style={{ margin: '0 0 16px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
-              Publishing will make <strong>{wizardData.title || 'this trip'}</strong> live and visible to participants.
-            </p>
-            <div style={{ padding: '12px 14px', background: '#F9FAFB', borderRadius: 8, marginBottom: 20 }}>
-              {[
-                { label: 'Title', value: wizardData.title || '—' },
-                { label: 'Destination', value: wizardData.destination || '—' },
-                { label: 'Start', value: wizardData.startDate || '—' },
-                { label: 'End', value: wizardData.endDate || '—' },
-              ].map(r => (
-                <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 8 }}>
-                  <span style={{ color: '#6B7280' }}>{r.label}</span>
-                  <span style={{ color: '#111', fontWeight: 600 }}>{r.value}</span>
+          <ConfirmModal title={isPublishedSuccess ? "Trip Published Successfully!" : "Publish Trip"} onClose={() => { setShowPublishConfirm(false); if (isPublishedSuccess) { finishWizardPublish(); setIsPublishedSuccess(false); if (onRouteBack) onRouteBack(); } }}>
+            {isPublishedSuccess ? (
+              <div>
+                <p style={{ margin: '0 0 16px', fontSize: '0.8rem', color: '#16A34A', fontWeight: 600, lineHeight: 1.5 }}>
+                  ✓ Your trip is live and visible to participants!
+                </p>
+                <div style={{ padding: '14px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, marginBottom: 20 }}>
+                  <span style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#166534', textTransform: 'uppercase', marginBottom: 6 }}>
+                    Published Trip URL
+                  </span>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      readOnly
+                      value={publishedUrl || currentTripUrl}
+                      style={{ flex: 1, padding: '8px 10px', fontSize: '0.75rem', border: '1px solid #86EFAC', borderRadius: 6, background: '#fff', color: '#14532D', fontFamily: 'monospace' }}
+                      onClick={e => e.target.select()}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCopyLink(publishedUrl || currentTripUrl)}
+                      style={{ height: 34, padding: '0 14px', borderRadius: 6, border: 'none', background: copied ? '#15803D' : '#2563EB', color: '#fff', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
+                    >
+                      {copied ? '✓ Copied!' : 'Copy Link'}
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setShowPublishConfirm(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={async () => { await publishFromWizard(); setShowPublishConfirm(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#2563EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Publish Now</button>
-            </div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <a
+                    href={publishedUrl || currentTripUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}
+                  >
+                    Open Page ↗
+                  </a>
+                  <button
+                    onClick={() => { setShowPublishConfirm(false); setIsPublishedSuccess(false); finishWizardPublish(); if (onRouteBack) onRouteBack(); }}
+                    style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700 }}
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <p style={{ margin: '0 0 10px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.4 }}>
+                  Publishing will make <strong>{wizardData.title || 'this trip'}</strong> live and visible to participants.
+                </p>
+                <div style={{ padding: '8px 12px', background: '#F9FAFB', borderRadius: 8, marginBottom: 10 }}>
+                  {[
+                    { label: 'Title', value: wizardData.title || '—' },
+                    { label: 'Destination', value: wizardData.destination || '—' },
+                    { label: 'Start', value: wizardData.startDate || '—' },
+                    { label: 'End', value: wizardData.endDate || '—' },
+                  ].map(r => (
+                    <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 5 }}>
+                      <span style={{ color: '#6B7280' }}>{r.label}</span>
+                      <span style={{ color: '#111', fontWeight: 600 }}>{r.value}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Published Trip URL field */}
+                <div style={{ padding: '10px 12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, marginBottom: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1E40AF', textTransform: 'uppercase' }}>
+                      Published Trip URL
+                    </span>
+                    <span style={{ fontSize: '0.65rem', color: '#3B82F6' }}>Direct share link</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      readOnly
+                      value={currentTripUrl}
+                      style={{ flex: 1, padding: '6px 8px', fontSize: '0.72rem', border: '1px solid #93C5FD', borderRadius: 6, background: '#fff', color: '#1E3A8A', fontFamily: 'monospace' }}
+                      onClick={e => e.target.select()}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCopyLink(currentTripUrl)}
+                      style={{ height: 30, padding: '0 12px', borderRadius: 6, border: 'none', background: copied ? '#16A34A' : '#2563EB', color: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
+                    >
+                      {copied ? '✓ Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button onClick={() => setShowPublishConfirm(false)} style={{ flex: 1, height: 38, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
+                  <button
+                    disabled={publishing}
+                    onClick={async () => {
+                      try {
+                        setPublishing(true)
+                        const pubResult = await publishFromWizard()
+                        const finalUrl = getPublishedTripUrl(pubResult || wizardData)
+                        setPublishedUrl(finalUrl)
+                        setIsPublishedSuccess(true)
+                      } catch (err) {
+                        // Toast handled by store
+                      } finally {
+                        setPublishing(false)
+                      }
+                    }}
+                    style={{ flex: 1, height: 38, borderRadius: 8, border: 'none', background: publishing ? '#93C5FD' : '#2563EB', cursor: publishing ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}
+                  >
+                    {publishing ? 'Publishing...' : 'Publish Now'}
+                  </button>
+                </div>
+              </div>
+            )}
           </ConfirmModal>
         )}
       </AnimatePresence>
