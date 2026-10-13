@@ -10,6 +10,7 @@ import { useLanguage } from "../i18n"
 const MAIN_NAV = [
   { label: "Dashboard",          path: "/dashboard" },
   { label: "Destinations",       path: "/catalogue" },
+  { label: "Itineraries",        path: "/itineraries" },
   { label: "Make Your Own Trip", path: "/mot" },
   { label: "Content",            path: "/content",            adminOnly: true },
   { label: "Database (Brevo)",   path: "/brevo" },
@@ -66,7 +67,7 @@ export function DashboardShell({ children }) {
             `}} />
             <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: 0, gap: 24 }}>
               {MAIN_NAV.filter(item => !item.adminOnly || isAdmin()).map(item => {
-                const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path))
+                const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (item.path === "/itineraries" && location.pathname.startsWith("/library"))
                 return (
                   <li key={item.label}>
                     <button

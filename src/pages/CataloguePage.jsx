@@ -21,7 +21,10 @@ import {
   AlertCircle,
   Upload,
   Globe,
-  Copy
+  Copy,
+  Star,
+  Sparkles,
+  FileText
 } from "lucide-react"
 
 const C = {
@@ -1056,18 +1059,77 @@ function ToursTab({ showToast }) {
     return isBookable
   }, [])
 
+  const checkIsRecommended = useCallback((t) => {
+    if (!t) return false
+    let isRec = false
+    if (t.trip_metadata) {
+      try {
+        const meta = typeof t.trip_metadata === "string" ? JSON.parse(t.trip_metadata) : t.trip_metadata
+        if (meta && meta.is_recommended !== undefined) isRec = !!meta.is_recommended
+        else if (meta && meta.recommended !== undefined) isRec = !!meta.recommended
+      } catch { /* ignore */ }
+    }
+    if (isRec) return true
+    return !!t.is_recommended
+  }, [])
+
+  const checkIsFeatured = useCallback((t) => {
+    if (!t) return false
+    let isFeat = false
+    if (t.trip_metadata) {
+      try {
+        const meta = typeof t.trip_metadata === "string" ? JSON.parse(t.trip_metadata) : t.trip_metadata
+        if (meta && meta.is_featured !== undefined) isFeat = !!meta.is_featured
+        else if (meta && meta.featured !== undefined) isFeat = !!meta.featured
+      } catch { /* ignore */ }
+    }
+    if (isFeat) return true
+    return !!t.is_featured
+  }, [])
+
+  const getNewTagInfo = useCallback((t) => {
+    if (!t) return { isNew: false, mode: "auto" }
+    let meta = {}
+    if (t.trip_metadata) {
+      try {
+        meta = typeof t.trip_metadata === "string" ? JSON.parse(t.trip_metadata) : t.trip_metadata
+      } catch { /* ignore */ }
+    }
+    const mode = meta.new_tag_override || (meta.is_new !== undefined ? (meta.is_new ? "always" : "never") : "auto")
+    if (mode === "always") return { isNew: true, mode: "always" }
+    if (mode === "never") return { isNew: false, mode: "never" }
+
+    const createdStr = t.created_at || meta.created_at || meta.uploaded_at
+    if (createdStr) {
+      const createdTime = new Date(createdStr).getTime()
+      if (!isNaN(createdTime)) {
+        const diff = Date.now() - createdTime
+        const SIXTY_DAYS = 60 * 24 * 60 * 60 * 1000
+        if (diff >= 0 && diff <= SIXTY_DAYS) {
+          const daysLeft = Math.max(1, Math.ceil((SIXTY_DAYS - diff) / (24 * 60 * 60 * 1000)))
+          return { isNew: true, mode: "auto", daysLeft }
+        }
+      }
+    }
+    return { isNew: false, mode: "auto" }
+  }, [])
+
   const filteredTours = tours.filter(t => {
     const term = searchTerm.toLowerCase()
     const matchTerm =
       (t.title && t.title.toLowerCase().includes(term)) ||
       (t.destination && t.destination.toLowerCase().includes(term))
     const isBookable = checkIsBookable(t)
-    const matchLock =
-      lockStatusFilter === "all"
-        ? true
-        : lockStatusFilter === "unlocked"
-        ? isBookable
-        : !isBookable
+    const isRecommended = checkIsRecommended(t)
+    const isFeatured = checkIsFeatured(t)
+    const newTag = getNewTagInfo(t)
+
+    let matchLock = true
+    if (lockStatusFilter === "unlocked") matchLock = isBookable
+    else if (lockStatusFilter === "locked") matchLock = !isBookable
+    else if (lockStatusFilter === "recommended") matchLock = isRecommended
+    else if (lockStatusFilter === "featured") matchLock = isFeatured
+    else if (lockStatusFilter === "new") matchLock = newTag.isNew
     return matchTerm && matchLock
   })
 
@@ -1156,7 +1218,23 @@ function ToursTab({ showToast }) {
   }, [form.city])
 
   const openCreate = () => {
-    setForm({ title: "", city: "", description: "", cover_image: "", gallery: [], duration: "4h", min_pax: 1, max_pax: 25, customizable: true, is_bookable: true })
+    setForm({
+      title: "",
+      city: "",
+      description: "",
+      cover_image: "",
+      gallery: [],
+      duration: "4h",
+      min_pax: 1,
+      max_pax: 25,
+      customizable: true,
+      languages: "English, Spanish, French, German",
+      is_bookable: true,
+      is_recommended: false,
+      is_featured: false,
+      new_tag_override: "auto",
+      existingMeta: {},
+    })
     setGalleryUrlInput("")
     setDestSearch("")
     setIsOpenDest(false)
@@ -1168,15 +1246,31 @@ function ToursTab({ showToast }) {
     if (e) e.stopPropagation();
     let gallery = []
     let isBookable = tour.is_bookable !== false
+    let isRecommended = false
+    let isFeatured = false
+    let languages = ""
+    let newTagOverride = "auto"
+    let currentMeta = {}
     if (tour.trip_metadata) {
       try {
-        const meta = JSON.parse(tour.trip_metadata)
-        gallery = meta.gallery || []
-        if (meta.is_bookable !== undefined) isBookable = !!meta.is_bookable
+        const meta = typeof tour.trip_metadata === "string" ? JSON.parse(tour.trip_metadata) : tour.trip_metadata
+        currentMeta = meta || {}
+        gallery = currentMeta.gallery || []
+        if (currentMeta.is_bookable !== undefined) isBookable = !!currentMeta.is_bookable
+        if (currentMeta.is_recommended !== undefined) isRecommended = !!currentMeta.is_recommended
+        else if (currentMeta.recommended !== undefined) isRecommended = !!currentMeta.recommended
+        if (currentMeta.is_featured !== undefined) isFeatured = !!currentMeta.is_featured
+        else if (currentMeta.featured !== undefined) isFeatured = !!currentMeta.featured
+        languages = currentMeta.languages || currentMeta.languages_available || ""
+        if (currentMeta.new_tag_override) newTagOverride = currentMeta.new_tag_override
+        else if (currentMeta.is_new !== undefined) newTagOverride = currentMeta.is_new ? "always" : "never"
       } catch (e) {
         console.error("Failed to parse trip metadata", e)
       }
     }
+    if (!languages && tour.languages) languages = tour.languages
+    if (!isFeatured && tour.is_featured) isFeatured = !!tour.is_featured
+    if (!isRecommended && tour.is_recommended) isRecommended = !!tour.is_recommended
     setForm({
       title: tour.title || "",
       city: tour.destination || "",
@@ -1187,7 +1281,12 @@ function ToursTab({ showToast }) {
       min_pax: tour.min_pax || 1,
       max_pax: tour.max_pax || 25,
       customizable: tour.customizable !== false,
+      languages: languages,
       is_bookable: isBookable,
+      is_recommended: isRecommended,
+      is_featured: isFeatured,
+      new_tag_override: newTagOverride,
+      existingMeta: currentMeta,
     })
     setDestSearch(tour.destination || "")
     setIsOpenDest(false)
@@ -1202,12 +1301,12 @@ function ToursTab({ showToast }) {
     let currentMeta = {}
     if (tour.trip_metadata) {
       try {
-        currentMeta = JSON.parse(tour.trip_metadata)
+        currentMeta = typeof tour.trip_metadata === "string" ? JSON.parse(tour.trip_metadata) : tour.trip_metadata
         if (currentMeta.is_bookable !== undefined) currentIsBookable = !!currentMeta.is_bookable
       } catch { /* ignore */ }
     }
     const newIsBookable = !currentIsBookable
-    const updatedMeta = JSON.stringify({ ...currentMeta, tripType: "tour", is_bookable: newIsBookable })
+    const updatedMeta = JSON.stringify({ ...currentMeta, tripType: currentMeta.tripType || "tour", is_bookable: newIsBookable })
 
     tripsApi.update(tour.id, {
       is_bookable: newIsBookable,
@@ -1218,6 +1317,96 @@ function ToursTab({ showToast }) {
     }).catch(err => showToast(err.message, "error"))
   }
 
+  const handleToggleRecommended = (tour, e) => {
+    e.stopPropagation()
+    const currentIsRec = checkIsRecommended(tour)
+    let currentMeta = {}
+    if (tour.trip_metadata) {
+      try {
+        currentMeta = typeof tour.trip_metadata === "string" ? JSON.parse(tour.trip_metadata) : (tour.trip_metadata || {})
+      } catch { /* ignore */ }
+    }
+    const newIsRec = !currentIsRec
+    const updatedMeta = JSON.stringify({
+      ...currentMeta,
+      tripType: currentMeta.tripType || "tour",
+      is_recommended: newIsRec,
+      recommended: newIsRec
+    })
+
+    tripsApi.update(tour.id, {
+      trip_metadata: updatedMeta
+    }).then(() => {
+      load()
+      showToast(newIsRec ? "Tour added to Recommended ⭐" : "Tour removed from Recommended")
+    }).catch(err => showToast(err.message, "error"))
+  }
+
+  const handleToggleFeatured = (tour, e) => {
+    e.stopPropagation()
+    const currentIsFeat = checkIsFeatured(tour)
+    let currentMeta = {}
+    if (tour.trip_metadata) {
+      try {
+        currentMeta = typeof tour.trip_metadata === "string" ? JSON.parse(tour.trip_metadata) : (tour.trip_metadata || {})
+      } catch { /* ignore */ }
+    }
+    const newIsFeat = !currentIsFeat
+    const updatedMeta = JSON.stringify({
+      ...currentMeta,
+      tripType: currentMeta.tripType || "tour",
+      is_featured: newIsFeat,
+      featured: newIsFeat
+    })
+
+    tripsApi.update(tour.id, {
+      trip_metadata: updatedMeta
+    }).then(() => {
+      load()
+      showToast(newIsFeat ? "Tour set as Featured (Itinerary) 🌟" : "Tour unmarked from Featured")
+    }).catch(err => showToast(err.message, "error"))
+  }
+
+  const handleCycleNewTag = (tour, e) => {
+    e.stopPropagation()
+    const info = getNewTagInfo(tour)
+    let currentMeta = {}
+    if (tour.trip_metadata) {
+      try {
+        currentMeta = typeof tour.trip_metadata === "string" ? JSON.parse(tour.trip_metadata) : (tour.trip_metadata || {})
+      } catch { /* ignore */ }
+    }
+    // Cycle: auto -> always -> never -> auto
+    let nextMode = "auto"
+    if (info.mode === "auto") nextMode = "always"
+    else if (info.mode === "always") nextMode = "never"
+    else nextMode = "auto"
+
+    const isNewVal = nextMode === "always" ? true : nextMode === "never" ? false : undefined
+    const metaPayload = {
+      ...currentMeta,
+      tripType: currentMeta.tripType || "tour",
+      new_tag_override: nextMode,
+    }
+    if (isNewVal !== undefined) {
+      metaPayload.is_new = isNewVal
+    } else {
+      delete metaPayload.is_new
+    }
+
+    tripsApi.update(tour.id, {
+      trip_metadata: JSON.stringify(metaPayload)
+    }).then(() => {
+      load()
+      const labelMap = {
+        always: "NEW Tag: Always Visible (Manual Override)",
+        never: "NEW Tag: Hidden (Manual Override)",
+        auto: "NEW Tag: Automatic (Active for 60 days)"
+      }
+      showToast(labelMap[nextMode] || "NEW Tag status updated")
+    }).catch(err => showToast(err.message, "error"))
+  }
+
   const handleSave = () => {
     if (!form.title.trim()) { showToast("Please enter a tour title.", "error"); return }
     if (!form.city.trim()) { showToast("Please select a destination.", "error"); return }
@@ -1225,6 +1414,22 @@ function ToursTab({ showToast }) {
     if (!form.description.trim()) { showToast("Please enter a description.", "error"); return }
 
     setSaving(true)
+    const existingMeta = form.existingMeta || {}
+    const metaPayload = {
+      ...existingMeta,
+      tripType: "tour",
+      gallery: form.gallery,
+      languages: form.languages ? form.languages.trim() : null,
+      languages_available: form.languages ? form.languages.trim() : null,
+      is_bookable: !!form.is_bookable,
+      is_recommended: !!form.is_recommended,
+      recommended: !!form.is_recommended,
+      is_featured: !!form.is_featured,
+      featured: !!form.is_featured,
+      new_tag_override: form.new_tag_override || "auto",
+      ...(form.new_tag_override === "always" ? { is_new: true } : form.new_tag_override === "never" ? { is_new: false } : {})
+    }
+
     const payload = {
       title: form.title.trim(),
       destination: form.city.trim(),
@@ -1236,7 +1441,7 @@ function ToursTab({ showToast }) {
       max_pax: form.max_pax ? Number(form.max_pax) : null,
       customizable: !!form.customizable,
       is_bookable: !!form.is_bookable,
-      trip_metadata: JSON.stringify({ tripType: "tour", gallery: form.gallery, is_bookable: !!form.is_bookable }),
+      trip_metadata: JSON.stringify(metaPayload),
       status: "upcoming",
     }
 
@@ -1313,22 +1518,34 @@ function ToursTab({ showToast }) {
       />
 
       <div style={{ display: "flex", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("tours.total", "Total Tours")}</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{tours.length}</span>
         </div>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Unlocked (Bookable Online)</span>
+        <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Unlocked (Bookable)</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.green }}>{tours.filter(t => checkIsBookable(t)).length}</span>
         </div>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Locked (On Request)</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.red }}>{tours.filter(t => !checkIsBookable(t)).length}</span>
         </div>
+        <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.05em" }}>🌟 Featured</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: "#6D28D9" }}>{tours.filter(t => checkIsFeatured(t)).length}</span>
+        </div>
+        <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#B45309", textTransform: "uppercase", letterSpacing: "0.05em" }}>⭐ Recommended</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: "#D97706" }}>{tours.filter(t => checkIsRecommended(t)).length}</span>
+        </div>
+        <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#1D4ED8", textTransform: "uppercase", letterSpacing: "0.05em" }}>🏷️ New Tours</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: "#2563EB" }}>{tours.filter(t => getNewTagInfo(t).isNew).length}</span>
+        </div>
       </div>
 
-      {/* Lock Filter Tabs */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      {/* Lock & Feature Filter Tabs */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         <button
           onClick={() => setLockStatusFilter("all")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "all" ? C.dark : "#fff", color: lockStatusFilter === "all" ? "#fff" : C.mid, height: 34, fontSize: "0.78rem" }}
@@ -1339,13 +1556,31 @@ function ToursTab({ showToast }) {
           onClick={() => setLockStatusFilter("unlocked")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "unlocked" ? C.green : "#fff", color: lockStatusFilter === "unlocked" ? "#fff" : C.mid, borderColor: lockStatusFilter === "unlocked" ? C.green : C.border, height: 34, fontSize: "0.78rem" }}
         >
-          🟢 Unlocked · Online Booking ({tours.filter(t => checkIsBookable(t)).length})
+          🟢 Unlocked ({tours.filter(t => checkIsBookable(t)).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("locked")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "locked" ? C.red : "#fff", color: lockStatusFilter === "locked" ? "#fff" : C.mid, borderColor: lockStatusFilter === "locked" ? C.red : C.border, height: 34, fontSize: "0.78rem" }}
         >
-          🔒 Locked · On Request ({tours.filter(t => !checkIsBookable(t)).length})
+          🔒 Locked ({tours.filter(t => !checkIsBookable(t)).length})
+        </button>
+        <button
+          onClick={() => setLockStatusFilter("featured")}
+          style={{ ...s.btnSecondary, background: lockStatusFilter === "featured" ? "#7C3AED" : "#fff", color: lockStatusFilter === "featured" ? "#fff" : "#6D28D9", borderColor: lockStatusFilter === "featured" ? "#7C3AED" : "#DDD6FE", height: 34, fontSize: "0.78rem", fontWeight: 600 }}
+        >
+          🌟 Featured ({tours.filter(t => checkIsFeatured(t)).length})
+        </button>
+        <button
+          onClick={() => setLockStatusFilter("recommended")}
+          style={{ ...s.btnSecondary, background: lockStatusFilter === "recommended" ? "#D97706" : "#fff", color: lockStatusFilter === "recommended" ? "#fff" : "#B45309", borderColor: lockStatusFilter === "recommended" ? "#D97706" : "#FDE68A", height: 34, fontSize: "0.78rem", fontWeight: 600 }}
+        >
+          ⭐ Recommended ({tours.filter(t => checkIsRecommended(t)).length})
+        </button>
+        <button
+          onClick={() => setLockStatusFilter("new")}
+          style={{ ...s.btnSecondary, background: lockStatusFilter === "new" ? "#2563EB" : "#fff", color: lockStatusFilter === "new" ? "#fff" : "#1D4ED8", borderColor: lockStatusFilter === "new" ? "#2563EB" : "#BFDBFE", height: 34, fontSize: "0.78rem", fontWeight: 600 }}
+        >
+          🏷️ New Tours ({tours.filter(t => getNewTagInfo(t).isNew).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("inquiries")}
@@ -1373,13 +1608,16 @@ function ToursTab({ showToast }) {
       ) : (
         <div style={s.cardFlat}>
           <div style={{ display: "flex", padding: "12px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.75rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em" }}>
-            <div style={{ flex: 1 }}>{t("table.hero", "HERO")}</div>
-            <div style={{ flex: 3 }}>{t("table.tour_title", "TOUR TITLE")}</div>
-            <div style={{ flex: 1.5 }}>{t("table.destination", "DESTINATION")}</div>
-            <div style={{ flex: 1.5 }}>{t("table.duration", "DURATION")}</div>
-            <div style={{ flex: 1.5 }}>ONLINE BOOKING</div>
-            <div style={{ flex: 1.2 }}>TAX (VAT)</div>
-            <div style={{ flex: 1, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
+            <div style={{ flex: 0.8 }}>{t("table.hero", "HERO")}</div>
+            <div style={{ flex: 2.3 }}>{t("table.tour_title", "TOUR TITLE")}</div>
+            <div style={{ flex: 1.2 }}>{t("table.destination", "DESTINATION")}</div>
+            <div style={{ flex: 0.9 }}>{t("table.duration", "DURATION")}</div>
+            <div style={{ flex: 1.1 }}>FEATURED</div>
+            <div style={{ flex: 1.2 }}>RECOMMENDED</div>
+            <div style={{ flex: 1.1 }}>NEW TAG</div>
+            <div style={{ flex: 1.1 }}>BOOKING</div>
+            <div style={{ flex: 0.8 }}>TAX</div>
+            <div style={{ flex: 0.8, textAlign: "right" }}>{t("table.actions", "ACTIONS")}</div>
           </div>
 
           {loading ? (
@@ -1390,17 +1628,102 @@ function ToursTab({ showToast }) {
             </div>
           ) : filteredTours.map(t => {
             const isBookable = checkIsBookable(t)
+            const isRec = checkIsRecommended(t)
+            const isFeat = checkIsFeatured(t)
+            const newInfo = getNewTagInfo(t)
             const isSpain = (t.destination || "").toLowerCase().includes("spain") || ["barcelona", "madrid", "seville", "valencia", "bilbao"].some(c => (t.destination || "").toLowerCase().includes(c))
             const vatRate = isSpain ? "21% VAT" : "0% (N/A)"
             return (
               <div key={t.id} onClick={() => navigate(`/manage-tour/${t.id}`)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 0.8 }}>
                   <img src={t.cover_image || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=100&auto=format&fit=crop"} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
                 </div>
-                <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
-                <div style={{ flex: 1.5, color: C.mid }}>{t.destination || "—"}</div>
-                <div style={{ flex: 1.5, color: C.dark }}>{t.duration || (t.duration_days && t.duration_days > 1 ? `${t.duration_days} Day${t.duration_days !== 1 ? "s" : ""}` : "4h")}</div>
-                <div style={{ flex: 1.5 }}>
+                <div style={{ flex: 2.3, fontWeight: 600, color: C.dark, paddingRight: 8 }}>{t.title}</div>
+                <div style={{ flex: 1.2, color: C.mid }}>{t.destination || "—"}</div>
+                <div style={{ flex: 0.9, color: C.dark }}>{t.duration || (t.duration_days && t.duration_days > 1 ? `${t.duration_days} Day${t.duration_days !== 1 ? "s" : ""}` : "4h")}</div>
+                
+                {/* Featured (Itinerary) Toggle */}
+                <div style={{ flex: 1.1 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleFeatured(t, e)}
+                    title={isFeat ? "Featured: Click to unmark" : "Click to mark as Featured (Itinerary)"}
+                    style={{
+                      background: isFeat ? "#F5F3FF" : "#F9FAFB",
+                      border: `1px solid ${isFeat ? "#8B5CF6" : C.border}`,
+                      color: isFeat ? "#6D28D9" : C.muted,
+                      borderRadius: 16,
+                      padding: "4px 9px",
+                      fontSize: "0.72rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      transition: "all 0.15s"
+                    }}
+                  >
+                    <Sparkles size={12} color={isFeat ? "#7C3AED" : C.subtle} />
+                    {isFeat ? "Featured" : "Standard"}
+                  </button>
+                </div>
+
+                {/* Recommended Toggle */}
+                <div style={{ flex: 1.2 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleRecommended(t, e)}
+                    title={isRec ? "Recommended: Click to remove" : "Click to set as Recommended"}
+                    style={{
+                      background: isRec ? "#FEF3C7" : "#F9FAFB",
+                      border: `1px solid ${isRec ? "#F59E0B" : C.border}`,
+                      color: isRec ? "#B45309" : C.muted,
+                      borderRadius: 16,
+                      padding: "4px 10px",
+                      fontSize: "0.74rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      transition: "all 0.15s"
+                    }}
+                  >
+                    <Star size={13} fill={isRec ? "#F59E0B" : "none"} color={isRec ? "#F59E0B" : C.subtle} />
+                    {isRec ? "⭐ Rec" : "Normal"}
+                  </button>
+                </div>
+
+                {/* NEW Tag Cycle Toggle */}
+                <div style={{ flex: 1.1 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleCycleNewTag(t, e)}
+                    title={`NEW Tag (${newInfo.mode}): Click to cycle (Auto -> Always -> Never)`}
+                    style={{
+                      background: newInfo.isNew ? "#EFF6FF" : "#F9FAFB",
+                      border: `1px solid ${newInfo.isNew ? "#3B82F6" : C.border}`,
+                      color: newInfo.isNew ? "#1D4ED8" : C.muted,
+                      borderRadius: 16,
+                      padding: "4px 8px",
+                      fontSize: "0.70rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      transition: "all 0.15s"
+                    }}
+                  >
+                    <Tag size={12} color={newInfo.isNew ? "#2563EB" : C.subtle} />
+                    {newInfo.isNew
+                      ? (newInfo.mode === "always" ? "NEW (Always)" : `NEW (${newInfo.daysLeft ? `${newInfo.daysLeft}d` : "Auto"})`)
+                      : (newInfo.mode === "never" ? "Hidden" : "None")}
+                  </button>
+                </div>
+
+                {/* Online Booking Lock Toggle */}
+                <div style={{ flex: 1.1 }}>
                   <button
                     type="button"
                     onClick={(e) => handleToggleLock(t, e)}
@@ -1413,19 +1736,20 @@ function ToursTab({ showToast }) {
                       textAlign: "left"
                     }}
                   >
-                    <span style={{ ...s.badge(isBookable ? "green" : "red"), border: `1px solid ${isBookable ? C.green : C.red}`, padding: "4px 10px", transition: "transform 0.15s" }}>
-                      {isBookable ? "🟢 UNLOCKED (Click to lock)" : "🔒 LOCKED (Click to unlock)"}
+                    <span style={{ ...s.badge(isBookable ? "green" : "red"), border: `1px solid ${isBookable ? C.green : C.red}`, padding: "4px 8px", fontSize: "0.68rem" }}>
+                      {isBookable ? "🟢 Open" : "🔒 Lock"}
                     </span>
                   </button>
                 </div>
-                <div style={{ flex: 1.2 }}>
+
+                <div style={{ flex: 0.8 }}>
                   <span style={s.badge(isSpain ? "blue" : "gray")}>
                     {vatRate}
                   </span>
                 </div>
-                <div style={{ flex: 1, display: "flex", gap: 12, justifyContent: "flex-end" }}>
-                  <button onClick={(e) => openEdit(t, e)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
-                  <button onClick={(e) => handleDelete(t.id, t.title, e)} style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
+                <div style={{ flex: 0.8, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                  <button onClick={(e) => openEdit(t, e)} title="Edit Tour" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
+                  <button onClick={(e) => handleDelete(t.id, t.title, e)} title="Delete Tour" style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
                 </div>
               </div>
             )
@@ -1436,6 +1760,54 @@ function ToursTab({ showToast }) {
       <Modal show={showModal} onClose={() => setShowModal(false)} title={editingTourId ? t("actions.edit_tour", "Edit Tour") : t("actions.new_tour", "New Tour")}
         footer={<><button onClick={() => setShowModal(false)} style={s.btnSecondary}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.loading", "Saving…") : t("actions.save", "Save")}</button></>}
       >
+        {/* Featured, Recommended & NEW Tag Controls */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 16 }}>
+          <div style={{ background: "#F5F3FF", padding: 12, borderRadius: 8, border: "1px solid #DDD6FE" }}>
+            <label style={{ ...s.label, color: "#6D28D9", display: "flex", alignItems: "center", gap: 8, margin: 0, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={!!form.is_featured}
+                onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))}
+                style={{ width: 16, height: 16, cursor: "pointer" }}
+              />
+              🌟 Featured Tour
+            </label>
+            <p style={{ fontSize: "0.72rem", color: "#7C3AED", margin: "6px 0 0 24px" }}>
+              Featured Itineraries showcase.
+            </p>
+          </div>
+
+          <div style={{ background: "#FEF3C7", padding: 12, borderRadius: 8, border: "1px solid #FDE68A" }}>
+            <label style={{ ...s.label, color: "#92400E", display: "flex", alignItems: "center", gap: 8, margin: 0, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={!!form.is_recommended}
+                onChange={e => setForm(p => ({ ...p, is_recommended: e.target.checked }))}
+                style={{ width: 16, height: 16, cursor: "pointer" }}
+              />
+              ⭐ Recommended
+            </label>
+            <p style={{ fontSize: "0.72rem", color: "#B45309", margin: "6px 0 0 24px" }}>
+              Recommended Tours row.
+            </p>
+          </div>
+
+          <div style={{ background: "#EFF6FF", padding: 12, borderRadius: 8, border: "1px solid #BFDBFE" }}>
+            <label style={{ ...s.label, color: "#1E40AF", marginBottom: 4 }}>
+              🏷️ NEW Tag Mode
+            </label>
+            <select
+              style={{ ...s.select, height: 34, fontSize: "0.78rem" }}
+              value={form.new_tag_override || "auto"}
+              onChange={e => setForm(p => ({ ...p, new_tag_override: e.target.value }))}
+            >
+              <option value="auto">Auto (60 days)</option>
+              <option value="always">Always Show</option>
+              <option value="never">Hide NEW Tag</option>
+            </select>
+          </div>
+        </div>
+
         {/* Online Booking Status Selection */}
         <div style={{ ...s.fieldWrap, background: "#F9FAFB", padding: 14, borderRadius: 8, border: `1px solid ${C.border}` }}>
           <label style={{ ...s.label, color: C.dark }}>Online Booking Lock Status</label>
@@ -1553,6 +1925,20 @@ function ToursTab({ showToast }) {
             />
             Customizable Tour
           </label>
+        </div>
+
+        <div style={s.fieldWrap}>
+          <label style={s.label}>Languages Available</label>
+          <input
+            type="text"
+            style={s.input}
+            value={form.languages || ""}
+            onChange={e => setForm(p => ({ ...p, languages: e.target.value }))}
+            placeholder="e.g. English, Spanish, French, German"
+          />
+          <p style={{ fontSize: "0.72rem", color: C.muted, marginTop: 4, marginBottom: 0 }}>
+            Languages supported for this tour. Displayed below Duration, Group Size, and Customizable on the tour detail page.
+          </p>
         </div>
 
         <div style={s.fieldWrap}>
@@ -1746,6 +2132,12 @@ export default function CataloguePage() {
               style={s.sidebarBtn(activeTab === "destinations")}
             >
               <MapPin size={16} /> {t("nav.destinations", "Destinations")}
+            </button>
+            <button 
+              onClick={() => navigate("/itineraries")} 
+              style={s.sidebarBtn(false)}
+            >
+              <FileText size={16} /> {t("nav.itineraries", "Itineraries")}
             </button>
             <button 
               onClick={() => navigate("/catalogue/trips")} 

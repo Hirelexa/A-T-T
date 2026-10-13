@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { tripsApi, bookingsApi, crmApi, inquiriesApi } from "../lib/api"
+import { tripsApi, bookingsApi, crmApi, inquiriesApi, translationsApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
 import {
@@ -13,6 +13,9 @@ import {
   Mail,
   X,
   Briefcase,
+  Globe,
+  DollarSign,
+  Eye,
 } from "lucide-react"
 
 const C = {
@@ -81,6 +84,172 @@ function Modal({ show, onClose, title, children, width = 640 }) {
         <div style={{ padding: 24 }}>{children}</div>
       </div>
     </div>
+  )
+}
+
+function TripTranslationsModal({ trip, onClose, showToast }) {
+  const [targetLang, setTargetLang] = useState("es")
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  
+  const [titleTrans, setTitleTrans] = useState("")
+  const [destTrans, setDestTrans] = useState("")
+  const [descTrans, setDescTrans] = useState("")
+
+  const loadTranslations = useCallback(async () => {
+    if (!trip) return
+    setLoading(true)
+    try {
+      const [tRes, dRes, descRes] = await Promise.all([
+        translationsApi.translate(trip.title || "", targetLang),
+        translationsApi.translate(trip.destination || trip.city || "", targetLang),
+        translationsApi.translate(trip.description || "", targetLang),
+      ])
+      setTitleTrans(tRes?.translated_text || "")
+      setDestTrans(dRes?.translated_text || "")
+      setDescTrans(descRes?.translated_text || "")
+    } catch (e) {
+      showToast(e.message || "Failed to load translations", "error")
+    } finally {
+      setLoading(false)
+    }
+  }, [trip, targetLang, showToast])
+
+  useEffect(() => {
+    loadTranslations()
+  }, [loadTranslations])
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await Promise.all([
+        trip.title ? translationsApi.update(trip.title, targetLang, titleTrans) : null,
+        (trip.destination || trip.city) ? translationsApi.update(trip.destination || trip.city, targetLang, destTrans) : null,
+        trip.description ? translationsApi.update(trip.description, targetLang, descTrans) : null,
+      ])
+      showToast(`Translations saved for ${targetLang === 'es' ? 'Spanish 🇪🇸' : 'French 🇫🇷'}`)
+      onClose()
+    } catch (e) {
+      showToast(e.message || "Failed to save translations", "error")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!trip) return null
+
+  return (
+    <Modal
+      show={!!trip}
+      onClose={onClose}
+      title={`Manage Tour Translations: ${trip.title}`}
+    >
+      <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.8rem", color: "#03543F" }}>
+        <strong>🌐 Multilingual Website Sync (EN / ES / FR):</strong> Tours are authored in English and automatically published with translations in Spanish 🇪🇸 and French 🇫🇷. Custom translations saved below will override the automatic output on the public website.
+      </div>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+        <button
+          type="button"
+          onClick={() => setTargetLang("es")}
+          style={{
+            flex: 1,
+            padding: "10px",
+            borderRadius: 8,
+            border: `1.5px solid ${targetLang === 'es' ? C.primary : C.border}`,
+            background: targetLang === 'es' ? `${C.primary}10` : "#fff",
+            color: targetLang === 'es' ? C.primary : C.mid,
+            fontWeight: 700,
+            fontSize: "0.85rem",
+            cursor: "pointer"
+          }}
+        >
+          🇪🇸 Spanish (Español)
+        </button>
+        <button
+          type="button"
+          onClick={() => setTargetLang("fr")}
+          style={{
+            flex: 1,
+            padding: "10px",
+            borderRadius: 8,
+            border: `1.5px solid ${targetLang === 'fr' ? C.primary : C.border}`,
+            background: targetLang === 'fr' ? `${C.primary}10` : "#fff",
+            color: targetLang === 'fr' ? C.primary : C.mid,
+            fontWeight: 700,
+            fontSize: "0.85rem",
+            cursor: "pointer"
+          }}
+        >
+          🇫🇷 French (Français)
+        </button>
+      </div>
+
+      {loading ? (
+        <div style={{ padding: "30px", textAlign: "center", color: C.muted, fontSize: "0.85rem" }}>
+          Loading translations…
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div>
+            <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              Translated Title ({targetLang.toUpperCase()})
+            </label>
+            <input
+              type="text"
+              value={titleTrans}
+              onChange={e => setTitleTrans(e.target.value)}
+              style={s.input}
+              placeholder={`Enter title in ${targetLang === 'es' ? 'Spanish' : 'French'}`}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              Translated City / Destination ({targetLang.toUpperCase()})
+            </label>
+            <input
+              type="text"
+              value={destTrans}
+              onChange={e => setDestTrans(e.target.value)}
+              style={s.input}
+              placeholder={`Enter destination in ${targetLang === 'es' ? 'Spanish' : 'French'}`}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              Translated Description ({targetLang.toUpperCase()})
+            </label>
+            <textarea
+              rows={5}
+              value={descTrans}
+              onChange={e => setDescTrans(e.target.value)}
+              style={{ ...s.input, height: "auto", padding: "10px 12px", resize: "vertical" }}
+              placeholder={`Enter description in ${targetLang === 'es' ? 'Spanish' : 'French'}`}
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 10 }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={s.btnSecondary}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              style={s.btnPrimary}
+            >
+              {saving ? "Saving…" : `Save ${targetLang === 'es' ? 'Spanish' : 'French'} Translation`}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   )
 }
 
@@ -211,7 +380,7 @@ async function getInquiriesAndLocalBookingsForTour(tourId, tourTitle, tourCity) 
 // ════════════════════════════════════════
 //  SUMMARY PANEL FOR TOUR
 // ════════════════════════════════════════
-function TourSummaryPanel({ summary }) {
+function TourSummaryPanel({ summary, onOpenTranslate }) {
   if (!summary) return null
   const tiles = [
     { label: "Participants", value: summary.participant_count ?? 0, icon: Users },
@@ -226,11 +395,24 @@ function TourSummaryPanel({ summary }) {
         <img src={summary.cover_image} alt={summary.title} style={{ width: 160, height: 110, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-          <h1 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 700, color: C.dark }}>{summary.title}</h1>
-          <span style={s.badge(getEffectiveTripStatus(summary) === "active" || getEffectiveTripStatus(summary) === "upcoming" ? "green" : getEffectiveTripStatus(summary) === "archived" || getEffectiveTripStatus(summary) === "cancelled" ? "red" : "blue")}>
-            {getEffectiveTripStatus(summary) === "archived" ? "deactivated" : getEffectiveTripStatus(summary)}
-          </span>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <h1 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 700, color: C.dark }}>{summary.title}</h1>
+            <span style={s.badge(getEffectiveTripStatus(summary) === "active" || getEffectiveTripStatus(summary) === "upcoming" ? "green" : getEffectiveTripStatus(summary) === "archived" || getEffectiveTripStatus(summary) === "cancelled" ? "red" : "blue")}>
+              {getEffectiveTripStatus(summary) === "archived" ? "deactivated" : getEffectiveTripStatus(summary)}
+            </span>
+          </div>
+
+          {onOpenTranslate && (
+            <button
+              type="button"
+              onClick={onOpenTranslate}
+              style={{ ...s.btnSecondary, height: 32, padding: "0 12px", borderColor: "#0284C7", color: "#0284C7", background: "#F0F9FF", fontSize: "0.78rem" }}
+              title="Inspect and edit Spanish & French translations"
+            >
+              <Globe size={13} /> Tour Translations 🌐
+            </button>
+          )}
         </div>
         <div style={{ color: C.muted, fontSize: "0.82rem", marginBottom: 16 }}>
           Tour ID: {summary.id} · {summary.destination || summary.city || "—"} {summary.start_date ? `· ${fmtDate(summary.start_date)} – ${fmtDate(summary.end_date)}` : ""}
@@ -1079,11 +1261,376 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
 }
 
 // ════════════════════════════════════════
+//  PRICING & RATES TAB FOR TOUR
+// ════════════════════════════════════════
+function TourPricingTab({ tourId, tourSummary, onUpdate, showToast }) {
+  const [saving, setSaving] = useState(false)
+
+  let initialMeta = {}
+  if (tourSummary?.trip_metadata) {
+    try {
+      initialMeta = typeof tourSummary.trip_metadata === "string" ? JSON.parse(tourSummary.trip_metadata) : tourSummary.trip_metadata
+    } catch {}
+  }
+
+  const [price4h, setPrice4h] = useState(initialMeta.base_price_4h ?? initialMeta.price_4h ?? 400)
+  const [price8h, setPrice8h] = useState(initialMeta.base_price_8h ?? initialMeta.price_8h ?? 700)
+  const [vatRate, setVatRate] = useState(initialMeta.vat_rate !== undefined ? initialMeta.vat_rate : 21)
+
+  const defaultMatrix = {
+    "1-4": { "4h": 400, "8h": 700 },
+    "5-9": { "4h": 450, "8h": 790 },
+    "10-19": { "4h": 520, "8h": 910 },
+    "20-29": { "4h": 620, "8h": 1090 },
+    "30-40": { "4h": 780, "8h": 1370 },
+  }
+
+  const [pricingMatrix, setPricingMatrix] = useState(() => {
+    return initialMeta.pricing_matrix || defaultMatrix
+  })
+
+  const [useCustomTiers, setUseCustomTiers] = useState(() => {
+    return !!initialMeta.pricing_matrix
+  })
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const currentMeta = typeof tourSummary?.trip_metadata === "string" ? JSON.parse(tourSummary.trip_metadata || "{}") : (tourSummary?.trip_metadata || {})
+      const updatedMeta = {
+        ...currentMeta,
+        base_price_4h: Number(price4h),
+        base_price_8h: Number(price8h),
+        price_4h: Number(price4h),
+        price_8h: Number(price8h),
+        vat_rate: Number(vatRate),
+        pricing_matrix: useCustomTiers ? pricingMatrix : null,
+      }
+      if (!useCustomTiers) delete updatedMeta.pricing_matrix
+
+      await tripsApi.update(tourId, {
+        trip_metadata: JSON.stringify(updatedMeta)
+      })
+      showToast("Pricing & VAT settings saved successfully! Synchronized to public booking flow.")
+      if (onUpdate) onUpdate()
+    } catch (e) {
+      showToast(e.message || "Failed to save pricing", "error")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const updateTier = (tierKey, pkgKey, val) => {
+    setPricingMatrix(prev => ({
+      ...prev,
+      [tierKey]: {
+        ...(prev[tierKey] || {}),
+        [pkgKey]: Number(val || 0)
+      }
+    }))
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      {/* Base Pricing Card */}
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <Euro size={18} color={C.primary} />
+          <h3 style={{ margin: 0, fontSize: "1.05rem", color: C.dark, fontWeight: 700 }}>Tour Base Package Pricing & VAT</h3>
+        </div>
+        <p style={{ margin: "0 0 20px 0", fontSize: "0.82rem", color: C.muted, lineHeight: 1.5 }}>
+          Manage base pricing for the 4-hour half-day and 8-hour full-day tours, as well as the VAT rate. Changes are synchronized directly to the public booking calendar and checkout flow.
+        </p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 20, marginBottom: 20 }}>
+          <div style={{ background: "#F9FAFB", padding: 16, borderRadius: 8, border: `1px solid ${C.border}` }}>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              4-Hour Tour Base Price (€)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="10"
+              value={price4h}
+              onChange={e => setPrice4h(e.target.value)}
+              style={{ ...s.input, fontSize: "1rem", fontWeight: 700, color: C.dark }}
+            />
+            <p style={{ margin: "6px 0 0 0", fontSize: "0.72rem", color: C.subtle }}>
+              Base rate for 1–4 pax half-day private tour.
+            </p>
+          </div>
+
+          <div style={{ background: "#F9FAFB", padding: 16, borderRadius: 8, border: `1px solid ${C.border}` }}>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              8-Hour Tour Base Price (€)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="10"
+              value={price8h}
+              onChange={e => setPrice8h(e.target.value)}
+              style={{ ...s.input, fontSize: "1rem", fontWeight: 700, color: C.dark }}
+            />
+            <p style={{ margin: "6px 0 0 0", fontSize: "0.72rem", color: C.subtle }}>
+              Base rate for 1–4 pax full-day private tour.
+            </p>
+          </div>
+
+          <div style={{ background: "#F9FAFB", padding: 16, borderRadius: 8, border: `1px solid ${C.border}` }}>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              VAT Tax Rate (%)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value={vatRate}
+              onChange={e => setVatRate(e.target.value)}
+              style={{ ...s.input, fontSize: "1rem", fontWeight: 700, color: C.dark }}
+            />
+            <p style={{ margin: "6px 0 0 0", fontSize: "0.72rem", color: C.subtle }}>
+              e.g. 21% for Spain. Displayed from the beginning of booking.
+            </p>
+          </div>
+        </div>
+
+        {/* Real-time Summary Box */}
+        <div style={{ padding: "14px 18px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, fontSize: "0.82rem", color: "#1E40AF" }}>
+          <strong>Booking Calculation Preview:</strong><br />
+          • 4h Tour: €{Number(price4h)} + {vatRate}% VAT (€{((Number(price4h) * Number(vatRate)) / 100).toFixed(2)}) = <strong>€{(Number(price4h) * (1 + Number(vatRate)/100)).toFixed(2)} Total</strong><br />
+          • 8h Tour: €{Number(price8h)} + {vatRate}% VAT (€{((Number(price8h) * Number(vatRate)) / 100).toFixed(2)}) = <strong>€{(Number(price8h) * (1 + Number(vatRate)/100)).toFixed(2)} Total</strong>
+        </div>
+      </div>
+
+      {/* Advanced Pax Tier Matrix */}
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: "0.95rem", color: C.dark, fontWeight: 700 }}>Group Size Pricing Matrix (Pax Tiers)</h3>
+            <p style={{ margin: "4px 0 0 0", fontSize: "0.8rem", color: C.muted }}>
+              Adjust rates according to participant group sizes.
+            </p>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: "0.82rem", fontWeight: 600, color: C.dark }}>
+            <input
+              type="checkbox"
+              checked={useCustomTiers}
+              onChange={e => setUseCustomTiers(e.target.checked)}
+              style={{ width: 16, height: 16, cursor: "pointer" }}
+            />
+            Enable Custom Tier Overrides
+          </label>
+        </div>
+
+        {useCustomTiers ? (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+              <thead>
+                <tr style={{ borderBottom: `1px solid ${C.border}`, background: "#F9FAFB" }}>
+                  <th style={{ padding: "10px 14px", textAlign: "left", fontWeight: 600, color: C.muted }}>Group Size Tier</th>
+                  <th style={{ padding: "10px 14px", textAlign: "left", fontWeight: 600, color: C.muted }}>4h Tour Rate (€)</th>
+                  <th style={{ padding: "10px 14px", textAlign: "left", fontWeight: 600, color: C.muted }}>8h Tour Rate (€)</th>
+                  <th style={{ padding: "10px 14px", textAlign: "left", fontWeight: 600, color: C.muted }}>With {vatRate}% VAT (4h / 8h)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { key: "1-4", label: "1 to 4 People (Base)" },
+                  { key: "5-9", label: "5 to 9 People" },
+                  { key: "10-19", label: "10 to 19 People" },
+                  { key: "20-29", label: "20 to 29 People (incl. audio)" },
+                  { key: "30-40", label: "30 to 40 People (incl. audio)" },
+                ].map(tier => {
+                  const p4 = pricingMatrix[tier.key]?.["4h"] ?? 400
+                  const p8 = pricingMatrix[tier.key]?.["8h"] ?? 700
+                  const t4 = (p4 * (1 + Number(vatRate)/100)).toFixed(2)
+                  const t8 = (p8 * (1 + Number(vatRate)/100)).toFixed(2)
+                  return (
+                    <tr key={tier.key} style={{ borderBottom: `1px solid ${C.border}` }}>
+                      <td style={{ padding: "12px 14px", fontWeight: 600, color: C.dark }}>{tier.label}</td>
+                      <td style={{ padding: "8px 14px" }}>
+                        <input
+                          type="number"
+                          value={p4}
+                          onChange={e => updateTier(tier.key, "4h", e.target.value)}
+                          style={{ ...s.input, width: 110, height: 34 }}
+                        />
+                      </td>
+                      <td style={{ padding: "8px 14px" }}>
+                        <input
+                          type="number"
+                          value={p8}
+                          onChange={e => updateTier(tier.key, "8h", e.target.value)}
+                          style={{ ...s.input, width: 110, height: 34 }}
+                        />
+                      </td>
+                      <td style={{ padding: "12px 14px", color: C.mid, fontSize: "0.82rem" }}>
+                        €{t4} / €{t8}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div style={{ padding: 16, background: C.bg, borderRadius: 8, fontSize: "0.82rem", color: C.muted }}>
+            Standard matrix scaling is applied based on the base rates (€{price4h} / €{price8h}). Check "Enable Custom Tier Overrides" to specify custom prices per group size.
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" onClick={handleSave} disabled={saving} style={s.btnPrimary}>
+          {saving ? "Saving Pricing..." : "Save Pricing & VAT Settings"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
+//  SEO MANAGEMENT TAB FOR TOUR
+// ════════════════════════════════════════
+function TourSeoTab({ tourId, tourSummary, onUpdate, showToast }) {
+  const [saving, setSaving] = useState(false)
+
+  let initialMeta = {}
+  if (tourSummary?.trip_metadata) {
+    try {
+      initialMeta = typeof tourSummary.trip_metadata === "string" ? JSON.parse(tourSummary.trip_metadata) : tourSummary.trip_metadata
+    } catch {}
+  }
+
+  const [seoTitle, setSeoTitle] = useState(initialMeta.seo_title || "")
+  const [seoDescription, setSeoDescription] = useState(initialMeta.seo_description || "")
+  const [seoKeywords, setSeoKeywords] = useState(initialMeta.seo_keywords || "")
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const currentMeta = typeof tourSummary?.trip_metadata === "string" ? JSON.parse(tourSummary.trip_metadata || "{}") : (tourSummary?.trip_metadata || {})
+      const updatedMeta = {
+        ...currentMeta,
+        seo_title: seoTitle.trim() || null,
+        seo_description: seoDescription.trim() || null,
+        seo_keywords: seoKeywords.trim() || null,
+      }
+      await tripsApi.update(tourId, {
+        trip_metadata: JSON.stringify(updatedMeta)
+      })
+      showToast("Tour SEO metadata updated successfully! Live on website.")
+      if (onUpdate) onUpdate()
+    } catch (e) {
+      showToast(e.message || "Failed to save SEO metadata", "error")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const tourSlug = tourSummary?.slug || (tourSummary?.title ? tourSummary.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "tour")
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <Search size={18} color="#16A34A" />
+          <h3 style={{ margin: 0, fontSize: "1.05rem", color: C.dark, fontWeight: 700 }}>Tour Search Engine Optimization (SEO)</h3>
+        </div>
+        <p style={{ margin: "0 0 20px 0", fontSize: "0.82rem", color: C.muted, lineHeight: 1.5 }}>
+          Optimize this tour's visibility on Google and other search engines. These tags are placed into the tour page's &lt;head&gt; tags, OpenGraph social cards, and Twitter previews.
+        </p>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 24 }}>
+          <div>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              SEO Page Title
+            </label>
+            <input
+              type="text"
+              value={seoTitle}
+              onChange={e => setSeoTitle(e.target.value)}
+              placeholder={`${tourSummary?.title || "Tour Title"} — Artchitectours`}
+              style={s.input}
+            />
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: "0.72rem", color: C.subtle }}>
+              <span>Ideal length: 50–60 characters</span>
+              <span style={{ color: seoTitle.length > 60 ? "#DC2626" : C.muted }}>{seoTitle.length} chars</span>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              Meta Description
+            </label>
+            <textarea
+              rows={3}
+              value={seoDescription}
+              onChange={e => setSeoDescription(e.target.value)}
+              placeholder="A compelling 150-160 character description summarizing the highlights and architect guide expertise…"
+              style={{ ...s.input, height: "auto", padding: "10px 12px", resize: "vertical" }}
+            />
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: "0.72rem", color: C.subtle }}>
+              <span>Ideal length: 150–160 characters</span>
+              <span style={{ color: seoDescription.length > 160 ? "#DC2626" : C.muted }}>{seoDescription.length} chars</span>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
+              Focus Search Keywords
+            </label>
+            <input
+              type="text"
+              value={seoKeywords}
+              onChange={e => setSeoKeywords(e.target.value)}
+              placeholder="e.g. barcelona architecture, gaudi tour, modernism, private architect guide"
+              style={s.input}
+            />
+            <p style={{ margin: "4px 0 0 0", fontSize: "0.72rem", color: C.subtle }}>
+              Separate multiple keywords with commas.
+            </p>
+          </div>
+        </div>
+
+        {/* Live SERP Preview */}
+        <div style={{ background: "#F9FAFB", border: `1px solid ${C.border}`, borderRadius: 8, padding: 18 }}>
+          <div style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+            <Eye size={14} color="#16A34A" /> Live Google Search Result Preview
+          </div>
+          <div style={{ background: "#fff", border: "1px solid #E2E8F0", borderRadius: 8, padding: 14 }}>
+            <div style={{ color: "#202124", fontSize: "0.78rem", marginBottom: 2 }}>
+              https://artchitectours.com › tour › {tourSlug}
+            </div>
+            <div style={{ color: "#1a0dab", fontSize: "1.05rem", fontWeight: 500, textDecoration: "underline", cursor: "pointer", marginBottom: 4 }}>
+              {seoTitle || `${tourSummary?.title || "Tour Title"} — Artchitectours`}
+            </div>
+            <div style={{ color: "#4d5156", fontSize: "0.82rem", lineHeight: 1.45 }}>
+              {seoDescription || (tourSummary?.description ? tourSummary.description.slice(0, 155) + "..." : "Worldwide architecture travel agency offering guided tours led by local architects.")}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" onClick={handleSave} disabled={saving} style={s.btnPrimary}>
+          {saving ? "Saving SEO..." : "Save SEO Information"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════
 //  PAGE SHELL FOR MANAGE TOUR
 // ════════════════════════════════════════
 const TABS = [
   { key: "summary", label: "Summary" },
   { key: "schedule", label: "Dates & Schedule" },
+  { key: "pricing", label: "Pricing & Rates" },
+  { key: "seo", label: "SEO Management" },
   { key: "bookings", label: "Bookings" },
   { key: "participants", label: "Participants" },
   { key: "messages", label: "Messages" },
@@ -1096,6 +1643,7 @@ export default function ManageTourPage() {
   const activeTab = tab || "summary"
   const [summary, setSummary] = useState(null)
   const [toast, setToast] = useState(null)
+  const [isTranslateOpen, setIsTranslateOpen] = useState(false)
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type })
@@ -1155,6 +1703,8 @@ export default function ManageTourPage() {
   const renderTab = () => {
     switch (activeTab) {
       case "schedule": return <TourScheduleTab tourId={id} tourSummary={summary} showToast={showToast} />
+      case "pricing": return <TourPricingTab tourId={id} tourSummary={summary} onUpdate={loadSummary} showToast={showToast} />
+      case "seo": return <TourSeoTab tourId={id} tourSummary={summary} onUpdate={loadSummary} showToast={showToast} />
       case "bookings": return <TourBookingsTab tourId={id} tourTitle={summary?.title} tourCity={summary?.destination} showToast={showToast} />
       case "participants": return <TourParticipantsTab tourId={id} tourTitle={summary?.title} tourCity={summary?.destination} />
       case "messages": return <TourMessagesTab tourId={id} tourTitle={summary?.title} tourCity={summary?.destination} showToast={showToast} />
@@ -1193,7 +1743,7 @@ export default function ManageTourPage() {
         </button>
 
         {/* Tabs Bar matching screenshot */}
-        <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 24 }}>
+        <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 24, overflowX: "auto" }}>
           {TABS.map(t => (
             <button
               key={t.key}
@@ -1206,10 +1756,18 @@ export default function ManageTourPage() {
         </div>
 
         {/* Tour Summary Panel always visible at top */}
-        <TourSummaryPanel summary={summary} />
+        <TourSummaryPanel summary={summary} onOpenTranslate={() => setIsTranslateOpen(true)} />
 
         {/* Tab Content */}
         {renderTab()}
+
+        {isTranslateOpen && summary && (
+          <TripTranslationsModal
+            trip={summary}
+            onClose={() => setIsTranslateOpen(false)}
+            showToast={showToast}
+          />
+        )}
       </div>
     </DashboardShell>
   )

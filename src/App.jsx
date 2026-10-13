@@ -27,6 +27,7 @@ import BookingDisplayPage from "./pages/BookingDisplayPage"
 import NewsPage from "./pages/NewsPage"
 import ReviewsPage from "./pages/ReviewsPage"
 import BlogPostsPage from "./pages/BlogPostsPage"
+import SharedItineraryPage from "./pages/SharedItineraryPage"
 
 export default function App() {
   return (
@@ -35,16 +36,26 @@ export default function App() {
         <Route path="/signup" element={<Navigate to="/" replace />} />
 
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-        <Route path="/library/library" element={<Navigate to="/brevo/itineraries/library" replace />} />
-        <Route path="/library/itineraries" element={<Navigate to="/brevo/itineraries/itineraries" replace />} />
-        <Route path="/library/archived" element={<Navigate to="/brevo/itineraries/archived" replace />} />
-        <Route path="/library/opportunities" element={<Navigate to="/brevo/itineraries/opportunities" replace />} />
-        <Route path="/library/:tab?" element={<Navigate to="/brevo/itineraries" replace />} />
+        <Route path="/itineraries" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/itineraries/:tab" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
+        <Route path="/library/library" element={<Navigate to="/itineraries/library" replace />} />
+        <Route path="/library/itineraries" element={<Navigate to="/itineraries" replace />} />
+        <Route path="/library/archived" element={<Navigate to="/itineraries/archived" replace />} />
+        <Route path="/library/opportunities" element={<Navigate to="/itineraries/opportunities" replace />} />
+        <Route path="/library/:tab?" element={<Navigate to="/itineraries" replace />} />
+        <Route path="/brevo/itineraries/library" element={<Navigate to="/itineraries/library" replace />} />
+        <Route path="/brevo/itineraries/archived" element={<Navigate to="/itineraries/archived" replace />} />
+        <Route path="/brevo/itineraries/opportunities" element={<Navigate to="/itineraries/opportunities" replace />} />
+        <Route path="/brevo/itineraries/:tab?" element={<Navigate to="/itineraries" replace />} />
         <Route path="/i/editor/library/:id" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
         <Route path="//i/editor/library/:id" element={<ProtectedRoute><LibraryPage embed={false} /></ProtectedRoute>} />
         <Route path="/i/editor/itenary/:id" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
         <Route path="/i/editor/itinerary/:id" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
-        <Route path="/itineraries" element={<Navigate to="/brevo/itineraries" replace />} />
+
+        {/* Public Shareable Itinerary Presentation Routes */}
+        <Route path="/i/:id" element={<SharedItineraryPage />} />
+        <Route path="/i/share/:id" element={<SharedItineraryPage />} />
+        <Route path="/itineraries/view/:id" element={<SharedItineraryPage />} />
         <Route path="/crm/news" element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
         <Route path="/crm/reviews" element={<ProtectedRoute><ReviewsPage /></ProtectedRoute>} />
         <Route path="/crm/blog-posts" element={<ProtectedRoute><BlogPostsPage /></ProtectedRoute>} />

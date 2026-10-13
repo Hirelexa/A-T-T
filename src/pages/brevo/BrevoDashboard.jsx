@@ -342,7 +342,7 @@ export default function BrevoDashboard() {
                 <span>{t("brevo.trips_info_title", "Trips Info & Open Travel Packages")}</span>
               </h3>
               <button
-                onClick={() => navigate("/library")}
+                onClick={() => navigate("/itineraries")}
                 className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline cursor-pointer"
               >
                 <span>View Itineraries</span>

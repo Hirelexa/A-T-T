@@ -3,81 +3,190 @@ import { motion, AnimatePresence } from "framer-motion"
 import { 
   X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, 
   CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
-  Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search
+  Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search,
+  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText
 } from "lucide-react"
-import { itineraryDocsApi } from "../lib/api"
+import { itineraryDocsApi, tripsApi, crmApi } from "../lib/api"
 import { useLanguage } from "../i18n"
+import RouteMapVisualizer from "./RouteMapVisualizer"
 
-// Helper to get default sections
-export const getDefaultSections = () => [
-  {
-    id: "sec-title",
-    type: "title",
-    title: "TITLE",
-    subtitle: "Itinerary Cover",
-    headline: "Welcome to your epic journey",
-    image: "/heroes/hero-booking.jpg",
-    items: []
-  },
-  {
-    id: "sec-overview",
-    type: "overview",
-    title: "OVERVIEW",
-    subtitle: "At a Glance",
-    headline: "The overview list is auto-generated and includes an overview of sections you add to your itinerary."
-  },
-  {
-    id: "sec-map",
-    type: "map",
-    title: "MAP",
-    subtitle: "Route Visualizer",
-    headline: "Explore the geographical route and key highlights of your journey.",
-    locations: [
-      { id: "loc-1", text: "Amsterdam, Netherlands" }
-    ]
-  },
-  {
-    id: "sec-day1",
-    type: "content",
-    title: "DAY 1",
-    subtitle: "Arrival & Welcome",
-    headline: "Kickstart your adventure with standard accommodations and welcome activities.",
-    image: "/heroes/hero-booking.jpg",
-    items: []
-  },
-  {
-    id: "sec-whats-included",
-    type: "whatsIncluded",
-    title: "WHAT'S INCLUDED",
-    subtitle: "Costs, Inclusions & Exclusions",
-    headline: "Review what is included in your booking cost and what is excluded.",
-    inclusions: [
-      { id: "inc-1", text: "Accommodation on a Bed and Breakfast Basis" },
-      { id: "inc-2", text: "Airport Transfers" }
-    ],
-    exclusions: [
-      { id: "exc-1", text: "International Flights" },
-      { id: "exc-2", text: "Travel Insurance" }
-    ],
-    items: []
-  },
-  {
-    id: "sec-pricing",
-    type: "pricing",
-    title: "PRICING",
-    subtitle: "Trip connected rates",
-    headline: "This section is auto-generated, based on the connected trip. Connect your trip.",
-    items: []
-  },
-  {
-    id: "sec-about-us",
-    type: "aboutUs",
-    title: "ABOUT US",
-    subtitle: "Who we are",
-    headline: "Learn more about the architects and guides hosting your tour.",
-    items: []
-  }
+// Destination photo catalog mapping key architectural destinations & topics to authentic photos
+export const DESTINATION_PHOTOS = {
+  tokyo: "/destinations/trip-tokyo.jpg",
+  japan: "/destinations/trip-tokyo.jpg",
+  japon: "/destinations/trip-tokyo.jpg",
+  kyoto: "/destinations/trip-tokyo.jpg",
+  osaka: "/destinations/trip-tokyo.jpg",
+  barcelona: "/destinations/trip-barcelona.jpg",
+  spain: "/destinations/trip-barcelona.jpg",
+  catalonia: "/destinations/trip-barcelona.jpg",
+  madrid: "/destinations/trip-barcelona.jpg",
+  chicago: "/destinations/trip-chicago.jpg",
+  usa: "/destinations/trip-chicago.jpg",
+  america: "/destinations/trip-chicago.jpg",
+  brasilia: "/destinations/trip-brasilia.jpg",
+  brazil: "/destinations/trip-brasilia.jpg",
+  rio: "/destinations/trip-brasilia.jpg",
+  copenhagen: "/destinations/trip-copenhagen.jpg",
+  denmark: "/destinations/trip-copenhagen.jpg",
+  scandinavia: "/destinations/trip-copenhagen.jpg",
+  marrakech: "/destinations/trip-marrakech.jpg",
+  morocco: "/destinations/trip-marrakech.jpg",
+  casablanca: "/destinations/trip-marrakech.jpg",
+  rabat: "/destinations/trip-marrakech.jpg",
+  mexico: "/destinations/trip-mexico.jpg",
+  porto: "/destinations/trip-porto.jpg",
+  portugal: "/destinations/trip-porto.jpg",
+  lisbon: "/destinations/trip-porto.jpg",
+  rotterdam: "/rotterdam-cube-houses.jpg",
+  netherlands: "/rotterdam-cube-houses.jpg",
+  amsterdam: "/rotterdam-cube-houses.jpg",
+  france: "/src/assets/blog/south-of-france.jpg",
+  paris: "/src/assets/blog/south-of-france.jpg",
+  lyon: "/src/assets/blog/south-of-france.jpg",
+  berlin: "/src/assets/blog/berlin.jpg",
+  germany: "/vitra-campus.jpg",
+  vitra: "/vitra-campus.jpg",
+  basel: "/basel-rhine.jpg",
+  switzerland: "/basel-rhine.jpg",
+  ronchamp: "/ronchamp-chapel.jpg",
+  helsinki: "/src/assets/blog/alvar-aalto.jpg",
+  finland: "/src/assets/blog/alvar-aalto.jpg",
+  aalto: "/src/assets/blog/alvar-aalto.jpg",
+  china: "/src/assets/blog/china-real-architecture.jpg",
+  beijing: "/src/assets/blog/china-real-architecture.jpg",
+  shanghai: "/src/assets/blog/china-real-architecture.jpg"
+}
+
+export const ARCHITECTURAL_IMAGE_PALETTE = [
+  "/destinations/architecture_trip.jpg",
+  "/destinations/trip-tokyo.jpg",
+  "/destinations/trip-barcelona.jpg",
+  "/rotterdam-cube-houses.jpg",
+  "/destinations/trip-chicago.jpg",
+  "/destinations/trip-copenhagen.jpg",
+  "/vitra-campus.jpg",
+  "/destinations/trip-porto.jpg",
+  "/basel-rhine.jpg",
+  "/destinations/trip-marrakech.jpg",
+  "/destinations/trip-brasilia.jpg",
+  "/destinations/trip-mexico.jpg",
+  "/ronchamp-chapel.jpg",
+  "/src/assets/blog/south-of-france.jpg",
+  "/src/assets/blog/berlin.jpg",
+  "/destinations/tailor_made_trips.jpg",
+  "/destinations/hero-architecture.jpg",
+  "/src/assets/blog/china-real-architecture.jpg"
 ]
+
+export function resolveDestinationPhoto(queryStr) {
+  if (!queryStr || typeof queryStr !== "string") return null
+  const q = queryStr.toLowerCase()
+  for (const [key, url] of Object.entries(DESTINATION_PHOTOS)) {
+    if (q.includes(key)) return url
+  }
+  return null
+}
+
+// Helper to get default sections with dynamic title and matching architectural images
+export const getDefaultSections = (itineraryName = "", destination = "") => {
+  const cleanName = (itineraryName && itineraryName.trim()) ? itineraryName.trim() : "Custom Architectural Itinerary"
+  const coverPhoto = resolveDestinationPhoto(cleanName) || resolveDestinationPhoto(destination) || ARCHITECTURAL_IMAGE_PALETTE[0]
+  const destLabel = destination || (resolveDestinationPhoto(cleanName) ? cleanName : "")
+
+  return [
+    {
+      id: "sec-title",
+      type: "title",
+      title: cleanName.toUpperCase(),
+      subtitle: destLabel ? `Architectural Journey · ${destLabel}` : "Itinerary Overview",
+      headline: `Welcome to your curated architectural journey for ${cleanName}. Featuring specialized architect guidance, landmark explorations, and exclusive access.`,
+      image: coverPhoto,
+      items: []
+    },
+    {
+      id: "sec-overview",
+      type: "overview",
+      title: "AT A GLANCE",
+      subtitle: "Overview & Highlights",
+      headline: `Explore the dynamic route and key highlights across ${cleanName}.`,
+      image: ARCHITECTURAL_IMAGE_PALETTE[1 % ARCHITECTURAL_IMAGE_PALETTE.length]
+    },
+    {
+      id: "sec-map",
+      type: "map",
+      title: "ROUTE MAP",
+      subtitle: "Geographical Route",
+      headline: `Explore the geographical itinerary and site visits planned for ${cleanName}.`,
+      image: ARCHITECTURAL_IMAGE_PALETTE[2 % ARCHITECTURAL_IMAGE_PALETTE.length],
+      locations: destLabel ? [
+        { id: "loc-1", text: destLabel }
+      ] : [
+        { id: "loc-1", text: cleanName }
+      ],
+      mapZoom: 12
+    },
+    {
+      id: "sec-day1",
+      type: "content",
+      title: `DAY 1 - ARRIVAL & ${destLabel ? destLabel.toUpperCase() : "ORIENTATION"}`,
+      subtitle: `Welcome to ${cleanName}`,
+      headline: `Kickstart your architectural journey with hotel check-in, orientation briefing, and panoramic site visits.`,
+      image: ARCHITECTURAL_IMAGE_PALETTE[3 % ARCHITECTURAL_IMAGE_PALETTE.length],
+      items: [
+        {
+          id: "item-d1-hotel",
+          type: "accommodation",
+          title: "Boutique Design Hotel Check-in",
+          description: "Check in to our centrally located architectural boutique hotel. Welcome briefing and distribution of materials."
+        },
+        {
+          id: "item-d1-walk",
+          type: "activity",
+          title: "Architectural Orientation Walk",
+          description: "Guided exploratory walk through landmark districts, studying urban fabric and contemporary interventions."
+        }
+      ]
+    },
+    {
+      id: "sec-whats-included",
+      type: "whatsIncluded",
+      title: "WHAT'S INCLUDED",
+      subtitle: "Costs, Inclusions & Exclusions",
+      headline: "Review what is included in your booking cost and what is excluded.",
+      image: ARCHITECTURAL_IMAGE_PALETTE[4 % ARCHITECTURAL_IMAGE_PALETTE.length],
+      inclusions: [
+        { id: "inc-1", text: "Expert architect tour leaders and curated site visits" },
+        { id: "inc-2", text: "All museum and monument admission tickets in program" },
+        { id: "inc-3", text: "Boutique 4-star accommodation on Bed & Breakfast basis" },
+        { id: "inc-4", text: "Private coach transfers as per program" }
+      ],
+      exclusions: [
+        { id: "exc-1", text: "International flights" },
+        { id: "exc-2", text: "Personal travel insurance" }
+      ],
+      items: []
+    },
+    {
+      id: "sec-pricing",
+      type: "pricing",
+      title: "PRICING & DETAILS",
+      subtitle: "Rates & Inclusions",
+      headline: "Transparent architectural journey pricing with expert guidance and premium hotel stays.",
+      image: ARCHITECTURAL_IMAGE_PALETTE[5 % ARCHITECTURAL_IMAGE_PALETTE.length],
+      items: []
+    },
+    {
+      id: "sec-about-us",
+      type: "aboutUs",
+      title: "ABOUT US",
+      subtitle: "Artchitectours Guides & Expertise",
+      headline: "Founded and directed by architects, Artchitectours has curated educational architectural travel and cultural seminars across 5 continents since 2004.",
+      image: ARCHITECTURAL_IMAGE_PALETTE[6 % ARCHITECTURAL_IMAGE_PALETTE.length],
+      items: []
+    }
+  ]
+}
 
 const ALL_ICONS_BY_CATEGORY = {
   Activity: [
@@ -174,12 +283,38 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     try {
       if (itinerary.description) {
         const parsed = JSON.parse(itinerary.description)
-        if (Array.isArray(parsed)) return parsed
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const cleanName = (itinerary.name && itinerary.name.trim()) ? itinerary.name.trim() : "Custom Architectural Itinerary"
+          const dest = itinerary.destination || (resolveDestinationPhoto(cleanName) ? cleanName : "")
+          const coverPhoto = resolveDestinationPhoto(cleanName) || resolveDestinationPhoto(dest) || ARCHITECTURAL_IMAGE_PALETTE[0]
+
+          return parsed.map((sec, idx) => {
+            const isFirst = idx === 0 || sec.id === "sec-title" || sec.type === "title"
+            let secTitle = sec.title
+            if (!secTitle || secTitle === "TITLE" || (isFirst && secTitle.toLowerCase() === "untitled itinerary")) {
+              secTitle = cleanName.toUpperCase()
+            }
+            let secSubtitle = sec.subtitle
+            if (!secSubtitle || secSubtitle === "Itinerary Cover") {
+              secSubtitle = isFirst ? (dest ? `Architectural Journey · ${dest}` : "Itinerary Overview") : secSubtitle
+            }
+            let secImg = sec.image
+            if (!secImg || secImg === "/heroes/hero-booking.jpg" || secImg.includes("hero-booking.jpg")) {
+              secImg = (isFirst ? coverPhoto : null) || resolveDestinationPhoto(sec.title) || ARCHITECTURAL_IMAGE_PALETTE[idx % ARCHITECTURAL_IMAGE_PALETTE.length]
+            }
+            return {
+              ...sec,
+              title: secTitle,
+              subtitle: secSubtitle,
+              image: secImg
+            }
+          })
+        }
       }
     } catch (e) {
       console.warn("No serialized itinerary sections found, generating default sections.")
     }
-    return getDefaultSections()
+    return getDefaultSections(itinerary.name || "", itinerary.destination || "")
   }, [itinerary])
 
   const [sections, setSections] = useState(getInitialSections)
@@ -187,12 +322,127 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [activeTab, setActiveTab] = useState("itinerary") // "outline" or "itinerary"
   const [saveStatus, setSaveStatus] = useState("Saved") // "Saving..." or "Saved"
 
+  // Interactive View Modes & Modals State
+  const [viewMode, setViewMode] = useState("desktop") // "desktop" | "mobile"
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false)
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false)
+  const [toastMessage, setToastMessage] = useState(null)
+
+  // Itinerary Settings & Metadata
+  const [itineraryStatus, setItineraryStatus] = useState(itinerary.status || "Draft")
+  const [customerName, setCustomerName] = useState(itinerary.customer_name || "")
+  const [customerEmail, setCustomerEmail] = useState(itinerary.customer_email || "")
+  const [currency, setCurrency] = useState(itinerary.currency || "EUR")
+  const [connectedTripId, setConnectedTripId] = useState(itinerary.trip_id || "")
+  const [availableTrips, setAvailableTrips] = useState([])
+  const [copiedLink, setCopiedLink] = useState(false)
+
+  // Feedback Data State
+  const [feedbackList, setFeedbackList] = useState(() => {
+    try {
+      if (itinerary.feedback_data) {
+        const parsed = typeof itinerary.feedback_data === "string" ? JSON.parse(itinerary.feedback_data) : itinerary.feedback_data
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch {}
+    return [
+      { id: "f1", author: "Architect Guide", role: "Architect", text: "Verified Day 1 itinerary. Added private group architectural notes.", date: new Date().toLocaleDateString() }
+    ]
+  })
+  const [newFeedbackText, setNewFeedbackText] = useState("")
+  const [newFeedbackRole, setNewFeedbackRole] = useState("Admin")
+
+  const showToast = (msg) => {
+    setToastMessage(msg)
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  useEffect(() => {
+    tripsApi.list().then(setAvailableTrips).catch(() => setAvailableTrips([]))
+  }, [])
+
+  const handleSaveSettings = async () => {
+    try {
+      const payload = {
+        name: title,
+        status: itineraryStatus,
+        customer_name: customerName,
+        customer_email: customerEmail,
+        currency,
+        trip_id: connectedTripId || null,
+        description: JSON.stringify(sections)
+      }
+      await itineraryDocsApi.update(itinerary.id, payload)
+      try {
+        localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
+          ...itinerary,
+          ...payload
+        }))
+      } catch {}
+      showToast("Itinerary settings saved successfully!")
+      setIsSettingsModalOpen(false)
+    } catch (e) {
+      console.error("Save settings error:", e)
+      try {
+        localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
+          ...itinerary,
+          name: title,
+          status: itineraryStatus,
+          customer_name: customerName,
+          customer_email: customerEmail,
+          currency,
+          trip_id: connectedTripId || null,
+          description: JSON.stringify(sections)
+        }))
+      } catch {}
+      showToast("Settings updated locally.")
+      setIsSettingsModalOpen(false)
+    }
+  }
+
+  const handleAddFeedback = async () => {
+    if (!newFeedbackText.trim()) return
+    const entry = {
+      id: "f-" + Date.now(),
+      author: newFeedbackRole === "Admin" ? (currentUser?.full_name || "Admin") : newFeedbackRole === "Client" ? (customerName || "Client") : "Architect Guide",
+      role: newFeedbackRole,
+      text: newFeedbackText.trim(),
+      date: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ", " + new Date().toLocaleDateString()
+    }
+    const nextList = [entry, ...feedbackList]
+    setFeedbackList(nextList)
+    setNewFeedbackText("")
+    showToast("Feedback comment added!")
+    try {
+      await itineraryDocsApi.update(itinerary.id, {
+        feedback_data: JSON.stringify(nextList)
+      }).catch(() => {})
+    } catch {}
+  }
+
+  const shareUrl = `${window.location.origin}/i/${itinerary.id}`
+
+  const handleCopyShareLink = () => {
+    try {
+      navigator.clipboard.writeText(shareUrl)
+      setCopiedLink(true)
+      showToast("Share link copied to clipboard!")
+      setTimeout(() => setCopiedLink(false), 2500)
+    } catch {
+      showToast("Share link copied!")
+    }
+  }
+
   // Active editors
   const [editingSection, setEditingSection] = useState(null) // section object
   const [editingItemSectionId, setEditingItemSectionId] = useState(null)
   const [editingItemIndex, setEditingItemIndex] = useState(null) // index inside section.items
   const [isAddSectionModalOpen, setIsAddSectionModalOpen] = useState(false)
+  const [insertAfterIndex, setInsertAfterIndex] = useState(null)
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false)
+  const [activeMapLocations, setActiveMapLocations] = useState({})
 
   useEffect(() => {
     if (window.location.search.includes("print=true")) {
@@ -204,6 +454,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   }, [])
   const [isMoreIconsOpen, setIsMoreIconsOpen] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
+  const itemFileInputRef = useRef(null)
+  const descriptionTextareaRef = useRef(null)
+  const [itemImageUploading, setItemImageUploading] = useState(false)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+  const [showColorPicker, setShowColorPicker] = useState(false)
+  const [showConnectTripSelector, setShowConnectTripSelector] = useState(false)
+  const [isAiGenerating, setIsAiGenerating] = useState(false)
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -292,12 +549,32 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       try {
         const payload = {
           name: updatedTitle,
-          description: JSON.stringify(updatedSections)
+          description: JSON.stringify(updatedSections),
+          trip_id: connectedTripId || null,
+          currency: currency || "EUR"
         }
         await itineraryDocsApi.update(itinerary.id, payload)
+        try {
+          localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
+            ...itinerary,
+            name: updatedTitle,
+            description: JSON.stringify(updatedSections),
+            trip_id: connectedTripId || null,
+            currency: currency || "EUR"
+          }))
+        } catch {}
         setSaveStatus("Saved")
       } catch (e) {
         console.error("Auto-save failed:", e)
+        try {
+          localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
+            ...itinerary,
+            name: updatedTitle,
+            description: JSON.stringify(updatedSections),
+            trip_id: connectedTripId || null,
+            currency: currency || "EUR"
+          }))
+        } catch {}
         setSaveStatus("Error")
       }
     }, 1000)
@@ -305,20 +582,48 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
   // Section Operations
   const addSection = (sectionType) => {
+    const nextIdx = sections.length
+    const cleanName = (title && title.trim()) ? title.trim() : (itinerary.name || "")
+    const matchedPhoto = resolveDestinationPhoto(cleanName) || resolveDestinationPhoto(itinerary.destination)
+    const dynamicImg = (sectionType === "title" ? matchedPhoto : null) || ARCHITECTURAL_IMAGE_PALETTE[nextIdx % ARCHITECTURAL_IMAGE_PALETTE.length]
+
     const defaultSec = {
       id: "sec-" + Math.random().toString(36).substring(2, 9),
       type: sectionType,
-      title: sectionType === "map" ? "MAP" : "NEW SECTION",
+      title: sectionType === "map" ? "MAP" : (sectionType === "overview" ? "AT A GLANCE" : "NEW SECTION"),
       subtitle: "Enter subtitle",
       headline: "Enter headline",
-      image: "/heroes/hero-booking.jpg",
+      image: dynamicImg,
       items: []
     }
     if (sectionType === "map") {
-      defaultSec.locations = [{ id: "loc-" + Math.random().toString(36).substring(2, 9), text: "New Location" }]
+      defaultSec.locations = [
+        { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "Amsterdam, Netherlands" },
+        { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "636 5th Ave, New York" }
+      ]
+      defaultSec.mapZoom = 13
     }
-    updateState([...sections, defaultSec])
+
+    const nextSections = [...sections]
+    if (insertAfterIndex !== null && insertAfterIndex !== undefined && insertAfterIndex >= 0 && insertAfterIndex < nextSections.length) {
+      // Insert immediately below the triggered section, shifting subsequent sections down
+      nextSections.splice(insertAfterIndex + 1, 0, defaultSec)
+    } else {
+      // Fallback: append to end if no target section was specified
+      nextSections.push(defaultSec)
+    }
+
+    updateState(nextSections)
     setIsAddSectionModalOpen(false)
+    setInsertAfterIndex(null)
+    setEditingSection(defaultSec)
+    setEditingItemIndex(null)
+    setEditingItemSectionId(null)
+
+    // Smoothly scroll the newly inserted section into view
+    setTimeout(() => {
+      document.getElementById(defaultSec.id)?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }, 120)
   }
 
   const duplicateSection = (sec) => {
@@ -448,9 +753,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     const newItem = {
       id: "item-" + Math.random().toString(36).substring(2, 9),
       type: itemType,
-      title: itemType.charAt(0).toUpperCase() + itemType.slice(1),
+      title: itemType === "bookingButton" ? "Booking Button" : itemType.charAt(0).toUpperCase() + itemType.slice(1),
       icon: getDefaultIconForType(itemType),
       description: "",
+      image: "",
       images: [],
       address: "",
       checkInDate: "",
@@ -482,9 +788,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       arrAirportName: "",
       buttonText: "Book Now",
       buttonUrl: "",
+      buttonTextTheme: "Light",
       highlightText: "",
+      highlightColor: itemType === "bookingButton" ? "#334155" : "#FFFBEB",
       linkTitle: "",
-      linkUrl: ""
+      linkUrl: "",
+      videoUrl: "",
+      attachmentName: "",
+      attachmentUrl: ""
     }
 
     const nextSections = sections.map(sec => {
@@ -497,6 +808,61 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     const targetSec = nextSections.find(s => s.id === editingItemSectionId)
     setEditingItemIndex((targetSec.items || []).length - 1)
     setIsAddItemModalOpen(false)
+  }
+
+  const handleAddAdditionalContent = (contentType) => {
+    if (!editingItemSectionId) return
+    const targetSec = sections.find(s => s.id === editingItemSectionId)
+    if (!targetSec) return
+
+    let defaultTitle = contentType.charAt(0).toUpperCase() + contentType.slice(1)
+    if (contentType === "bookingButton") defaultTitle = "Booking Button"
+    if (contentType === "text") defaultTitle = "Text Note"
+    if (contentType === "highlight") defaultTitle = "Highlight Note"
+    if (contentType === "video") defaultTitle = "Video"
+    if (contentType === "attachment") defaultTitle = "Document Attachment"
+    if (contentType === "link") defaultTitle = "Resource Link"
+    if (contentType === "map") defaultTitle = "Location & Map"
+
+    const newItem = {
+      id: "item-" + Math.random().toString(36).substring(2, 9),
+      type: contentType,
+      title: defaultTitle,
+      icon: getDefaultIconForType(contentType),
+      description: "",
+      image: "",
+      images: [],
+      address: "",
+      date: "",
+      time: "",
+      duration: "",
+      phone: "",
+      website: "",
+      buttonText: "Book Now",
+      buttonUrl: "",
+      buttonTextTheme: "Light",
+      highlightText: "",
+      highlightColor: contentType === "bookingButton" ? "#334155" : "#FFFBEB",
+      linkTitle: "",
+      linkUrl: "",
+      videoUrl: "",
+      attachmentName: "",
+      attachmentUrl: ""
+    }
+
+    const nextSections = sections.map(sec => {
+      if (sec.id === editingItemSectionId) {
+        const items = [...(sec.items || [])]
+        const insertPos = (editingItemIndex !== null && editingItemIndex >= 0) ? editingItemIndex + 1 : items.length
+        items.splice(insertPos, 0, newItem)
+        return { ...sec, items }
+      }
+      return sec
+    })
+
+    updateState(nextSections)
+    const nextIdx = (editingItemIndex !== null && editingItemIndex >= 0) ? editingItemIndex + 1 : 0
+    setEditingItemIndex(nextIdx)
   }
 
   const deleteItem = (secId, itemIdx) => {
@@ -629,9 +995,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       airplane: "✈️", takeoff: "🛫", landing: "🬛", globe: "🌐",
       compass: "🧭", book: "📖", location: "📍", weather: "☁️", check: "✔️", x: "❌", info: "ℹ️",
       megaphone: "📢", lightbulb: "💡", warning: "⚠️",
-      pricing: "🏷️"
+      pricing: "🏷️",
+      video: "▶", attachment: "📎", link: "🔗", map: "🗺️", bookingButton: "🔘", image: "🖼️"
     }
-    return mapping[name] || name
+    return mapping[name] || name || "ℹ️"
   }
 
   // Styles
@@ -666,23 +1033,72 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     color: "#6B7280", transition: "background 0.2s"
   }
 
+  const renderFormattedText = (content) => {
+    if (!content) return null
+    const parts = []
+    const regex = /(\*\*.*?\*\*|\*.*?\*|~~.*?~~|<u>.*?<\/u>|\[.*?\]\(.*?\))/g
+    let lastIndex = 0
+    let match
+    while ((match = regex.exec(content)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(content.substring(lastIndex, match.index))
+      }
+      const token = match[0]
+      if (token.startsWith("**") && token.endsWith("**")) {
+        parts.push(<strong key={match.index}>{token.slice(2, -2)}</strong>)
+      } else if (token.startsWith("*") && token.endsWith("*")) {
+        parts.push(<em key={match.index}>{token.slice(1, -1)}</em>)
+      } else if (token.startsWith("~~") && token.endsWith("~~")) {
+        parts.push(<del key={match.index}>{token.slice(2, -2)}</del>)
+      } else if (token.startsWith("<u>") && token.endsWith("</u>")) {
+        parts.push(<u key={match.index}>{token.slice(3, -4)}</u>)
+      } else if (token.startsWith("[") && token.includes("](") && token.endsWith(")")) {
+        const titleMatch = token.match(/\[(.*?)\]\((.*?)\)/)
+        if (titleMatch) {
+          parts.push(
+            <a key={match.index} href={titleMatch[2]} target="_blank" rel="noreferrer" style={{ color: "#2563EB", textDecoration: "underline" }}>
+              {titleMatch[1]}
+            </a>
+          )
+        } else {
+          parts.push(token)
+        }
+      } else {
+        parts.push(token)
+      }
+      lastIndex = regex.lastIndex
+    }
+    if (lastIndex < content.length) {
+      parts.push(content.substring(lastIndex))
+    }
+    return parts
+  }
+
   const renderDescriptionContent = (text, title = "") => {
     if (!text) return null
     const lines = text.split("\n").map(l => l.trim()).filter(Boolean)
-    const isBulleted = lines.some(l => l.startsWith("•") || l.startsWith("-") || l.startsWith("*"))
+    const isBulleted = lines.some(l => l.startsWith("•") || l.startsWith("-") || l.startsWith("*") || /^\d+\./.test(l))
     const isList = isBulleted || title.toLowerCase().includes("inclusion") || title.toLowerCase().includes("exclusion")
     
     if (isList) {
       return (
         <ul style={{ margin: 0, paddingLeft: 20, color: "#4B5563", lineHeight: 1.7, fontFamily: "inherit" }}>
           {lines.map((line, i) => {
-            const cleanLine = line.replace(/^[•\-\*]\s*/, "")
-            return <li key={i} style={{ marginBottom: 6 }}>{cleanLine}</li>
+            const cleanLine = line.replace(/^([•\-\*]|\d+\.)\s*/, "")
+            return <li key={i} style={{ marginBottom: 6 }}>{renderFormattedText(cleanLine)}</li>
           })}
         </ul>
       )
     }
-    return <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, color: "#4B5563" }}>{text}</div>
+    return (
+      <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, color: "#4B5563" }}>
+        {lines.map((line, idx) => (
+          <div key={idx} style={{ marginBottom: idx < lines.length - 1 ? 6 : 0 }}>
+            {renderFormattedText(line)}
+          </div>
+        ))}
+      </div>
+    )
   }
 
   const renderDynamicPreview = (item) => {
@@ -762,23 +1178,31 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             </div>
           </div>
         )
-      case "bookingButton":
+      case "bookingButton": {
+        const btnBg = item.highlightColor || "#334155"
+        const btnTextColor = (item.buttonTextTheme || "Light").toLowerCase() === "dark" ? "#1E293B" : "#FFFFFF"
+        const targetHref = item.buttonUrl || (item.connectedTripId ? `/manage-trip/${item.connectedTripId}` : (connectedTripId ? `/manage-trip/${connectedTripId}` : "#"))
         return (
           <div style={{ marginTop: 12 }}>
             <a 
-              href={item.buttonUrl || "#"} 
+              href={targetHref} 
               target="_blank" 
               rel="noreferrer" 
               style={{
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
-                height: 42, padding: "0 24px", background: "#2563EB", color: "#fff",
-                borderRadius: 8, fontWeight: 600, fontSize: "0.9rem", textDecoration: "none"
+                height: 42, padding: "0 24px", 
+                background: btnBg, 
+                color: btnTextColor,
+                borderRadius: 8, fontWeight: 600, fontSize: "0.9rem", textDecoration: "none",
+                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                transition: "opacity 0.2s"
               }}
             >
               {item.buttonText || "Book Now"}
             </a>
           </div>
         )
+      }
       case "highlight": {
         const color = item.highlightColor || "#FFFBEB";
         const colorMap = {
@@ -795,14 +1219,165 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         return (
           <div style={{ display: "flex", gap: 12, padding: "16px", background: color, border: `1.5px solid ${theme.border}`, borderRadius: 8, color: theme.text, fontSize: "0.85rem", marginTop: 12 }}>
             <span style={{ fontSize: "1.1rem" }}>{iconEmoji}</span>
-            <div style={{ lineHeight: 1.5, fontFamily: "inherit", flex: 1 }}>{item.description || item.highlightText}</div>
+            <div style={{ lineHeight: 1.5, fontFamily: "inherit", flex: 1 }}>{renderFormattedText(item.description || item.highlightText)}</div>
           </div>
         );
       }
+      case "video":
+        return (
+          <div style={{ marginTop: 12 }}>
+            {item.videoUrl ? (
+              (item.videoUrl.includes("youtube.com") || item.videoUrl.includes("youtu.be")) ? (
+                <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, overflow: "hidden", borderRadius: 8 }}>
+                  <iframe 
+                    src={item.videoUrl.replace("watch?v=", "embed/").replace("youtu.be/", "www.youtube.com/embed/")} 
+                    title={item.title || "Video"}
+                    style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: 0, borderRadius: 8 }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <div style={{ padding: 14, background: "#0F172A", borderRadius: 8, color: "#fff", display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: "1.4rem" }}>▶</span>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>{item.title || "Video Media"}</div>
+                    <a href={item.videoUrl} target="_blank" rel="noreferrer" style={{ color: "#38BDF8", fontSize: "0.8rem", wordBreak: "break-all" }}>{item.videoUrl}</a>
+                  </div>
+                </div>
+              )
+            ) : (
+              <div style={{ padding: "16px", border: "1.5px dashed #CBD5E1", borderRadius: 8, textAlign: "center", color: "#64748B", fontSize: "0.85rem", background: "#FAFBFD" }}>
+                ▶ Add a video URL in the sidebar to display video player.
+              </div>
+            )}
+          </div>
+        )
+      case "attachment":
+        return (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <span style={{ fontSize: "1.3rem" }}>📎</span>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "#1E293B" }}>{item.attachmentName || item.title || "Attached Document"}</div>
+                  <div style={{ fontSize: "0.78rem", color: "#64748B" }}>Attachment File</div>
+                </div>
+              </div>
+              {item.attachmentUrl && (
+                <a href={item.attachmentUrl} target="_blank" rel="noreferrer" download style={{ padding: "6px 12px", background: "#2563EB", color: "#fff", borderRadius: 6, fontSize: "0.8rem", fontWeight: 600, textDecoration: "none" }}>
+                  Download
+                </a>
+              )}
+            </div>
+          </div>
+        )
+      case "link":
+        return (
+          <div style={{ marginTop: 12 }}>
+            <a 
+              href={item.linkUrl || "#"} 
+              target="_blank" 
+              rel="noreferrer" 
+              style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 16px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, color: "#1D4ED8", fontWeight: 600, fontSize: "0.88rem", textDecoration: "none" }}
+            >
+              <span>🔗</span>
+              <span>{item.linkTitle || item.title || "External Resource Link"}</span>
+              <span>↗</span>
+            </a>
+          </div>
+        )
+      case "map":
+        return (
+          <div style={{ marginTop: 12, padding: "14px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: "1.3rem" }}>🗺️</span>
+              <div>
+                <div style={{ fontWeight: 600, color: "#1E293B", fontSize: "0.9rem" }}>{item.title || "Location Point"}</div>
+                {item.address && <div style={{ fontSize: "0.82rem", color: "#64748B" }}>📍 {item.address}</div>}
+              </div>
+            </div>
+            {item.address && (
+              <a 
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} 
+                target="_blank" 
+                rel="noreferrer" 
+                style={{ padding: "6px 12px", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 6, color: "#2563EB", fontSize: "0.8rem", fontWeight: 600, textDecoration: "none" }}
+              >
+                Open Maps ↗
+              </a>
+            )}
+          </div>
+        )
+      case "image":
+        return (
+          <div style={{ marginTop: 12 }}>
+            {(item.image || (item.images && item.images.length > 0)) ? (
+              <div style={{ borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                <img 
+                  src={item.image || item.images[0]} 
+                  alt={item.title || "Image"} 
+                  style={{ width: "100%", maxHeight: 340, objectFit: "cover", display: "block" }} 
+                />
+              </div>
+            ) : (
+              <div style={{ padding: "28px 16px", border: "1.5px dashed #CBD5E1", borderRadius: 8, textAlign: "center", color: "#64748B", fontSize: "0.85rem", background: "#FAFBFD" }}>
+                🖼️ No image attached yet. Upload or import an image from the sidebar.
+              </div>
+            )}
+          </div>
+        )
       default:
         return null
     }
   }
+
+  // Outline View Renderer
+  const renderOutlineView = () => (
+    <div style={{ maxWidth: 840, margin: "32px auto", padding: "0 24px", display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, background: "#fff", padding: "20px 24px", borderRadius: 12, border: "1px solid #E5E7EB", boxShadow: "0 2px 4px rgba(0,0,0,0.03)" }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#111827", fontFamily: "inherit" }}>Itinerary Outline & Structure</h3>
+          <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "#6B7280", fontFamily: "inherit" }}>Reorder sections, review item breakdown, and customize itinerary flow.</p>
+        </div>
+        <button 
+          onClick={() => {
+            setInsertAfterIndex(sections.length - 1)
+            setIsAddSectionModalOpen(true)
+          }} 
+          style={{ height: 38, padding: "0 18px", background: "#2563EB", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontFamily: "inherit" }}
+        >
+          <Plus size={16} /> Add Section
+        </button>
+      </div>
+
+      {sections.map((sec, idx) => (
+        <div key={sec.id} style={{ background: "#fff", border: editingSection?.id === sec.id ? "2px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 12, padding: "18px 22px", display: "flex", alignItems: "center", justifyContent: "space-between", boxShadow: "0 2px 4px rgba(0,0,0,0.03)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <span style={{ fontSize: "1.2rem", color: "#9CA3AF" }}>☰</span>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontWeight: 700, fontSize: "0.98rem", color: "#111827", fontFamily: "inherit" }}>{sec.title}</span>
+                <span style={{ fontSize: "0.72rem", padding: "2px 8px", borderRadius: 12, background: "#EFF6FF", color: "#2563EB", fontWeight: 700, textTransform: "uppercase" }}>{sec.type}</span>
+              </div>
+              <div style={{ fontSize: "0.82rem", color: "#6B7280", marginTop: 4, fontFamily: "inherit" }}>
+                {sec.subtitle || "Standard Section"} · {sec.items?.length || 0} item(s)
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button onClick={() => moveSection(idx, -1)} disabled={idx === 0} style={{ ...iconBtnStyle, opacity: idx === 0 ? 0.4 : 1 }} title="Move Up"><ArrowUp size={16} /></button>
+            <button onClick={() => moveSection(idx, 1)} disabled={idx === sections.length - 1} style={{ ...iconBtnStyle, opacity: idx === sections.length - 1 ? 0.4 : 1 }} title="Move Down"><ArrowDown size={16} /></button>
+            <button onClick={() => { setInsertAfterIndex(idx); setIsAddSectionModalOpen(true) }} style={{ ...iconBtnStyle, color: "#2563EB" }} title="Insert Section Below"><Plus size={16} /></button>
+            <button onClick={() => { setEditingSection(sec); setActiveTab("itinerary") }} style={{ ...iconBtnStyle, color: "#2563EB" }} title="Edit Section"><Pencil size={16} /></button>
+            <button onClick={() => duplicateSection(sec)} style={iconBtnStyle} title="Duplicate"><Copy size={16} /></button>
+            <button onClick={() => deleteSection(sec.id)} style={{ ...iconBtnStyle, color: "#EF4444" }} title="Delete"><Trash2 size={16} /></button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 
   // Section Renderers
   const renderSectionVisual = (sec, idx) => {
@@ -821,35 +1396,41 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         }}
         style={{
           display: "flex",
+          flexDirection: viewMode === "mobile" ? "column" : "row",
           background: "#fff",
           borderBottom: "1px solid #E5E7EB",
-          minHeight: 400,
+          minHeight: 380,
           position: "relative",
           cursor: "pointer",
-          outline: isSelected ? "2.5px solid #00A6C4" : "none",
-          outlineOffset: "-2.5px"
+          border: isSelected ? "2.5px solid #00A6C4" : "1px solid #E5E7EB",
+          borderTopLeftRadius: idx === 0 ? 12 : 0,
+          borderTopRightRadius: idx === 0 ? 12 : 0,
+          boxShadow: isSelected ? "0 0 0 3px rgba(0, 166, 196, 0.18), 0 8px 24px -4px rgba(0,0,0,0.08)" : "none",
+          zIndex: isSelected ? 20 : 1,
+          transition: "border-color 0.15s, box-shadow 0.15s"
         }}
         className="itinerary-section"
       >
-        {/* Floating vertical control toolbar (Move Up, Move Down, Duplicate, Clear, Delete) */}
+        {/* Floating vertical control toolbar (Move Up, Move Down, Duplicate, Clear, Delete) - Positioned safely inside section */}
         {isSelected && (
           <div 
+            className="floating-actions-toolbar"
             style={{
               position: "absolute",
-              right: -16,
+              right: 14,
               top: "50%",
               transform: "translateY(-50%)",
               zIndex: 100,
               display: "flex",
               flexDirection: "column",
               background: "#fff",
-              border: "1.5px solid #E2E8F0",
-              borderRadius: 8,
-              padding: "8px 4px",
-              gap: 12,
+              border: "1.5px solid #CBD5E1",
+              borderRadius: 10,
+              padding: "6px 4px",
+              gap: 8,
               alignItems: "center",
-              boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
-              width: 32,
+              boxShadow: "0 10px 25px -3px rgba(0,0,0,0.18), 0 4px 8px -2px rgba(0,0,0,0.08)",
+              width: 36,
               boxSizing: "border-box"
             }} 
             onClick={e => e.stopPropagation()}
@@ -865,12 +1446,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: 4,
-                borderRadius: 4,
+                padding: 5,
+                borderRadius: 6,
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              title="Move Up"
+              onMouseEnter={e => { if (idx !== 0) e.currentTarget.style.background = "#F1F5F9" }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
+              title="Move Section Up"
             >
               <ArrowUp size={16} strokeWidth={2.5} />
             </button>
@@ -885,12 +1468,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: 4,
-                borderRadius: 4,
+                padding: 5,
+                borderRadius: 6,
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              title="Move Down"
+              onMouseEnter={e => { if (idx !== sections.length - 1) e.currentTarget.style.background = "#F1F5F9" }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
+              title="Move Section Down"
             >
               <ArrowDown size={16} strokeWidth={2.5} />
             </button>
@@ -904,12 +1489,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: 4,
-                borderRadius: 4,
+                padding: 5,
+                borderRadius: 6,
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              title="Duplicate"
+              onMouseEnter={e => { e.currentTarget.style.background = "#EFF6FF"; e.currentTarget.style.color = "#2563EB" }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#475569" }}
+              title="Duplicate Section"
             >
               <Copy size={16} strokeWidth={2.2} />
             </button>
@@ -923,12 +1510,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: 4,
-                borderRadius: 4,
+                padding: 5,
+                borderRadius: 6,
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              title="Clear content"
+              onMouseEnter={e => { e.currentTarget.style.background = "#FFFBEB"; e.currentTarget.style.color = "#D97706" }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#475569" }}
+              title="Clear Section Content"
             >
               <Eraser size={16} strokeWidth={2} />
             </button>
@@ -942,41 +1531,84 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: 4,
-                borderRadius: 4,
+                padding: 5,
+                borderRadius: 6,
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              title="Delete"
+              onMouseEnter={e => { e.currentTarget.style.background = "#FEF2F2"; e.currentTarget.style.color = "#DC2626" }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#EF4444" }}
+              title="Delete Section"
             >
               <Trash2 size={16} strokeWidth={2.2} />
             </button>
           </div>
         )}
 
-        {/* Left Side (50%) */}
-        <div style={{ width: "40%", background: leftBg, padding: 48, display: "flex", flexDirection: "column", justifyContent: "flex-start", borderRight: "1px solid #E5E7EB" }}>
-          <div style={{ fontSize: "0.85rem", color: "#F97316", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 8 }}>{sec.subtitle || ""}</div>
-          <h2 style={{ fontSize: "2rem", fontWeight: 300, color: "#111827", margin: 0, textTransform: "uppercase", letterSpacing: "0.05em" }}>{sec.title}</h2>
+        {/* Left Side */}
+        <div style={{
+          width: viewMode === "mobile" ? "100%" : "38%",
+          background: leftBg,
+          padding: viewMode === "mobile" ? "24px 20px" : "44px 38px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-start",
+          borderRight: viewMode === "mobile" ? "none" : "1px solid #E5E7EB",
+          borderBottom: viewMode === "mobile" ? "1px solid #E5E7EB" : "none",
+          borderTopLeftRadius: idx === 0 ? 10 : 0,
+          boxSizing: "border-box"
+        }}>
+          <div style={{ fontSize: "0.82rem", color: "#EA580C", fontWeight: 700, letterSpacing: "0.08em", marginBottom: 8, textTransform: "uppercase" }}>{sec.subtitle || ""}</div>
+          <h2 style={{ fontSize: viewMode === "mobile" ? "1.5rem" : "1.85rem", fontWeight: 600, color: "#0F172A", margin: 0, textTransform: "uppercase", letterSpacing: "0.03em", lineHeight: 1.25 }}>{sec.title}</h2>
         </div>
 
-        {/* Right Side (50%) */}
-        <div style={{ width: "60%", padding: 48, display: "flex", flexDirection: "column", gap: 24 }}>
-          {sec.headline && <p style={{ fontSize: "1.1rem", color: "#4B5563", margin: 0, lineHeight: 1.6 }}>{sec.headline}</p>}
+        {/* Right Side */}
+        <div style={{
+          width: viewMode === "mobile" ? "100%" : "62%",
+          padding: viewMode === "mobile" ? "24px 20px" : "44px 44px",
+          paddingRight: isSelected ? (viewMode === "mobile" ? 56 : 64) : (viewMode === "mobile" ? 20 : 44),
+          borderTopRightRadius: idx === 0 && viewMode !== "mobile" ? 10 : 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: 22,
+          boxSizing: "border-box"
+        }}>
+          {sec.headline && <p style={{ fontSize: "1.05rem", color: "#334155", margin: 0, lineHeight: 1.65, fontWeight: 400 }}>{sec.headline}</p>}
           {sec.image && sec.type !== "whatsIncluded" && sec.type !== "map" && (
-            <img src={sec.image} style={{ width: "100%", maxHeight: 300, objectFit: "cover", borderRadius: 8 }} />
+            <img src={sec.image} style={{ width: "100%", maxHeight: 320, objectFit: "cover", borderRadius: 10, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }} />
           )}
 
           {/* Type Specific Preview Renderers */}
           {sec.type === "overview" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, background: "#F9FAFB", padding: 24, borderRadius: 8 }}>
-              <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 700, marginBottom: 4 }}>Auto-Generated Navigation Overview</div>
-              {sections.filter(s => s.type !== "title" && s.type !== "overview").map((s, i) => (
-                <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.95rem", fontWeight: 500, color: "#374151" }}>
-                  <span style={{ color: "#2563EB" }}>•</span>
-                  <span>{s.title}</span>
-                </div>
-              ))}
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, background: "#F8FAFC", border: "1px solid #E2E8F0", padding: "20px 24px", borderRadius: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.78rem", color: "#64748B", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>
+                <span>🧭</span>
+                <span>Auto-Generated Navigation Overview</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: viewMode === "mobile" ? "1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+                {sections.filter(s => s.type !== "title" && s.type !== "overview").map((s, i) => (
+                  <div 
+                    key={s.id} 
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth" })
+                    }}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 10, padding: "8px 12px",
+                      background: "#fff", border: "1px solid #E2E8F0", borderRadius: 8,
+                      fontSize: "0.85rem", fontWeight: 600, color: "#1E293B", cursor: "pointer",
+                      transition: "all 0.15s", boxShadow: "0 1px 2px rgba(0,0,0,0.03)"
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.color = "#2563EB" }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.color = "#1E293B" }}
+                  >
+                    <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#EFF6FF", color: "#2563EB", fontSize: "0.72rem", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      {i + 1}
+                    </span>
+                    <span style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>{s.title}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1000,7 +1632,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           )}
 
           {sec.type === "whatsIncluded" && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
+            <div style={{ display: "grid", gridTemplateColumns: viewMode === "mobile" ? "1fr" : "1fr 1fr", gap: 24 }}>
               <div>
                 <h4 style={{ margin: "0 0 12px", color: "#111827", fontWeight: 600, fontSize: "0.95rem" }}>What's Included</h4>
                 <ul style={{ paddingLeft: 20, margin: 0, color: "#4B5563", lineHeight: 1.6 }}>
@@ -1017,18 +1649,15 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           )}
 
           {sec.type === "map" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ height: 200, background: "#E5E7EB", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", color: "#6B7280", fontSize: "0.9rem" }}>
-                🗺️ [Google Maps integration Placeholder]
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {(sec.locations || []).map((loc, i) => (
-                  <div key={loc.id} style={{ fontSize: "0.9rem", color: "#374151" }}>
-                    {i + 1}. {loc.text}
-                  </div>
-                ))}
-              </div>
-            </div>
+            <RouteMapVisualizer
+              locations={sec.locations || []}
+              activeLocationIndex={activeMapLocations[sec.id] ?? null}
+              onSelectLocation={(index) => {
+                setActiveMapLocations(prev => ({ ...prev, [sec.id]: index }))
+              }}
+              viewMode={viewMode}
+              height={380}
+            />
           )}
 
           {/* Content section items */}
@@ -1042,6 +1671,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     onClick={(e) => { e.stopPropagation(); setEditingItemSectionId(sec.id); setEditingItemIndex(itemIdx); setEditingSection(null) }}
                     style={{ 
                       padding: 16, 
+                      paddingRight: isItemActive ? 52 : 16,
                       border: isItemActive ? "2.5px solid #00A6C4" : "1.5px solid #E5E7EB", 
                       borderRadius: 8, 
                       cursor: "pointer", 
@@ -1054,19 +1684,20 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     {/* Floating vertical control toolbar for item (Move Up, Move Down, Duplicate, Clear, Delete) */}
                     {isItemActive && (
                       <div 
+                        className="floating-actions-toolbar"
                         style={{
                           position: "absolute",
-                          right: -16,
+                          right: 12,
                           top: "50%",
                           transform: "translateY(-50%)",
                           zIndex: 100,
                           display: "flex",
                           flexDirection: "column",
                           background: "#fff",
-                          border: "1.5px solid #E2E8F0",
+                          border: "1.5px solid #CBD5E1",
                           borderRadius: 8,
-                          padding: "8px 4px",
-                          gap: 12,
+                          padding: "6px 4px",
+                          gap: 8,
                           alignItems: "center",
                           boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)",
                           width: 32,
@@ -1178,6 +1809,15 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <span>{item.title}</span>
                     </div>
                     {renderDescriptionContent(item.description, item.title)}
+                    {item.type !== "image" && (item.image || (item.images && item.images.length > 0)) && (
+                      <div style={{ marginTop: 10, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                        <img 
+                          src={item.image || item.images[0]} 
+                          alt={item.title || "Photo"} 
+                          style={{ width: "100%", maxHeight: 280, objectFit: "cover", display: "block" }} 
+                        />
+                      </div>
+                    )}
                     {renderDynamicPreview(item)}
                   </div>
                 )
@@ -1374,40 +2014,73 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         )}
 
         {isMap && (
-          <div>
-            <label style={fieldLabelStyle}>Locations</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {(editingSection.locations || []).map((loc, i) => (
-                <div key={loc.id} style={{ display: "flex", gap: 8 }}>
-                  <input 
-                    value={loc.text} 
-                    onChange={e => {
-                      const nextLocs = [...editingSection.locations]
-                      nextLocs[i].text = e.target.value
-                      updateSection({ locations: nextLocs })
-                    }} 
-                    style={sidebarInputStyle}
-                  />
-                  <button 
-                    onClick={() => {
-                      const nextLocs = editingSection.locations.filter((_, idx) => idx !== i)
-                      updateSection({ locations: nextLocs })
-                    }} 
-                    style={{ ...iconBtnStyle, color: "#EF4444" }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
-              <button 
-                onClick={() => {
-                  const newItem = { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "New Location" }
-                  updateSection({ locations: [...(editingSection.locations || []), newItem] })
-                }}
-                style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div>
+              <label style={fieldLabelStyle}>Map Zoom Level</label>
+              <select
+                value={editingSection.mapZoom || 13}
+                onChange={e => updateSection({ mapZoom: parseInt(e.target.value) || 13 })}
+                style={sidebarInputStyle}
               >
-                + Add location
-              </button>
+                <option value={10}>10 - Country / Region Level</option>
+                <option value={12}>12 - Metro Area Level</option>
+                <option value={13}>13 - Standard City View (Recommended)</option>
+                <option value={15}>15 - District / Neighborhood Level</option>
+                <option value={17}>17 - Street & Building Detail</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={fieldLabelStyle}>Default Map Query (Optional Override)</label>
+              <input 
+                placeholder="e.g. 636 5th Ave, New York"
+                value={editingSection.mapQuery || ""}
+                onChange={e => updateSection({ mapQuery: e.target.value })}
+                style={sidebarInputStyle}
+              />
+              <span style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4, display: "block" }}>
+                Leave empty to automatically center on the first destination below.
+              </span>
+            </div>
+
+            <div>
+              <label style={fieldLabelStyle}>Destinations & Route Points</label>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {(editingSection.locations || []).map((loc, i) => (
+                  <div key={loc.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", width: 20, textAlign: "center" }}>{i + 1}.</span>
+                    <input 
+                      value={loc.text} 
+                      placeholder="e.g. Amsterdam, Netherlands"
+                      onChange={e => {
+                        const nextLocs = [...editingSection.locations]
+                        nextLocs[i].text = e.target.value
+                        updateSection({ locations: nextLocs })
+                      }} 
+                      style={sidebarInputStyle}
+                    />
+                    <button 
+                      onClick={() => {
+                        const nextLocs = editingSection.locations.filter((_, idx) => idx !== i)
+                        updateSection({ locations: nextLocs })
+                      }} 
+                      style={{ ...iconBtnStyle, color: "#EF4444" }}
+                      title="Remove Location"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+                <button 
+                  onClick={() => {
+                    const newItem = { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "New Location" }
+                    updateSection({ locations: [...(editingSection.locations || []), newItem] })
+                  }} 
+                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
+                >
+                  + Add destination point
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1438,6 +2111,189 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         return sec
       })
       updateState(nextSections)
+    }
+
+    const applyFormat = (formatType) => {
+      const textarea = descriptionTextareaRef.current
+      if (!textarea) return
+      const start = textarea.selectionStart
+      const end = textarea.selectionEnd
+      const currentVal = textarea.value || ""
+      const selected = currentVal.substring(start, end)
+      let replacement = ""
+      let newCursorPos = start
+
+      switch (formatType) {
+        case "bold":
+          replacement = selected ? `**${selected}**` : "**bold text**"
+          newCursorPos = selected ? end + 4 : start + 13
+          break
+        case "italic":
+          replacement = selected ? `*${selected}*` : "*italic text*"
+          newCursorPos = selected ? end + 2 : start + 13
+          break
+        case "underline":
+          replacement = selected ? `<u>${selected}</u>` : "<u>underlined text</u>"
+          newCursorPos = selected ? end + 7 : start + 21
+          break
+        case "strike":
+          replacement = selected ? `~~${selected}~~` : "~~strikethrough~~"
+          newCursorPos = selected ? end + 4 : start + 17
+          break
+        case "bullet":
+          if (selected) {
+            replacement = selected.split("\n").map(l => `• ${l.replace(/^[•\-\*]\s*/, "")}`).join("\n")
+          } else {
+            replacement = "\n• "
+          }
+          newCursorPos = start + replacement.length
+          break
+        case "number":
+          if (selected) {
+            replacement = selected.split("\n").map((l, i) => `${i + 1}. ${l.replace(/^(\d+\.|\•|\-|\*)\s*/, "")}`).join("\n")
+          } else {
+            replacement = "\n1. "
+          }
+          newCursorPos = start + replacement.length
+          break
+        case "link": {
+          const linkUrl = window.prompt("Enter link URL:", "https://")
+          if (!linkUrl) return
+          replacement = selected ? `[${selected}](${linkUrl})` : `[Resource Link](${linkUrl})`
+          newCursorPos = start + replacement.length
+          break
+        }
+        case "emoji":
+          setShowEmojiPicker(prev => !prev)
+          return
+        default:
+          return
+      }
+
+      const nextVal = currentVal.substring(0, start) + replacement + currentVal.substring(end)
+      updateItem({ description: nextVal, highlightText: nextVal })
+      setTimeout(() => {
+        textarea.focus()
+        textarea.setSelectionRange(newCursorPos, newCursorPos)
+      }, 50)
+    }
+
+    const applyEmoji = (em) => {
+      const textarea = descriptionTextareaRef.current
+      if (!textarea) return
+      const start = textarea.selectionStart
+      const end = textarea.selectionEnd
+      const currentVal = textarea.value || ""
+      const nextVal = currentVal.substring(0, start) + em + currentVal.substring(end)
+      updateItem({ description: nextVal, highlightText: nextVal })
+      setTimeout(() => {
+        textarea.focus()
+        const newPos = start + em.length
+        textarea.setSelectionRange(newPos, newPos)
+      }, 50)
+    }
+
+    const handleAiEnhance = () => {
+      setIsAiGenerating(true)
+      setTimeout(() => {
+        let enhanced = ""
+        const title = item.title || "Travel highlight"
+        const currentDesc = item.description || item.highlightText || ""
+
+        if (currentDesc.trim()) {
+          enhanced = `${currentDesc.trim()}\n\n✨ Expertly curated highlighting notable design features, historical context, and local architectural perspectives.`
+        } else {
+          switch (item.type) {
+            case "accommodation":
+              enhanced = `Boutique luxury lodging combining distinctive architectural aesthetics with refined amenities and prime urban access.`
+              break
+            case "activity":
+              enhanced = `An insightful architectural exploration of ${title}, analyzing spatial form, contextual heritage, and contemporary structural design.`
+              break
+            case "meal":
+              enhanced = `Curated culinary destination renowned for thoughtful regional gastronomy paired with striking interior design.`
+              break
+            case "transport":
+              enhanced = `Comfortable private transit ensuring scenic views and seamless, punctual travel across itinerary stops.`
+              break
+            case "flight":
+              enhanced = `Scheduled flight service coordinating direct, reliable arrival for upcoming itinerary schedule engagements.`
+              break
+            case "highlight":
+              enhanced = `Important Notice: Please confirm your booking voucher and identification for scheduled access.`
+              break
+            default:
+              enhanced = `A signature itinerary feature celebrating iconic design, local culture, and bespoke experiential travel.`
+          }
+        }
+
+        updateItem({ description: enhanced, highlightText: enhanced })
+        setIsAiGenerating(false)
+      }, 600)
+    }
+
+    const handleItemImageUpload = async (e) => {
+      const files = Array.from(e.target.files || [])
+      if (files.length === 0) return
+      setItemImageUploading(true)
+      try {
+        const uploadedUrls = []
+        for (const file of files) {
+          try {
+            const res = await itineraryDocsApi.upload(file)
+            if (res && res.url) {
+              uploadedUrls.push(res.url)
+              continue
+            }
+          } catch (apiErr) {
+            console.warn("API upload failed, using fallback data URL:", apiErr)
+          }
+          const dataUrl = await new Promise((resolve) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result)
+            reader.onerror = () => resolve(null)
+            reader.readAsDataURL(file)
+          })
+          if (dataUrl) uploadedUrls.push(dataUrl)
+        }
+
+        if (uploadedUrls.length > 0) {
+          const currentImages = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : [])
+          const nextImages = [...currentImages, ...uploadedUrls]
+          updateItem({
+            image: item.image || uploadedUrls[0],
+            images: nextImages
+          })
+        }
+      } catch (err) {
+        console.error("Item image upload failed:", err)
+        alert("Failed to upload image. Please try again.")
+      } finally {
+        setItemImageUploading(false)
+        if (e.target) e.target.value = ""
+      }
+    }
+
+    const handleRemoveItemImage = (removeIdx) => {
+      const currentImages = (item.images && item.images.length > 0) ? [...item.images] : (item.image ? [item.image] : [])
+      const nextImages = currentImages.filter((_, i) => i !== removeIdx)
+      updateItem({
+        image: nextImages[0] || "",
+        images: nextImages
+      })
+    }
+
+    const handleImportFromWebsite = () => {
+      const url = window.prompt("Enter image URL (e.g. https://...):", "")
+      if (url && url.trim()) {
+        const trimmed = url.trim()
+        const currentImages = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : [])
+        const nextImages = [...currentImages, trimmed]
+        updateItem({
+          image: item.image || trimmed,
+          images: nextImages
+        })
+      }
     }
 
     const selectableIcons = getSelectableIconsForType(item.type)
@@ -1813,7 +2669,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                 </>
               )
-            case "bookingButton":
+            case "bookingButton": {
+              const linkedTrip = availableTrips.find(t => String(t.id) === String(item.connectedTripId || connectedTripId))
               return (
                 <>
                   <div>
@@ -1833,20 +2690,89 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <span>Connect trip</span>
                       <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Connect this button to one of your active trips on WeTravel">i</span>
                     </label>
-                    <div style={{ border: "1.5px solid #FCA5A5", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "#FEF2F2", textAlign: "center" }}>
-                      <span style={{ fontSize: "0.85rem", color: "#64748B", fontWeight: 500 }}>No connected trip</span>
-                      <button 
-                        type="button" 
-                        style={{ 
-                          background: "#2D3748", color: "#fff", border: "none", borderRadius: 6, 
-                          padding: "8px 16px", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" 
-                        }}
-                      >
-                        Connect Now
-                      </button>
+                    {(item.connectedTripId || connectedTripId) ? (
+                      <div style={{ border: "1.5px solid #86EFAC", borderRadius: 8, padding: 14, display: "flex", flexDirection: "column", gap: 10, background: "#F0FDF4" }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                          <span style={{ fontSize: "0.85rem", color: "#166534", fontWeight: 600 }}>
+                            ✅ {linkedTrip?.title || linkedTrip?.destination || `Trip #${item.connectedTripId || connectedTripId}`}
+                          </span>
+                          <button 
+                            type="button" 
+                            onClick={() => { updateItem({ connectedTripId: "", buttonUrl: "" }); setConnectedTripId(""); }}
+                            style={{ background: "transparent", border: "none", color: "#DC2626", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}
+                          >
+                            Disconnect
+                          </button>
+                        </div>
+                        <select 
+                          value={item.connectedTripId || connectedTripId || ""} 
+                          onChange={e => {
+                            const tid = e.target.value
+                            updateItem({ connectedTripId: tid, buttonUrl: tid ? `/manage-trip/${tid}` : "" })
+                            if (tid) setConnectedTripId(tid)
+                          }}
+                          style={{ ...sidebarInputStyle, height: 36, fontSize: "0.8rem" }}
+                        >
+                          <option value="">Change trip...</option>
+                          {availableTrips.map(t => (
+                            <option key={t.id} value={t.id}>{t.title || t.destination}</option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <div style={{ border: "1.5px solid #FCA5A5", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "#FEF2F2", textAlign: "center" }}>
+                        <span style={{ fontSize: "0.85rem", color: "#64748B", fontWeight: 500 }}>No connected trip</span>
+                        <button 
+                          type="button" 
+                          onClick={() => setShowConnectTripSelector(prev => !prev)}
+                          style={{ 
+                            background: "#2D3748", color: "#fff", border: "none", borderRadius: 6, 
+                            padding: "8px 16px", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" 
+                          }}
+                        >
+                          {showConnectTripSelector ? "Close Selection" : "Connect Now"}
+                        </button>
+                        {showConnectTripSelector && (
+                          <div style={{ width: "100%", marginTop: 8 }}>
+                            <select 
+                              value="" 
+                              onChange={e => {
+                                const tid = e.target.value
+                                if (tid) {
+                                  updateItem({ connectedTripId: tid, buttonUrl: `/manage-trip/${tid}` })
+                                  setConnectedTripId(tid)
+                                  setShowConnectTripSelector(false)
+                                }
+                              }}
+                              style={{ ...sidebarInputStyle, height: 38, fontSize: "0.82rem" }}
+                            >
+                              <option value="">-- Choose active trip --</option>
+                              {availableTrips.map(t => (
+                                <option key={t.id} value={t.id}>{t.title || t.destination} ({t.currency || "€"}{t.price || 0})</option>
+                              ))}
+                            </select>
+                            <button 
+                              type="button"
+                              onClick={() => setIsBookingModalOpen(true)}
+                              style={{ marginTop: 6, background: "transparent", border: "none", color: "#2563EB", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}
+                            >
+                              Or open full trip connect dialog →
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div style={{ color: (item.connectedTripId || connectedTripId) ? "#16A34A" : "#EF4444", fontSize: "0.75rem", marginTop: 6, fontWeight: 500 }}>
+                      {(item.connectedTripId || connectedTripId) ? "Connected to active booking checkout." : "Connect your trip to activate the booking button."}
                     </div>
-                    <div style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: 6, fontWeight: 500 }}>
-                      Connect your trip to activate the booking button.
+                    <div style={{ marginTop: 10 }}>
+                      <label style={{ fontSize: "0.78rem", color: "#64748B", fontWeight: 600, display: "block", marginBottom: 4 }}>Or Custom Booking URL</label>
+                      <input 
+                        value={item.buttonUrl || ""} 
+                        onChange={e => updateItem({ buttonUrl: e.target.value })} 
+                        placeholder="https://..." 
+                        style={{ ...sidebarInputStyle, height: 36, fontSize: "0.82rem" }} 
+                      />
                     </div>
                   </div>
 
@@ -1855,10 +2781,50 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <span>Highlight color</span>
                       <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Customize the background color accent of this button">i</span>
                     </label>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, ...sidebarInputStyle, padding: "0 10px", background: "#fff", cursor: "pointer" }}>
+                    <div 
+                      onClick={() => setShowColorPicker(prev => !prev)}
+                      style={{ display: "flex", alignItems: "center", gap: 10, ...sidebarInputStyle, padding: "0 10px", background: "#fff", cursor: "pointer" }}
+                    >
                       <div style={{ width: 18, height: 18, borderRadius: "50%", background: item.highlightColor || "#334155", border: "1px solid #CBD5E1" }} />
                       <span style={{ fontSize: "0.85rem", color: "#374151" }}>{item.highlightColor || "#334155"}</span>
                     </div>
+                    {showColorPicker && (
+                      <div style={{ marginTop: 8, padding: 12, background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>
+                          {[
+                            "#334155", "#1E293B", "#2563EB", "#0284C7", 
+                            "#059669", "#D97706", "#DC2626", "#7C3AED", 
+                            "#000000", "#4F46E5", "#0D9488", "#BE185D"
+                          ].map(hex => (
+                            <div 
+                              key={hex}
+                              onClick={() => updateItem({ highlightColor: hex })}
+                              style={{ 
+                                width: 26, height: 26, borderRadius: "50%", background: hex, 
+                                cursor: "pointer", 
+                                border: (item.highlightColor || "#334155") === hex ? "2px solid #2563EB" : "1.5px solid #CBD5E1",
+                                boxShadow: (item.highlightColor || "#334155") === hex ? "0 0 0 2px rgba(37,99,235,0.3)" : "none"
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <input 
+                            type="color" 
+                            value={item.highlightColor || "#334155"} 
+                            onChange={e => updateItem({ highlightColor: e.target.value })}
+                            style={{ width: 34, height: 34, border: "none", borderRadius: 6, cursor: "pointer", padding: 0 }}
+                          />
+                          <input 
+                            type="text" 
+                            value={item.highlightColor || "#334155"} 
+                            onChange={e => updateItem({ highlightColor: e.target.value })}
+                            placeholder="#334155"
+                            style={{ ...sidebarInputStyle, height: 34, padding: "0 8px", fontSize: "0.82rem", flex: 1 }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -1874,6 +2840,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                 </>
               )
+            }
             case "highlight":
               return (
                 <div>
@@ -1907,10 +2874,73 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                 </div>
               )
+            case "video":
+              return (
+                <>
+                  <div>
+                    <label style={fieldLabelStyle}>Video Title</label>
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Architectural Drone Tour" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Video URL (YouTube, Vimeo, MP4)</label>
+                    <input value={item.videoUrl || ""} onChange={e => updateItem({ videoUrl: e.target.value })} style={sidebarInputStyle} placeholder="https://www.youtube.com/watch?v=..." />
+                  </div>
+                </>
+              )
+            case "attachment":
+              return (
+                <>
+                  <div>
+                    <label style={fieldLabelStyle}>Document Title / File Name</label>
+                    <input value={item.attachmentName || item.title || ""} onChange={e => updateItem({ attachmentName: e.target.value, title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Itinerary_Brief_PDF.pdf" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Document URL / Link</label>
+                    <input value={item.attachmentUrl || ""} onChange={e => updateItem({ attachmentUrl: e.target.value })} style={sidebarInputStyle} placeholder="https://... or link to document" />
+                  </div>
+                </>
+              )
+            case "link":
+              return (
+                <>
+                  <div>
+                    <label style={fieldLabelStyle}>Link Title</label>
+                    <input value={item.linkTitle || item.title || ""} onChange={e => updateItem({ linkTitle: e.target.value, title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Official Museum Tickets & Hours" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Destination URL</label>
+                    <input value={item.linkUrl || ""} onChange={e => updateItem({ linkUrl: e.target.value })} style={sidebarInputStyle} placeholder="https://example.com" />
+                  </div>
+                </>
+              )
+            case "map":
+              return (
+                <>
+                  <div>
+                    <label style={fieldLabelStyle}>Location Title</label>
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Meeting Point at Plaza" />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Address or Coordinates</label>
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search address or place" />
+                  </div>
+                </>
+              )
+            case "image":
+              return (
+                <div>
+                  <label style={fieldLabelStyle}>Image Title / Caption</label>
+                  <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} placeholder="Image title or caption" />
+                </div>
+              )
             case "text":
             case "information":
-            case "image":
-              return null
+              return (
+                <div>
+                  <label style={fieldLabelStyle}>Title</label>
+                  <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} placeholder="Title (optional)" />
+                </div>
+              )
             default:
               return (
                 <div>
@@ -1927,20 +2957,41 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             {/* Format text simulated toolbar */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F1F5F9", border: "1px solid #E2E8F0", borderBottom: "none", borderTopLeftRadius: 8, borderTopRightRadius: 8, padding: "6px 12px" }}>
               <div style={{ display: "flex", gap: 12, color: "#475569", fontSize: "0.9rem", fontWeight: 600 }}>
-                <span style={{ cursor: "pointer" }} title="Bold">B</span>
-                <span style={{ cursor: "pointer", fontStyle: "italic" }} title="Italic">I</span>
-                <span style={{ cursor: "pointer", textDecoration: "underline" }} title="Underline">U</span>
-                <span style={{ cursor: "pointer", textDecoration: "line-through" }} title="Strikethrough">S</span>
-                <span style={{ cursor: "pointer" }} title="Bulleted List">☷</span>
-                <span style={{ cursor: "pointer" }} title="Numbered List">🔢</span>
-                <span style={{ cursor: "pointer" }} title="Insert Link">🔗</span>
-                <span style={{ cursor: "pointer" }} title="Emoji">😊</span>
+                <span onClick={() => applyFormat("bold")} style={{ cursor: "pointer" }} title="Bold">B</span>
+                <span onClick={() => applyFormat("italic")} style={{ cursor: "pointer", fontStyle: "italic" }} title="Italic">I</span>
+                <span onClick={() => applyFormat("underline")} style={{ cursor: "pointer", textDecoration: "underline" }} title="Underline">U</span>
+                <span onClick={() => applyFormat("strike")} style={{ cursor: "pointer", textDecoration: "line-through" }} title="Strikethrough">S</span>
+                <span onClick={() => applyFormat("bullet")} style={{ cursor: "pointer" }} title="Bulleted List">☷</span>
+                <span onClick={() => applyFormat("number")} style={{ cursor: "pointer" }} title="Numbered List">🔢</span>
+                <span onClick={() => applyFormat("link")} style={{ cursor: "pointer" }} title="Insert Link">🔗</span>
+                <span onClick={() => applyFormat("emoji")} style={{ cursor: "pointer" }} title="Emoji">😊</span>
               </div>
-              <button style={{ height: 26, padding: "0 10px", background: "#8B5CF6", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
-                AI ✨
+              <button 
+                type="button"
+                onClick={handleAiEnhance}
+                disabled={isAiGenerating}
+                style={{ height: 26, padding: "0 10px", background: "#8B5CF6", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: isAiGenerating ? "wait" : "pointer" }}
+              >
+                {isAiGenerating ? "Drafting..." : "AI ✨"}
               </button>
             </div>
+            {/* Emoji popover */}
+            {showEmojiPicker && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6, padding: 8, background: "#fff", border: "1px solid #E2E8F0", borderBottom: "none" }}>
+                {["📍", "🏛️", "⭐", "✨", "🏨", "🍽️", "✈️", "🚗", "🗺️", "🎒", "⏳", "📅", "😊", "🏷️", "📸", "💡"].map(em => (
+                  <button 
+                    key={em} 
+                    type="button" 
+                    onClick={() => { applyEmoji(em); setShowEmojiPicker(false); }}
+                    style={{ background: "transparent", border: "none", fontSize: "1.1rem", cursor: "pointer", padding: 4 }}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
             <textarea 
+              ref={descriptionTextareaRef}
               value={item.description || item.highlightText || ""} 
               onChange={e => updateItem({ description: e.target.value, highlightText: e.target.value })} 
               style={{ ...sidebarInputStyle, height: 140, borderTopLeftRadius: 0, borderTopRightRadius: 0, resize: "vertical", padding: 10 }}
@@ -1950,15 +3001,78 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         )}
 
         {/* Image Upload box */}
-        {(item.type === "accommodation" || item.type === "transport" || item.type === "flight" || item.type === "image") && (
+        {(item.type === "accommodation" || item.type === "activity" || item.type === "meal" || item.type === "transport" || item.type === "flight" || item.type === "image") && (
           <div>
             <label style={fieldLabelStyle}>Image(s)</label>
-            <div style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", background: "#FAFBFD" }}>
-              <span style={{ fontSize: "1.5rem", color: "#64748B" }}>+</span>
-              <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>Add image</span>
-            </div>
-            <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
-            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
+            <input 
+              type="file" 
+              ref={itemFileInputRef} 
+              accept="image/*" 
+              multiple 
+              onChange={handleItemImageUpload} 
+              style={{ display: "none" }} 
+            />
+
+            {(item.image || (item.images && item.images.length > 0)) ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
+                  {(item.images && item.images.length > 0 ? item.images : [item.image]).filter(Boolean).map((imgUrl, idx) => (
+                    <div key={idx} style={{ position: "relative", height: 80, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                      <img src={imgUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <button 
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleRemoveItemImage(idx)
+                        }}
+                        style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "0.75rem" }}
+                        title="Remove image"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button 
+                    type="button"
+                    onClick={() => itemFileInputRef.current?.click()}
+                    disabled={itemImageUploading}
+                    style={{ flex: 1, height: 36, border: "1.5px dashed #CBD5E1", borderRadius: 8, background: "#FAFBFD", color: "#334155", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}
+                  >
+                    {itemImageUploading ? "Uploading..." : "+ Add more images"}
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={handleImportFromWebsite}
+                    style={{ height: 36, padding: "0 12px", border: "1px solid #E2E8F0", borderRadius: 8, background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" }}
+                  >
+                    🔗 URL
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div 
+                  onClick={() => itemFileInputRef.current?.click()}
+                  style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", background: "#FAFBFD", transition: "border-color 0.15s" }}
+                  onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
+                  onMouseLeave={e => e.currentTarget.style.borderColor = "#E2E8F0"}
+                >
+                  <span style={{ fontSize: "1.5rem", color: "#64748B" }}>+</span>
+                  <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>
+                    {itemImageUploading ? "Uploading image..." : "Add image"}
+                  </span>
+                </div>
+                <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
+                <div 
+                  onClick={handleImportFromWebsite}
+                  style={{ textAlign: "center", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600 }}
+                >
+                  🔗 Import from website
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1967,18 +3081,33 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <label style={{ ...fieldLabelStyle, marginBottom: 12 }}>Add additional content</label>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
             {[
-              { label: "Text", icon: "Aa" },
-              { label: "Highlight", icon: "📢" },
-              { label: "Image", icon: "🖼️" },
-              { label: "Video", icon: "▶" },
-              { label: "Attachment", icon: "📎" },
-              { label: "Link", icon: "🔗" },
-              { label: "Map", icon: "🗺️" },
-              { label: "Booking Button", icon: "🔘" }
+              { label: "Text", icon: "Aa", type: "text" },
+              { label: "Highlight", icon: "📢", type: "highlight" },
+              { label: "Image", icon: "🖼️", type: "image" },
+              { label: "Video", icon: "▶", type: "video" },
+              { label: "Attachment", icon: "📎", type: "attachment" },
+              { label: "Link", icon: "🔗", type: "link" },
+              { label: "Map", icon: "🗺️", type: "map" },
+              { label: "Booking Button", icon: "🔘", type: "bookingButton" }
             ].map(sub => (
-              <div key={sub.label} style={{ height: 74, border: "1px solid #E2E8F0", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer", background: "#fff" }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
-                onMouseLeave={e => e.currentTarget.style.borderColor = "#E2E8F0"}
+              <div 
+                key={sub.label} 
+                onClick={() => handleAddAdditionalContent(sub.type)}
+                style={{ 
+                  height: 74, 
+                  border: "1px solid #E2E8F0", 
+                  borderRadius: 8, 
+                  display: "flex", 
+                  flexDirection: "column", 
+                  alignItems: "center", 
+                  justifyContent: "center", 
+                  gap: 6, 
+                  cursor: "pointer", 
+                  background: "#fff",
+                  transition: "all 0.15s"
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 4px 6px -1px rgba(37,99,235,0.1)" }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "none" }}
               >
                 <span style={{ fontSize: "1.2rem" }}>{sub.icon}</span>
                 <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#475569" }}>{sub.label}</span>
@@ -2029,6 +3158,15 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             background: #fff !important;
             overflow: visible !important;
             display: block !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .itinerary-doc-card {
+            max-width: 100% !important;
+            margin: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
           }
           div[style*="outline"] {
             outline: none !important;
@@ -2037,6 +3175,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             border: none !important;
             box-shadow: none !important;
             margin-bottom: 0 !important;
+            border-radius: 0 !important;
             page-break-inside: avoid;
             page-break-after: auto;
           }
@@ -2077,55 +3216,223 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         {/* Right workspace actions */}
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 4 }}><Settings size={16} /> Settings</button>
-          <button style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 4 }}><Share2 size={16} /> Share</button>
+          <button 
+            onClick={() => setIsSettingsModalOpen(true)}
+            style={{ background: "transparent", border: "none", color: "#F3F4F6", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 6, fontWeight: 500, padding: "6px 12px", borderRadius: 6, transition: "background 0.15s" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#374151"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          >
+            <Settings size={16} /> Settings
+          </button>
+          <button 
+            onClick={() => {
+              triggerAutoSave(sections, title)
+              setIsShareModalOpen(true)
+            }}
+            style={{ background: "#2563EB", border: "none", color: "#fff", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 6, fontWeight: 600, padding: "6px 14px", borderRadius: 6, transition: "background 0.15s" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
+            onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
+          >
+            <Share2 size={16} /> Share
+          </button>
         </div>
       </div>
 
       {/* Horizontal Navigation Bar */}
-      <div className="no-print" style={{ height: 50, background: "#fff", borderBottom: "1px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", flexShrink: 0, fontFamily: "inherit" }}>
+      {/* Horizontal Navigation Bar */}
+      <div 
+        className="no-print" 
+        style={{ 
+          height: 50, 
+          background: "#fff", 
+          borderBottom: "1px solid #E5E7EB", 
+          display: "flex", 
+          alignItems: "center", 
+          justifyContent: "space-between", 
+          padding: "0 24px", 
+          flexShrink: 0, 
+          fontFamily: "inherit",
+          position: "relative",
+          zIndex: 20
+        }}
+      >
         {/* Tabs */}
-        <div style={{ display: "flex", gap: 24, overflowX: "auto", whiteSpace: "nowrap", height: "100%", alignItems: "center" }}>
-          {sections.map(sec => (
-            <a 
-              key={sec.id} 
-              href={`#${sec.id}`}
-              onClick={(e) => {
-                e.preventDefault()
-                document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth" })
-              }}
-              style={{
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                color: "#4B5563",
-                textDecoration: "none",
-                textTransform: "uppercase",
-                height: "100%",
-                display: "flex",
-                alignItems: "center",
-                borderBottom: "2px solid transparent",
-                transition: "all 0.15s"
-              }}
-              onMouseEnter={e => e.currentTarget.style.color = "#111827"}
-              onMouseLeave={e => e.currentTarget.style.color = "#4B5563"}
-            >
-              {sec.title}
-            </a>
-          ))}
+        <div 
+          className="hide-scrollbar" 
+          style={{ 
+            display: "flex", 
+            gap: 22, 
+            overflowX: "auto", 
+            overflowY: "hidden", 
+            whiteSpace: "nowrap", 
+            height: "100%", 
+            alignItems: "center",
+            flex: 1,
+            minWidth: 0,
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+            paddingRight: 16
+          }}
+        >
+          {sections.map(sec => {
+            const isTabActive = editingSection?.id === sec.id
+            return (
+              <a 
+                key={sec.id} 
+                href={`#${sec.id}`}
+                onClick={(e) => {
+                  e.preventDefault()
+                  setEditingSection(sec)
+                  document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth" })
+                }}
+                style={{
+                  fontSize: "0.78rem",
+                  fontWeight: isTabActive ? 700 : 600,
+                  color: isTabActive ? "#2563EB" : "#4B5563",
+                  textDecoration: "none",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.03em",
+                  height: "100%",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  borderBottom: isTabActive ? "2px solid #2563EB" : "2px solid transparent",
+                  transition: "all 0.15s",
+                  cursor: "pointer",
+                  padding: "0 2px"
+                }}
+                onMouseEnter={e => {
+                  if (!isTabActive) e.currentTarget.style.color = "#111827"
+                }}
+                onMouseLeave={e => {
+                  if (!isTabActive) e.currentTarget.style.color = "#4B5563"
+                }}
+              >
+                {sec.title}
+              </a>
+            )
+          })}
         </div>
         
         {/* Right Action Icons & Book Now CTA */}
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} title="Mobile View">📱</span>
-          <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} title="Feedback">💬</span>
-          <span 
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, height: "100%" }}>
+          <button
+            type="button"
+            onClick={() => setViewMode(prev => prev === "mobile" ? "desktop" : "mobile")}
+            style={{
+              height: 34,
+              border: viewMode === "mobile" ? "1.5px solid #2563EB" : "1px solid #E5E7EB",
+              background: viewMode === "mobile" ? "#EFF6FF" : "#fff",
+              borderRadius: 6, 
+              padding: "0 12px", 
+              cursor: "pointer", 
+              display: "inline-flex", 
+              alignItems: "center", 
+              gap: 6,
+              color: viewMode === "mobile" ? "#2563EB" : "#4B5563", 
+              fontSize: "0.8rem", 
+              fontWeight: 600,
+              transition: "all 0.15s",
+              whiteSpace: "nowrap"
+            }}
+            title="Toggle Mobile Preview Mode"
+          >
+            <Smartphone size={15} style={{ flexShrink: 0 }} />
+            <span>{viewMode === "mobile" ? "Mobile View On" : "Mobile View"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsFeedbackModalOpen(true)}
+            style={{
+              height: 34,
+              border: "1px solid #E5E7EB", 
+              background: "#fff", 
+              borderRadius: 6, 
+              padding: "0 12px", 
+              cursor: "pointer",
+              display: "inline-flex", 
+              alignItems: "center", 
+              gap: 6, 
+              color: "#4B5563", 
+              fontSize: "0.8rem", 
+              fontWeight: 600, 
+              position: "relative",
+              transition: "all 0.15s",
+              whiteSpace: "nowrap"
+            }}
+            title="Feedback & Comments"
+          >
+            <MessageSquare size={15} style={{ flexShrink: 0 }} />
+            <span>Feedback</span>
+            {feedbackList.length > 0 && (
+              <span style={{ 
+                background: "#F97316", 
+                color: "#fff", 
+                borderRadius: "50%", 
+                width: 18, 
+                height: 18, 
+                fontSize: "0.68rem", 
+                fontWeight: 700, 
+                display: "inline-flex", 
+                alignItems: "center", 
+                justifyContent: "center",
+                lineHeight: 1,
+                flexShrink: 0
+              }}>
+                {feedbackList.length}
+              </span>
+            )}
+          </button>
+
+          <button 
+            type="button"
             onClick={() => window.print()} 
-            style={{ fontSize: "1.1rem", cursor: "pointer", color: "#4B5563" }} 
+            style={{ 
+              height: 34,
+              border: "1px solid #E5E7EB", 
+              background: "#fff", 
+              borderRadius: 6, 
+              padding: "0 12px", 
+              cursor: "pointer", 
+              display: "inline-flex", 
+              alignItems: "center", 
+              gap: 6, 
+              color: "#4B5563", 
+              fontSize: "0.8rem", 
+              fontWeight: 600,
+              transition: "all 0.15s",
+              whiteSpace: "nowrap"
+            }} 
             title="Export PDF"
           >
-            📄
-          </span>
-          <button style={{ height: 32, padding: "0 16px", background: "#BFDBFE", border: "none", color: "#1E3A8A", borderRadius: 6, fontWeight: 700, fontSize: "0.8rem", cursor: "pointer", fontFamily: "inherit" }}>
+            <FileText size={15} style={{ flexShrink: 0 }} />
+            <span>Export</span>
+          </button>
+
+          <button 
+            type="button"
+            onClick={() => setIsBookingModalOpen(true)}
+            style={{ 
+              height: 34, 
+              padding: "0 18px", 
+              background: "#2563EB", 
+              border: "none", 
+              color: "#fff", 
+              borderRadius: 6, 
+              fontWeight: 700, 
+              fontSize: "0.82rem", 
+              cursor: "pointer", 
+              fontFamily: "inherit", 
+              transition: "background 0.15s",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              whiteSpace: "nowrap",
+              boxShadow: "0 1px 2px rgba(37, 99, 235, 0.2)"
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
+            onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
+          >
             Book Now
           </button>
         </div>
@@ -2135,39 +3442,106 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         
         {/* Content Workspace (Center) */}
-        <div id="itinerary-print-area" style={{ flex: 1, overflowY: "auto", background: "#F3F4F6" }}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {sections.map((sec, idx) => (
-              <React.Fragment key={sec.id}>
-                {renderSectionVisual(sec, idx)}
-                
-                {/* Centered Add Section Divider */}
-                <div className="no-print" style={{ height: 48, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <div style={{ position: "absolute", left: 40, right: 40, height: 1, background: "#E5E7EB", zIndex: 1 }} />
+        <div 
+          id="itinerary-print-area" 
+          style={{ 
+            flex: 1, 
+            overflowY: "auto", 
+            background: "#F1F5F9",
+            padding: viewMode === "mobile" ? "16px 8px" : "32px 36px",
+            boxSizing: "border-box"
+          }}
+        >
+          {activeTab === "outline" ? (
+            renderOutlineView()
+          ) : viewMode === "mobile" ? (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", padding: "24px 0", boxSizing: "border-box" }}>
+              <div style={{ background: "#1E293B", color: "#fff", padding: "8px 20px", borderRadius: 20, fontSize: "0.82rem", fontWeight: 600, marginBottom: 16, display: "flex", alignItems: "center", gap: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
+                <span>📱 Smartphone View Preview Mode</span>
+                <button onClick={() => setViewMode("desktop")} style={{ background: "#2563EB", border: "none", color: "#fff", borderRadius: 12, padding: "2px 10px", fontSize: "0.75rem", cursor: "pointer", fontWeight: 700 }}>
+                  Exit Preview
+                </button>
+              </div>
+              <div style={{ width: 385, height: 740, borderRadius: 36, border: "12px solid #1F2937", background: "#fff", overflowY: "auto", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.35)", position: "relative" }}>
+                {/* Mobile camera notch */}
+                <div style={{ position: "sticky", top: 0, width: 140, height: 20, background: "#1F2937", borderBottomLeftRadius: 12, borderBottomRightRadius: 12, margin: "0 auto", zIndex: 100 }} />
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  {sections.map((sec, idx) => (
+                    <React.Fragment key={sec.id}>
+                      {renderSectionVisual(sec, idx)}
+                      
+                      {/* Mobile centered Add Section Divider */}
+                      <div className="no-print" style={{ height: 40, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <div style={{ position: "absolute", left: 24, right: 24, height: 1, background: "#E5E7EB", zIndex: 1 }} />
+                        <button 
+                          onClick={() => {
+                            setInsertAfterIndex(idx)
+                            setIsAddSectionModalOpen(true)
+                          }}
+                          style={{
+                            height: 28, padding: "0 12px", borderRadius: 14, border: "1.5px solid #E5E7EB",
+                            background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.75rem",
+                            cursor: "pointer", zIndex: 2, display: "flex", alignItems: "center", gap: 4,
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.05)", outline: "none"
+                          }}
+                        >
+                          <Plus size={12} /> Add Section
+                        </button>
+                      </div>
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="itinerary-doc-card" style={{ maxWidth: 1120, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", background: "#fff", borderRadius: 12, boxShadow: "0 4px 20px rgba(0,0,0,0.06)", border: "1px solid #E2E8F0", overflow: "visible" }}>
+              {sections.length === 0 ? (
+                <div style={{ padding: "64px 32px", textAlign: "center", background: "#fff", borderRadius: 12 }}>
+                  <p style={{ color: "#64748B", fontSize: "0.95rem", marginBottom: 16 }}>No sections added yet.</p>
                   <button 
                     onClick={() => {
+                      setInsertAfterIndex(null)
                       setIsAddSectionModalOpen(true)
-                      // Remember context: insert section after current index
                     }}
-                    style={{
-                      height: 32, padding: "0 16px", borderRadius: 16, border: "1.5px solid #E5E7EB",
-                      background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.8rem",
-                      cursor: "pointer", zIndex: 2, display: "flex", alignItems: "center", gap: 6,
-                      boxShadow: "0 2px 4px rgba(0,0,0,0.05)", outline: "none"
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
+                    style={{ padding: "10px 20px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontWeight: 600, cursor: "pointer" }}
                   >
-                    <Plus size={14} /> Add Section
+                    + Add Your First Section
                   </button>
                 </div>
-              </React.Fragment>
-            ))}
-          </div>
+              ) : (
+                sections.map((sec, idx) => (
+                  <React.Fragment key={sec.id}>
+                    {renderSectionVisual(sec, idx)}
+                    
+                    {/* Centered Add Section Divider */}
+                    <div className="no-print" style={{ height: 48, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div style={{ position: "absolute", left: 40, right: 40, height: 1, background: "#E5E7EB", zIndex: 1 }} />
+                      <button 
+                        onClick={() => {
+                          setInsertAfterIndex(idx)
+                          setIsAddSectionModalOpen(true)
+                        }}
+                        style={{
+                          height: 32, padding: "0 16px", borderRadius: 16, border: "1.5px solid #E5E7EB",
+                          background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.8rem",
+                          cursor: "pointer", zIndex: 2, display: "flex", alignItems: "center", gap: 6,
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.05)", outline: "none"
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
+                        onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
+                      >
+                        <Plus size={14} /> Add Section
+                      </button>
+                    </div>
+                  </React.Fragment>
+                ))
+              )}
+            </div>
+          )}
         </div>
 
         {/* Sidebar Editors (Right side) */}
-        {(editingSection || (editingItemSectionId !== null && editingItemIndex !== null)) && (
+        {(editingSection || (editingItemSectionId !== null && editingItemIndex !== null)) && activeTab === "itinerary" && (
           <div className="no-print" style={{ width: 420, borderLeft: "1px solid #E5E7EB", background: "#fff", display: "flex", flexDirection: "column", overflowY: "auto", padding: 24, flexShrink: 0 }}>
             {editingSection ? renderSectionEditorContent() : renderItemEditorContent()}
           </div>
@@ -2175,13 +3549,386 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
       </div>
 
+      {/* Settings Modal */}
+      {isSettingsModalOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
+          <div style={{ background: "#fff", borderRadius: 12, width: 520, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F3F4F6" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Settings size={20} style={{ color: "#2563EB" }} />
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Itinerary Settings</span>
+              </div>
+              <button onClick={() => setIsSettingsModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16, maxHeight: "75vh", overflowY: "auto" }}>
+              <div>
+                <label style={fieldLabelStyle}>Itinerary Title</label>
+                <input 
+                  value={title} 
+                  onChange={e => setTitle(e.target.value)} 
+                  style={sidebarInputStyle} 
+                />
+              </div>
+
+              <div>
+                <label style={fieldLabelStyle}>Status</label>
+                <select 
+                  value={itineraryStatus} 
+                  onChange={e => setItineraryStatus(e.target.value)}
+                  style={sidebarInputStyle}
+                >
+                  <option value="Draft">Draft</option>
+                  <option value="Shared">Shared</option>
+                  <option value="Confirmed">Confirmed</option>
+                </select>
+              </div>
+
+              <div style={twoColGridStyle}>
+                <div>
+                  <label style={fieldLabelStyle}>Client / Prospect Name</label>
+                  <input 
+                    value={customerName} 
+                    onChange={e => setCustomerName(e.target.value)} 
+                    placeholder="e.g. Jane Doe"
+                    style={sidebarInputStyle} 
+                  />
+                </div>
+                <div>
+                  <label style={fieldLabelStyle}>Client Email</label>
+                  <input 
+                    value={customerEmail} 
+                    onChange={e => setCustomerEmail(e.target.value)} 
+                    placeholder="jane@example.com"
+                    style={sidebarInputStyle} 
+                  />
+                </div>
+              </div>
+
+              <div style={twoColGridStyle}>
+                <div>
+                  <label style={fieldLabelStyle}>Currency</label>
+                  <select 
+                    value={currency} 
+                    onChange={e => setCurrency(e.target.value)}
+                    style={sidebarInputStyle}
+                  >
+                    <option value="EUR">EUR (€)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="CAD">CAD ($)</option>
+                    <option value="AUD">AUD ($)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={fieldLabelStyle}>Connected Trip</label>
+                  <select 
+                    value={connectedTripId} 
+                    onChange={e => setConnectedTripId(e.target.value)}
+                    style={sidebarInputStyle}
+                  >
+                    <option value="">None (Standalone)</option>
+                    {availableTrips.map(t => (
+                      <option key={t.id} value={t.id}>{t.title || t.destination}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", padding: "16px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6" }}>
+              <button 
+                onClick={() => setIsSettingsModalOpen(false)} 
+                style={{ height: 40, padding: "0 18px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontWeight: 600, fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleSaveSettings} 
+                style={{ height: 40, padding: "0 22px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Share Modal */}
+      {isShareModalOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
+          <div style={{ background: "#fff", borderRadius: 12, width: 540, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F3F4F6" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Share2 size={20} style={{ color: "#2563EB" }} />
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Share Itinerary</span>
+              </div>
+              <button onClick={() => setIsShareModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+              <div>
+                <label style={fieldLabelStyle}>Public Share Link</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input 
+                    readOnly 
+                    value={shareUrl} 
+                    style={{ ...sidebarInputStyle, flex: 1, background: "#F9FAFB", color: "#2563EB", fontWeight: 500 }} 
+                  />
+                  <button 
+                    onClick={handleCopyShareLink} 
+                    style={{ height: 42, padding: "0 18px", background: copiedLink ? "#22C55E" : "#2563EB", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+                  >
+                    {copiedLink ? <Check size={16} /> : <Copy size={16} />}
+                    {copiedLink ? "Copied!" : "Copy Link"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label style={fieldLabelStyle}>Quick Share Actions</label>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <button 
+                    onClick={() => window.open(shareUrl, "_blank")}
+                    style={{ height: 44, border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                  >
+                    <ExternalLink size={16} /> Open Public Preview
+                  </button>
+                  <button 
+                    onClick={() => window.print()}
+                    style={{ height: 44, border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                  >
+                    📄 Export as PDF
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label style={fieldLabelStyle}>Send via Email to Client</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input 
+                    value={customerEmail} 
+                    onChange={e => setCustomerEmail(e.target.value)} 
+                    placeholder="client@example.com"
+                    style={{ ...sidebarInputStyle, flex: 1 }} 
+                  />
+                  <a 
+                    href={`mailto:${customerEmail}?subject=${encodeURIComponent("Itinerary: " + title)}&body=${encodeURIComponent("Here is your custom itinerary: " + shareUrl)}`}
+                    style={{ height: 42, padding: "0 18px", background: "#10B981", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+                  >
+                    <Send size={15} /> Send Email
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", padding: "16px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6" }}>
+              <button onClick={() => setIsShareModalOpen(false)} style={{ height: 38, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontWeight: 600, fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Feedback Modal */}
+      {isFeedbackModalOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
+          <div style={{ background: "#fff", borderRadius: 12, width: 560, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F3F4F6" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <MessageSquare size={20} style={{ color: "#F97316" }} />
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Feedback & Notes</span>
+              </div>
+              <button onClick={() => setIsFeedbackModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 18, maxHeight: "70vh", overflowY: "auto" }}>
+              {/* Feedback list */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {feedbackList.map(item => (
+                  <div key={item.id} style={{ padding: 14, background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontWeight: 700, fontSize: "0.88rem", color: "#111827" }}>{item.author}</span>
+                        <span style={{ fontSize: "0.7rem", padding: "2px 8px", borderRadius: 10, background: item.role === "Architect" ? "#E0F2FE" : "#FEF3C7", color: item.role === "Architect" ? "#2563EB" : "#D97706", fontWeight: 700 }}>
+                          {item.role}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>{item.date}</span>
+                    </div>
+                    <div style={{ fontSize: "0.85rem", color: "#374151", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                      {item.text}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Add feedback form */}
+              <div style={{ borderTop: "1px solid #E5E7EB", paddingTop: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <label style={fieldLabelStyle}>Add New Comment / Feedback Note</label>
+                  <select 
+                    value={newFeedbackRole} 
+                    onChange={e => setNewFeedbackRole(e.target.value)}
+                    style={{ height: 30, padding: "0 8px", fontSize: "0.78rem", borderRadius: 6, border: "1px solid #E5E7EB" }}
+                  >
+                    <option value="Admin">Admin</option>
+                    <option value="Architect">Architect</option>
+                    <option value="Client">Client</option>
+                  </select>
+                </div>
+                <textarea 
+                  value={newFeedbackText} 
+                  onChange={e => setNewFeedbackText(e.target.value)} 
+                  placeholder="Type feedback, suggestions, or itinerary revisions..." 
+                  style={{ ...sidebarInputStyle, height: 90, padding: 10, resize: "vertical" }}
+                />
+                <button 
+                  onClick={handleAddFeedback}
+                  disabled={!newFeedbackText.trim()}
+                  style={{ marginTop: 10, width: "100%", height: 38, background: "#F97316", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: newFeedbackText.trim() ? "pointer" : "not-allowed", opacity: newFeedbackText.trim() ? 1 : 0.6 }}
+                >
+                  Submit Feedback Note
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", padding: "16px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6" }}>
+              <button onClick={() => setIsFeedbackModalOpen(false)} style={{ height: 38, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontWeight: 600, fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Booking Modal */}
+      {isBookingModalOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
+          <div style={{ background: "#fff", borderRadius: 12, width: 560, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F3F4F6" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <MousePointer size={20} style={{ color: "#2563EB" }} />
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Book & Connect Trip</span>
+              </div>
+              <button onClick={() => setIsBookingModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
+              <div style={{ padding: 16, background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, color: "#1E40AF", fontSize: "0.85rem", lineHeight: 1.5 }}>
+                Connect this itinerary to one of your active travel packages to allow clients to view pricing, select departure dates, and book instantly.
+              </div>
+
+              <div>
+                <label style={fieldLabelStyle}>Select Available Trip Package</label>
+                <select 
+                  value={connectedTripId}
+                  onChange={e => setConnectedTripId(e.target.value)}
+                  style={{ ...sidebarInputStyle, height: 44 }}
+                >
+                  <option value="">-- Choose Active Trip --</option>
+                  {availableTrips.map(t => (
+                    <option key={t.id} value={t.id}>
+                      {t.title || t.destination} ({t.currency || "€"}{t.price || t.starting_price || 0})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {connectedTripId && (
+                <div style={{ padding: 16, background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div>
+                    <div style={{ fontWeight: 700, color: "#111827", fontSize: "0.9rem" }}>Trip Selected</div>
+                    <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>ID: {connectedTripId}</div>
+                  </div>
+                  <a 
+                    href={`/manage-trip/${connectedTripId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ padding: "8px 14px", background: "#2563EB", color: "#fff", borderRadius: 6, fontSize: "0.8rem", fontWeight: 600, textDecoration: "none" }}
+                  >
+                    Open Manage Trip →
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", padding: "16px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6" }}>
+              <button onClick={() => setIsBookingModalOpen(false)} style={{ height: 38, padding: "0 18px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontWeight: 600, fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}>
+                Close
+              </button>
+              <button 
+                onClick={() => {
+                  handleSaveSettings()
+                  setIsBookingModalOpen(false)
+                }} 
+                style={{ height: 38, padding: "0 22px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
+              >
+                Connect & Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Toast Notification */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            style={{
+              position: "fixed", bottom: 24, right: 24, zIndex: 3000,
+              background: "#1E293B", color: "#fff", padding: "12px 20px", borderRadius: 8,
+              boxShadow: "0 10px 25px rgba(0,0,0,0.2)", fontSize: "0.85rem", fontWeight: 600,
+              display: "flex", alignItems: "center", gap: 8
+            }}
+          >
+            <CheckCircle size={18} style={{ color: "#22C55E" }} />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Add Section Modal Overlay */}
       {isAddSectionModalOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
-          <div style={{ background: "#fff", borderRadius: 12, width: 500, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)" }}>
+        <div 
+          onClick={() => {
+            setIsAddSectionModalOpen(false)
+            setInsertAfterIndex(null)
+          }}
+          style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}
+        >
+          <div 
+            onClick={e => e.stopPropagation()}
+            style={{ background: "#fff", borderRadius: 12, width: 500, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)" }}
+          >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 24px", borderBottom: "1px solid #F3F4F6" }}>
-              <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Add section</span>
-              <button onClick={() => setIsAddSectionModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+              <div>
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Add section</span>
+                {insertAfterIndex !== null && sections[insertAfterIndex] && (
+                  <span style={{ display: "block", fontSize: "0.78rem", color: "#6B7280", marginTop: 2 }}>
+                    Inserting below: <strong style={{ color: "#2563EB" }}>{sections[insertAfterIndex].title}</strong>
+                  </span>
+                )}
+              </div>
+              <button 
+                onClick={() => {
+                  setIsAddSectionModalOpen(false)
+                  setInsertAfterIndex(null)
+                }} 
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}
+              >
                 <X size={20} />
               </button>
             </div>
