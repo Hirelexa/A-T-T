@@ -11,21 +11,12 @@ import BrevoMessagesPage from "./brevo/BrevoMessagesPage"
 import BrevoAutomationLogsPage from "./brevo/BrevoAutomationLogsPage"
 import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 import BrevoContactsPage from "./brevo/BrevoContactsPage"
-import ItinerariesPage from "./ItinerariesPage"
+import { useEffect } from "react"
 
 const SECTIONS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "inquiries", label: "Inquiries" },
   { id: "contacts", label: "Contacts" },
-  {
-    id: "itineraries", label: "Itineraries",
-    subTabs: [
-      { id: "itineraries", label: "Itineraries" },
-      { id: "library", label: "Library" },
-      { id: "opportunities", label: "Opportunities" },
-      { id: "archived", label: "Archived Itineraries" },
-    ],
-  },
   {
     id: "crm", label: "CRM",
     subTabs: [
@@ -48,7 +39,6 @@ const SECTIONS = [
       { id: "logs", label: "Logs" },
     ],
   },
-
 ]
 
 const s = {
@@ -69,6 +59,13 @@ export default function BrevoPage() {
   const navigate = useNavigate()
   const { section: sectionParam, tab: tabParam } = useParams()
   const { t } = useLanguage()
+
+  useEffect(() => {
+    if (sectionParam === "itineraries") {
+      navigate(`/itineraries${tabParam ? `/${tabParam}` : ""}`, { replace: true })
+    }
+  }, [sectionParam, tabParam, navigate])
+
   const activeSection = SECTIONS.find(sec => sec.id === sectionParam) || SECTIONS[0]
   const activeTab = tabParam || activeSection.subTabs?.[0]?.id
 
@@ -81,7 +78,6 @@ export default function BrevoPage() {
     if (activeSection.id === "dashboard") return <BrevoDashboard />
     if (activeSection.id === "inquiries") return <BrevoInquiriesPage />
     if (activeSection.id === "contacts") return <BrevoContactsPage contactId={tabParam} />
-    if (activeSection.id === "itineraries") return <ItinerariesPage embed={true} embeddedTab={activeTab || "itineraries"} />
     if (activeSection.id === "crm") {
       if (activeTab === "segments") return <BrevoSegmentsPage />
       return <BrevoContactsListsPage />

@@ -27,6 +27,7 @@ const TABS = [
   { id: "global-header", label: "Global Header", modules: ["trips"], pageKey: "global-header" },
   { id: "global-footer", label: "Global Footer", modules: ["trips", "tours"], pageKey: "global-footer" },
   { id: "forms", label: "Forms", modules: ["trips", "tours"] },
+  { id: "newsletter-form", label: "Newsletter Form", modules: ["trips"] },
   { id: "posts", label: "Blog Posts", modules: ["tours"] },
   // { id: "packages", label: "Tour Packages", modules: ["tours"] },
   { id: "reviews", label: "Reviews", modules: ["trips", "tours"] },
@@ -86,6 +87,11 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "title", label: "Section Heading (e.g. Frequently asked questions)", type: "text" },
         { name: "body", label: "Supporting Content / Intro", type: "textarea" },
       ], hasItems: true, itemsLabel: "Questions & Answers", itemFields: ["title", "body"], itemFieldLabels: { title: "Question", body: "Answer" } },
+      { key: "newsletter", label: "Newsletter Button & Modal (Home Page)", fields: [
+        { name: "title", label: "Button Label (e.g. Newsletter)", type: "text" },
+        { name: "subtitle", label: "Modal Heading (e.g. Subscribe to our Newsletter)", type: "text" },
+        { name: "body", label: "Modal Intro / Description", type: "textarea" },
+      ] },
     ],
   },
   services: {
@@ -1179,7 +1185,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
 // ════════════════════════════════════════
 const FIELD_TYPES = ["text", "email", "tel", "number", "date", "textarea", "select", "checkbox"]
 
-function FormsContent({ module }) {
+function FormsContent({ module, defaultFormKey }) {
   const { t } = useLanguage()
   const admin = isAdmin()
   const api = module === "trips" ? tripsCmsFormsApi : cmsFormsApi
@@ -1193,6 +1199,13 @@ function FormsContent({ module }) {
   const [newField, setNewField] = useState({ name: "", label: "", field_type: "text", required: false })
   const [toast, showToast, closeToast] = useToast()
   const [selectedLang, setSelectedLang] = useState("ENG")
+  const [formMeta, setFormMeta] = useState({
+    title: "",
+    description: "",
+    button_text: "",
+    success_message: "",
+  })
+  const [savingFormMeta, setSavingFormMeta] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -1213,6 +1226,12 @@ function FormsContent({ module }) {
     api.getForm(formKey, selectedLang)
       .then(res => {
         setOpenForm(res)
+        setFormMeta({
+          title: res.title || "",
+          description: res.description || "",
+          button_text: res.button_text || "",
+          success_message: res.success_message || "",
+        })
         const initialFieldForms = {}
         res.fields.forEach(f => {
           initialFieldForms[f.id] = {
@@ -1231,8 +1250,24 @@ function FormsContent({ module }) {
   const refreshOpenForm = () => { if (openForm) openFormEditor(openForm.form_key) }
 
   useEffect(() => {
-    if (openForm) openFormEditor(openForm.form_key)
-  }, [selectedLang])
+    if (openForm) {
+      openFormEditor(openForm.form_key)
+    } else if (defaultFormKey) {
+      openFormEditor(defaultFormKey)
+    }
+  }, [selectedLang, defaultFormKey])
+
+  const handleSaveFormMeta = () => {
+    if (!openForm) return
+    setSavingFormMeta(true)
+    api.updateForm(openForm.form_key, formMeta, selectedLang)
+      .then((updated) => {
+        showToast("Form content and translations saved")
+        setOpenForm(p => ({ ...p, ...updated }))
+      })
+      .catch(e => showToast(e.message, false))
+      .finally(() => setSavingFormMeta(false))
+  }
 
   const updateFieldForm = (fieldId, key, value) => {
     setFieldForms(p => ({ ...p, [fieldId]: { ...p[fieldId], [key]: value } }))
@@ -1341,6 +1376,78 @@ function FormsContent({ module }) {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Form Content & Translations Card */}
+        <div style={{ ...s.card, maxWidth: 680, marginBottom: 24, borderLeft: `4px solid ${C.primary}` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <h3 style={{ fontSize: "0.95rem", fontWeight: 800, color: C.dark, margin: 0 }}>
+              Form Content, Labels &amp; Translations ({selectedLang})
+            </h3>
+            <span style={{ fontSize: "0.72rem", color: C.muted, fontWeight: 600 }}>
+              {selectedLang === "ENG" ? "Master Content" : `Local Translation for ${selectedLang}`}
+            </span>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <Field label="Form Title / Heading">
+              <input
+                type="text"
+                style={s.input}
+                value={formMeta.title}
+                onChange={e => setFormMeta(p => ({ ...p, title: e.target.value }))}
+                placeholder="e.g. Subscribe to our Newsletter"
+              />
+            </Field>
+
+            <Field label="Intro / Description">
+              <textarea
+                style={{ ...s.textarea, minHeight: 70 }}
+                value={formMeta.description}
+                onChange={e => setFormMeta(p => ({ ...p, description: e.target.value }))}
+                placeholder="e.g. Subscribe to our newsletter to receive the latest architecture trips..."
+              />
+            </Field>
+
+            <Field label="Button / CTA Label">
+              <input
+                type="text"
+                style={s.input}
+                value={formMeta.button_text}
+                onChange={e => setFormMeta(p => ({ ...p, button_text: e.target.value }))}
+                placeholder="e.g. Newsletter"
+              />
+            </Field>
+
+            <Field label="Success Message">
+              <textarea
+                style={{ ...s.textarea, minHeight: 60 }}
+                value={formMeta.success_message}
+                onChange={e => setFormMeta(p => ({ ...p, success_message: e.target.value }))}
+                placeholder="e.g. Subscribed successfully! You will receive updates shortly."
+              />
+            </Field>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={handleSaveFormMeta}
+                disabled={savingFormMeta}
+                style={{ ...s.btnPrimary, height: 36, fontSize: "0.78rem" }}
+              >
+                {savingFormMeta ? "Saving Content…" : `Save Form Content (${selectedLang})`}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 680, marginBottom: 12 }}>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: 800, color: C.dark, margin: 0 }}>
+            Form Fields &amp; Labels ({selectedLang})
+          </h3>
+          <span style={{ fontSize: "0.72rem", color: C.muted }}>
+            {(openForm.fields || []).length} fields configured
+          </span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 680, marginBottom: 32 }}>
@@ -3606,6 +3713,7 @@ export default function ContentPage() {
       case "calendar": return <CalendarContent />
       case "discounts": return <DiscountsContent />
       case "forms": return <FormsContent module={module} />
+      case "newsletter-form": return <FormsContent module={module} defaultFormKey="newsletter" />
       case "posts": return <PostsContent module={module} />
       case "packages": return <PackagesContent />
       case "reviews": return <ReviewsContent module={module} />

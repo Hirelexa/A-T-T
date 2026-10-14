@@ -1,3 +1,5 @@
+import { translateText } from "./translator"
+
 const BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/we-travel/api/v1"
 
 const storage = {
@@ -128,6 +130,8 @@ export const tripsApi = {
   getSummary:      (id)          => json(`/trips/${id}/summary`),
   getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),
   getParticipants: (id, search)  => json(`/trips/${id}/participants${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  getTranslations: (id)          => json(`/trips/${id}/translations`),
+  generateTranslations: (id)     => json(`/trips/${id}/translations`, { method: "POST" }),
 }
 
 // ── Make Your Own Trip (MOT) — standalone product, separate from /trips ──
@@ -455,11 +459,12 @@ export const cmsPagesApi = {
 
 // ── CMS Forms (dynamic form builder — Trips website) ────
 export const tripsCmsFormsApi = {
-  listForms:   (lang)                    => json(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
-  getForm:     (formKey, lang)             => json(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
-  createField: (formKey, data, lang)       => json(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  listForms:   (lang)                         => json(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)                => json(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  updateForm:  (formKey, data, lang)          => json(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
+  createField: (formKey, data, lang)          => json(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
   updateField: (formKey, fieldId, data, lang) => json(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
-  deleteField: (formKey, fieldId)    => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
+  deleteField: (formKey, fieldId)             => json(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
 // ── Itinerary Documents ─────────────────────────────────
@@ -473,6 +478,7 @@ export const itineraryDocsApi = {
   update:    (id, data)    => json(`/itinerary-docs/${id}`,      { method: "PUT",    body: JSON.stringify(data) }),
   delete:    (id)          => json(`/itinerary-docs/${id}`,      { method: "DELETE" }),
   duplicate: (id)          => json(`/itinerary-docs/${id}/duplicate`, { method: "POST" }),
+  feedback:  (id, data)    => json(`/itinerary-docs/${id}/feedback`,  { method: "POST",   body: JSON.stringify(data) }),
   upload: async (file) => {
     const formData = new FormData()
     formData.append("file", file)
@@ -757,11 +763,12 @@ export const toursCmsPagesApi = {
 
 // ── CMS Forms (dynamic form builder — Tours website) ────
 export const cmsFormsApi = {
-  listForms:   (lang)                    => toursJson(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
-  getForm:     (formKey, lang)             => toursJson(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
-  createField: (formKey, data, lang)       => toursJson(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
+  listForms:   (lang)                         => toursJson(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
+  getForm:     (formKey, lang)                => toursJson(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`),
+  updateForm:  (formKey, data, lang)          => toursJson(`/cms/forms/${formKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
+  createField: (formKey, data, lang)          => toursJson(`/cms/forms/${formKey}/fields${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
   updateField: (formKey, fieldId, data, lang) => toursJson(`/cms/forms/${formKey}/fields/${fieldId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
-  deleteField: (formKey, fieldId)    => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
+  deleteField: (formKey, fieldId)             => toursJson(`/cms/forms/${formKey}/fields/${fieldId}`, { method: "DELETE" }),
 }
 
 // ── Translations (Multi-Language Management) ─────────────────
@@ -779,11 +786,17 @@ export const translationsApi = {
       method: "PUT",
       body: JSON.stringify({ source_text, target_lang, translated_text }),
     }),
-  translate: (text, target_lang) =>
-    json("/translations/translate", {
-      method: "POST",
-      body: JSON.stringify({ text, target_lang }),
-    }),
+  translate: async (text, target_lang) => {
+    try {
+      const translated = await translateText(text, target_lang)
+      return { translated_text: translated, target_lang, source_text: text }
+    } catch {
+      return json("/translations/translate", {
+        method: "POST",
+        body: JSON.stringify({ text, target_lang }),
+      }).catch(() => ({ translated_text: text, target_lang, source_text: text }))
+    }
+  },
 }
 
 export function fixImageUrl(url) {
