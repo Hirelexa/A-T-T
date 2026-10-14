@@ -3338,7 +3338,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
         itinerary={activeItinerary}
         onClose={() => {
           fetchDocs()
-          navigate("/library/itineraries")
+          navigate("/itineraries")
         }}
         currentUser={currentUser}
       />
@@ -3752,7 +3752,7 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
         {editingBlock && (
           <BlockSplitEditor
             block={editingBlock}
-            onClose={() => navigate("/library/library")}
+            onClose={() => navigate("/itineraries/library")}
             onSave={async (updatedData) => {
               setBlocks(prev => prev.map(b => b.id === editingBlock.id ? { ...b, content: JSON.stringify(updatedData) } : b))
               try {
@@ -3763,16 +3763,16 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
                 console.error("Failed to save block content in split editor", e)
                 fetchBlocks()
               }
-              navigate("/library/library")
+              navigate("/itineraries/library")
             }}
             onDuplicate={async () => {
               await handleBlockDuplicate(editingBlock.id)
-              navigate("/library/library")
+              navigate("/itineraries/library")
             }}
             onDelete={async () => {
               if (confirm("Are you sure you want to delete this block?")) {
                 await handleBlockDelete(editingBlock.id)
-                navigate("/library/library")
+                navigate("/itineraries/library")
               }
             }}
           />

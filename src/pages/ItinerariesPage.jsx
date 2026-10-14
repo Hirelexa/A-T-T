@@ -4,7 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import ItineraryEditor, { getDefaultSections } from "../components/ItineraryEditor"
 import SmartImportModal from "../features/itineraries/components/SmartImportModal"
-import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser } from "lucide-react"
+import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser, BookOpen, Briefcase, Archive } from "lucide-react"
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import CRMPage from "./CRMPage"
@@ -3091,11 +3091,11 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       }
     } else {
       const path = window.location.pathname
-      if (path.startsWith("/library/library") || path.includes("/editor/library")) {
+      if (path.startsWith("/itineraries/library") || path.startsWith("/library/library") || path.includes("/editor/library")) {
         setActiveCategory("library")
-      } else if (path.startsWith("/library/opportunities")) {
+      } else if (path.startsWith("/itineraries/opportunities") || path.startsWith("/library/opportunities")) {
         setActiveCategory("opportunities")
-      } else if (path.startsWith("/library/archived") || path.startsWith("/archived-itineraries")) {
+      } else if (path.startsWith("/itineraries/archived") || path.startsWith("/library/archived") || path.startsWith("/archived-itineraries")) {
         setActiveCategory("archived")
       } else {
         setActiveCategory("itineraries")
@@ -3213,7 +3213,14 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
 
   const handleCreate = async (formData) => {
     try {
-      const doc = await itineraryDocsApi.create(formData)
+      const initialSections = getDefaultSections(formData.name, formData.destination)
+      const payload = {
+        ...formData,
+        description: (formData.description && formData.description.trim())
+          ? formData.description.trim()
+          : JSON.stringify(initialSections)
+      }
+      const doc = await itineraryDocsApi.create(payload)
       setDocs(prev => [doc, ...prev])
       setIsCreateModalOpen(false)
       navigate(`/i/editor/itenary/${doc.id}`)
@@ -3222,10 +3229,11 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
 
   const handleQuickCreate = async () => {
     try {
+      const initialSections = getDefaultSections("Untitled Itinerary")
       const doc = await itineraryDocsApi.create({
         name: "Untitled Itinerary",
         status: "Draft",
-        description: JSON.stringify(getDefaultSections())
+        description: JSON.stringify(initialSections)
       })
       setDocs(prev => [doc, ...prev])
       navigate(`/i/editor/itenary/${doc.id}`)
@@ -3326,10 +3334,10 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const visibleItineraries = applyFilters(itineraryDocs)
 
   const CATEGORIES = [
-    { id: "itineraries", label: t("nav.itineraries", "Itineraries"), count: itineraryDocs.length },
-    { id: "library",     label: t("nav.library", "Library"),     count: libraryDocs.length || null },
-    { id: "opportunities", label: t("nav.opportunities", "Opportunities") },
-    { id: "archived",    label: t("nav.archived_itineraries", "Archived Itineraries"), count: archivedDocs.length },
+    { id: "itineraries", label: t("nav.itineraries", "Itineraries"), count: itineraryDocs.length, icon: FileText },
+    { id: "library",     label: t("nav.library", "Library"),     count: libraryDocs.length || null, icon: BookOpen },
+    { id: "opportunities", label: t("nav.opportunities", "Opportunities"), icon: Briefcase },
+    { id: "archived",    label: t("nav.archived_itineraries", "Archived Itineraries"), count: archivedDocs.length, icon: Archive },
   ]
 
   const cardGroups = [
@@ -3344,7 +3352,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         itinerary={activeItinerary}
         onClose={() => {
           fetchDocs()
-          navigate("/library/itineraries")
+          navigate("/itineraries")
         }}
         currentUser={currentUser}
       />
@@ -3356,28 +3364,49 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       <style>{`.row-hovered { background: #F9FAFB !important; }`}</style>
 
       {!embed && (
-        <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 0" }}>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 16px" }}>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
             {CATEGORIES.map(cat => {
               const active = cat.id === activeCategory
+              const IconComp = cat.icon
               return (
                 <li key={cat.id}>
                   <button
                     onClick={() => {
                       if (!embed) {
-                        navigate(`/library/${cat.id}`)
+                        navigate(cat.id === "itineraries" ? "/itineraries" : `/itineraries/${cat.id}`)
                       } else {
                         setActiveCategory(cat.id)
                       }
                     }}
-                    style={s.sidebarBtn(active)}
-                    onMouseEnter={e => { if (!active) e.currentTarget.style.color = "#111827" }}
-                    onMouseLeave={e => { if (!active) e.currentTarget.style.color = "#4B5563" }}
+                    style={{
+                      ...s.sidebarBtn(active),
+                      background: active ? "#EFF6FF" : "transparent",
+                      color: active ? "#2563EB" : "#4B5563",
+                      borderRadius: 8,
+                      padding: "10px 14px",
+                    }}
+                    onMouseEnter={e => { if (!active) e.currentTarget.style.background = "#F9FAFB" }}
+                    onMouseLeave={e => { if (!active) e.currentTarget.style.background = "transparent" }}
                   >
-                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      {cat.label} {cat.count != null && cat.count > 0 && `(${cat.count})`}
+                    <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      {IconComp && <IconComp size={16} color={active ? "#2563EB" : "#6B7280"} />}
+                      <span>{cat.label}</span>
+                      {cat.count != null && cat.count > 0 && (
+                        <span style={{
+                          fontSize: "0.72rem",
+                          fontWeight: 600,
+                          background: active ? "#DBEAFE" : "#F3F4F6",
+                          color: active ? "#1D4ED8" : "#6B7280",
+                          borderRadius: 12,
+                          padding: "2px 8px",
+                          marginLeft: 4
+                        }}>
+                          {cat.count}
+                        </span>
+                      )}
                     </span>
-                    {active && <span style={{ color: "#9CA3AF" }}>&gt;</span>}
+                    {active && <span style={{ color: "#2563EB", fontWeight: 700, fontSize: "0.85rem" }}>&gt;</span>}
                   </button>
                 </li>
               )
@@ -3761,7 +3790,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
         {editingBlock && (
           <BlockSplitEditor
             block={editingBlock}
-            onClose={() => navigate("/library/library")}
+            onClose={() => navigate("/itineraries/library")}
             onSave={async (updatedData) => {
               setBlocks(prev => prev.map(b => b.id === editingBlock.id ? { ...b, content: JSON.stringify(updatedData) } : b))
               try {
@@ -3772,16 +3801,16 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
                 console.error("Failed to save block content in split editor", e)
                 fetchBlocks()
               }
-              navigate("/library/library")
+              navigate("/itineraries/library")
             }}
             onDuplicate={async () => {
               await handleBlockDuplicate(editingBlock.id)
-              navigate("/library/library")
+              navigate("/itineraries/library")
             }}
             onDelete={async () => {
               if (confirm("Are you sure you want to delete this block?")) {
                 await handleBlockDelete(editingBlock.id)
-                navigate("/library/library")
+                navigate("/itineraries/library")
               }
             }}
           />

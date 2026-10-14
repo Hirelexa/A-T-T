@@ -99,11 +99,11 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
     if (tab === "website-trips") {
       navigate("/catalogue/trips", { replace: true })
     } else if (tab === "itineraries") {
-      navigate("/library/itineraries", { replace: true })
+      navigate("/itineraries", { replace: true })
     } else if (tab === "library") {
-      navigate("/library/library", { replace: true })
+      navigate("/itineraries/library", { replace: true })
     } else if (tab === "opportunities" && window.location.pathname.startsWith("/crm")) {
-      navigate("/library/opportunities", { replace: true })
+      navigate("/itineraries/opportunities", { replace: true })
     }
   }, [tab, navigate, embed])
 
@@ -1307,7 +1307,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
       {!embed && (
         <aside style={{ width: 260, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: 24 }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-          {(window.location.pathname.startsWith("/library")
+          {(window.location.pathname.startsWith("/itineraries") || window.location.pathname.startsWith("/library")
             ? [
                 { id: "itineraries", label: t("nav.itineraries", "Itineraries") },
                 { id: "library",     label: t("nav.library", "Library") },
@@ -1321,14 +1321,8 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               <li key={cat.id}>
                 <button
                   onClick={() => {
-                    if (window.location.pathname.startsWith("/library")) {
-                      if (cat.id === "library") {
-                        navigate("/library/library")
-                      } else if (cat.id === "opportunities") {
-                        navigate("/library/opportunities")
-                      } else {
-                        navigate(`/library/${cat.id}`)
-                      }
+                    if (window.location.pathname.startsWith("/itineraries") || window.location.pathname.startsWith("/library")) {
+                      navigate(cat.id === "itineraries" ? "/itineraries" : `/itineraries/${cat.id}`)
                     } else {
                       navigate(`/crm/${cat.id}`)
                     }
