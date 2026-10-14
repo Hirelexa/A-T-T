@@ -1,3 +1,5 @@
+import { translateText } from "./translator"
+
 const BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/we-travel/api/v1"
 
 const storage = {
@@ -128,6 +130,8 @@ export const tripsApi = {
   getSummary:      (id)          => json(`/trips/${id}/summary`),
   getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),
   getParticipants: (id, search)  => json(`/trips/${id}/participants${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  getTranslations: (id)          => json(`/trips/${id}/translations`),
+  generateTranslations: (id)     => json(`/trips/${id}/translations`, { method: "POST" }),
 }
 
 // ── Make Your Own Trip (MOT) — standalone product, separate from /trips ──
@@ -782,11 +786,17 @@ export const translationsApi = {
       method: "PUT",
       body: JSON.stringify({ source_text, target_lang, translated_text }),
     }),
-  translate: (text, target_lang) =>
-    json("/translations/translate", {
-      method: "POST",
-      body: JSON.stringify({ text, target_lang }),
-    }),
+  translate: async (text, target_lang) => {
+    try {
+      const translated = await translateText(text, target_lang)
+      return { translated_text: translated, target_lang, source_text: text }
+    } catch {
+      return json("/translations/translate", {
+        method: "POST",
+        body: JSON.stringify({ text, target_lang }),
+      }).catch(() => ({ translated_text: text, target_lang, source_text: text }))
+    }
+  },
 }
 
 export function fixImageUrl(url) {

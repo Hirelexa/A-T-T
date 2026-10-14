@@ -580,6 +580,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }, 1000)
   }
 
+  const triggerAutoSave = (updatedSections = sections, updatedTitle = title) => autoSave(updatedSections, updatedTitle)
+
   // Section Operations
   const addSection = (sectionType) => {
     const nextIdx = sections.length
@@ -3226,7 +3228,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           </button>
           <button 
             onClick={() => {
-              triggerAutoSave(sections, title)
+              autoSave(sections, title)
               setIsShareModalOpen(true)
             }}
             style={{ background: "#2563EB", border: "none", color: "#fff", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 6, fontWeight: 600, padding: "6px 14px", borderRadius: 6, transition: "background 0.15s" }}

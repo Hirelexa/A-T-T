@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi, translationsApi } from "../lib/api"
-import { Star, Tag, Sparkles, Globe, DollarSign, Search, Eye, X, Settings } from "lucide-react"
+import { translateTourAllLanguages, translateTour, SUPPORTED_LANGUAGES } from "../lib/translator"
+import { Star, Tag, Sparkles, Globe, DollarSign, Search, Eye, X, Settings, RefreshCw } from "lucide-react"
 
 const C = {
   primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -46,19 +47,44 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
   const [titleTrans, setTitleTrans] = useState("")
   const [destTrans, setDestTrans] = useState("")
   const [descTrans, setDescTrans] = useState("")
+  const [highlightsTrans, setHighlightsTrans] = useState("")
 
-  const loadTranslations = useCallback(async () => {
+  const loadTranslations = useCallback(async (langToLoad) => {
     if (!trip) return
+    const lang = langToLoad || targetLang
     setLoading(true)
+
     try {
-      const [tRes, dRes, descRes] = await Promise.all([
-        translationsApi.translate(trip.title || "", targetLang),
-        translationsApi.translate(trip.destination || trip.city || "", targetLang),
-        translationsApi.translate(trip.description || "", targetLang),
-      ])
-      setTitleTrans(tRes?.translated_text || "")
-      setDestTrans(dRes?.translated_text || "")
-      setDescTrans(descRes?.translated_text || "")
+      let meta = {}
+      if (trip.trip_metadata) {
+        try {
+          meta = typeof trip.trip_metadata === "string" ? JSON.parse(trip.trip_metadata) : trip.trip_metadata
+        } catch {}
+      }
+
+      const saved = meta.translations?.[lang]
+      if (saved && (saved.title || saved.description)) {
+        setTitleTrans(saved.title || "")
+        setDestTrans(saved.city || saved.destination || "")
+        setDescTrans(Array.isArray(saved.description) ? saved.description.join("\n\n") : (saved.description || ""))
+        setHighlightsTrans(Array.isArray(saved.highlights) ? saved.highlights.join("\n") : (saved.highlights || ""))
+        setLoading(false)
+        return
+      }
+
+      // If not yet saved, generate translation
+      const translated = await translateTour({
+        title: trip.title || "",
+        destination: trip.destination || trip.city || "",
+        city: trip.destination || trip.city || "",
+        description: trip.description || "",
+        highlights: meta.highlights || [],
+      }, lang)
+
+      setTitleTrans(translated.title || "")
+      setDestTrans(translated.city || "")
+      setDescTrans(translated.description || "")
+      setHighlightsTrans(Array.isArray(translated.highlights) ? translated.highlights.join("\n") : "")
     } catch (e) {
       showToast(e.message || "Failed to load translations", "error")
     } finally {
@@ -67,18 +93,70 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
   }, [trip, targetLang, showToast])
 
   useEffect(() => {
-    loadTranslations()
-  }, [loadTranslations])
+    loadTranslations(targetLang)
+  }, [targetLang, loadTranslations])
+
+  const handleRegenerate = async () => {
+    if (!trip) return
+    setLoading(true)
+    try {
+      let meta = {}
+      if (trip.trip_metadata) {
+        try {
+          meta = typeof trip.trip_metadata === "string" ? JSON.parse(trip.trip_metadata) : trip.trip_metadata
+        } catch {}
+      }
+      const translated = await translateTour({
+        title: trip.title || "",
+        destination: trip.destination || trip.city || "",
+        city: trip.destination || trip.city || "",
+        description: trip.description || "",
+        highlights: meta.highlights || [],
+      }, targetLang)
+
+      setTitleTrans(translated.title || "")
+      setDestTrans(translated.city || "")
+      setDescTrans(translated.description || "")
+      setHighlightsTrans(Array.isArray(translated.highlights) ? translated.highlights.join("\n") : "")
+      showToast(`Regenerated ${SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} translation preview`)
+    } catch (e) {
+      showToast(e.message || "Failed to regenerate translation", "error")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleSave = async () => {
+    if (!trip) return
     setSaving(true)
     try {
-      await Promise.all([
-        trip.title ? translationsApi.update(trip.title, targetLang, titleTrans) : null,
-        (trip.destination || trip.city) ? translationsApi.update(trip.destination || trip.city, targetLang, destTrans) : null,
-        trip.description ? translationsApi.update(trip.description, targetLang, descTrans) : null,
-      ])
-      showToast(`Translations saved for ${targetLang === 'es' ? 'Spanish 🇪🇸' : 'French 🇫🇷'}`)
+      let meta = {}
+      if (trip.trip_metadata) {
+        try {
+          meta = typeof trip.trip_metadata === "string" ? JSON.parse(trip.trip_metadata) : trip.trip_metadata
+        } catch {}
+      }
+
+      const highlightsArr = highlightsTrans
+        .split("\n")
+        .map(h => h.trim())
+        .filter(Boolean)
+
+      meta.translations = meta.translations || {}
+      meta.translations[targetLang] = {
+        title: titleTrans.trim(),
+        city: destTrans.trim(),
+        destination: destTrans.trim(),
+        description: descTrans.trim(),
+        highlights: highlightsArr,
+      }
+
+      await tripsApi.update(trip.id, {
+        trip_metadata: JSON.stringify(meta),
+      })
+
+      const langObj = SUPPORTED_LANGUAGES.find(l => l.code === targetLang)
+      showToast(`Translations saved for ${langObj?.label || targetLang} ${langObj?.flag || ""} in database.`)
       onClose()
     } catch (e) {
       showToast(e.message || "Failed to save translations", "error")
@@ -93,51 +171,55 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
     <Modal
       show={!!trip}
       onClose={onClose}
-      title={`Manage Tour Translations: ${trip.title}`}
+      title={`Review & Edit Tour Translations: ${trip.title}`}
+      width={720}
     >
-      <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.8rem", color: "#03543F" }}>
-        <strong>🌐 Multilingual Website Sync (EN / ES / FR):</strong> Tours are authored in English and automatically published with automatic translations to Spanish 🇪🇸 and French 🇫🇷. Custom translations saved below will override the automatic output on the public website.
+      <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.82rem", color: "#03543F" }}>
+        <strong>🌐 Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish 🇪🇸, French 🇫🇷, Portuguese 🇵🇹, and Catalan 🇦🇩</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
       </div>
 
-      <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
-        <button
-          type="button"
-          onClick={() => setTargetLang("es")}
-          style={{
-            ...linkBtn,
-            padding: "8px 14px",
-            borderRadius: 6,
-            background: targetLang === "es" ? "#2563EB" : "#fff",
-            color: targetLang === "es" ? "#fff" : C.mid,
-            border: `1px solid ${targetLang === "es" ? "#2563EB" : C.border}`,
-            fontWeight: 600,
-          }}
-        >
-          🇪🇸 Spanish (es)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTargetLang("fr")}
-          style={{
-            ...linkBtn,
-            padding: "8px 14px",
-            borderRadius: 6,
-            background: targetLang === "fr" ? "#2563EB" : "#fff",
-            color: targetLang === "fr" ? "#fff" : C.mid,
-            border: `1px solid ${targetLang === "fr" ? "#2563EB" : C.border}`,
-            fontWeight: 600,
-          }}
-        >
-          🇫🇷 French (fr)
-        </button>
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+        {SUPPORTED_LANGUAGES.map(lang => (
+          <button
+            key={lang.code}
+            type="button"
+            onClick={() => setTargetLang(lang.code)}
+            style={{
+              ...linkBtn,
+              padding: "8px 14px",
+              borderRadius: 6,
+              background: targetLang === lang.code ? "#2563EB" : "#fff",
+              color: targetLang === lang.code ? "#fff" : C.dark,
+              border: `1px solid ${targetLang === lang.code ? "#2563EB" : C.border}`,
+              fontWeight: 600,
+              fontSize: "0.85rem",
+            }}
+          >
+            {lang.flag} {lang.label} ({lang.code})
+          </button>
+        ))}
       </div>
 
       {loading ? (
-        <div style={{ padding: 30, textAlign: "center", color: C.subtle }}>Loading translation preview...</div>
+        <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>
+          Translating and loading content for {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label}...
+        </div>
       ) : (
         <>
           <div style={fieldWrap}>
-            <label style={label}>Tour Title ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <label style={{ ...label, marginBottom: 0 }}>
+                Tour Title ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              </label>
+              <button
+                type="button"
+                onClick={handleRegenerate}
+                style={{ ...linkBtn, padding: "2px 8px", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}
+                title="Re-run AI translation from English source"
+              >
+                <RefreshCw size={12} /> Re-translate
+              </button>
+            </div>
             <input
               type="text"
               style={input}
@@ -148,7 +230,9 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           </div>
 
           <div style={fieldWrap}>
-            <label style={label}>City / Destination ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <label style={label}>
+              City / Destination ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+            </label>
             <input
               type="text"
               style={input}
@@ -159,19 +243,34 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           </div>
 
           <div style={fieldWrap}>
-            <label style={label}>Description ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <label style={label}>
+              Tour Description ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+            </label>
             <textarea
-              style={{ ...textarea, minHeight: 100 }}
+              style={{ ...textarea, minHeight: 120 }}
               value={descTrans}
               onChange={e => setDescTrans(e.target.value)}
               placeholder="Translated Description"
             />
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+          <div style={fieldWrap}>
+            <label style={label}>
+              Tour Highlights ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6, fontSize: "0.75rem" }}>One landmark per line</span>
+            </label>
+            <textarea
+              style={{ ...textarea, minHeight: 80 }}
+              value={highlightsTrans}
+              onChange={e => setHighlightsTrans(e.target.value)}
+              placeholder="Landmark 1&#10;Landmark 2&#10;Landmark 3"
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 24, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
             <button onClick={onClose} style={cancelBtn}>Cancel</button>
             <button onClick={handleSave} disabled={saving} style={submitBtn(saving)}>
-              {saving ? "Saving..." : "Save Custom Translations"}
+              {saving ? "Saving..." : `Save ${SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} Translation`}
             </button>
           </div>
         </>
@@ -695,7 +794,7 @@ export default function CreateTourPage() {
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.title.trim()) { setError("Please enter a tour title."); return }
     if (!form.city.trim()) { setError("Please select a city."); return }
     if (!form.cover_image) { setError("Please provide a hero image or image URL."); return }
@@ -704,50 +803,75 @@ export default function CreateTourPage() {
     setSubmitting(true)
     setError("")
 
-    const existingMeta = form.existingMeta || {}
-    const metaPayload = {
-      ...existingMeta,
-      tripType: "tour",
-      gallery: form.gallery,
-      languages: form.languages ? form.languages.trim() : null,
-      languages_available: form.languages ? form.languages.trim() : null,
-      is_recommended: !!form.is_recommended,
-      recommended: !!form.is_recommended,
-      is_featured: !!form.is_featured,
-      featured: !!form.is_featured,
-      new_tag_override: form.new_tag_override || "auto",
-      base_price_4h: Number(form.base_price_4h || 400),
-      base_price_8h: Number(form.base_price_8h || 700),
-      vat_rate: Number(form.vat_rate !== undefined && form.vat_rate !== "" ? form.vat_rate : 21),
-      seo_title: form.seo_title ? form.seo_title.trim() : null,
-      seo_description: form.seo_description ? form.seo_description.trim() : null,
-      seo_keywords: form.seo_keywords ? form.seo_keywords.trim() : null,
-      ...(form.new_tag_override === "always" ? { is_new: true } : form.new_tag_override === "never" ? { is_new: false } : {})
-    }
+    try {
+      showToast("Translating tour content into Spanish, French, Portuguese, and Catalan...", "info")
 
-    const payload = {
-      title: form.title.trim(),
-      destination: form.city.trim(),
-      description: form.description.trim(),
-      cover_image: form.cover_image,
-      duration_days: null,
-      duration: form.duration.trim() || null,
-      min_pax: form.min_pax ? Number(form.min_pax) : null,
-      max_pax: form.max_pax ? Number(form.max_pax) : null,
-      customizable: !!form.customizable,
-      trip_metadata: JSON.stringify(metaPayload),
-      status: "upcoming",
-    }
+      const existingMeta = form.existingMeta || {}
 
-    const req = editingId ? tripsApi.update(editingId, payload) : tripsApi.create(payload)
-    req
-      .then(() => {
-        resetForm()
-        showToast(editingId ? "Tour updated." : "Tour created — now live on the tours website.")
-        fetchTours()
+      // Automatically translate tour content into Spanish, French, Portuguese, and Catalan
+      const translations = await translateTourAllLanguages({
+        title: form.title.trim(),
+        city: form.city.trim(),
+        destination: form.city.trim(),
+        description: form.description.trim(),
+        seo_title: form.seo_title ? form.seo_title.trim() : null,
+        seo_description: form.seo_description ? form.seo_description.trim() : null,
       })
-      .catch(err => setError(err.message || "Failed to save tour."))
-      .finally(() => setSubmitting(false))
+
+      const metaPayload = {
+        ...existingMeta,
+        tripType: "tour",
+        gallery: form.gallery,
+        languages: form.languages ? form.languages.trim() : null,
+        languages_available: form.languages ? form.languages.trim() : null,
+        is_recommended: !!form.is_recommended,
+        recommended: !!form.is_recommended,
+        is_featured: !!form.is_featured,
+        featured: !!form.is_featured,
+        new_tag_override: form.new_tag_override || "auto",
+        base_price_4h: Number(form.base_price_4h || 400),
+        base_price_8h: Number(form.base_price_8h || 700),
+        vat_rate: Number(form.vat_rate !== undefined && form.vat_rate !== "" ? form.vat_rate : 21),
+        seo_title: form.seo_title ? form.seo_title.trim() : null,
+        seo_description: form.seo_description ? form.seo_description.trim() : null,
+        seo_keywords: form.seo_keywords ? form.seo_keywords.trim() : null,
+        translations: {
+          ...(existingMeta.translations || {}),
+          ...translations,
+        },
+        ...(form.new_tag_override === "always" ? { is_new: true } : form.new_tag_override === "never" ? { is_new: false } : {})
+      }
+
+      const payload = {
+        title: form.title.trim(),
+        destination: form.city.trim(),
+        description: form.description.trim(),
+        cover_image: form.cover_image,
+        duration_days: null,
+        duration: form.duration.trim() || null,
+        min_pax: form.min_pax ? Number(form.min_pax) : null,
+        max_pax: form.max_pax ? Number(form.max_pax) : null,
+        customizable: !!form.customizable,
+        trip_metadata: JSON.stringify(metaPayload),
+        status: "upcoming",
+      }
+
+      const res = editingId ? await tripsApi.update(editingId, payload) : await tripsApi.create(payload)
+
+      // Background trigger for backend trip_translations if available
+      const tourId = editingId || res?.id
+      if (tourId && tripsApi.generateTranslations) {
+        tripsApi.generateTranslations(tourId).catch(() => {})
+      }
+
+      resetForm()
+      showToast(editingId ? "Tour updated with Spanish, French, Portuguese, and Catalan translations." : "Tour created with automatic translations in ES, FR, PT, and CA — now live on the tours website.")
+      fetchTours()
+    } catch (err) {
+      setError(err.message || "Failed to save tour.")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleDelete = (tour) => {
