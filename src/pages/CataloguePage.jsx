@@ -23,8 +23,7 @@ import {
   Globe,
   Copy,
   Star,
-  Sparkles,
-  FileText
+  Sparkles
 } from "lucide-react"
 
 const C = {
@@ -2132,12 +2131,6 @@ export default function CataloguePage() {
               style={s.sidebarBtn(activeTab === "destinations")}
             >
               <MapPin size={16} /> {t("nav.destinations", "Destinations")}
-            </button>
-            <button 
-              onClick={() => navigate("/itineraries")} 
-              style={s.sidebarBtn(false)}
-            >
-              <FileText size={16} /> {t("nav.itineraries", "Itineraries")}
             </button>
             <button 
               onClick={() => navigate("/catalogue/trips")} 

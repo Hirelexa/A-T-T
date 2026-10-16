@@ -3416,7 +3416,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             onClick={() => setIsBookingModalOpen(true)}
             style={{ 
               height: 34, 
-              padding: "0 18px", 
+              padding: "0 16px", 
               background: "#2563EB", 
               border: "none", 
               color: "#fff", 
@@ -3428,14 +3428,17 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               transition: "background 0.15s",
               display: "inline-flex",
               alignItems: "center",
+              gap: 6,
               justifyContent: "center",
               whiteSpace: "nowrap",
               boxShadow: "0 1px 2px rgba(37, 99, 235, 0.2)"
             }}
             onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
             onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
+            title="Connect this itinerary to an active trip package"
           >
-            Book Now
+            <LinkIcon size={14} style={{ flexShrink: 0 }} />
+            <span>Connect Trip</span>
           </button>
         </div>
       </div>
