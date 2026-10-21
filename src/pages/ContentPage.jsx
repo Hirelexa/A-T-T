@@ -903,7 +903,10 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
     const payload = {}
     for (const name of allowedNames) payload[name] = form[name]
     api.updateSection(config.slug, sectionKey, payload, selectedLang)
-      .then(() => { showToast("Saved"); load() })
+      .then(() => { 
+        showToast(selectedLang === "ENG" ? "Saved & auto-translated to all languages" : "Saved") 
+        load() 
+      })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingKey(null))
   }
@@ -919,7 +922,10 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
   const handleAddItem = (sectionKey) => {
     setAddingItemKey(sectionKey)
     api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 }, selectedLang)
-      .then(() => { load(); showToast("Item added") })
+      .then(() => { 
+        load() 
+        showToast(selectedLang === "ENG" ? "Item added & auto-translated" : "Item added") 
+      })
       .catch(e => showToast(e.message, false))
       .finally(() => setAddingItemKey(null))
   }
@@ -927,7 +933,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
   const handleSaveItem = (sectionKey, itemId) => {
     setSavingItemId(itemId)
     api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId], selectedLang)
-      .then(() => showToast("Item saved"))
+      .then(() => showToast(selectedLang === "ENG" ? "Item saved & auto-translated" : "Item saved"))
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingItemId(null))
   }
@@ -962,7 +968,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         subtitle={t("content.page_content_subtitle", `Edit the exact fields used on the ${module === "trips" ? "Trips" : "Tours"} website's ${pageLabel}.`)}
       />
 
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, background: "#f5f5f7", padding: "12px 16px", borderRadius: 8, border: "1px solid #e5e5ea" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, background: "#f5f5f7", padding: "12px 16px", borderRadius: 8, border: "1px solid #e5e5ea" }}>
         <span style={{ fontSize: "0.75rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
         <div style={{ display: "flex", gap: 6 }}>
           {(module === "tours"
@@ -999,6 +1005,14 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
             </button>
           ))}
         </div>
+      </div>
+
+      <div style={{ marginBottom: 20, padding: "8px 14px", borderRadius: 6, fontSize: "0.75rem", display: "flex", alignItems: "center", gap: 8, background: selectedLang === "ENG" ? "#eef6ff" : "#fbf7ee", border: `1px solid ${selectedLang === "ENG" ? "#cce3ff" : "#fae6b8"}`, color: selectedLang === "ENG" ? "#1d5bb9" : "#875f10" }}>
+        {selectedLang === "ENG" ? (
+          <span>✨ <strong>English is the primary source language:</strong> Saving changes here automatically translates and saves content into Spanish, French, Portuguese, and Catalan.</span>
+        ) : (
+          <span>🌐 <strong>Language-specific override:</strong> Editing {selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"}. Auto-translated from English, but you can customize it anytime.</span>
+        )}
       </div>
 
       {loading ? (
