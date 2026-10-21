@@ -104,12 +104,12 @@ export function DashboardShell({ children }) {
                   <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "#111" }}>{displayName}</div>
                 </div>
                 <div style={{ padding: "4px 0" }}>
-                  <button onClick={() => { navigate("/account"); setDropdownOpen(false) }} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#4B5563", cursor: "pointer" }}>Account</button>
-                  <button onClick={() => setDropdownOpen(false)} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#4B5563", cursor: "pointer" }}>Help Center</button>
+                  <button onClick={() => { navigate("/account"); setDropdownOpen(false) }} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#4B5563", cursor: "pointer" }}>{t("nav.account", "Account")}</button>
+                  <button onClick={() => setDropdownOpen(false)} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#4B5563", cursor: "pointer" }}>{t("nav.help_center", "Help Center")}</button>
                   <button onClick={() => setDropdownOpen(false)} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#4B5563", cursor: "pointer" }}>Artchitectours</button>
                 </div>
                 <div style={{ padding: "4px 0", borderTop: "1px solid #e5e7eb" }}>
-                  <button onClick={handleLogout} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#EF4444", cursor: "pointer", fontWeight: 500 }}>Sign out</button>
+                  <button onClick={handleLogout} style={{ width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", fontSize: "0.875rem", color: "#EF4444", cursor: "pointer", fontWeight: 500 }}>{t("nav.logout", "Sign out")}</button>
                 </div>
               </div>
             )}

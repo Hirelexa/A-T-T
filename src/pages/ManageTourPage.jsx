@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
+import { useLanguage } from "../i18n"
 import { tripsApi, bookingsApi, crmApi, inquiriesApi, translationsApi } from "../lib/api"
 import { translateTour, SUPPORTED_LANGUAGES } from "../lib/translator"
 import { brevoTransactionalApi } from "../lib/brevoApi"
@@ -479,13 +480,14 @@ async function getInquiriesAndLocalBookingsForTour(tourId, tourTitle, tourCity) 
 //  SUMMARY PANEL FOR TOUR
 // ════════════════════════════════════════
 function TourSummaryPanel({ summary, onOpenTranslate }) {
+  const { t } = useLanguage()
   if (!summary) return null
   const tiles = [
-    { label: "Participants", value: summary.participant_count ?? 0, icon: Users },
-    { label: "Bookings", value: summary.booking_count ?? 0, icon: Briefcase },
-    { label: "Expected Amount", value: fmtMoney(summary.expected_amount), icon: Euro },
-    { label: "Amount Paid", value: fmtMoney(summary.amount_paid), icon: Euro },
-    { label: "Amount Pending", value: fmtMoney(summary.amount_pending), icon: Euro },
+    { label: t("manage.tab_participants", "Participants"), value: summary.participant_count ?? 0, icon: Users },
+    { label: t("manage.tab_bookings", "Bookings"), value: summary.booking_count ?? 0, icon: Briefcase },
+    { label: t("manage.expected_amount", "Expected Amount"), value: fmtMoney(summary.expected_amount), icon: Euro },
+    { label: t("manage.amount_paid", "Amount Paid"), value: fmtMoney(summary.amount_paid), icon: Euro },
+    { label: t("manage.amount_pending", "Amount Pending"), value: fmtMoney(summary.amount_pending), icon: Euro },
   ]
   return (
     <div style={{ ...s.cardFlat, padding: 20, marginBottom: 24, display: "flex", gap: 20, alignItems: "flex-start" }}>
@@ -1725,17 +1727,18 @@ function TourSeoTab({ tourId, tourSummary, onUpdate, showToast }) {
 //  PAGE SHELL FOR MANAGE TOUR
 // ════════════════════════════════════════
 const TABS = [
-  { key: "summary", label: "Summary" },
-  { key: "schedule", label: "Dates & Schedule" },
-  { key: "pricing", label: "Pricing & Rates" },
-  { key: "seo", label: "SEO Management" },
-  { key: "bookings", label: "Bookings" },
-  { key: "participants", label: "Participants" },
-  { key: "messages", label: "Messages" },
-  { key: "opportunities", label: "Opportunities" },
+  { key: "summary", labelKey: "manage.tab_summary", label: "Summary" },
+  { key: "schedule", labelKey: "manage.tab_schedule", label: "Dates & Schedule" },
+  { key: "pricing", labelKey: "manage.tab_pricing", label: "Pricing & Rates" },
+  { key: "seo", labelKey: "manage.tab_seo", label: "SEO Management" },
+  { key: "bookings", labelKey: "manage.tab_bookings", label: "Bookings" },
+  { key: "participants", labelKey: "manage.tab_participants", label: "Participants" },
+  { key: "messages", labelKey: "manage.tab_messages", label: "Messages" },
+  { key: "opportunities", labelKey: "manage.tab_opportunities", label: "Opportunities" },
 ]
 
 export default function ManageTourPage() {
+  const { t } = useLanguage()
   const { id, tab } = useParams()
   const navigate = useNavigate()
   const activeTab = tab || "summary"
@@ -1837,18 +1840,18 @@ export default function ManageTourPage() {
             fontFamily: "inherit",
           }}
         >
-          <ArrowLeft size={16} /> Back to Tours
+          <ArrowLeft size={16} /> {t("manage.back_to_tours", "Back to Tours")}
         </button>
 
         {/* Tabs Bar matching screenshot */}
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 24, overflowX: "auto" }}>
-          {TABS.map(t => (
+          {TABS.map(tabItem => (
             <button
-              key={t.key}
-              onClick={() => navigate(`/manage-tour/${id}/${t.key}`)}
-              style={s.tab(activeTab === t.key)}
+              key={tabItem.key}
+              onClick={() => navigate(`/manage-tour/${id}/${tabItem.key}`)}
+              style={s.tab(activeTab === tabItem.key)}
             >
-              {t.label}
+              {t(tabItem.labelKey, tabItem.label)}
             </button>
           ))}
         </div>
