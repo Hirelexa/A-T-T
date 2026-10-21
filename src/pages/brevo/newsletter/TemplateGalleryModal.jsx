@@ -3,6 +3,7 @@ import { X, Sparkles, Layout, Check, Eye } from "lucide-react"
 import { PREDEFINED_TEMPLATES } from "./newsletterTemplates"
 
 export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate }) {
+  const { t } = useLanguage()
   const [selectedCategory, setSelectedCategory] = useState("All")
   const [previewTemplate, setPreviewTemplate] = useState(null)
 
@@ -27,8 +28,8 @@ export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate
               <Sparkles size={18} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-gray-900">Choose a Newsletter Template</h3>
-              <p className="text-xs text-gray-500">Select a pre-designed layout or start with a blank canvas</p>
+              <h3 className="text-base font-bold text-gray-900">{t("gallery.title", "Choose a Newsletter Template")}</h3>
+              <p className="text-xs text-gray-500">{t("gallery.subtitle", "Select a pre-designed layout or start with a blank canvas")}</p>
             </div>
           </div>
           <button 
@@ -51,7 +52,7 @@ export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
-              {cat}
+              {t("gallery.cat_" + cat.toLowerCase().replace(/[^a-z0-9]/g, "_"), cat)}
             </button>
           ))}
         </div>
@@ -91,7 +92,7 @@ export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate
                   {/* Actions */}
                   <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
                     <span className="text-[11px] text-gray-400 font-medium">
-                      {tmpl.blocks?.length || 0} blocks
+                      {tmpl.blocks?.length || 0} {t("gallery.blocks", "blocks")}
                     </span>
                     <button
                       type="button"
@@ -102,7 +103,7 @@ export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors shadow-sm"
                     >
                       <Check size={13} />
-                      <span>Use Template</span>
+                      <span>{t("gallery.use_template", "Use Template")}</span>
                     </button>
                   </div>
                 </div>
@@ -114,14 +115,14 @@ export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate
         {/* Footer */}
         <div className="px-6 py-3.5 border-t border-gray-100 bg-white flex items-center justify-between">
           <div className="text-xs text-gray-500">
-            You can customize every section, color, image, and block after choosing a template.
+            {t("gallery.footer_hint", "You can customize every section, color, image, and block after choosing a template.")}
           </div>
           <button
             type="button"
             onClick={onClose}
             className="px-4 py-2 border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
           >
-            Cancel
+            {t("actions.cancel", "Cancel")}
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, Fragment } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { useLanguage } from "../i18n"
 import { guidesApi, usersApi, isAdmin } from "../lib/api"
 
 const C = {
@@ -38,6 +39,7 @@ function StatusBadge({ status }) {
 }
 
 export default function GuidesPage() {
+  const { t } = useLanguage()
   const admin = isAdmin()
 
   const [guides, setGuides] = useState([])
@@ -139,15 +141,15 @@ export default function GuidesPage() {
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
             <div>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>Guides</h1>
-              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Manage tour guides and their assignment statuses.</p>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{t("guides.title", "Guides")}</h1>
+              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>{t("guides.subtitle", "Manage tour guides and their assignment statuses.")}</p>
             </div>
             {admin && (
               <button
                 onClick={openCreateModal}
                 style={{ height: 42, padding: "0 20px", borderRadius: 6, background: C.green, color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}
               >
-                + New Guide
+                {t("guides.new_guide", "+ New Guide")}
               </button>
             )}
           </div>

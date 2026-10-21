@@ -11,7 +11,6 @@ import CalendarSection from "../components/CalendarSection"
 // The sidebar only shows tabs relevant to the module currently selected in
 // the Content Module dropdown.
 const TABS = [
-  { id: "hero-section", label: "Hero Section", modules: ["trips", "tours"], pageKey: "home" },
   { id: "home-page", label: "Home Page", modules: ["trips", "tours"], pageKey: "home" },
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
@@ -3704,7 +3703,7 @@ export default function ContentPage() {
   const navigate = useNavigate()
   const { tab } = useParams()
   const { t } = useLanguage()
-  const activeTab = tab || "home-page"
+  const activeTab = tab === "hero-section" ? "home-page" : (tab || "home-page")
 
   const [module, setModule] = useState(() => localStorage.getItem("artch.content_module") || "trips") // "trips" | "tours"
 

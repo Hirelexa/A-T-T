@@ -120,7 +120,7 @@ export default function BrevoPage() {
                 onClick={() => navigate(`/brevo/${activeSection.id}/${tOption.id}`)}
                 style={s.subTab(tOption.id === activeTab)}
               >
-                {tOption.id === "templates" ? "Newsletters & Templates" : t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
+                {t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
               </button>
             ))}
           </div>

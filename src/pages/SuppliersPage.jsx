@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, Fragment } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { useLanguage } from "../i18n"
 import { suppliersApi, isAdmin } from "../lib/api"
 
 const C = {
@@ -24,6 +25,7 @@ const submitBtn = (disabled) => ({ height: 42, padding: "0 24px", borderRadius: 
 const SUPPLIER_TYPES = ["hotel", "transport", "activity", "restaurant", "other"]
 
 export default function SuppliersPage() {
+  const { t } = useLanguage()
   const admin = isAdmin()
 
   const [suppliers, setSuppliers] = useState([])
@@ -135,15 +137,15 @@ export default function SuppliersPage() {
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
             <div>
-              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>Suppliers</h1>
-              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>Manage suppliers and the services they offer.</p>
+              <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: C.dark, margin: "0 0 8px" }}>{t("suppliers.title", "Suppliers")}</h1>
+              <p style={{ color: C.muted, fontSize: "0.85rem", margin: 0 }}>{t("suppliers.subtitle", "Manage suppliers and the services they offer.")}</p>
             </div>
             {admin && (
               <button
                 onClick={openCreateModal}
                 style={{ height: 42, padding: "0 20px", borderRadius: 6, background: C.green, color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}
               >
-                + New Supplier
+                {t("suppliers.new_supplier", "+ New Supplier")}
               </button>
             )}
           </div>
