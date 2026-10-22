@@ -91,21 +91,21 @@ export default function BrevoTemplatesFormsPage() {
   const handleDuplicate = async (id) => {
     try {
       await brevoTemplatesApi.duplicate(id)
-      showToast("Template duplicated successfully")
+      showToast(t("templates.duplicated_success", "Template duplicated successfully"))
       load()
     } catch (e) {
-      showToast(e.message || "Failed to duplicate template", "error")
+      showToast(e.message || t("templates.duplicate_error", "Failed to duplicate template"), "error")
     }
   }
 
   const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete template "${name}"?`)) return
+    if (!window.confirm(t("templates.confirm_delete", "Are you sure you want to delete this template?"))) return
     try {
       await brevoTemplatesApi.remove(id)
-      showToast("Template deleted successfully")
+      showToast(t("templates.deleted_success", "Template deleted successfully"))
       load()
     } catch (e) {
-      showToast(e.message || "Failed to delete template", "error")
+      showToast(e.message || t("templates.delete_error", "Failed to delete template"), "error")
     }
   }
 
@@ -134,7 +134,7 @@ export default function BrevoTemplatesFormsPage() {
         onSaved={() => {
           setShowFullEditor(false)
           setEditingTemplate(null)
-          showToast("Template saved successfully")
+          showToast(t("templates.saved_success", "Template saved successfully"))
           load()
         }}
       />
@@ -159,7 +159,7 @@ export default function BrevoTemplatesFormsPage() {
             className="inline-flex items-center gap-2 bg-white border border-gray-250 hover:bg-gray-50 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer"
           >
             <Sparkles size={16} className="text-[#2563EB]" />
-            <span>Browse Template Gallery</span>
+            <span>{t("templates.browse_gallery", "Browse Template Gallery")}</span>
           </button>
 
           <button 
@@ -189,7 +189,7 @@ export default function BrevoTemplatesFormsPage() {
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#2563EB] text-white font-bold text-xs rounded-xl shadow-md cursor-pointer"
           >
             <Sparkles size={14} />
-            <span>Choose from Template Gallery</span>
+            <span>{t("templates.choose_gallery", "Choose from Template Gallery")}</span>
           </button>
         </div>
       ) : (
@@ -231,21 +231,21 @@ export default function BrevoTemplatesFormsPage() {
                   className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer"
                 >
                   <Layout size={14} />
-                  <span>Open Builder</span>
+                  <span>{t("templates.open_builder", "Open Builder")}</span>
                 </button>
 
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setViewingTemplate(tpl)}
                     className="p-1.5 rounded-lg text-gray-400 hover:text-[#2563EB] hover:bg-blue-50 transition-colors cursor-pointer"
-                    title="View Preview"
+                    title={t("templates.view_preview", "View Preview")}
                   >
                     <Eye size={16} />
                   </button>
                   <button
                     onClick={() => handleDuplicate(tpl.id)}
                     className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                    title="Duplicate Template"
+                    title={t("templates.duplicate_template", "Duplicate Template")}
                   >
                     <Copy size={16} />
                   </button>
@@ -261,7 +261,7 @@ export default function BrevoTemplatesFormsPage() {
                       <button
                         onClick={() => handleDelete(tpl.id, tpl.name)}
                         className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                        title="Delete Template"
+                        title={t("templates.delete_template", "Delete Template")}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -314,7 +314,7 @@ function TemplateViewModal({ template, onClose }) {
                 className={`p-1.5 rounded-md cursor-pointer transition-colors ${
                   device === "desktop" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"
                 }`}
-                title="Desktop View"
+                title={t("templates.desktop_view", "Desktop View")}
               >
                 <Monitor size={15} />
               </button>
@@ -324,7 +324,7 @@ function TemplateViewModal({ template, onClose }) {
                 className={`p-1.5 rounded-md cursor-pointer transition-colors ${
                   device === "mobile" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"
                 }`}
-                title="Mobile View"
+                title={t("templates.mobile_view", "Mobile View")}
               >
                 <Smartphone size={15} />
               </button>
