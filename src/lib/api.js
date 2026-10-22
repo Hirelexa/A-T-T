@@ -124,9 +124,13 @@ export const tripsApi = {
   updatePackage:   (id, packageId, data) => json(`/trips/${id}/packages/${packageId}`, { method: "PUT",    body: JSON.stringify(data) }),
   deletePackage:   (id, packageId)       => json(`/trips/${id}/packages/${packageId}`, { method: "DELETE" }),
   addTask:         (id, data) => json(`/trips/${id}/tasks`,     { method: "POST", body: JSON.stringify(data) }),
-  listItinerary:   (id)       => json(`/trips/${id}/itinerary`),
-  addItineraryDay: (id, data) => json(`/trips/${id}/itinerary`, { method: "POST", body: JSON.stringify(data) }),
-  listCategories:  ()         => json("/trips/categories"),
+  updateTask:      (id, taskId, data) => json(`/trips/${id}/tasks/${taskId}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteTask:      (id, taskId) => json(`/trips/${id}/tasks/${taskId}`, { method: "DELETE" }),
+  listItinerary:   (id)                 => json(`/trips/${id}/itinerary`),
+  addItineraryDay: (id, data)           => json(`/trips/${id}/itinerary`,            { method: "POST",   body: JSON.stringify(data) }),
+  updateItineraryDay: (id, dayId, data) => json(`/trips/${id}/itinerary/${dayId}`,   { method: "PUT",    body: JSON.stringify(data) }),
+  deleteItineraryDay: (id, dayId)       => json(`/trips/${id}/itinerary/${dayId}`,   { method: "DELETE" }),
+  listCategories:  ()                   => json("/trips/categories"),
   getSummary:      (id)          => json(`/trips/${id}/summary`),
   getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),
   getParticipants: (id, search)  => json(`/trips/${id}/participants${search ? `?search=${encodeURIComponent(search)}` : ""}`),
@@ -451,6 +455,9 @@ export const contentApi = {
 export const cmsPagesApi = {
   listPages:     ()                          => json("/cms/pages"),
   getPage:       (slug, lang)                => json(`/cms/pages/${slug}${lang ? `?lang=${lang}` : ""}`),
+  createPage:    (data)                      => json("/cms/pages", { method: "POST", body: JSON.stringify(data) }),
+  updatePage:    (slug, data)                => json(`/cms/pages/${slug}`, { method: "PUT", body: JSON.stringify(data) }),
+  deletePage:    (slug)                      => json(`/cms/pages/${slug}`, { method: "DELETE" }),
   updateSection: (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   createItem:    (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
   updateItem:    (slug, sectionKey, itemId, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
@@ -485,7 +492,8 @@ export const itineraryDocsApi = {
     const res = await request("/upload", { method: "POST", body: formData })
     if (!res.ok) throw new Error("Upload failed")
     return res.json()
-  }
+  },
+  extractSite: (url) => json("/itinerary-docs/extract-site", { method: "POST", body: JSON.stringify({ url }) }),
 }
 
 // ── Library Blocks ──────────────────────────────────────

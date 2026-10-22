@@ -276,8 +276,18 @@ function DestinationsTab({ showToast }) {
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
   const [searchTerm, setSearchTerm] = useState("")
+  const [typeFilter, setTypeFilter] = useState("all")
 
   const filteredDestinations = destinations.filter(d => {
+    if (typeFilter === "tours") {
+      const isTour = d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type
+      if (!isTour) return false
+    } else if (typeFilter === "trips") {
+      const isTrip = d.destination_type === "trips" || d.destination_type === "both"
+      if (!isTrip) return false
+    } else if (typeFilter === "both") {
+      if (d.destination_type !== "both") return false
+    }
     const term = searchTerm.toLowerCase()
     return (
       (d.name && d.name.toLowerCase().includes(term)) ||
@@ -387,35 +397,125 @@ function DestinationsTab({ showToast }) {
       />
 
       <div style={{ display: "flex", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.total", "Total Destinations")}</span>
+        <div 
+          onClick={() => setTypeFilter("all")} 
+          style={{ 
+            flex: "1 1 180px", 
+            background: "#fff", 
+            border: `1.5px solid ${typeFilter === "all" ? C.primary : C.border}`, 
+            borderRadius: 10, 
+            padding: "14px 20px", 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: 4, 
+            cursor: "pointer", 
+            transition: "all 0.2s",
+            boxShadow: typeFilter === "all" ? "0 2px 8px rgba(37,99,235,0.12)" : "none"
+          }}
+        >
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "all" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.total", "Total Destinations")}</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.length}</span>
         </div>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.tours_only", "Tours Only")}</span>
+        <div 
+          onClick={() => setTypeFilter("tours")} 
+          style={{ 
+            flex: "1 1 180px", 
+            background: "#fff", 
+            border: `1.5px solid ${typeFilter === "tours" ? C.primary : C.border}`, 
+            borderRadius: 10, 
+            padding: "14px 20px", 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: 4, 
+            cursor: "pointer", 
+            transition: "all 0.2s",
+            boxShadow: typeFilter === "tours" ? "0 2px 8px rgba(37,99,235,0.12)" : "none"
+          }}
+        >
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "tours" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.tours_only", "Tours Only")}</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "tours" || !d.destination_type).length}</span>
         </div>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.trips_only", "Trips Only")}</span>
+        <div 
+          onClick={() => setTypeFilter("trips")} 
+          style={{ 
+            flex: "1 1 180px", 
+            background: "#fff", 
+            border: `1.5px solid ${typeFilter === "trips" ? C.primary : C.border}`, 
+            borderRadius: 10, 
+            padding: "14px 20px", 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: 4, 
+            cursor: "pointer", 
+            transition: "all 0.2s",
+            boxShadow: typeFilter === "trips" ? "0 2px 8px rgba(37,99,235,0.12)" : "none"
+          }}
+        >
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "trips" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.trips_only", "Trips Only")}</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "trips").length}</span>
         </div>
-        <div style={{ flex: "1 1 180px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.both", "Both")}</span>
+        <div 
+          onClick={() => setTypeFilter("both")} 
+          style={{ 
+            flex: "1 1 180px", 
+            background: "#fff", 
+            border: `1.5px solid ${typeFilter === "both" ? C.primary : C.border}`, 
+            borderRadius: 10, 
+            padding: "14px 20px", 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: 4, 
+            cursor: "pointer", 
+            transition: "all 0.2s",
+            boxShadow: typeFilter === "both" ? "0 2px 8px rgba(37,99,235,0.12)" : "none"
+          }}
+        >
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "both" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.both", "Both")}</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "both").length}</span>
         </div>
       </div>
 
-      <div style={{ marginBottom: 16, position: "relative", maxWidth: 320 }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
-          <Search size={16} />
-        </span>
-        <input 
-          type="text" 
-          placeholder={t("actions.search_destinations", "Search destinations...")} 
-          value={searchTerm} 
-          onChange={e => setSearchTerm(e.target.value)} 
-          style={{ ...s.input, paddingLeft: 36 }}
-        />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
+        <div style={{ position: "relative", width: 320 }}>
+          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.subtle, display: "flex", alignItems: "center" }}>
+            <Search size={16} />
+          </span>
+          <input 
+            type="text" 
+            placeholder={t("actions.search_destinations", "Search destinations...")} 
+            value={searchTerm} 
+            onChange={e => setSearchTerm(e.target.value)} 
+            style={{ ...s.input, paddingLeft: 36 }}
+          />
+        </div>
+
+        <div style={{ display: "inline-flex", background: "#F3F4F6", padding: 4, borderRadius: 8, gap: 4 }}>
+          {[
+            { key: "all", label: "All" },
+            { key: "tours", label: "Tours" },
+            { key: "trips", label: "Trips" },
+            { key: "both", label: "Both" },
+          ].map(f => (
+            <button
+              key={f.key}
+              onClick={() => setTypeFilter(f.key)}
+              style={{
+                padding: "6px 16px",
+                fontSize: "0.8rem",
+                fontWeight: 600,
+                border: "none",
+                borderRadius: 6,
+                cursor: "pointer",
+                background: typeFilter === f.key ? "#fff" : "transparent",
+                color: typeFilter === f.key ? C.primary : C.muted,
+                boxShadow: typeFilter === f.key ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                transition: "all 0.15s",
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div style={s.cardFlat}>
@@ -988,7 +1088,7 @@ function TripsTab({ showToast }) {
               style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem", cursor: "pointer" }}
             >
               <div style={{ flex: 3, fontWeight: 600, color: C.dark }}>{t.title}</div>
-              <div style={{ flex: 1.5, color: C.muted }}>{friendlyIds.get(t.id) || "—"}</div>
+              <div style={{ flex: 1.5, color: C.muted }}>{t.trip_ref || friendlyIds.get(t.id) || "—"}</div>
               <div style={{ flex: 1.5 }}>
                 <span style={s.badge(tripStatusBadgeColor(effectiveStatus))}>
                   {effectiveStatus === "archived" ? "deactivated" : effectiveStatus}

@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import { Navigation, Compass, Layers, Globe } from 'lucide-react'
 
 // Rich built-in dictionary for instantaneous offline resolution of worldwide cities & regions
-const KNOWN_LOCATIONS = {
+export const KNOWN_LOCATIONS = {
   // Western Europe
   'amsterdam, netherlands': [52.3676, 4.9041],
   'amsterdam': [52.3676, 4.9041],
@@ -209,6 +209,7 @@ export default function RouteMapVisualizer({
   locations = [],
   activeLocationIndex = null,
   onSelectLocation = () => {},
+  onDeleteLocation = null,
   viewMode = 'desktop',
   height = 420
 }) {
@@ -231,6 +232,7 @@ export default function RouteMapVisualizer({
       for (const loc of locations) {
         if (!loc || !loc.text) continue
         const query = loc.text.trim()
+        if (!query || query.toLowerCase() === "new location") continue
         const normKey = normalizeKey(query)
 
         // If coordinates were already provided in the item
@@ -360,8 +362,10 @@ export default function RouteMapVisualizer({
 
     locations.forEach((loc, index) => {
       if (!loc || !loc.text) return
-      const key = loc.id || loc.text.trim()
-      const coords = resolvedCoords[key] || lookupDictionary(loc.text)
+      const trimmed = loc.text.trim()
+      if (!trimmed || trimmed.toLowerCase() === "new location") return
+      const key = loc.id || trimmed
+      const coords = resolvedCoords[key] || lookupDictionary(trimmed)
 
       if (coords && Array.isArray(coords) && coords.length === 2 && !isNaN(coords[0]) && !isNaN(coords[1])) {
         const isLocActive = activeLocationIndex === index
@@ -434,17 +438,52 @@ export default function RouteMapVisualizer({
           className: 'route-pill-tooltip'
         })
 
+        const delBtnHtml = onDeleteLocation ? `
+          <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0; text-align: right;">
+            <button
+              id="rmv-del-btn-${index}"
+              type="button"
+              style="
+                background: #FEE2E2;
+                border: 1px solid #FCA5A5;
+                color: #DC2626;
+                border-radius: 4px;
+                padding: 3px 8px;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+              "
+            >
+              🗑️ Remove stop
+            </button>
+          </div>
+        ` : ''
+
         // Interactive popup on click
         marker.bindPopup(`
-          <div style="padding: 4px; font-family: inherit; min-width: 120px;">
+          <div style="padding: 4px; font-family: inherit; min-width: 130px;">
             <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #EA580C; margin-bottom: 2px;">
               Stop ${index + 1}
             </div>
             <div style="font-size: 13px; font-weight: 700; color: #0F172A; line-height: 1.3;">
               ${loc.text}
             </div>
+            ${delBtnHtml}
           </div>
         `, { offset: [0, -pinSize] })
+
+        marker.on('popupopen', () => {
+          if (onDeleteLocation) {
+            const btn = document.getElementById(`rmv-del-btn-${index}`)
+            if (btn) {
+              btn.onclick = (e) => {
+                e.stopPropagation()
+                marker.closePopup()
+                onDeleteLocation(index)
+              }
+            }
+          }
+        })
 
         marker.on('click', (e) => {
           L.DomEvent.stopPropagation(e)
@@ -704,56 +743,97 @@ export default function RouteMapVisualizer({
 
             {/* Individual Destination Points */}
             {locations.map((loc, i) => {
+              if (!loc || !loc.text || !loc.text.trim() || loc.text.trim().toLowerCase() === "new location") return null
               const isLocActive = activeLocationIndex === i
               return (
-                <button
-                  key={loc.id || i}
-                  onClick={() => onSelectLocation(i)}
+                <div
+                  key={loc.id || `stop-${i}`}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 8,
-                    padding: '6px 12px',
                     borderRadius: 8,
                     background: isLocActive ? '#FFF7ED' : '#FFFFFF',
                     border: isLocActive ? '1.5px solid #EA580C' : '1px solid #E2E8F0',
-                    cursor: 'pointer',
                     transition: 'all 0.15s',
-                    boxShadow: isLocActive ? '0 2px 6px rgba(234,88,12,0.15)' : 'none'
+                    boxShadow: isLocActive ? '0 2px 6px rgba(234,88,12,0.15)' : 'none',
+                    overflow: 'hidden'
                   }}
-                  title={`Focus on stop ${i + 1}: ${loc.text}`}
                 >
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => onSelectLocation(i)}
                     style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: '50%',
-                      background: isLocActive ? '#EA580C' : '#2563EB',
-                      color: '#ffffff',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      display: 'flex',
+                      background: 'transparent',
+                      border: 'none',
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      justifyContent: 'center'
+                      gap: 8,
+                      padding: '6px 10px',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit'
                     }}
+                    title={`Focus on stop ${i + 1}: ${loc.text}`}
                   >
-                    {i + 1}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '0.85rem',
-                      fontWeight: isLocActive ? 700 : 500,
-                      color: isLocActive ? '#C2410C' : '#334155'
-                    }}
-                  >
-                    {loc.text}
-                  </span>
-                  {isLocActive && (
-                    <span style={{ fontSize: '0.7rem', color: '#EA580C', fontWeight: 700 }}>
-                      📍 Focused
+                    <span
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: '50%',
+                        background: isLocActive ? '#EA580C' : '#2563EB',
+                        color: '#ffffff',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      {i + 1}
                     </span>
+                    <span
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: isLocActive ? 700 : 500,
+                        color: isLocActive ? '#C2410C' : '#334155'
+                      }}
+                    >
+                      {loc.text}
+                    </span>
+                    {isLocActive && (
+                      <span style={{ fontSize: '0.7rem', color: '#EA580C', fontWeight: 700 }}>
+                        📍 Focused
+                      </span>
+                    )}
+                  </button>
+
+                  {onDeleteLocation && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onDeleteLocation(i)
+                      }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        borderLeft: isLocActive ? '1px solid #FDBA74' : '1px solid #E2E8F0',
+                        color: '#94A3B8',
+                        cursor: 'pointer',
+                        padding: '6px 8px',
+                        fontSize: '0.95rem',
+                        lineHeight: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.color = '#EF4444'; e.currentTarget.style.background = '#FEE2E2' }}
+                      onMouseLeave={e => { e.currentTarget.style.color = '#94A3B8'; e.currentTarget.style.background = 'transparent' }}
+                      title={`Delete stop: ${loc.text}`}
+                    >
+                      ×
+                    </button>
                   )}
-                </button>
+                </div>
               )
             })}
           </div>

@@ -1925,10 +1925,10 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>🏨 Room type: {item.roomType}</div>}
             <div style={twoColGridStyle}>
               {!item.checkInHideDate && item.checkInDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {item.checkInDate} {item.checkInTime ? `@ ${item.checkInTime}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {item.checkInDate} {item.checkInTime ? `${item.checkInTime}` : ""}</div>
               )}
               {!item.checkOutHideDate && item.checkOutDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {item.checkOutDate} {item.checkOutTime ? `@ ${item.checkOutTime}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {item.checkOutDate} {item.checkOutTime ? `${item.checkOutTime}` : ""}</div>
               )}
             </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
@@ -1942,7 +1942,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
             <div style={twoColGridStyle}>
               {!item.hideDate && item.date && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📅 Date: {item.date} {item.time ? `@ ${item.time}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📅 Date: {item.date} {item.time ? `${item.time}` : ""}</div>
               )}
               {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>⏳ Duration: {item.duration}</div>}
             </div>
@@ -1957,14 +1957,14 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Departure</div>
               {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.depAddress}</div>}
               {!item.depHideDate && item.depDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.depDate} {item.depTime ? `@ ${item.depTime}` : ""}</div>
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.depDate} {item.depTime ? `${item.depTime}` : ""}</div>
               )}
             </div>
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Arrival</div>
               {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.arrAddress}</div>}
               {!item.arrHideDate && item.arrDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.arrDate} {item.arrTime ? `@ ${item.arrTime}` : ""}</div>
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.arrDate} {item.arrTime ? `${item.arrTime}` : ""}</div>
               )}
             </div>
           </div>
@@ -1982,13 +1982,13 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                 <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase" }}>Takeoff</div>
                 <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{item.depAirportCode}</div>
                 {item.depAirportName && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depAirportName}</div>}
-                {!item.depHideDate && item.depDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depDate} {item.depTime ? `@ ${item.depTime}` : ""}</div>}
+                {!item.depHideDate && item.depDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depDate} {item.depTime ? `${item.depTime}` : ""}</div>}
               </div>
               <div>
                 <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase" }}>Landing</div>
                 <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{item.arrAirportCode}</div>
                 {item.arrAirportName && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrAirportName}</div>}
-                {!item.arrHideDate && item.arrDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrDate} {item.arrTime ? `@ ${item.arrTime}` : ""}</div>}
+                {!item.arrHideDate && item.arrDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrDate} {item.arrTime ? `${item.arrTime}` : ""}</div>}
               </div>
             </div>
           </div>
@@ -2010,13 +2010,65 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             </a>
           </div>
         )
-      case "highlight":
+      case "highlight": {
+        const color = item.highlightColor || "#FFFBEB";
+        const colorMap = {
+          "#F1F5F9": { border: "#CBD5E1", text: "#334155" },
+          "#E0F2FE": { border: "#BAE6FD", text: "#0369A1" },
+          "#DCFCE7": { border: "#BBF7D0", text: "#15803D" },
+          "#FEF9C3": { border: "#FDE68A", text: "#78350F" },
+          "#FFFBEB": { border: "#FDE68A", text: "#78350F" },
+          "#FCE7F3": { border: "#FBCFE8", text: "#BE185D" },
+          "#FFFFFF": { border: "#E2E8F0", text: "#334155" }
+        };
+        const theme = colorMap[color] || { border: "#E2E8F0", text: "#334155" };
         return (
-          <div style={{ display: "flex", gap: 12, padding: "16px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, color: "#78350F", fontSize: "0.85rem", marginTop: 12 }}>
-            <span>⚠️</span>
-            <div style={{ lineHeight: 1.5, fontFamily: "inherit" }}>{item.highlightText}</div>
+          <div style={{ display: "flex", gap: 12, padding: "16px", background: color, border: `1.5px solid ${theme.border}`, borderRadius: 8, color: theme.text, fontSize: "0.85rem", marginTop: 12 }}>
+            <span style={{ fontSize: "1.1rem" }}>📢</span>
+            <div style={{ lineHeight: 1.5, fontFamily: "inherit", flex: 1 }}>{item.description || item.highlightText}</div>
           </div>
-        )
+        );
+      }
+      case "map": {
+        const mapQuery = item.address || item.title || "";
+        const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+        return (
+          <div style={{ marginTop: 12, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: "0.88rem", color: "#1E293B" }}>
+                <span>🗺️</span>
+                <span>{item.title || "Interactive Map"}</span>
+                {item.address && <span style={{ fontWeight: 400, color: "#64748B", fontSize: "0.8rem" }}>({item.address})</span>}
+              </div>
+              {mapQuery && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: "#2563EB", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600 }}
+                >
+                  Open Maps ↗
+                </a>
+              )}
+            </div>
+            {mapQuery ? (
+              <iframe
+                title={item.title || "Interactive Map"}
+                src={embedUrl}
+                width="100%"
+                height="280"
+                style={{ border: 0, display: "block" }}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            ) : (
+              <div style={{ padding: 24, textAlign: "center", color: "#64748B", background: "#F8FAFC", fontSize: "0.85rem" }}>
+                Enter an address to display the interactive map preview.
+              </div>
+            )}
+          </div>
+        );
+      }
       default:
         return null
     }

@@ -6,7 +6,45 @@ let nextId = 36
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
 const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`
 
-const defaultCheckoutQs = []
+export const DEFAULT_CHECKOUT_QUESTIONS = [
+  { id: 'q-default-name',        type: 'text', label: 'Name',          required: true,  editable: true },
+  { id: 'q-default-last-name',   type: 'text', label: 'Last Name',     required: true,  editable: true },
+  { id: 'q-default-email',       type: 'text', label: 'Email',         required: true,  editable: true },
+  { id: 'q-default-address',     type: 'text', label: 'Address',       required: false, editable: true },
+  { id: 'q-default-passport',    type: 'text', label: 'Passport',      required: false, editable: true },
+  { id: 'q-default-telephone',   type: 'text', label: 'Telephone',     required: false, editable: true },
+  { id: 'q-default-dob',         type: 'text', label: 'Date of Birth', required: false, editable: true },
+]
+
+export const DEFAULT_WELCOME_MESSAGE = `Thank you for signing up for the upcoming trip to Finland! We’re excited to have you on board.
+
+Before we proceed with your travel arrangements, please take a moment to review the following important points to ensure a smooth journey:
+
+1. **Verify the Validity of Your Passport:** Please make sure that your passport is valid for at least six months beyond your planned stay in Finland.
+2. **Check Visa Requirements:** Depending on your country of origin, you may need a visa to enter Finland. Kindly verify whether you need to apply for a visa before your departure.
+3. **Medical Requirements from Your Country of Origin:** Some countries may have specific health requirements or vaccinations needed for travel to Finland. Please check with your local health authorities to ensure you're prepared.
+
+We will be in touch for further details.
+
+Artchitectours.`
+
+export function initCheckoutQuestions(existingQuestions) {
+  if (!Array.isArray(existingQuestions) || existingQuestions.length === 0) {
+    return DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q }))
+  }
+  const seen = new Set()
+  const unique = []
+  for (const q of existingQuestions) {
+    const key = (q.label || '').trim().toLowerCase()
+    if (key && !seen.has(key)) {
+      seen.add(key)
+      unique.push({ ...q, editable: true })
+    }
+  }
+  return unique
+}
+
+const defaultCheckoutQs = DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q }))
 
 const defaultTasks = []
 
@@ -48,13 +86,16 @@ function buildTripPayload(wizardData, status = 'draft') {
     carbonOffset: wizardData.carbonOffset,
     carbonPayer: wizardData.carbonPayer,
     carbonPercentage: wizardData.carbonPercentage,
-    checkoutQuestions: wizardData.checkoutQuestions,
+    checkoutQuestions: wizardData.checkoutQuestions ?? DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
     // Post-booking checkout task blocks (Step 5) — kept separate from `tasks`,
     // which is reserved for the real ParticipantTask-backed list (Step 3,
     // TripTasksSection) and is never written into trip_metadata.
     postBookingTasks: wizardData.postBookingTasks,
     eSignature: wizardData.eSignature,
-    settings: wizardData.settings,
+    settings: {
+      ...(wizardData.settings || {}),
+      welcomeMessage: wizardData.settings?.welcomeMessage ?? DEFAULT_WELCOME_MESSAGE,
+    },
     groupSize: wizardData.groupSize,
   }
 
@@ -78,6 +119,8 @@ function buildTripPayload(wizardData, status = 'draft') {
     trip_metadata: JSON.stringify(metadata),
     waitlist_enabled: !!wizardData.waitlistEnabled,
     status,
+    ...(wizardData.tripRef !== undefined ? { trip_ref: wizardData.tripRef } : {}),
+    ...(wizardData.newId ? { new_id: wizardData.newId } : {}),
   }
 }
 
@@ -165,15 +208,17 @@ function mapApiTrip(t, tripTours = []) {
     offeringAddons: meta.offeringAddons !== undefined ? meta.offeringAddons : true,
     carbonOffset: meta.carbonOffset || false,
     carbonPayer: meta.carbonPayer || 'participant',
-    carbonPercentage: meta.carbonPercentage || 1,
-    checkoutQuestions: (meta.checkoutQuestions && meta.checkoutQuestions.length > 0) ? meta.checkoutQuestions : defaultCheckoutQs,
+    checkoutQuestions: initCheckoutQuestions(meta.checkoutQuestions),
     // Real ParticipantTask rows (Step 3, TripTasksSection) — comes from the trip
     // response itself, not trip_metadata, so reopening the wizard shows tasks that
     // were already saved instead of always starting empty.
     tasks: (t.tasks && t.tasks.length > 0) ? t.tasks : defaultTasks,
     postBookingTasks: (meta.postBookingTasks && meta.postBookingTasks.length > 0) ? meta.postBookingTasks : defaultTasks,
     eSignature: meta.eSignature || { enabled: false },
-    settings: meta.settings || {},
+    settings: {
+      ...(meta.settings || {}),
+      welcomeMessage: meta.settings?.welcomeMessage ?? DEFAULT_WELCOME_MESSAGE,
+    },
     waitlistEnabled: !!t.waitlist_enabled,
   }
 }
@@ -369,8 +414,12 @@ const useTripsStore = create((set, get) => ({
       groupSize: { min: 1, max: 20 }, owner: '',
       about: '', includedItems: [], notIncludedItems: [],
       customParagraphs: [], packages: [], addons: [], offeringAddons: true,
-      carbonOffset: false, checkoutQuestions: defaultCheckoutQs, tasks: defaultTasks, postBookingTasks: defaultTasks,
-      eSignature: { enabled: false }, settings: {}, tags: [],
+      carbonOffset: false,
+      checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
+      tasks: defaultTasks, postBookingTasks: defaultTasks,
+      eSignature: { enabled: false },
+      settings: { welcomeMessage: DEFAULT_WELCOME_MESSAGE },
+      tags: [],
     }
     let trip = tripId ? get().trips.find(t => t.id === tripId) : null
     // Deep links (e.g. from the CRM) land here without the trips list ever having
@@ -793,6 +842,28 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  updateTripTask: async (tripId, taskId, data) => {
+    try {
+      const updated = await tripsApi.updateTask(tripId, taskId, data)
+      get().addToast({ type: 'success', message: 'Task updated.' })
+      return updated
+    } catch {
+      get().addToast({ type: 'error', message: 'Failed to update task.' })
+      return null
+    }
+  },
+
+  deleteTripTask: async (tripId, taskId) => {
+    try {
+      await tripsApi.deleteTask(tripId, taskId)
+      get().addToast({ type: 'success', message: 'Task deleted.' })
+      return true
+    } catch {
+      get().addToast({ type: 'error', message: 'Failed to delete task.' })
+      return false
+    }
+  },
+
   fetchTripItinerary: async (tripId) => {
     try {
       const data = await tripsApi.listItinerary(tripId)
@@ -811,6 +882,32 @@ const useTripsStore = create((set, get) => ({
     } catch {
       get().addToast({ type: 'error', message: 'Failed to add itinerary day.' })
       return null
+    }
+  },
+
+  updateTripItineraryDay: async (tripId, dayId, data) => {
+    try {
+      const updated = await tripsApi.updateItineraryDay(tripId, dayId, data)
+      await get().fetchTripItinerary(tripId)
+      get().addToast({ type: 'success', message: 'Itinerary day updated.' })
+      return updated
+    } catch (err) {
+      console.error('updateTripItineraryDay error:', err)
+      get().addToast({ type: 'error', message: 'Failed to update itinerary day.' })
+      return null
+    }
+  },
+
+  deleteTripItineraryDay: async (tripId, dayId) => {
+    try {
+      await tripsApi.deleteItineraryDay(tripId, dayId)
+      await get().fetchTripItinerary(tripId)
+      get().addToast({ type: 'success', message: 'Itinerary day deleted.' })
+      return true
+    } catch (err) {
+      console.error('deleteTripItineraryDay error:', err)
+      get().addToast({ type: 'error', message: 'Failed to delete itinerary day.' })
+      return false
     }
   },
 
