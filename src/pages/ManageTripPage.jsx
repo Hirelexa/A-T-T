@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
+import { useLanguage } from "../i18n"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
@@ -97,13 +98,14 @@ function Modal({ show, onClose, title, children, width = 640 }) {
 //  SUMMARY PANEL
 // ════════════════════════════════════════
 function TripSummaryPanel({ summary }) {
+  const { t } = useLanguage()
   if (!summary) return null
   const tiles = [
-    { label: "Participants", value: summary.participant_count ?? 0, icon: Users },
-    { label: "Bookings", value: summary.booking_count ?? 0, icon: Briefcase },
-    { label: "Expected Amount", value: fmtMoney(summary.expected_amount), icon: Euro },
-    { label: "Amount Paid", value: fmtMoney(summary.amount_paid), icon: Euro },
-    { label: "Amount Pending", value: fmtMoney(summary.amount_pending), icon: Euro },
+    { label: t("manage.tab_participants", "Participants"), value: summary.participant_count ?? 0, icon: Users },
+    { label: t("manage.tab_bookings", "Bookings"), value: summary.booking_count ?? 0, icon: Briefcase },
+    { label: t("manage.expected_amount", "Expected Amount"), value: fmtMoney(summary.expected_amount), icon: Euro },
+    { label: t("manage.amount_paid", "Amount Paid"), value: fmtMoney(summary.amount_paid), icon: Euro },
+    { label: t("manage.amount_pending", "Amount Pending"), value: fmtMoney(summary.amount_pending), icon: Euro },
   ]
   return (
     <div style={{ ...s.cardFlat, padding: 20, marginBottom: 24, display: "flex", gap: 20, alignItems: "flex-start" }}>
@@ -1228,14 +1230,15 @@ function TripOpportunitiesTab({ tripId, showToast }) {
 //  PAGE SHELL
 // ════════════════════════════════════════
 const TABS = [
-  { key: "summary", label: "Summary" },
-  { key: "bookings", label: "Bookings" },
-  { key: "participants", label: "Participants" },
-  { key: "messages", label: "Messages" },
-  { key: "opportunities", label: "Opportunities" },
+  { key: "summary", labelKey: "manage.tab_summary", label: "Summary" },
+  { key: "bookings", labelKey: "manage.tab_bookings", label: "Bookings" },
+  { key: "participants", labelKey: "manage.tab_participants", label: "Participants" },
+  { key: "messages", labelKey: "manage.tab_messages", label: "Messages" },
+  { key: "opportunities", labelKey: "manage.tab_opportunities", label: "Opportunities" },
 ]
 
 export default function ManageTripPage() {
+  const { t } = useLanguage()
   const { id, tab } = useParams()
   const navigate = useNavigate()
   const activeTab = tab || "summary"
@@ -1273,14 +1276,14 @@ export default function ManageTripPage() {
         )}
 
         <button onClick={() => navigate("/catalogue/trips")} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: "none", color: C.muted, cursor: "pointer", fontSize: "0.82rem", fontWeight: 600, marginBottom: 16, padding: 0 }}>
-          <ArrowLeft size={15} /> Back to Trips
+          <ArrowLeft size={15} /> {t("manage.back_to_trips", "Back to Trips")}
         </button>
 
         {activeTab !== "summary" && <TripSummaryPanel summary={summary} />}
 
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20 }}>
-          {TABS.map(({ key, label }) => (
-            <button key={key} onClick={() => navigate(`/manage-trip/${id}/${key}`)} style={s.tab(activeTab === key)}>{label}</button>
+          {TABS.map(({ key, labelKey, label }) => (
+            <button key={key} onClick={() => navigate(`/manage-trip/${id}/${key}`)} style={s.tab(activeTab === key)}>{t(labelKey, label)}</button>
           ))}
         </div>
 

@@ -27,7 +27,16 @@ async function request(path, options = {}) {
   const token = storage.getAccess()
   if (token) headers["Authorization"] = `Bearer ${token}`
 
+  const lang = localStorage.getItem("app_lang") || "en"
+  if (lang) {
+    headers["Accept-Language"] = lang
+  }
+
   let urlPath = path
+  if (lang && !urlPath.includes("lang=")) {
+    const separator = urlPath.includes("?") ? "&" : "?"
+    urlPath = `${urlPath}${separator}lang=${lang}`
+  }
 
   let res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
 

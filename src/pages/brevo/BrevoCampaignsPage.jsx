@@ -163,7 +163,7 @@ export default function BrevoCampaignsPage() {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             <input 
               type="text" 
-              placeholder="Search for a campaign"
+              placeholder={t("campaigns.search_placeholder", "Search for a campaign")}
               value={searchTerm}
               onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }}
               className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 transition-colors bg-white font-medium"
@@ -177,11 +177,11 @@ export default function BrevoCampaignsPage() {
               onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
               className="px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 outline-none focus:border-[#2563EB] bg-white appearance-none cursor-pointer pr-8"
             >
-              <option value="all">All statuses</option>
-              <option value="sent">Sent</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="draft">Draft</option>
-              <option value="sending">Sending</option>
+              <option value="all">{t("campaigns.all_statuses", "All statuses")}</option>
+              <option value="sent">{t("campaigns.status_sent", "Sent")}</option>
+              <option value="scheduled">{t("campaigns.status_scheduled", "Scheduled")}</option>
+              <option value="draft">{t("campaigns.status_draft", "Draft")}</option>
+              <option value="sending">{t("campaigns.status_sending", "Sending")}</option>
             </select>
             <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
@@ -206,7 +206,7 @@ export default function BrevoCampaignsPage() {
             <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
 
-          <span>of {totalPages} pages</span>
+          <span>{t("common.of", "of")} {totalPages} {t("common.pages", "pages")}</span>
 
           <div className="flex items-center gap-1">
             <button
@@ -231,13 +231,13 @@ export default function BrevoCampaignsPage() {
       {loading ? (
         <div className="py-16 text-center text-xs font-semibold text-gray-400 bg-white border border-gray-200/80 rounded-2xl">
           <div className="w-5 h-5 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto mb-2"></div>
-          <span>Loading campaigns database...</span>
+          <span>{t("campaigns.loading", "Loading campaigns database...")}</span>
         </div>
       ) : paginatedCampaigns.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-200/80 p-12 text-center text-gray-400 shadow-sm max-w-xl mx-auto">
           <Inbox size={36} className="mx-auto text-gray-300 mb-3" />
-          <h3 className="font-bold text-gray-900 text-base">No campaigns found</h3>
-          <p className="text-xs text-gray-500 mt-1">Try clearing search filters or click "New Campaign" to create one.</p>
+          <h3 className="font-bold text-gray-900 text-base">{t("campaigns.no_campaigns", "No campaigns found")}</h3>
+          <p className="text-xs text-gray-500 mt-1">{t("campaigns.no_campaigns_desc", "Try clearing search filters or click \"New Campaign\" to create one.")}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -287,11 +287,11 @@ export default function BrevoCampaignsPage() {
                         <span className={`w-2 h-2 rounded-full ${
                           isSent ? "bg-green-500" : isScheduled ? "bg-amber-500" : "bg-gray-400"
                         }`} />
-                        <span className="capitalize">{c.status || "Sent"}</span>
+                        <span className="capitalize">{t("campaigns.status_" + (c.status || "sent").toLowerCase(), c.status || "Sent")}</span>
                       </span>
 
                       <span>•</span>
-                      <span>Sent on {formattedDate}</span>
+                      <span>{t("campaigns.sent_on", "Sent on")} {formattedDate}</span>
                     </div>
 
                     <span className="text-[11px] font-semibold text-gray-400 mt-1">#{shortNumId}</span>
@@ -303,35 +303,35 @@ export default function BrevoCampaignsPage() {
                   
                   {/* Recipients */}
                   <div className="flex flex-col min-w-[70px]">
-                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Recipients</span>
+                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">{t("campaigns.recipients", "Recipients")}</span>
                     <span className="text-sm font-extrabold text-gray-900 mt-0.5">{recipientsCount.toLocaleString()}</span>
                     <span className="text-[10px] font-bold text-gray-400 mt-0.5">100%</span>
                   </div>
 
                   {/* Opens */}
                   <div className="flex flex-col min-w-[70px]">
-                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Opens</span>
+                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">{t("campaigns.opens", "Opens")}</span>
                     <span className="text-sm font-extrabold text-gray-900 mt-0.5">{openCount.toLocaleString()}</span>
                     <span className="text-[10px] font-bold text-gray-400 mt-0.5">{openRate}%</span>
                   </div>
 
                   {/* Clicks */}
                   <div className="flex flex-col min-w-[70px]">
-                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Clicks</span>
+                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">{t("campaigns.clicks", "Clicks")}</span>
                     <span className="text-sm font-extrabold text-gray-900 mt-0.5">{clickCount.toLocaleString()}</span>
                     <span className="text-[10px] font-bold text-gray-400 mt-0.5">{clickRate}%</span>
                   </div>
 
                   {/* Unsubscribed */}
                   <div className="flex flex-col min-w-[75px]">
-                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Unsubscribed</span>
+                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">{t("campaigns.unsubscribed", "Unsubscribed")}</span>
                     <span className="text-sm font-extrabold text-gray-900 mt-0.5">{unsubscribeCount}</span>
                     <span className="text-[10px] font-bold text-gray-400 mt-0.5">{unsubscribeRate}%</span>
                   </div>
 
                   {/* Conversions */}
                   <div className="flex flex-col min-w-[70px]">
-                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Conversions</span>
+                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">{t("campaigns.conversions", "Conversions")}</span>
                     <span className="text-sm font-extrabold text-gray-900 mt-0.5">{conversionCount > 0 ? conversionCount : "-"}</span>
                     <span className="text-[10px] font-bold text-gray-400 mt-0.5">0%</span>
                   </div>
@@ -348,7 +348,7 @@ export default function BrevoCampaignsPage() {
                     <button
                       onClick={() => setViewingCampaign(c)}
                       className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 transition-colors cursor-pointer"
-                      title="View Campaign Analytics"
+                      title={t("campaigns.view_analytics", "View Campaign Analytics")}
                     >
                       <Zap size={16} />
                     </button>
@@ -358,7 +358,7 @@ export default function BrevoCampaignsPage() {
                       <button
                         onClick={() => setActiveMenuId(activeMenuId === c.id ? null : c.id)}
                         className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
-                        title="More Options"
+                        title={t("campaigns.more_options", "More Options")}
                       >
                         <MoreVertical size={16} />
                       </button>
@@ -370,7 +370,7 @@ export default function BrevoCampaignsPage() {
                             className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 w-full text-left cursor-pointer"
                           >
                             <Eye size={13} className="text-gray-400" />
-                            <span>View Details</span>
+                            <span>{t("campaigns.view_details", "View Details")}</span>
                           </button>
                           
                           <button
@@ -378,7 +378,7 @@ export default function BrevoCampaignsPage() {
                               setActiveMenuId(null)
                               try {
                                 await brevoCampaignsApi.duplicate(c.id)
-                                showToast("Campaign duplicated")
+                                showToast(t("campaigns.duplicated_success", "Campaign duplicated"))
                                 load()
                               } catch (e) {
                                 showToast(e.message, "error")
@@ -387,7 +387,7 @@ export default function BrevoCampaignsPage() {
                             className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 w-full text-left cursor-pointer"
                           >
                             <Copy size={13} className="text-gray-400" />
-                            <span>Duplicate</span>
+                            <span>{t("campaigns.duplicate", "Duplicate")}</span>
                           </button>
 
                           {c.status === "draft" && (
@@ -397,14 +397,14 @@ export default function BrevoCampaignsPage() {
                                 className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 w-full text-left cursor-pointer"
                               >
                                 <Edit size={13} className="text-amber-600" />
-                                <span>Edit Settings</span>
+                                <span>{t("campaigns.edit_settings", "Edit Settings")}</span>
                               </button>
                               <button
                                 onClick={() => { fileInputRefs.current[c.id]?.click(); setActiveMenuId(null); }}
                                 className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 w-full text-left cursor-pointer"
                               >
                                 <Paperclip size={13} className="text-blue-600" />
-                                <span>Attach Files</span>
+                                <span>{t("campaigns.attach_files", "Attach Files")}</span>
                               </button>
                               <button
                                 disabled={sendingId === c.id}
@@ -412,7 +412,7 @@ export default function BrevoCampaignsPage() {
                                 className="flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-green-700 hover:bg-green-50 w-full text-left cursor-pointer"
                               >
                                 <Send size={13} className="text-green-600" />
-                                <span>{sendingId === c.id ? "Starting..." : "Start Campaign"}</span>
+                                <span>{sendingId === c.id ? t("campaigns.starting", "Starting...") : t("campaigns.start_campaign", "Start Campaign")}</span>
                               </button>
                             </>
                           )}
@@ -423,7 +423,7 @@ export default function BrevoCampaignsPage() {
                               if (!window.confirm(`Delete campaign "${c.name}"?`)) return
                               try {
                                 await brevoCampaignsApi.remove(c.id)
-                                showToast("Campaign deleted")
+                                showToast(t("campaigns.deleted_success", "Campaign deleted"))
                                 load()
                               } catch (e) {
                                 showToast(e.message, "error")
@@ -432,7 +432,7 @@ export default function BrevoCampaignsPage() {
                             className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 w-full text-left cursor-pointer"
                           >
                             <Trash2 size={13} />
-                            <span>Delete</span>
+                            <span>{t("campaigns.delete", "Delete")}</span>
                           </button>
                         </div>
                       )}
