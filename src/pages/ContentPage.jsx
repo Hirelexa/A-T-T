@@ -6,12 +6,16 @@ import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffe
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 import CalendarSection from "../components/CalendarSection"
+import TripMenuContent from "../components/TripMenuContent"
+import CustomPagesContent from "../components/CustomPagesContent"
 
 // `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
 // The sidebar only shows tabs relevant to the module currently selected in
 // the Content Module dropdown.
 const TABS = [
   { id: "home-page", label: "Home Page", modules: ["trips", "tours"], pageKey: "home" },
+  { id: "trips-page", label: "Trips Page (Map & Filters)", modules: ["trips"], pageKey: "trips" },
+  { id: "club-page", label: "Architecture Trips CLUB Page", modules: ["trips"], pageKey: "club" },
   { id: "services-page", label: "Services Page", modules: ["trips"], pageKey: "services" },
   { id: "about-page", label: "About Page", modules: ["trips", "tours"], pageKey: "about" },
   { id: "contact-page", label: "Contact Page", modules: ["trips", "tours"], pageKey: "contact" },
@@ -24,6 +28,8 @@ const TABS = [
   { id: "events-page", label: "Events Page", modules: ["tours"], pageKey: "events" },
   { id: "tour-packages-page", label: "Tour Packages — Page Content", modules: ["tours"], pageKey: "tour-packages" },
   { id: "global-header", label: "Global Header", modules: ["trips"], pageKey: "global-header" },
+  { id: "trip-menu", label: "Menu Management", modules: ["trips"] },
+  { id: "custom-pages", label: "Website Pages & URLs", modules: ["trips"] },
   { id: "global-footer", label: "Global Footer", modules: ["trips", "tours"], pageKey: "global-footer" },
   { id: "forms", label: "Forms", modules: ["trips", "tours"] },
   { id: "newsletter-form", label: "Newsletter Form", modules: ["trips"] },
@@ -47,20 +53,51 @@ const TRIPS_PAGE_CONFIGS = {
   home: {
     slug: "home",
     sections: [
+      { key: "header_marquee", label: "Top Header Marquee (Site Top Bar)", fields: [
+        { name: "title", label: "Marquee Text (leave blank to hide completely)", type: "text" },
+        { name: "subtitle", label: "Animation Mode", type: "select", options: [
+          { value: "animated", label: "Animated (scrolling marquee)" },
+          { value: "paused", label: "Paused (static, no motion)" },
+          { value: "disabled", label: "Disabled (hidden)" },
+        ] },
+        { name: "image_url", label: "Link URL (optional click destination, e.g. /destinations or https://...)", type: "text" },
+      ] },
       { key: "hero", label: "Hero Section", fields: [
-        { name: "title", label: "Hero Heading", type: "textarea" },
-        { name: "media_json", label: "Hero Media", type: "heroMedia" },
+        { name: "title", label: "Hero Heading (Text displayed over images)", type: "textarea" },
+        { name: "subtitle", label: "Hero Subheading / Tagline", type: "text" },
+        { name: "media_json", label: "Hero Media & Slot Links", type: "heroMedia" },
+        { name: "body", label: "Hero Text Typography & Formatting Options", type: "heroStyling" },
+      ] },
+      { key: "architecture_trips_club", label: "Architecture Trips CLUB (Homepage Section)", fields: [
+        { name: "title", label: "Section Title (e.g. ARCHITECTURE TRIPS CLUB)", type: "text" },
+        { name: "subtitle", label: "Subtext / Description", type: "textarea" },
+        { name: "media_json", label: "The 3 Club Images or Videos & Slot Links", type: "heroMedia" },
+        { name: "image_url", label: "Main Destination Link URL (default: /club)", type: "text" },
+        { name: "body", label: "CTA Button Text (e.g. Explore The Club)", type: "text" },
       ] },
       { key: "map_marquee_top", label: "Map Marquee — Top Line", fields: [
-        { name: "title", label: "Marquee Text", type: "text" },
+        { name: "title", label: "Marquee Text (leave blank to hide completely)", type: "text" },
+        { name: "subtitle", label: "Animation Mode", type: "select", options: [
+          { value: "animated", label: "Animated (scrolling marquee)" },
+          { value: "paused", label: "Paused (static, no motion)" },
+          { value: "disabled", label: "Disabled (hidden)" },
+        ] },
+        { name: "image_url", label: "Link URL (optional click destination)", type: "text" },
       ] },
       { key: "map_marquee_bottom", label: "Map Marquee — Bottom Line", fields: [
-        { name: "title", label: "Marquee Text", type: "text" },
+        { name: "title", label: "Marquee Text (leave blank to hide completely)", type: "text" },
+        { name: "subtitle", label: "Animation Mode", type: "select", options: [
+          { value: "animated", label: "Animated (scrolling marquee)" },
+          { value: "paused", label: "Paused (static, no motion)" },
+          { value: "disabled", label: "Disabled (hidden)" },
+        ] },
+        { name: "image_url", label: "Link URL (optional click destination)", type: "text" },
       ] },
       { key: "scheduled_packages", label: "Scheduled Open Travel Packages", fields: [
         { name: "title", label: "Heading", type: "text" },
-        { name: "subtitle", label: "Subheading", type: "text" },
-        { name: "body", label: "Fast Marquee Text", type: "text" },
+        { name: "subtitle", label: "Subheading (e.g. The best architectural destinations worldwide)", type: "text" },
+        { name: "body", label: "Contact Notice Text (e.g. Contact us for information on current open trips)", type: "text" },
+        { name: "image_url", label: "Fast Marquee Text (leave blank to hide completely)", type: "text" },
       ] },
       { key: "build_your_trip", label: "Build Your Trip", fields: [
         { name: "title", label: "Heading", type: "text" },
@@ -69,6 +106,7 @@ const TRIPS_PAGE_CONFIGS = {
       ], hasItems: true, itemsLabel: "The Process Steps (in display order)", itemFields: ["title", "body"], itemFieldLabels: { title: "Step Heading", body: "Step Text" } },
       { key: "build_your_trip_cta", label: "Build Your Trip — Button & Footer Content", fields: [
         { name: "title", label: "Button Text (links to the Make Your Own Trip builder)", type: "text" },
+        { name: "subtitle", label: "Button Link URL (default: /make-your-own-trip)", type: "text" },
         { name: "body", label: "Content Displayed Below Section", type: "textarea" },
       ] },
       { key: "customize_your_trip", label: "Customize Your Trip", fields: [
@@ -76,11 +114,11 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Subheading / Supporting Text", type: "text" },
         { name: "body", label: "Content / Intro Paragraph", type: "textarea" },
       ], hasItems: true, itemsLabel: "Featured Custom Trips / Content (leave empty to display default MOT trips)", itemFields: ["title", "subtitle", "body", "link_url", "image_url"], itemFieldLabels: { title: "Trip Title", subtitle: "Destination / Eyebrow", body: "Starting Price / Info", link_url: "Customizer Link Slug", image_url: "Cover Image" } },
-      { key: "proposed_trips", label: "Proposed Architecture Trips", fields: [
+      { key: "proposed_trips", label: "Proposed Architecture Trips (The 4 Boxes)", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Closing Paragraph", type: "textarea" },
-      ], hasItems: true, itemsLabel: "The 4 Trip Links (in display order)", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Label (admin reference only)", link_url: "Trip Link" } },
+      ], hasItems: true, itemsLabel: "The 4 Boxes: 1. See Our Trips Catalogue, 2. CO₂ Commitment, 3. Travel CLUB, 4. REVIEWS", itemFields: ["title", "subtitle", "link_url", "image_url"], itemFieldLabels: { title: "Box Title (Text)", subtitle: "Subtitle / Tag", link_url: "Destination Link URL", image_url: "Image or GIF URL" } },
       { key: "faq", label: "FAQ Section", fields: [
         { name: "subtitle", label: "Eyebrow / Tag (e.g. FAQ)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Frequently asked questions)", type: "text" },
@@ -93,9 +131,64 @@ const TRIPS_PAGE_CONFIGS = {
       ] },
     ],
   },
+  trips: {
+    slug: "trips",
+    sections: [
+      { key: "map_labels", label: "Map & Toolbar Labels", fields: [
+        { name: "title", label: "Filter Toolbar Title (default: Filter / Zoom:)", type: "text" },
+        { name: "subtitle", label: "Schedule Trip Button Label (default: Schedule Trip)", type: "text" },
+        { name: "body", label: "All Labels JSON Config (e.g. {\"all\": \"All\", \"scheduleTrip\": \"Schedule Trip\", \"finish\": \"Finish\", \"otherTrips\": \"Other Trips\", \"customizeBook\": \"Customize & Book\", \"reset\": \"Reset Map\"})", type: "textarea" },
+      ] },
+      { key: "map_marquee_top", label: "Map Marquee — Top Line", fields: [
+        { name: "title", label: "Marquee Text (leave blank to hide completely)", type: "text" },
+        { name: "subtitle", label: "Animation Mode", type: "select", options: [
+          { value: "animated", label: "Animated (scrolling marquee)" },
+          { value: "paused", label: "Paused (static, no motion)" },
+          { value: "disabled", label: "Disabled (hidden)" },
+        ] },
+        { name: "image_url", label: "Link URL (optional click destination)", type: "text" },
+      ] },
+      { key: "map_marquee_bottom", label: "Map Marquee — Bottom Line", fields: [
+        { name: "title", label: "Marquee Text (leave blank to hide completely)", type: "text" },
+        { name: "subtitle", label: "Animation Mode", type: "select", options: [
+          { value: "animated", label: "Animated (scrolling marquee)" },
+          { value: "paused", label: "Paused (static, no motion)" },
+          { value: "disabled", label: "Disabled (hidden)" },
+        ] },
+        { name: "image_url", label: "Link URL (optional click destination)", type: "text" },
+      ] },
+    ],
+  },
+  club: {
+    slug: "club",
+    sections: [
+      { key: "hero", label: "Club Hero / Header", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. 01 / TRAVEL CLUB)", type: "text" },
+        { name: "title", label: "Club Title", type: "text" },
+        { name: "body", label: "Club Manifesto / Description", type: "textarea" },
+        { name: "image_url", label: "Cover Image or GIF", type: "image" },
+      ] },
+      { key: "privileges", label: "Member Privileges", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Subheading", type: "text" },
+        { name: "body", label: "Intro", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Club Benefits", itemFields: ["title", "body"], itemFieldLabels: { title: "Benefit Title", body: "Description" } },
+      { key: "membership_cta", label: "Membership Inquiry / CTA", fields: [
+        { name: "title", label: "CTA Heading", type: "text" },
+        { name: "subtitle", label: "CTA Button Label", type: "text" },
+        { name: "body", label: "Destination Link URL (default: /contact)", type: "text" },
+      ] },
+    ],
+  },
   services: {
     slug: "services",
     sections: [
+      { key: "hero", label: "Services Hero / Overview", fields: [
+        { name: "subtitle", label: "Eyebrow / Category", type: "text" },
+        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
+        { name: "body", label: "Description / Manifesto", type: "textarea" },
+        { name: "image_url", label: "Hero Cover Image", type: "image" },
+      ] },
       { key: "group-trips", label: "Service: Group Trips — Card (overview grid)", fields: [
         { name: "title", label: "Title", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
@@ -263,7 +356,15 @@ const TRIPS_PAGE_CONFIGS = {
   "global-header": {
     slug: "global-header",
     sections: [
-      { key: "marquee", label: "Header Marquee", fields: [{ name: "title", label: "Marquee Text", type: "text" }] },
+      { key: "marquee", label: "Header Marquee", fields: [
+        { name: "title", label: "Marquee Text (leave blank to hide completely)", type: "text" },
+        { name: "subtitle", label: "Animation Mode", type: "select", options: [
+          { value: "animated", label: "Animated (scrolling marquee)" },
+          { value: "paused", label: "Paused (static, no motion)" },
+          { value: "disabled", label: "Disabled (hidden)" },
+        ] },
+        { name: "image_url", label: "Link URL (optional click destination)", type: "text" },
+      ] },
     ],
   },
   "global-footer": {
@@ -614,7 +715,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
       return value;
     }
     // relative asset paths need to point to the correct frontend module port
-    const prefix = module === "tours" ? "http://localhost:5174" : "http://localhost:5173";
+    const prefix = module === "tours" ? "http://localhost:5174" : "http://localhost:8080";
     return `${prefix}${value.startsWith("/") ? "" : "/"}${value}`;
   }, [value, module]);
 
@@ -750,38 +851,48 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
   )
 }
 
-// ─── Hero media editor (Trips home hero: one image / one video / three videos) ──
-// Serialises to a JSON string stored in the section's `media_json` column:
-//   { mode: "image" | "video" | "videos", items: [url, url, url] }
-// "image" / "video" use items[0]; "videos" uses items[0..2].
+// ─── Hero media editor (Trips home hero: image(s) / video(s) + destination links) ──
 const HERO_MEDIA_MODES = [
   { code: "image",  label: "One Image (1080px)" },
+  { code: "images", label: "Three Images (Split)" },
   { code: "video",  label: "One Video" },
-  { code: "videos", label: "Three Videos" },
+  { code: "videos", label: "Three Videos (Split)" },
 ]
 
 function parseHeroMedia(value) {
   try {
     const raw = JSON.parse(value || "{}")
-    const mode = ["image", "video", "videos"].includes(raw.mode) ? raw.mode : "image"
+    const mode = ["image", "images", "video", "videos"].includes(raw.mode) ? raw.mode : "image"
     const items = Array.isArray(raw.items) ? raw.items.map(u => (typeof u === "string" ? u : "")) : []
-    return { mode, items }
+    const links = Array.isArray(raw.links) ? raw.links.map(u => (typeof u === "string" ? u : "")) : []
+    return { mode, items, links }
   } catch {
-    return { mode: "image", items: [] }
+    return { mode: "image", items: [], links: [] }
   }
 }
 
 function HeroMediaEditor({ value, module, onChange, uploadingSlot, onUploadFile, onClearSlot }) {
-  const { mode, items } = parseHeroMedia(value)
-  const slotCount = mode === "videos" ? 3 : 1
-  const isVideo = mode !== "image"
+  const { mode, items, links } = parseHeroMedia(value)
+  const slotCount = (mode === "videos" || mode === "images") ? 3 : 1
+  const isVideo = mode === "video" || mode === "videos"
 
-  // Switching between the image family and the video family clears the slots so
-  // an image never lingers in a video field (or vice-versa); video <-> videos keeps them.
   const setMode = (nextMode) => {
     if (nextMode === mode) return
-    const keep = (mode !== "image") === (nextMode !== "image")
-    onChange(JSON.stringify({ mode: nextMode, items: keep ? items : [] }))
+    const wasVideo = mode === "video" || mode === "videos"
+    const willBeVideo = nextMode === "video" || nextMode === "videos"
+    const keep = wasVideo === willBeVideo
+    onChange(JSON.stringify({
+      mode: nextMode,
+      items: keep ? items : [],
+      links: keep ? links : []
+    }))
+  }
+
+  const updateLink = (slot, linkUrl) => {
+    const nextLinks = [...links]
+    while (nextLinks.length <= slot) nextLinks.push("")
+    nextLinks[slot] = linkUrl
+    onChange(JSON.stringify({ mode, items, links: nextLinks }))
   }
 
   return (
@@ -804,15 +915,18 @@ function HeroMediaEditor({ value, module, onChange, uploadingSlot, onUploadFile,
         ))}
       </div>
       <div style={{ fontSize: "0.72rem", color: C.subtle, marginBottom: 14 }}>
-        {mode === "image"  && "Shown full-bleed behind the hero heading. Recommended width 1080px."}
+        {mode === "image"  && "One image shown full-bleed behind the hero heading. Recommended width 1080px."}
+        {mode === "images" && "Three images displayed side-by-side (split hero). Each slot can have an individual click destination link."}
         {mode === "video"  && "Plays muted & looped, full-bleed behind the hero heading. MP4/WEBM/MOV."}
-        {mode === "videos" && "Three videos shown side-by-side (split hero). Each plays muted & looped. MP4/WEBM/MOV."}
+        {mode === "videos" && "Three videos shown side-by-side (split hero). Each plays muted & looped with optional click destination link."}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: slotCount === 3 ? "1fr 1fr 1fr" : "1fr", gap: 12 }}>
         {Array.from({ length: slotCount }).map((_, i) => (
-          <div key={i}>
+          <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {slotCount === 3 && (
-              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.mid, marginBottom: 6 }}>Video {i + 1}</div>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: C.mid }}>
+                {isVideo ? `Video ${i + 1}` : `Image ${i + 1}`}
+              </div>
             )}
             <ImageDropzone
               value={items[i] || ""}
@@ -821,15 +935,255 @@ function HeroMediaEditor({ value, module, onChange, uploadingSlot, onUploadFile,
               uploading={uploadingSlot === i}
               onChange={(val) => {
                 if (val instanceof File) {
-                  onUploadFile(i, val, mode, items)
+                  onUploadFile(i, val, mode, items, links)
                 } else {
-                  onClearSlot(i, mode, items)
+                  onClearSlot(i, mode, items, links)
                 }
               }}
-              label={isVideo ? `Hero Video ${i + 1}` : "Hero Image"}
+              label={isVideo ? `Hero Video ${i + 1}` : `Hero Image ${slotCount === 3 ? i + 1 : ""}`}
             />
+            <div>
+              <label style={{ fontSize: "0.7rem", color: C.subtle, fontWeight: 600, display: "block", marginBottom: 2 }}>
+                Media Click Link (Optional URL or page path)
+              </label>
+              <input
+                type="text"
+                value={links[i] || ""}
+                placeholder="e.g. /trips or https://..."
+                onChange={(e) => updateLink(i, e.target.value)}
+                style={{ ...s.input, fontSize: "0.75rem", padding: "6px 8px" }}
+              />
+            </div>
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+function parseHeroStyling(value) {
+  try {
+    const raw = JSON.parse(value || "{}")
+    return {
+      fontSize: raw.fontSize || "50px",
+      fontWeight: raw.fontWeight || "800",
+      fontStyle: raw.fontStyle || "normal",
+      textTransform: raw.textTransform || "uppercase",
+      textAlign: raw.textAlign || "center",
+      textColor: raw.textColor || "#ffffff",
+      fontFamily: raw.fontFamily || "sans-serif",
+      subtitleSize: raw.subtitleSize || "16px",
+      subtitleColor: raw.subtitleColor || "#f4f4f5",
+      ctaText: raw.ctaText || "",
+      ctaLink: raw.ctaLink || "",
+    }
+  } catch {
+    return {
+      fontSize: "50px",
+      fontWeight: "800",
+      fontStyle: "normal",
+      textTransform: "uppercase",
+      textAlign: "center",
+      textColor: "#ffffff",
+      fontFamily: "sans-serif",
+      subtitleSize: "16px",
+      subtitleColor: "#f4f4f5",
+      ctaText: "",
+      ctaLink: "",
+    }
+  }
+}
+
+function HeroStylingEditor({ value, onChange, previewHeading, previewSubtitle }) {
+  const styling = parseHeroStyling(value)
+
+  const update = (patch) => {
+    const next = { ...styling, ...patch }
+    onChange(JSON.stringify(next))
+  }
+
+  return (
+    <div style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: 14 }}>
+      {/* Live Preview Box */}
+      <div style={{
+        background: "#18181b",
+        borderRadius: 6,
+        padding: "24px 16px",
+        marginBottom: 16,
+        textAlign: styling.textAlign,
+        color: styling.textColor,
+        boxShadow: "inset 0 2px 4px rgba(0,0,0,0.3)"
+      }}>
+        <div style={{
+          fontSize: styling.fontSize,
+          fontWeight: styling.fontWeight,
+          fontStyle: styling.fontStyle,
+          textTransform: styling.textTransform,
+          lineHeight: 1.15,
+          letterSpacing: "-0.02em",
+          marginBottom: 8,
+          textShadow: "0 2px 8px rgba(0,0,0,0.8)"
+        }}>
+          {previewHeading || "EXPLORE THE CLASSICS AND THE NEWEST IN ARCHITECTURE"}
+        </div>
+        {previewSubtitle && (
+          <div style={{
+            fontSize: styling.subtitleSize,
+            color: styling.subtitleColor,
+            fontWeight: 500,
+            textShadow: "0 1px 4px rgba(0,0,0,0.8)"
+          }}>
+            {previewSubtitle}
+          </div>
+        )}
+        {styling.ctaText && (
+          <div style={{ marginTop: 14 }}>
+            <span style={{
+              display: "inline-block",
+              background: "#e0593c",
+              color: "#ffffff",
+              padding: "8px 18px",
+              borderRadius: 4,
+              fontSize: "0.8rem",
+              fontWeight: 700,
+              textTransform: "uppercase"
+            }}>
+              {styling.ctaText} →
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Formatting Controls Grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Font Size
+          </label>
+          <select
+            value={styling.fontSize}
+            onChange={(e) => update({ fontSize: e.target.value })}
+            style={{ ...s.input, width: "100%", cursor: "pointer" }}
+          >
+            <option value="28px">Small (28px)</option>
+            <option value="36px">Medium (36px)</option>
+            <option value="42px">Large (42px)</option>
+            <option value="50px">Extra Large (50px - Default)</option>
+            <option value="60px">Huge (60px)</option>
+            <option value="72px">Giant (72px)</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Typography / Weight
+          </label>
+          <select
+            value={styling.fontWeight}
+            onChange={(e) => update({ fontWeight: e.target.value })}
+            style={{ ...s.input, width: "100%", cursor: "pointer" }}
+          >
+            <option value="400">Regular (400)</option>
+            <option value="500">Medium (500)</option>
+            <option value="600">Semi-Bold (600)</option>
+            <option value="700">Bold (700)</option>
+            <option value="800">Extra Bold (800 - Default)</option>
+            <option value="900">Black (900)</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Font Style
+          </label>
+          <select
+            value={styling.fontStyle}
+            onChange={(e) => update({ fontStyle: e.target.value })}
+            style={{ ...s.input, width: "100%", cursor: "pointer" }}
+          >
+            <option value="normal">Normal</option>
+            <option value="italic">Italic</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Text Transform
+          </label>
+          <select
+            value={styling.textTransform}
+            onChange={(e) => update({ textTransform: e.target.value })}
+            style={{ ...s.input, width: "100%", cursor: "pointer" }}
+          >
+            <option value="uppercase">UPPERCASE (Default)</option>
+            <option value="capitalize">Capitalize Each Word</option>
+            <option value="none">As Typed (Standard)</option>
+            <option value="lowercase">lowercase</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Alignment
+          </label>
+          <select
+            value={styling.textAlign}
+            onChange={(e) => update({ textAlign: e.target.value })}
+            style={{ ...s.input, width: "100%", cursor: "pointer" }}
+          >
+            <option value="center">Center (Default)</option>
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Text Color
+          </label>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input
+              type="color"
+              value={styling.textColor.startsWith("#") ? styling.textColor : "#ffffff"}
+              onChange={(e) => update({ textColor: e.target.value })}
+              style={{ width: 34, height: 34, padding: 0, border: "1px solid #d1d5db", borderRadius: 4, cursor: "pointer" }}
+            />
+            <input
+              type="text"
+              value={styling.textColor}
+              onChange={(e) => update({ textColor: e.target.value })}
+              style={{ ...s.input, flex: 1, textTransform: "uppercase" }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Hero CTA Button & Link */}
+      <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #e5e7eb", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Hero Overlay Button Text (Optional)
+          </label>
+          <input
+            type="text"
+            value={styling.ctaText}
+            placeholder="e.g. Explore Scheduled Trips"
+            onChange={(e) => update({ ctaText: e.target.value })}
+            style={{ ...s.input, width: "100%" }}
+          />
+        </div>
+        <div>
+          <label style={{ fontSize: "0.72rem", fontWeight: 700, color: C.mid, display: "block", marginBottom: 4 }}>
+            Hero Overlay Button Link URL (Optional)
+          </label>
+          <input
+            type="text"
+            value={styling.ctaLink}
+            placeholder="e.g. /trips or /destinations"
+            onChange={(e) => update({ ctaLink: e.target.value })}
+            style={{ ...s.input, width: "100%" }}
+          />
+        </div>
       </div>
     </div>
   )
@@ -873,9 +1227,38 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         for (const sec of full.sections || []) {
           // Back-compat: a hero seeded before the media picker has only `image_url`.
           // Surface it in the new editor as a single-image config so it's visible/editable.
-          const mediaJson = sec.media_json
-            || (sec.image_url ? JSON.stringify({ mode: "image", items: [sec.image_url] }) : "")
-          forms[sec.section_key] = { title: sec.title || "", subtitle: sec.subtitle || "", body: sec.body || "", image_url: sec.image_url || "", media_json: mediaJson }
+          let mediaJson = sec.media_json
+          if (mediaJson) {
+            try {
+              const parsed = JSON.parse(mediaJson)
+              const hasItems = Array.isArray(parsed.items) && parsed.items.some(u => typeof u === "string" && u.trim().length > 0)
+              if (!hasItems && sec.image_url) {
+                mediaJson = JSON.stringify({ mode: "image", items: [sec.image_url] })
+              }
+            } catch {
+              if (sec.image_url) {
+                mediaJson = JSON.stringify({ mode: "image", items: [sec.image_url] })
+              }
+            }
+          } else if (sec.image_url) {
+            mediaJson = JSON.stringify({ mode: "image", items: [sec.image_url] })
+          }
+
+          let bodyVal = sec.body || ""
+          if (sec.section_key === "architecture_trips_club" && bodyVal.startsWith("{")) {
+            try {
+              const parsed = JSON.parse(bodyVal)
+              bodyVal = parsed.buttonText || bodyVal
+            } catch {}
+          }
+
+          forms[sec.section_key] = {
+            title: sec.title || "",
+            subtitle: sec.subtitle || "",
+            body: bodyVal,
+            image_url: sec.image_url || "",
+            media_json: mediaJson || ""
+          }
           for (const item of sec.items || []) {
             iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", body: item.body || "", image_url: item.image_url || "", link_url: item.link_url || "" }
           }
@@ -883,7 +1266,10 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         setSectionForms(forms)
         setItemForms(iForms)
       })
-      .catch(() => setPage({ slug: config.slug, sections: [] }))
+      .catch((err) => {
+        console.error("Failed to load CMS page:", config.slug, err)
+        setPage({ slug: config.slug, sections: [] })
+      })
       .finally(() => setLoading(false))
   }, [api, config.slug, selectedLang, module])
 
@@ -901,11 +1287,15 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
     const allowedNames = cfgSec ? cfgSec.fields.map(f => f.name) : Object.keys(form)
     const payload = {}
     for (const name of allowedNames) payload[name] = form[name]
-    api.updateSection(config.slug, sectionKey, payload, selectedLang)
-      .then(() => { 
-        showToast(selectedLang === "ENG" ? "Saved & auto-translated to all languages" : "Saved") 
-        load() 
-      })
+    const p1 = api.updateSection(config.slug, sectionKey, payload, selectedLang)
+    const p2 = (sectionKey === "marquee" && config.slug === "global-header")
+      ? api.updateSection("home", "header_marquee", payload, selectedLang).catch(() => {})
+      : (sectionKey === "header_marquee" && config.slug === "home")
+      ? api.updateSection("global-header", "marquee", payload, selectedLang).catch(() => {})
+      : Promise.resolve()
+
+    Promise.all([p1, p2])
+      .then(() => { showToast("Saved"); load() })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingKey(null))
   }
@@ -1041,13 +1431,13 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                         .then(() => { showToast("Hero media saved"); load() })
                         .catch(err => showToast(err.message || "Save failed", false))
                     }}
-                    onUploadFile={(slot, file, mode, items) => {
+                    onUploadFile={(slot, file, mode, items, links = []) => {
                       setUploadingHeroSlot(`${cfgSec.key}:${slot}`)
                       uploadsApi.upload(file)
                         .then(res => {
                           const nextItems = [...items]
                           nextItems[slot] = res.url
-                          const nextJson = JSON.stringify({ mode, items: nextItems })
+                          const nextJson = JSON.stringify({ mode, items: nextItems, links })
                           updateSectionField(cfgSec.key, f.name, nextJson)
                           return api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
                         })
@@ -1055,10 +1445,10 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                         .catch(err => showToast(err.message || "Upload failed", false))
                         .finally(() => setUploadingHeroSlot(null))
                     }}
-                    onClearSlot={(slot, mode, items) => {
+                    onClearSlot={(slot, mode, items, links = []) => {
                       const nextItems = [...items]
                       nextItems[slot] = ""
-                      const nextJson = JSON.stringify({ mode, items: nextItems })
+                      const nextJson = JSON.stringify({ mode, items: nextItems, links })
                       updateSectionField(cfgSec.key, f.name, nextJson)
                       api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
                         .then(() => { showToast("Hero media cleared"); load() })
@@ -1091,6 +1481,23 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                     label={f.label}
                     isVideo={f.type === "video"}
                   />
+                ) : f.type === "heroStyling" ? (
+                  <HeroStylingEditor
+                    value={form[f.name]}
+                    onChange={(nextJson) => updateSectionField(cfgSec.key, f.name, nextJson)}
+                    previewHeading={form.title}
+                    previewSubtitle={form.subtitle}
+                  />
+                ) : f.type === "select" ? (
+                  <select
+                    style={{ ...s.input, cursor: "pointer" }}
+                    value={form[f.name] || (f.options?.[0]?.value ?? "")}
+                    onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)}
+                  >
+                    {(f.options || []).map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
                 ) : f.type === "textarea" ? (
                   <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                 ) : (
@@ -3723,6 +4130,8 @@ export default function ContentPage() {
       return <GenericPageContent module={module} pageKey={currentTab.pageKey} pageLabel={currentTab.label} />
     }
     switch (activeTab) {
+      case "trip-menu": return <TripMenuContent module={module} />
+      case "custom-pages": return <CustomPagesContent module={module} />
       case "calendar": return <CalendarContent />
       case "discounts": return <DiscountsContent />
       case "forms": return <FormsContent module={module} />

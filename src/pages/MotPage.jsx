@@ -13,6 +13,15 @@ const ACTIVITY = ["LOW", "MEDIUM", "HIGH"]
 const ADDON_UNITS = ["PER_PERSON", "PER_BOOKING", "PER_ROOM", "PER_NIGHT"]
 const ADDON_CATS = ["ROOM_UPGRADE", "TRANSFER", "DINNER", "INSURANCE", "ESIM", "OTHER"]
 const SCHED_KINDS = ["deposit", "at_reservation", "installment", "final"]
+const DEFAULT_CANCELLATION_TERMS = [
+  "More than 90 days - 15% of the price",
+  "65 to 90 days - 25% of the price",
+  "32 to 64 days - 75% of the price",
+  "15 to 31 days - 85% of the price",
+  "7 to 14 days - 95% of the price",
+  "Less than 7 days - 100% of the price",
+  "Once air tickets are issued, they will generate 100% of the expenses, unless the rate permits changes or full or partial refunds.",
+]
 
 const C = {
   primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -108,6 +117,36 @@ function StringList({ items, onChange, placeholder }) {
         </div>
       ))}
       <button type="button" style={linkBtn} onClick={() => onChange([...(items || []), ""])}>{t("mot.add_line", "+ Add line")}</button>
+    </div>
+  )
+}
+
+
+function ReorderableStringList({ items, onChange, placeholder, addLabel = "+ Add item" }) {
+  const move = (idx, dir) => {
+    const target = idx + dir
+    if (target < 0 || target >= (items || []).length) return
+    const next = [...items]
+    const [moved] = next.splice(idx, 1)
+    next.splice(target, 0, moved)
+    onChange(next)
+  }
+  return (
+    <div>
+      {(items || []).map((line, i) => (
+        <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
+          <input style={input} value={line} placeholder={placeholder}
+            onChange={(e) => { const next = [...items]; next[i] = e.target.value; onChange(next) }} />
+          <button type="button" disabled={i === 0}
+            style={{ ...ghostBtn, height: 40, padding: "0 10px", opacity: i === 0 ? 0.35 : 1 }}
+            onClick={() => move(i, -1)} title="Move up">↑</button>
+          <button type="button" disabled={i === (items || []).length - 1}
+            style={{ ...ghostBtn, height: 40, padding: "0 10px", opacity: i === (items || []).length - 1 ? 0.35 : 1 }}
+            onClick={() => move(i, 1)} title="Move down">↓</button>
+          <button type="button" style={dangerLink} onClick={() => onChange(items.filter((_, j) => j !== i))} title="Remove">✕</button>
+        </div>
+      ))}
+      <button type="button" style={linkBtn} onClick={() => onChange([...(items || []), ""])}>{addLabel}</button>
     </div>
   )
 }
@@ -436,8 +475,21 @@ function MotBuilder({ showToast }) {
   useEffect(() => {
     if (isNew) return
     motApi.get(id)
-      .then((data) => setTData({ ...blankTrip(), ...data }))
-      .catch((e) => showToast(e.message || t("mot.toast_load_failed", "Failed to load"), "error"))
+      .then((data) => {
+        const base = blankTrip()
+        setT({
+          ...base,
+          ...data,
+          booking_lead_days: data.booking_lead_days ?? 90,
+          transportation: data.transportation || "",
+          included: data.included || [],
+          not_included: data.not_included || [],
+          cancellation_terms: (data.cancellation_terms && data.cancellation_terms.length > 0)
+            ? data.cancellation_terms
+            : [...DEFAULT_CANCELLATION_TERMS],
+        })
+      })
+      .catch((e) => showToast(e.message || "Failed to load", "error"))
       .finally(() => setLoading(false))
   }, [id, isNew, showToast, t, language])
 
@@ -449,6 +501,15 @@ function MotBuilder({ showToast }) {
       ))
       .catch(() => setDestinations([]))
   }, [])
+
+  const moveHighlight = (index, dir) => {
+    const target = index + dir
+    if (target < 0 || target >= (t.highlights || []).length) return
+    const copy = [...t.highlights]
+    const [moved] = copy.splice(index, 1)
+    copy.splice(target, 0, moved)
+    set({ highlights: copy })
+  }
 
   const toggle = (key, val) => {
     const arr = new Set(tData[key] || [])
@@ -465,24 +526,27 @@ function MotBuilder({ showToast }) {
   }
 
   const tripPayload = () => ({
-    title: tData.title, slug: tData.slug || undefined, destination: tData.destination, country: tData.country,
-    summary: tData.summary, hero_image: tData.hero_image, gallery: tData.gallery || [],
-    currency: tData.currency, status: tData.status,
-    min_days: Number(tData.min_days) || 1, starting_price: Number(tData.starting_price) || 0,
-    season_months: tData.season_months, start_weekdays: tData.start_weekdays,
-    booking_lead_days: Number(tData.booking_lead_days) || 0,
-    min_pax: Number(tData.min_pax) || 1, max_pax: Number(tData.max_pax) || 1,
-    activity_level: tData.activity_level,
-    city_nights: (tData.city_nights || []).filter((c) => c.city).map((c) => ({ city: c.city, country: c.country || null, nights: Number(c.nights) || 1 })),
-    deposit_per_person: Number(tData.deposit_per_person) || 0,
-    pre_night_price_per_person: Number(tData.pre_night_price_per_person) || 0,
-    duration_flex_days: Number(tData.duration_flex_days) || 0,
-    extra_night_land_price_per_person: Number(tData.extra_night_land_price_per_person) || 0,
-    flight_service_fee: Number(tData.flight_service_fee) || 0,
-    flight_card_fee_percent: Number(tData.flight_card_fee_percent) || 0,
-    co2_min_amount: tData.co2_min_amount === "" || tData.co2_min_amount == null ? 1 : Number(tData.co2_min_amount),
-    co2_max_amount: tData.co2_max_amount === "" || tData.co2_max_amount == null ? 10000 : Number(tData.co2_max_amount),
-    packages: (tData.packages || []).filter((p) => (p.name || "").trim()).map((p, i) => ({
+    title: t.title, slug: t.slug || undefined, destination: t.destination, country: t.country,
+    summary: t.summary, hero_image: t.hero_image, gallery: t.gallery || [],
+    currency: t.currency, status: t.status,
+    min_days: Number(t.min_days) || 1, starting_price: Number(t.starting_price) || 0,
+    season_months: t.season_months, start_weekdays: t.start_weekdays,
+    booking_lead_days: t.booking_lead_days === "" || t.booking_lead_days == null ? 90 : Number(t.booking_lead_days),
+    transportation: (t.transportation || "").trim() || null,
+    included: (t.included || []).filter(Boolean),
+    not_included: (t.not_included || []).filter(Boolean),
+    min_pax: Number(t.min_pax) || 1, max_pax: Number(t.max_pax) || 1,
+    activity_level: t.activity_level,
+    city_nights: (t.city_nights || []).filter((c) => c.city).map((c) => ({ city: c.city, country: c.country || null, nights: Number(c.nights) || 1 })),
+    deposit_per_person: Number(t.deposit_per_person) || 0,
+    pre_night_price_per_person: Number(t.pre_night_price_per_person) || 0,
+    duration_flex_days: Number(t.duration_flex_days) || 0,
+    extra_night_land_price_per_person: Number(t.extra_night_land_price_per_person) || 0,
+    flight_service_fee: Number(t.flight_service_fee) || 0,
+    flight_card_fee_percent: Number(t.flight_card_fee_percent) || 0,
+    co2_min_amount: t.co2_min_amount === "" || t.co2_min_amount == null ? 1 : Number(t.co2_min_amount),
+    co2_max_amount: t.co2_max_amount === "" || t.co2_max_amount == null ? 10000 : Number(t.co2_max_amount),
+    packages: (t.packages || []).filter((p) => (p.name || "").trim()).map((p, i) => ({
       id: p.id || `pkg${i}`,
       name: p.name,
       price: Number(p.price) || 0,
@@ -503,9 +567,9 @@ function MotBuilder({ showToast }) {
       image_url: h.image_url || null,
       bed_type: h.bed_type || null,
     })),
-    booking_conditions: (tData.booking_conditions || []).filter(Boolean),
-    cancellation_terms: (tData.cancellation_terms || []).filter(Boolean),
-    payment_schedule_template: (tData.payment_schedule_template || []).map((r) => ({
+    booking_conditions: (t.booking_conditions || []).filter(Boolean),
+    cancellation_terms: ((t.cancellation_terms && t.cancellation_terms.length > 0) ? t.cancellation_terms : DEFAULT_CANCELLATION_TERMS).filter(Boolean),
+    payment_schedule_template: (t.payment_schedule_template || []).map((r) => ({
       name: r.name || "Payment", kind: r.kind || "installment", offset_days: Number(r.offset_days) || 0,
       percent: r.percent === "" || r.percent == null ? null : Number(r.percent),
       amount: r.amount === "" || r.amount == null ? null : Number(r.amount),
@@ -626,20 +690,16 @@ function MotBuilder({ showToast }) {
       <div style={card}>
         <h3 style={sectionTitle}>{t("mot.sec_characteristics", "Trip characteristics")}</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12, marginBottom: 14 }}>
-          <div><label style={label}>{t("mot.field_min_days", "Min days")}</label><input type="number" min={1} style={input} value={tData.min_days} onChange={(e) => set({ min_days: e.target.value })} /></div>
-          <div><label style={label}>{t("mot.field_starting_price", "Starting price /pp")}</label><input type="number" min={0} style={input} value={tData.starting_price} onChange={(e) => set({ starting_price: e.target.value })} /></div>
-          <div><label style={label}>{t("mot.field_currency", "Currency")}</label><select style={input} value={tData.currency} onChange={(e) => set({ currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
-          <div><label style={label}>{t("mot.field_lead_days", "Booking lead days")}</label><input type="number" min={0} style={input} value={tData.booking_lead_days} onChange={(e) => set({ booking_lead_days: e.target.value })} /></div>
-          <div><label style={label}>{t("mot.field_min_pax", "Min pax")}</label><input type="number" min={1} style={input} value={tData.min_pax} onChange={(e) => set({ min_pax: e.target.value })} /></div>
-          <div><label style={label}>{t("mot.field_max_pax", "Max pax")}</label><input type="number" min={1} style={input} value={tData.max_pax} onChange={(e) => set({ max_pax: e.target.value })} /></div>
-          <div>
-            <label style={label}>{t("mot.field_activity_level", "Activity level")}</label>
-            <select style={input} value={tData.activity_level} onChange={(e) => set({ activity_level: e.target.value })}>
-              {ACTIVITY.map((a) => <option key={a} value={a}>{t("mot.activity_" + a.toLowerCase(), a)}</option>)}
-            </select>
-          </div>
-          <div><label style={label}>{t("mot.field_deposit_pp", "Deposit /pp")}</label><input type="number" min={0} style={input} value={tData.deposit_per_person} onChange={(e) => set({ deposit_per_person: e.target.value })} /></div>
-          <div><label style={label}>{t("mot.field_extra_night_pp", "Extra night /pp")}</label><input type="number" min={0} style={input} value={tData.pre_night_price_per_person} onChange={(e) => set({ pre_night_price_per_person: e.target.value })} /></div>
+          <div><label style={label}>Min days</label><input type="number" min={1} style={input} value={t.min_days} onChange={(e) => set({ min_days: e.target.value })} /></div>
+          <div><label style={label}>Starting price /pp</label><input type="number" min={0} style={input} value={t.starting_price} onChange={(e) => set({ starting_price: e.target.value })} /></div>
+          <div><label style={label}>Currency</label><select style={input} value={t.currency} onChange={(e) => set({ currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+          <div><label style={label}>Booking lead days</label><input type="number" min={0} style={input} value={t.booking_lead_days} onChange={(e) => set({ booking_lead_days: e.target.value })} /></div>
+          <div><label style={label}>Min pax</label><input type="number" min={1} style={input} value={t.min_pax} onChange={(e) => set({ min_pax: e.target.value })} /></div>
+          <div><label style={label}>Max pax</label><input type="number" min={1} style={input} value={t.max_pax} onChange={(e) => set({ max_pax: e.target.value })} /></div>
+          <div><label style={label}>Activity level</label><select style={input} value={t.activity_level} onChange={(e) => set({ activity_level: e.target.value })}>{ACTIVITY.map((a) => <option key={a}>{a}</option>)}</select></div>
+          <div><label style={label}>Transportation method</label><input style={input} placeholder="e.g. Private coach, Train, Flight" value={t.transportation || ""} onChange={(e) => set({ transportation: e.target.value })} /></div>
+          <div><label style={label}>Deposit /pp</label><input type="number" min={0} style={input} value={t.deposit_per_person} onChange={(e) => set({ deposit_per_person: e.target.value })} /></div>
+          <div><label style={label}>Extra night /pp</label><input type="number" min={0} style={input} value={t.pre_night_price_per_person} onChange={(e) => set({ pre_night_price_per_person: e.target.value })} /></div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12, marginBottom: 14 }}>
           <div><label style={label}>{t("mot.field_duration_flex", "Duration flex (± nights)")}</label><input type="number" min={0} style={input} value={tData.duration_flex_days} onChange={(e) => set({ duration_flex_days: e.target.value })} /></div>
@@ -780,6 +840,35 @@ function MotBuilder({ showToast }) {
           </div>
         ))}
         <button type="button" style={{ ...linkBtn, marginTop: 12 }} onClick={() => set({ highlights: [...(tData.highlights || []), { title: "", description: "", image_url: "" }] })}>{t("mot.add_highlight", "+ Add highlight")}</button>
+      </div>
+
+
+      {/* What's Included */}
+      <div style={card}>
+        <h3 style={sectionTitle}>What's Included</h3>
+        <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 12px" }}>
+          Items included in the trip price (e.g. hotel accommodation, expert architectural guides, museum entrances).
+        </p>
+        <ReorderableStringList
+          items={t.included}
+          onChange={(v) => set({ included: v })}
+          placeholder="e.g. Expert architect guide for all visits"
+          addLabel="+ Add included item"
+        />
+      </div>
+
+      {/* What's Not Included */}
+      <div style={card}>
+        <h3 style={sectionTitle}>What's Not Included (Excluded)</h3>
+        <p style={{ fontSize: "0.76rem", color: C.subtle, margin: "0 0 12px" }}>
+          Items not covered in the trip price (e.g. international flights, optional excursions, personal expenses).
+        </p>
+        <ReorderableStringList
+          items={t.not_included}
+          onChange={(v) => set({ not_included: v })}
+          placeholder="e.g. International flights and airport taxes"
+          addLabel="+ Add excluded item"
+        />
       </div>
 
       {/* Add-ons */}

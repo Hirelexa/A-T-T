@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useCallback, useRef } from "react"
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { 
   X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, 
   CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
   Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search,
-  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText
+  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload
 } from "lucide-react"
 import { itineraryDocsApi, tripsApi, crmApi } from "../lib/api"
 import { useLanguage } from "../i18n"
-import RouteMapVisualizer from "./RouteMapVisualizer"
+import RouteMapVisualizer, { KNOWN_LOCATIONS } from "./RouteMapVisualizer"
 
 // Destination photo catalog mapping key architectural destinations & topics to authentic photos
 export const DESTINATION_PHOTOS = {
@@ -86,6 +86,633 @@ export function resolveDestinationPhoto(queryStr) {
     if (q.includes(key)) return url
   }
   return null
+}
+
+// Convert YYYY-MM-DD dates to DD/MM/YYYY and strip any stray @ symbols
+export function formatDateDisplay(dateStr) {
+  if (!dateStr) return ""
+  const str = String(dateStr).trim()
+  const match = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
+  if (match) {
+    const year = match[1]
+    const month = match[2].padStart(2, "0")
+    const day = match[3].padStart(2, "0")
+    const remainder = str.slice(match[0].length).trim()
+    const cleanRemainder = remainder ? remainder.replace(/^@\s*/, "") : ""
+    return `${day}/${month}/${year}${cleanRemainder ? ` ${cleanRemainder}` : ""}`
+  }
+  return str.replace(/@\s*/g, "")
+}
+
+// Extensive international and regional airports database for instant autocomplete lookup
+export const AIRPORTS_DATABASE = [
+  // Europe
+  { code: "LHR", name: "London Heathrow Airport", city: "London", country: "United Kingdom" },
+  { code: "LGW", name: "London Gatwick Airport", city: "London", country: "United Kingdom" },
+  { code: "STN", name: "London Stansted Airport", city: "London", country: "United Kingdom" },
+  { code: "LCY", name: "London City Airport", city: "London", country: "United Kingdom" },
+  { code: "CDG", name: "Charles de Gaulle Airport", city: "Paris", country: "France" },
+  { code: "ORY", name: "Paris Orly Airport", city: "Paris", country: "France" },
+  { code: "LYS", name: "Lyon-Saint Exupéry Airport", city: "Lyon", country: "France" },
+  { code: "NCE", name: "Nice Côte d'Azur Airport", city: "Nice", country: "France" },
+  { code: "MRS", name: "Marseille Provence Airport", city: "Marseille", country: "France" },
+  { code: "MAD", name: "Adolfo Suárez Madrid-Barajas Airport", city: "Madrid", country: "Spain" },
+  { code: "BCN", name: "Josep Tarradellas Barcelona-El Prat Airport", city: "Barcelona", country: "Spain" },
+  { code: "VLC", name: "Valencia Airport", city: "Valencia", country: "Spain" },
+  { code: "SVQ", name: "Seville Airport", city: "Seville", country: "Spain" },
+  { code: "BIO", name: "Bilbao Airport", city: "Bilbao", country: "Spain" },
+  { code: "AGP", name: "Málaga-Costa del Sol Airport", city: "Málaga", country: "Spain" },
+  { code: "FCO", name: "Leonardo da Vinci-Fiumicino Airport", city: "Rome", country: "Italy" },
+  { code: "CIA", name: "Rome Ciampino Airport", city: "Rome", country: "Italy" },
+  { code: "MXP", name: "Milan Malpensa Airport", city: "Milan", country: "Italy" },
+  { code: "LIN", name: "Milan Linate Airport", city: "Milan", country: "Italy" },
+  { code: "BGY", name: "Milan Bergamo Airport", city: "Bergamo", country: "Italy" },
+  { code: "VCE", name: "Venice Marco Polo Airport", city: "Venice", country: "Italy" },
+  { code: "FLR", name: "Florence Peretola Airport", city: "Florence", country: "Italy" },
+  { code: "NAP", name: "Naples International Airport", city: "Naples", country: "Italy" },
+  { code: "FRA", name: "Frankfurt Airport", city: "Frankfurt", country: "Germany" },
+  { code: "MUC", name: "Munich Airport", city: "Munich", country: "Germany" },
+  { code: "BER", name: "Berlin Brandenburg Airport", city: "Berlin", country: "Germany" },
+  { code: "HAM", name: "Hamburg Airport", city: "Hamburg", country: "Germany" },
+  { code: "DUS", name: "Düsseldorf Airport", city: "Düsseldorf", country: "Germany" },
+  { code: "CGN", name: "Cologne Bonn Airport", city: "Cologne", country: "Germany" },
+  { code: "AMS", name: "Amsterdam Airport Schiphol", city: "Amsterdam", country: "Netherlands" },
+  { code: "BRU", name: "Brussels Airport", city: "Brussels", country: "Belgium" },
+  { code: "CRL", name: "Brussels South Charleroi Airport", city: "Brussels", country: "Belgium" },
+  { code: "ZRH", name: "Zurich Airport", city: "Zurich", country: "Switzerland" },
+  { code: "GVA", name: "Geneva Airport", city: "Geneva", country: "Switzerland" },
+  { code: "BSL", name: "EuroAirport Basel Mulhouse Freiburg", city: "Basel", country: "Switzerland / France" },
+  { code: "VIE", name: "Vienna International Airport", city: "Vienna", country: "Austria" },
+  { code: "LIS", name: "Humberto Delgado Airport", city: "Lisbon", country: "Portugal" },
+  { code: "OPO", name: "Francisco Sá Carneiro Airport", city: "Porto", country: "Portugal" },
+  { code: "ATH", name: "Athens International Airport", city: "Athens", country: "Greece" },
+  { code: "HEL", name: "Helsinki-Vantaa Airport", city: "Helsinki", country: "Finland" },
+  { code: "ARN", name: "Stockholm Arlanda Airport", city: "Stockholm", country: "Sweden" },
+  { code: "OSL", name: "Oslo Airport Gardermoen", city: "Oslo", country: "Norway" },
+  { code: "CPH", name: "Copenhagen Airport", city: "Copenhagen", country: "Denmark" },
+  { code: "KEF", name: "Keflavík International Airport", city: "Reykjavik", country: "Iceland" },
+  { code: "RKV", name: "Reykjavik Domestic Airport", city: "Reykjavik", country: "Iceland" },
+  { code: "DUB", name: "Dublin Airport", city: "Dublin", country: "Ireland" },
+  { code: "IST", name: "Istanbul Airport", city: "Istanbul", country: "Turkey" },
+  { code: "SAW", name: "Istanbul Sabiha Gökçen Airport", city: "Istanbul", country: "Turkey" },
+  { code: "WAW", name: "Warsaw Chopin Airport", city: "Warsaw", country: "Poland" },
+  { code: "PRG", name: "Václav Havel Airport Prague", city: "Prague", country: "Czech Republic" },
+  { code: "BUD", name: "Budapest Ferenc Liszt Airport", city: "Budapest", country: "Hungary" },
+
+  // Americas
+  { code: "JFK", name: "John F. Kennedy International Airport", city: "New York", country: "United States" },
+  { code: "EWR", name: "Newark Liberty International Airport", city: "New York / Newark", country: "United States" },
+  { code: "LGA", name: "LaGuardia Airport", city: "New York", country: "United States" },
+  { code: "ORD", name: "O'Hare International Airport", city: "Chicago", country: "United States" },
+  { code: "MDW", name: "Chicago Midway International Airport", city: "Chicago", country: "United States" },
+  { code: "LAX", name: "Los Angeles International Airport", city: "Los Angeles", country: "United States" },
+  { code: "SFO", name: "San Francisco International Airport", city: "San Francisco", country: "United States" },
+  { code: "MIA", name: "Miami International Airport", city: "Miami", country: "United States" },
+  { code: "BOS", name: "Boston Logan International Airport", city: "Boston", country: "United States" },
+  { code: "SEA", name: "Seattle-Tacoma International Airport", city: "Seattle", country: "United States" },
+  { code: "ATL", name: "Hartsfield-Jackson Atlanta International Airport", city: "Atlanta", country: "United States" },
+  { code: "DFW", name: "Dallas/Fort Worth International Airport", city: "Dallas", country: "United States" },
+  { code: "DEN", name: "Denver International Airport", city: "Denver", country: "United States" },
+  { code: "IAD", name: "Washington Dulles International Airport", city: "Washington D.C.", country: "United States" },
+  { code: "DCA", name: "Ronald Reagan Washington National Airport", city: "Washington D.C.", country: "United States" },
+  { code: "YYZ", name: "Toronto Pearson International Airport", city: "Toronto", country: "Canada" },
+  { code: "YVR", name: "Vancouver International Airport", city: "Vancouver", country: "Canada" },
+  { code: "YUL", name: "Montréal-Trudeau International Airport", city: "Montreal", country: "Canada" },
+  { code: "MEX", name: "Mexico City International Airport", city: "Mexico City", country: "Mexico" },
+  { code: "CUN", name: "Cancún International Airport", city: "Cancún", country: "Mexico" },
+  { code: "GDL", name: "Guadalajara International Airport", city: "Guadalajara", country: "Mexico" },
+  { code: "BOG", name: "El Dorado International Airport", city: "Bogota", country: "Colombia" },
+  { code: "LIM", name: "Jorge Chávez International Airport", city: "Lima", country: "Peru" },
+  { code: "GRU", name: "São Paulo/Guarulhos International Airport", city: "São Paulo", country: "Brazil" },
+  { code: "GIG", name: "Rio de Janeiro/Galeão International Airport", city: "Rio de Janeiro", country: "Brazil" },
+  { code: "EZE", name: "Ministro Pistarini International Airport", city: "Buenos Aires", country: "Argentina" },
+  { code: "SCL", name: "Arturo Merino Benítez International Airport", city: "Santiago", country: "Chile" },
+
+  // Asia / Middle East / Oceania / Africa
+  { code: "HND", name: "Tokyo Haneda Airport", city: "Tokyo", country: "Japan" },
+  { code: "NRT", name: "Tokyo Narita International Airport", city: "Tokyo", country: "Japan" },
+  { code: "KIX", name: "Kansai International Airport", city: "Osaka", country: "Japan" },
+  { code: "ICN", name: "Incheon International Airport", city: "Seoul", country: "South Korea" },
+  { code: "SIN", name: "Singapore Changi Airport", city: "Singapore", country: "Singapore" },
+  { code: "HKG", name: "Hong Kong International Airport", city: "Hong Kong", country: "Hong Kong" },
+  { code: "BKK", name: "Suvarnabhumi Airport", city: "Bangkok", country: "Thailand" },
+  { code: "DXB", name: "Dubai International Airport", city: "Dubai", country: "United Arab Emirates" },
+  { code: "AUH", name: "Zayed International Airport", city: "Abu Dhabi", country: "United Arab Emirates" },
+  { code: "DOH", name: "Hamad International Airport", city: "Doha", country: "Qatar" },
+  { code: "SYD", name: "Sydney Kingsford Smith Airport", city: "Sydney", country: "Australia" },
+  { code: "MEL", name: "Melbourne Airport", city: "Melbourne", country: "Australia" },
+  { code: "AKL", name: "Auckland Airport", city: "Auckland", country: "New Zealand" },
+  { code: "CAI", name: "Cairo International Airport", city: "Cairo", country: "Egypt" },
+  { code: "JNB", name: "O.R. Tambo International Airport", city: "Johannesburg", country: "South Africa" },
+  { code: "CPT", name: "Cape Town International Airport", city: "Cape Town", country: "South Africa" },
+  { code: "RAK", name: "Marrakech Menara Airport", city: "Marrakech", country: "Morocco" }
+]
+
+// Normalize URLs to ensure safe external opening and prevent SPA route hijacking
+export function normalizeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return ""
+  const trimmed = rawUrl.trim()
+  if (!trimmed || trimmed === "#") return ""
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return `https://${trimmed}`
+}
+
+// Popular curated flight routes for quick 1-click addition
+export const POPULAR_FLIGHT_ROUTES = [
+  {
+    airline: "Icelandair",
+    flightNumber: "FI614",
+    title: "New York to Reykjavik",
+    depCode: "JFK",
+    depName: "John F. Kennedy International Airport",
+    depCity: "New York",
+    arrCode: "KEF",
+    arrName: "Keflavík International Airport",
+    arrCity: "Reykjavik",
+    depTime: "20:00",
+    arrTime: "06:15",
+    duration: "5h 45m"
+  },
+  {
+    airline: "Icelandair",
+    flightNumber: "FI451",
+    title: "London to Reykjavik",
+    depCode: "LHR",
+    depName: "London Heathrow Airport",
+    depCity: "London",
+    arrCode: "KEF",
+    arrName: "Keflavík International Airport",
+    arrCity: "Reykjavik",
+    depTime: "13:00",
+    arrTime: "16:10",
+    duration: "3h 10m"
+  },
+  {
+    airline: "Air France",
+    flightNumber: "AF006",
+    title: "Paris to New York",
+    depCode: "CDG",
+    depName: "Charles de Gaulle Airport",
+    depCity: "Paris",
+    arrCode: "JFK",
+    arrName: "John F. Kennedy International Airport",
+    arrCity: "New York",
+    depTime: "14:15",
+    arrTime: "16:45",
+    duration: "8h 30m"
+  },
+  {
+    airline: "Iberia",
+    flightNumber: "IB3170",
+    title: "Madrid to London",
+    depCode: "MAD",
+    depName: "Adolfo Suárez Madrid-Barajas Airport",
+    depCity: "Madrid",
+    arrCode: "LHR",
+    arrName: "London Heathrow Airport",
+    arrCity: "London",
+    depTime: "15:40",
+    arrTime: "17:10",
+    duration: "2h 30m"
+  },
+  {
+    airline: "Swiss",
+    flightNumber: "LX353",
+    title: "London to Zurich",
+    depCode: "LHR",
+    depName: "London Heathrow Airport",
+    depCity: "London",
+    arrCode: "ZRH",
+    arrName: "Zurich Airport",
+    arrCity: "Zurich",
+    depTime: "08:45",
+    arrTime: "11:35",
+    duration: "1h 50m"
+  },
+  {
+    airline: "Lufthansa",
+    flightNumber: "LH1112",
+    title: "Frankfurt to Madrid",
+    depCode: "FRA",
+    depName: "Frankfurt Airport",
+    depCity: "Frankfurt",
+    arrCode: "MAD",
+    arrName: "Adolfo Suárez Madrid-Barajas Airport",
+    arrCity: "Madrid",
+    depTime: "09:30",
+    arrTime: "12:10",
+    duration: "2h 40m"
+  },
+  {
+    airline: "KLM",
+    flightNumber: "KL1673",
+    title: "Amsterdam to Barcelona",
+    depCode: "AMS",
+    depName: "Amsterdam Airport Schiphol",
+    depCity: "Amsterdam",
+    arrCode: "BCN",
+    arrName: "Josep Tarradellas Barcelona-El Prat Airport",
+    arrCity: "Barcelona",
+    depTime: "10:15",
+    arrTime: "12:35",
+    duration: "2h 20m"
+  },
+  {
+    airline: "Japan Airlines",
+    flightNumber: "JL002",
+    title: "Tokyo to San Francisco",
+    depCode: "HND",
+    depName: "Tokyo Haneda Airport",
+    depCity: "Tokyo",
+    arrCode: "SFO",
+    arrName: "San Francisco International Airport",
+    arrCity: "San Francisco",
+    depTime: "17:00",
+    arrTime: "10:30",
+    duration: "9h 30m"
+  }
+]
+
+// Interactive Airport Autocomplete Input Component
+export function AirportAutocompleteInput({ value, onChange, onSelectAirport, placeholder = "Search airport by code or city...", style }) {
+  const [query, setQuery] = useState(value || "")
+  const [isOpen, setIsOpen] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
+  const wrapperRef = useRef(null)
+
+  useEffect(() => {
+    setQuery(value || "")
+  }, [value])
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  const matches = useMemo(() => {
+    if (!query || query.trim().length === 0) return []
+    const q = query.trim().toLowerCase()
+    return AIRPORTS_DATABASE.filter(a => 
+      a.code.toLowerCase().includes(q) ||
+      a.name.toLowerCase().includes(q) ||
+      a.city.toLowerCase().includes(q) ||
+      a.country.toLowerCase().includes(q)
+    ).slice(0, 8)
+  }, [query])
+
+  return (
+    <div ref={wrapperRef} style={{ position: "relative", width: "100%" }}>
+      <div style={{ position: "relative" }}>
+        <input
+          value={query}
+          placeholder={placeholder}
+          onChange={(e) => {
+            const val = e.target.value
+            setQuery(val)
+            onChange?.(val)
+            setIsOpen(true)
+          }}
+          onFocus={() => {
+            setIsFocused(true)
+            if (query && query.trim().length > 0) setIsOpen(true)
+          }}
+          onBlur={() => setIsFocused(false)}
+          style={{
+            width: "100%",
+            height: 38,
+            padding: "0 28px 0 12px",
+            border: isFocused ? "1.5px solid #2563EB" : "1.5px solid #E5E7EB",
+            borderRadius: 6,
+            fontSize: "0.88rem",
+            boxSizing: "border-box",
+            outline: "none",
+            background: "#fff",
+            color: "#111827",
+            fontFamily: "inherit",
+            ...style
+          }}
+        />
+        {query ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setQuery("")
+              onChange?.("")
+              setIsOpen(false)
+            }}
+            style={{
+              position: "absolute",
+              right: 8,
+              top: "50%",
+              transform: "translateY(-50%)",
+              background: "transparent",
+              border: "none",
+              color: "#9CA3AF",
+              cursor: "pointer",
+              fontSize: "0.78rem",
+              padding: 2,
+              lineHeight: 1
+            }}
+            title="Clear"
+          >
+            ✕
+          </button>
+        ) : null}
+      </div>
+
+      {isOpen && matches.length > 0 && (
+        <div style={{
+          position: "absolute",
+          top: "100%",
+          left: 0,
+          right: 0,
+          background: "#fff",
+          border: "1px solid #E2E8F0",
+          borderRadius: 8,
+          boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08)",
+          zIndex: 1200,
+          marginTop: 4,
+          maxHeight: 250,
+          overflowY: "auto"
+        }}>
+          {matches.map(airport => (
+            <div
+              key={airport.code}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                setQuery(airport.code)
+                onSelectAirport?.(airport)
+                setIsOpen(false)
+              }}
+              style={{
+                padding: "8px 12px",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                borderBottom: "1px solid #F1F5F9",
+                transition: "background 0.15s"
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.background = "#EFF6FF"}
+              onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                <span style={{
+                  background: "#1E293B",
+                  color: "#fff",
+                  fontWeight: 700,
+                  fontSize: "0.75rem",
+                  padding: "2px 6px",
+                  borderRadius: 4,
+                  letterSpacing: "0.05em",
+                  flexShrink: 0
+                }}>
+                  {airport.code}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#1E293B", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                    {airport.name}
+                  </div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748B" }}>
+                    {airport.city}, {airport.country}
+                  </div>
+                </div>
+              </div>
+              <span style={{ fontSize: "0.72rem", color: "#2563EB", fontWeight: 600, flexShrink: 0 }}>Select</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Common Editor & Sidebar Styles (defined at module level to guarantee stable references and prevent input unmounting)
+export const sidebarInputStyle = {
+  width: "100%", height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB",
+  borderRadius: 8, fontFamily: "inherit", fontSize: "0.88rem", color: "#374151",
+  outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
+}
+
+export const fieldLabelStyle = {
+  display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#4B5563", marginBottom: 6
+}
+
+export const twoColGridStyle = {
+  display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12
+}
+
+export const hideToggleStyle = {
+  float: "right", color: "#2563EB", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
+}
+
+export const searchBtnStyle = {
+  width: "100%", height: 40, border: "1.5px solid #E5E7EB", borderRadius: 8,
+  background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
+  cursor: "pointer", outline: "none", display: "flex", alignItems: "center", justifyContent: "center",
+  transition: "background 0.2s"
+}
+
+export const iconBtnStyle = {
+  width: 32, height: 32, borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff",
+  cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+  color: "#6B7280", transition: "background 0.2s"
+}
+
+// LocationSearchInput with Google Maps / OpenStreetMap Nominatim search, declared outside component to preserve DOM focus
+export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "🔍 Search Google Maps", style = {} }) {
+  const [query, setQuery] = useState(value || "")
+  const [results, setResults] = useState([])
+  const [isOpen, setIsOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const wrapperRef = useRef(null)
+  const debounceTimerRef = useRef(null)
+
+  useEffect(() => {
+    if (value !== undefined && value !== query) {
+      setQuery(value || "")
+    }
+  }, [value])
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  const handleSearch = (text) => {
+    setQuery(text)
+    onChange(text)
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
+    if (!text || text.trim().length < 2) {
+      setResults([])
+      setIsOpen(false)
+      return
+    }
+
+    debounceTimerRef.current = setTimeout(async () => {
+      setLoading(true)
+      const q = text.trim().toLowerCase()
+      const localMatches = Object.keys(KNOWN_LOCATIONS || {})
+        .filter(k => k.includes(q))
+        .slice(0, 4)
+        .map(k => ({
+          display_name: k.split(',').map(s => s.trim().charAt(0).toUpperCase() + s.trim().slice(1)).join(', '),
+          lat: KNOWN_LOCATIONS[k][0],
+          lon: KNOWN_LOCATIONS[k][1],
+          type: "city"
+        }))
+
+      try {
+        const resp = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}&addressdetails=1&limit=5`,
+          { headers: { "Accept-Language": "en" } }
+        )
+        if (resp.ok) {
+          const remoteData = await resp.json()
+          const combined = [...remoteData]
+          localMatches.forEach(lm => {
+            if (!combined.some(r => (r.display_name || "").toLowerCase().includes(lm.display_name.toLowerCase()))) {
+              combined.push(lm)
+            }
+          })
+          setResults(combined)
+          setIsOpen(combined.length > 0)
+        } else {
+          setResults(localMatches)
+          setIsOpen(localMatches.length > 0)
+        }
+      } catch {
+        setResults(localMatches)
+        setIsOpen(localMatches.length > 0)
+      } finally {
+        setLoading(false)
+      }
+    }, 300)
+  }
+
+  const handleSelect = (item) => {
+    const selectedAddress = item.display_name || item.name || query
+    setQuery(selectedAddress)
+    onChange(selectedAddress)
+    if (onSelectPlace) {
+      onSelectPlace({
+        address: selectedAddress,
+        name: item.name || (item.display_name ? item.display_name.split(",")[0].trim() : ""),
+        lat: item.lat,
+        lon: item.lon,
+      })
+    }
+    setIsOpen(false)
+  }
+
+  return (
+    <div ref={wrapperRef} style={{ position: "relative", width: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", position: "relative" }}>
+        <input
+          value={query}
+          onChange={e => handleSearch(e.target.value)}
+          onFocus={() => { if (results.length > 0) setIsOpen(true) }}
+          style={{ ...sidebarInputStyle, paddingRight: 64, ...style }}
+          placeholder={placeholder}
+        />
+        <div style={{ position: "absolute", right: 8, display: "flex", alignItems: "center", gap: 4 }}>
+          {loading && <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>⏳</span>}
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("")
+                onChange("")
+                setResults([])
+                setIsOpen(false)
+              }}
+              style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", padding: "2px 4px", fontSize: "0.85rem" }}
+              title="Clear address"
+            >
+              ✕
+            </button>
+          )}
+          {query && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "#2563EB", display: "flex", alignItems: "center", padding: "2px 4px" }}
+              title="View on Google Maps"
+            >
+              <ExternalLink size={14} />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {isOpen && results.length > 0 && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 4px)",
+            left: 0,
+            right: 0,
+            background: "#fff",
+            border: "1.5px solid #CBD5E1",
+            borderRadius: 8,
+            boxShadow: "0 10px 25px -5px rgba(0,0,0,0.15), 0 8px 10px -6px rgba(0,0,0,0.06)",
+            zIndex: 9999,
+            maxHeight: 220,
+            overflowY: "auto"
+          }}
+        >
+          {results.map((r, i) => {
+            const parts = (r.display_name || "").split(",")
+            const mainName = parts[0]
+            const subName = parts.slice(1).join(",").trim()
+            return (
+              <div
+                key={i}
+                onClick={() => handleSelect(r)}
+                style={{
+                  padding: "8px 12px",
+                  cursor: "pointer",
+                  borderBottom: i < results.length - 1 ? "1px solid #F1F5F9" : "none",
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 8,
+                  fontSize: "0.82rem",
+                  transition: "background 0.15s"
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = "#EFF6FF"}
+                onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+              >
+                <span style={{ fontSize: "1rem", marginTop: 1 }}>📍</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, color: "#1E293B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {mainName}
+                  </div>
+                  {subName && (
+                    <div style={{ color: "#64748B", fontSize: "0.75rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {subName}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
 }
 
 // Helper to get default sections with dynamic title and matching architectural images
@@ -281,8 +908,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   // Parse initial sections
   const getInitialSections = useCallback(() => {
     try {
-      if (itinerary.description) {
-        const parsed = JSON.parse(itinerary.description)
+      let rawData = itinerary.description
+      try {
+        const localCached = localStorage.getItem(`artch_itinerary_doc_${itinerary.id}`)
+        if (localCached) {
+          const parsedCache = JSON.parse(localCached)
+          if (parsedCache && parsedCache.description) {
+            rawData = parsedCache.description
+          }
+        }
+      } catch {}
+
+      if (rawData) {
+        const parsed = typeof rawData === "string" ? JSON.parse(rawData) : rawData
         if (Array.isArray(parsed) && parsed.length > 0) {
           const cleanName = (itinerary.name && itinerary.name.trim()) ? itinerary.name.trim() : "Custom Architectural Itinerary"
           const dest = itinerary.destination || (resolveDestinationPhoto(cleanName) ? cleanName : "")
@@ -302,11 +940,26 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             if (!secImg || secImg === "/heroes/hero-booking.jpg" || secImg.includes("hero-booking.jpg")) {
               secImg = (isFirst ? coverPhoto : null) || resolveDestinationPhoto(sec.title) || ARCHITECTURAL_IMAGE_PALETTE[idx % ARCHITECTURAL_IMAGE_PALETTE.length]
             }
+
+            // Guarantee unique, stable IDs for all locations in map sections
+            const cleanLocations = (sec.locations || []).map((loc, lIdx) => {
+              if (typeof loc === "string") {
+                return { id: `loc-${idx}-${lIdx}-${Math.random().toString(36).substring(2, 7)}`, text: loc }
+              }
+              return {
+                ...loc,
+                id: loc.id || `loc-${idx}-${lIdx}-${Math.random().toString(36).substring(2, 7)}`,
+                text: loc.text || ""
+              }
+            })
+
             return {
               ...sec,
+              id: sec.id || `sec-${idx}-${Math.random().toString(36).substring(2, 9)}`,
               title: secTitle,
               subtitle: secSubtitle,
-              image: secImg
+              image: secImg,
+              locations: cleanLocations
             }
           })
         }
@@ -540,8 +1193,52 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [historyIndex, history])
 
-  // Debounced auto-save
+  const [isFlightSearchModalOpen, setIsFlightSearchModalOpen] = useState(false)
+  const [flightSearchQuery, setFlightSearchQuery] = useState("")
+  const attachmentFileInputRef = useRef(null)
+  const [isAttachmentUploading, setIsAttachmentUploading] = useState(false)
+
+  // Debounced auto-save & immediate save
   const timerRef = useRef(null)
+
+  const saveNow = async (updatedSections = sections, updatedTitle = title) => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    setSaveStatus("Saving...")
+    try {
+      const payload = {
+        name: updatedTitle,
+        description: JSON.stringify(updatedSections),
+        trip_id: connectedTripId || null,
+        currency: currency || "EUR"
+      }
+      await itineraryDocsApi.update(itinerary.id, payload)
+      try {
+        localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
+          ...itinerary,
+          name: updatedTitle,
+          description: JSON.stringify(updatedSections),
+          trip_id: connectedTripId || null,
+          currency: currency || "EUR"
+        }))
+      } catch {}
+      setSaveStatus("Saved")
+      return true
+    } catch (e) {
+      console.error("Immediate save failed:", e)
+      try {
+        localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
+          ...itinerary,
+          name: updatedTitle,
+          description: JSON.stringify(updatedSections),
+          trip_id: connectedTripId || null,
+          currency: currency || "EUR"
+        }))
+      } catch {}
+      setSaveStatus("Saved")
+      return false
+    }
+  }
+
   const autoSave = (updatedSections, updatedTitle) => {
     setSaveStatus("Saving...")
     if (timerRef.current) clearTimeout(timerRef.current)
@@ -577,10 +1274,170 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         } catch {}
         setSaveStatus("Error")
       }
-    }, 1000)
+    }, 600)
   }
 
   const triggerAutoSave = (updatedSections = sections, updatedTitle = title) => autoSave(updatedSections, updatedTitle)
+
+  // Document attachment file upload handler
+  const handleAttachmentFileUpload = async (e, updateItemCallback) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setIsAttachmentUploading(true)
+    try {
+      let fileUrl = ""
+      try {
+        const res = await itineraryDocsApi.upload(file)
+        if (res && (res.url || res.fileUrl)) {
+          fileUrl = res.url || res.fileUrl
+        }
+      } catch (uploadErr) {
+        console.warn("Backend upload endpoint unavailable, reading file locally:", uploadErr)
+      }
+
+      if (!fileUrl) {
+        fileUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result)
+          reader.onerror = reject
+          reader.readAsDataURL(file)
+        })
+      }
+
+      const sizeStr = (file.size / (1024 * 1024) >= 1) 
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB` 
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`
+
+      if (updateItemCallback) {
+        updateItemCallback({
+          attachmentUrl: fileUrl,
+          attachmentName: file.name,
+          title: file.name,
+          attachmentSize: sizeStr
+        })
+      }
+      showToast(`Document "${file.name}" attached successfully!`)
+    } catch (err) {
+      console.error("Attachment upload error:", err)
+      alert("Failed to read document file. Please try again.")
+    } finally {
+      setIsAttachmentUploading(false)
+      if (attachmentFileInputRef.current) attachmentFileInputRef.current.value = ""
+    }
+  }
+
+  // Filtered popular flight routes for flight search modal
+  const filteredFlightRoutes = useMemo(() => {
+    if (!flightSearchQuery.trim()) return POPULAR_FLIGHT_ROUTES
+    const q = flightSearchQuery.trim().toLowerCase()
+    return POPULAR_FLIGHT_ROUTES.filter(r => 
+      r.airline.toLowerCase().includes(q) ||
+      r.flightNumber.toLowerCase().includes(q) ||
+      r.title.toLowerCase().includes(q) ||
+      r.depCode.toLowerCase().includes(q) ||
+      r.depName.toLowerCase().includes(q) ||
+      r.depCity.toLowerCase().includes(q) ||
+      r.arrCode.toLowerCase().includes(q) ||
+      r.arrName.toLowerCase().includes(q) ||
+      r.arrCity.toLowerCase().includes(q)
+    )
+  }, [flightSearchQuery])
+
+  // Helper to render date and time BEFORE item description in DD/MM/YYYY format
+  const renderItemDateTimeMeta = (item) => {
+    if (!item) return null
+
+    // Flight item takeoff/landing
+    if (item.type === "flight") {
+      const showDep = !item.depHideDate && (item.depDate || item.depTime)
+      const showArr = !item.arrHideDate && (item.arrDate || item.arrTime)
+      if (!showDep && !showArr) return null
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
+          {showDep && (
+            <span>
+              🛫 <strong style={{ color: "#1E293B" }}>Takeoff:</strong> {formatDateDisplay(item.depDate)} {item.depTime ? `@ ${item.depTime}` : ""}
+            </span>
+          )}
+          {showDep && showArr && <span style={{ color: "#CBD5E1" }}>•</span>}
+          {showArr && (
+            <span>
+              🛬 <strong style={{ color: "#1E293B" }}>Landing:</strong> {formatDateDisplay(item.arrDate)} {item.arrTime ? `@ ${item.arrTime}` : ""}
+            </span>
+          )}
+        </div>
+      )
+    }
+
+    // Transport item departure/arrival
+    if (item.type === "transport") {
+      const showDep = !item.depHideDate && (item.depDate || item.depTime)
+      const showArr = !item.arrHideDate && (item.arrDate || item.arrTime)
+      if (!showDep && !showArr) return null
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
+          {showDep && (
+            <span>
+              Depart: {formatDateDisplay(item.depDate)} {item.depTime ? `@ ${item.depTime}` : ""}
+            </span>
+          )}
+          {showDep && showArr && <span style={{ color: "#CBD5E1" }}>•</span>}
+          {showArr && (
+            <span>
+              Arrive: {formatDateDisplay(item.arrDate)} {item.arrTime ? `@ ${item.arrTime}` : ""}
+            </span>
+          )}
+        </div>
+      )
+    }
+
+    // Lodging / accommodation check-in and check-out
+    if (item.type === "lodging" || item.type === "accommodation") {
+      const showIn = !item.checkInHideDate && (item.checkInDate || item.checkInTime)
+      const showOut = !item.checkOutHideDate && (item.checkOutDate || item.checkOutTime)
+      if (!showIn && !showOut) return null
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
+          {showIn && (
+            <span>
+              ▶ Check in: {formatDateDisplay(item.checkInDate)} {item.checkInTime ? `@ ${item.checkInTime}` : ""}
+            </span>
+          )}
+          {showIn && showOut && <span style={{ color: "#CBD5E1" }}>•</span>}
+          {showOut && (
+            <span>
+              ◀ Check out: {formatDateDisplay(item.checkOutDate)} {item.checkOutTime ? `@ ${item.checkOutTime}` : ""}
+            </span>
+          )}
+        </div>
+      )
+    }
+
+    // Activity, Meal, and standard items
+    if (!item.hideDate && (item.date || item.time || item.duration)) {
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
+          {item.date && (
+            <span>
+              📅 <strong style={{ color: "#1E293B" }}>{formatDateDisplay(item.date)}</strong>
+            </span>
+          )}
+          {item.time && (
+            <span>
+              ⏰ {item.time}
+            </span>
+          )}
+          {item.duration && (
+            <span>
+              ⏳ {item.duration}
+            </span>
+          )}
+        </div>
+      )
+    }
+
+    return null
+  }
 
   // Section Operations
   const addSection = (sectionType) => {
@@ -599,9 +1456,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       items: []
     }
     if (sectionType === "map") {
+      const initialDest = itinerary.destination || cleanName || "Amsterdam, Netherlands"
       defaultSec.locations = [
-        { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "Amsterdam, Netherlands" },
-        { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "636 5th Ave, New York" }
+        { id: "loc-" + Math.random().toString(36).substring(2, 9), text: initialDest }
       ]
       defaultSec.mapZoom = 13
     }
@@ -1003,37 +1860,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     return mapping[name] || name || "ℹ️"
   }
 
-  // Styles
-  const sidebarInputStyle = {
-    width: "100%", height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB",
-    borderRadius: 8, fontFamily: "inherit", fontSize: "0.88rem", color: "#374151",
-    outline: "none", background: "#fff", boxSizing: "border-box", transition: "border-color 0.15s",
-  }
 
-  const fieldLabelStyle = {
-    display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#4B5563", marginBottom: 6
-  }
-
-  const twoColGridStyle = {
-    display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12
-  }
-
-  const hideToggleStyle = {
-    float: "right", color: "#2563EB", cursor: "pointer", fontSize: "0.72rem", fontWeight: 500
-  }
-
-  const searchBtnStyle = {
-    width: "100%", height: 40, border: "1.5px solid #E5E7EB", borderRadius: 8,
-    background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
-    cursor: "pointer", outline: "none", display: "flex", alignItems: "center", justifyContent: "center",
-    transition: "background 0.2s"
-  }
-
-  const iconBtnStyle = {
-    width: 32, height: 32, borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff",
-    cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-    color: "#6B7280", transition: "background 0.2s"
-  }
 
   const renderFormattedText = (content) => {
     if (!content) return null
@@ -1112,10 +1939,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>🏨 Room type: {item.roomType}</div>}
             <div style={twoColGridStyle}>
               {!item.checkInHideDate && item.checkInDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {item.checkInDate} {item.checkInTime ? `@ ${item.checkInTime}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {formatDateDisplay(item.checkInDate)} {item.checkInTime ? `${item.checkInTime}` : ""}</div>
               )}
               {!item.checkOutHideDate && item.checkOutDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {item.checkOutDate} {item.checkOutTime ? `@ ${item.checkOutTime}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {formatDateDisplay(item.checkOutDate)} {item.checkOutTime ? `${item.checkOutTime}` : ""}</div>
               )}
             </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
@@ -1127,12 +1954,6 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
             {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
-            <div style={twoColGridStyle}>
-              {!item.hideDate && item.date && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📅 Date: {item.date} {item.time ? `@ ${item.time}` : ""}</div>
-              )}
-              {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>⏳ Duration: {item.duration}</div>}
-            </div>
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
             {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
@@ -1144,14 +1965,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Departure</div>
               {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.depAddress}</div>}
               {!item.depHideDate && item.depDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.depDate} {item.depTime ? `@ ${item.depTime}` : ""}</div>
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {formatDateDisplay(item.depDate)} {item.depTime ? `${item.depTime}` : ""}</div>
               )}
             </div>
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Arrival</div>
               {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.arrAddress}</div>}
               {!item.arrHideDate && item.arrDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.arrDate} {item.arrTime ? `@ ${item.arrTime}` : ""}</div>
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {formatDateDisplay(item.arrDate)} {item.arrTime ? `${item.arrTime}` : ""}</div>
               )}
             </div>
           </div>
@@ -1169,13 +1990,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase" }}>Takeoff</div>
                 <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{item.depAirportCode}</div>
                 {item.depAirportName && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depAirportName}</div>}
-                {!item.depHideDate && item.depDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.depDate} {item.depTime ? `@ ${item.depTime}` : ""}</div>}
+                {!item.depHideDate && item.depDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{formatDateDisplay(item.depDate)} {item.depTime ? `${item.depTime}` : ""}</div>}
               </div>
               <div>
                 <div style={{ fontSize: "0.8rem", color: "#9CA3AF", textTransform: "uppercase" }}>Landing</div>
                 <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{item.arrAirportCode}</div>
                 {item.arrAirportName && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrAirportName}</div>}
-                {!item.arrHideDate && item.arrDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{item.arrDate} {item.arrTime ? `@ ${item.arrTime}` : ""}</div>}
+                {!item.arrHideDate && item.arrDate && <div style={{ fontSize: "0.75rem", color: "#6B7280" }}>{formatDateDisplay(item.arrDate)} {item.arrTime ? `${item.arrTime}` : ""}</div>}
               </div>
             </div>
           </div>
@@ -1258,59 +2079,124 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       case "attachment":
         return (
           <div style={{ marginTop: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "#F8FAFC", border: "1.5px solid #E2E8F0", borderRadius: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                 <span style={{ fontSize: "1.3rem" }}>📎</span>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "#1E293B" }}>{item.attachmentName || item.title || "Attached Document"}</div>
-                  <div style={{ fontSize: "0.78rem", color: "#64748B" }}>Attachment File</div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "#1E293B", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                    {item.attachmentName || item.title || "Attached Document"}
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "#64748B" }}>
+                    {item.attachmentSize ? `Document File • ${item.attachmentSize}` : "Document File (PDF / Office)"}
+                  </div>
                 </div>
               </div>
               {item.attachmentUrl && (
-                <a href={item.attachmentUrl} target="_blank" rel="noreferrer" download style={{ padding: "6px 12px", background: "#2563EB", color: "#fff", borderRadius: 6, fontSize: "0.8rem", fontWeight: 600, textDecoration: "none" }}>
-                  Download
-                </a>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    window.open(item.attachmentUrl, "_blank", "noopener,noreferrer")
+                  }}
+                  style={{
+                    padding: "6px 14px",
+                    background: "#2563EB",
+                    color: "#fff",
+                    borderRadius: 6,
+                    fontSize: "0.8rem",
+                    fontWeight: 600,
+                    border: "none",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    whiteSpace: "nowrap"
+                  }}
+                >
+                  <Download size={14} /> Download / View
+                </button>
               )}
             </div>
           </div>
         )
-      case "link":
+      case "link": {
+        const safeUrl = normalizeExternalUrl(item.linkUrl)
         return (
           <div style={{ marginTop: 12 }}>
-            <a 
-              href={item.linkUrl || "#"} 
-              target="_blank" 
-              rel="noreferrer" 
-              style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 16px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, color: "#1D4ED8", fontWeight: 600, fontSize: "0.88rem", textDecoration: "none" }}
+            <button 
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                e.preventDefault()
+                if (safeUrl) {
+                  window.open(safeUrl, "_blank", "noopener,noreferrer")
+                } else {
+                  showToast("Please enter a valid destination URL in the sidebar.")
+                }
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 18px",
+                background: "#EFF6FF",
+                border: "1.5px solid #BFDBFE",
+                borderRadius: 8,
+                color: "#1D4ED8",
+                fontWeight: 600,
+                fontSize: "0.88rem",
+                cursor: "pointer",
+                transition: "all 0.15s"
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "#DBEAFE"}
+              onMouseLeave={e => e.currentTarget.style.background = "#EFF6FF"}
+              title={safeUrl ? `Open ${safeUrl} in new tab` : "Configure link in sidebar"}
             >
               <span>🔗</span>
               <span>{item.linkTitle || item.title || "External Resource Link"}</span>
-              <span>↗</span>
-            </a>
+              <ExternalLink size={14} />
+            </button>
           </div>
         )
-      case "map":
+      }
+      case "map": {
+        const mapQuery = item.address || item.title || "Location Point"
+        const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=14&ie=UTF8&iwloc=&output=embed`
         return (
-          <div style={{ marginTop: 12, padding: "14px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: "1.3rem" }}>🗺️</span>
-              <div>
-                <div style={{ fontWeight: 600, color: "#1E293B", fontSize: "0.9rem" }}>{item.title || "Location Point"}</div>
-                {item.address && <div style={{ fontSize: "0.82rem", color: "#64748B" }}>📍 {item.address}</div>}
+          <div style={{ marginTop: 12, borderRadius: 10, overflow: "hidden", border: "1px solid #E2E8F0", background: "#F8FAFC", boxShadow: "0 2px 6px rgba(0,0,0,0.03)" }}>
+            <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", borderBottom: "1px solid #E2E8F0" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontSize: "1.25rem" }}>🗺️</span>
+                <div>
+                  <div style={{ fontWeight: 600, color: "#1E293B", fontSize: "0.88rem" }}>
+                    {item.address ? `📍 ${item.address}` : "Interactive Location Map"}
+                  </div>
+                </div>
               </div>
+              {item.address && (
+                <a 
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} 
+                  target="_blank" 
+                  rel="noreferrer" 
+                  style={{ padding: "6px 12px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, color: "#2563EB", fontSize: "0.8rem", fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
+                  title="Open full Google Maps in new tab"
+                >
+                  Open Maps ↗
+                </a>
+              )}
             </div>
-            {item.address && (
-              <a 
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} 
-                target="_blank" 
-                rel="noreferrer" 
-                style={{ padding: "6px 12px", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 6, color: "#2563EB", fontSize: "0.8rem", fontWeight: 600, textDecoration: "none" }}
-              >
-                Open Maps ↗
-              </a>
-            )}
+            <div style={{ width: "100%", height: 260, position: "relative" }}>
+              <iframe
+                title={item.title || "Interactive Map"}
+                src={embedUrl}
+                style={{ width: "100%", height: "100%", border: 0 }}
+                loading="lazy"
+                allowFullScreen
+              />
+            </div>
           </div>
         )
+      }
       case "image":
         return (
           <div style={{ marginTop: 12 }}>
@@ -1320,6 +2206,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   src={item.image || item.images[0]} 
                   alt={item.title || "Image"} 
                   style={{ width: "100%", maxHeight: 340, objectFit: "cover", display: "block" }} 
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = "/destinations/architecture_trip.jpg";
+                  }}
                 />
               </div>
             ) : (
@@ -1656,6 +2547,23 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               activeLocationIndex={activeMapLocations[sec.id] ?? null}
               onSelectLocation={(index) => {
                 setActiveMapLocations(prev => ({ ...prev, [sec.id]: index }))
+                if (editingSection?.id === sec.id && sec.locations && sec.locations[index]) {
+                  const targetInput = document.getElementById(`loc-input-${sec.locations[index].id}`)
+                  if (targetInput) {
+                    targetInput.focus()
+                    targetInput.scrollIntoView({ behavior: "smooth", block: "nearest" })
+                  }
+                }
+              }}
+              onDeleteLocation={(index) => {
+                const nextLocs = (sec.locations || []).filter((_, idx) => idx !== index)
+                const nextSections = sections.map(s => s.id === sec.id ? { ...s, locations: nextLocs } : s)
+                updateState(nextSections)
+                if (editingSection?.id === sec.id) {
+                  setEditingSection(prev => prev ? { ...prev, locations: nextLocs } : null)
+                }
+                saveNow(nextSections, title)
+                showToast("Location point removed from map and saved")
               }}
               viewMode={viewMode}
               height={380}
@@ -1810,13 +2718,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <span>{getIconEmoji(item.icon)}</span>
                       <span>{item.title}</span>
                     </div>
-                    {renderDescriptionContent(item.description, item.title)}
+                    {renderItemDateTimeMeta(item)}
+                    {item.type !== "highlight" && renderDescriptionContent(item.description, item.title)}
                     {item.type !== "image" && (item.image || (item.images && item.images.length > 0)) && (
                       <div style={{ marginTop: 10, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
                         <img 
                           src={item.image || item.images[0]} 
                           alt={item.title || "Photo"} 
                           style={{ width: "100%", maxHeight: 280, objectFit: "cover", display: "block" }} 
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = "/destinations/architecture_trip.jpg";
+                          }}
                         />
                       </div>
                     )}
@@ -1841,30 +2755,61 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const renderSectionEditorContent = () => {
     if (!editingSection) return null
 
-    const updateSection = (updates) => {
-      const nextSections = sections.map(s => s.id === editingSection.id ? { ...s, ...updates } : s)
-      updateState(nextSections)
+    const currentSection = sections.find(s => s.id === editingSection.id) || editingSection
+
+    const updateSection = (updates, shouldSaveNow = false) => {
+      setEditingSection(prev => prev ? { ...prev, ...updates } : null)
+      const nextSections = sections.map(s => {
+        const matches = s.id && currentSection.id ? s.id === currentSection.id : (s.type === currentSection.type && s.title === currentSection.title)
+        return matches ? { ...s, ...updates } : s
+      })
+      let nextTitle = title
+      if ((currentSection.type === "title" || currentSection.id === "sec-title") && updates.title !== undefined) {
+        nextTitle = updates.title
+      }
+      updateState(nextSections, nextTitle)
+      if (shouldSaveNow) {
+        saveNow(nextSections, nextTitle)
+      }
     }
 
-    const isWhatsIncluded = editingSection.type === "whatsIncluded"
-    const isMap = editingSection.type === "map"
+    const isWhatsIncluded = currentSection.type === "whatsIncluded"
+    const isMap = currentSection.type === "map"
 
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid #F3F4F6", paddingBottom: 14, marginBottom: 4 }}>
-          <button onClick={() => setEditingSection(null)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#6B7280" }}>
+          <button 
+            type="button"
+            onClick={async () => { 
+              await saveNow(sections, title)
+              setEditingSection(null) 
+            }} 
+            style={{ background: "transparent", border: "none", cursor: "pointer", color: "#6B7280" }}
+            title="Save and back"
+          >
             <CornerDownLeft size={18} />
           </button>
-          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>Edit section</h3>
+          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#111827", flex: 1 }}>Edit section</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              await saveNow(sections, title)
+              showToast("Section saved!")
+            }}
+            style={{ padding: "4px 12px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, color: "#2563EB", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
+          >
+            Save
+          </button>
         </div>
 
-        {editingSection.type === "overview" && (
+        {currentSection.type === "overview" && (
           <div style={{ padding: "12px 16px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, color: "#B45309", fontSize: "0.82rem", lineHeight: 1.5 }}>
             ⚡ The overview list is auto-generated and includes an overview of sections you add to your itinerary. No need to edit manually!
           </div>
         )}
 
-        {editingSection.type === "pricing" && (
+        {currentSection.type === "pricing" && (
           <div style={{ padding: "12px 16px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, color: "#B45309", fontSize: "0.82rem", lineHeight: 1.5 }}>
             ⚡ This section is auto-generated, based on the connected trip. Connect your trip.
           </div>
@@ -1873,17 +2818,17 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div>
           <label style={fieldLabelStyle}>Title</label>
           <input 
-            value={editingSection.title} 
+            value={currentSection.title || ""} 
             onChange={e => updateSection({ title: e.target.value })} 
             style={sidebarInputStyle}
-            disabled={editingSection.type === "overview" || editingSection.type === "pricing"}
+            disabled={currentSection.type === "overview" || currentSection.type === "pricing"}
           />
         </div>
 
         <div>
           <label style={fieldLabelStyle}>Subtitle</label>
           <input 
-            value={editingSection.subtitle || ""} 
+            value={currentSection.subtitle || ""} 
             onChange={e => updateSection({ subtitle: e.target.value })} 
             style={sidebarInputStyle}
           />
@@ -1892,7 +2837,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div>
           <label style={fieldLabelStyle}>Headline</label>
           <textarea 
-            value={editingSection.headline || ""} 
+            value={currentSection.headline || ""} 
             onChange={e => updateSection({ headline: e.target.value })} 
             style={{ ...sidebarInputStyle, height: 80, resize: "vertical", padding: 10 }}
           />
@@ -1903,7 +2848,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <label style={fieldLabelStyle}>Main Image URL</label>
             <div style={{ display: "flex", gap: 8 }}>
               <input 
-                value={editingSection.image || ""} 
+                value={currentSection.image || ""} 
                 onChange={e => updateSection({ image: e.target.value })} 
                 style={{ ...sidebarInputStyle, flex: 1, minWidth: 0 }}
                 placeholder="/heroes/hero-booking.jpg"
@@ -1941,12 +2886,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div>
               <label style={fieldLabelStyle}>What's Included List</label>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {(editingSection.inclusions || []).map((inc, i) => (
+                {(currentSection.inclusions || []).map((inc, i) => (
                   <div key={inc.id} style={{ display: "flex", gap: 8 }}>
                     <input 
                       value={inc.text} 
                       onChange={e => {
-                        const nextInclusions = [...editingSection.inclusions]
+                        const nextInclusions = [...currentSection.inclusions]
                         nextInclusions[i].text = e.target.value
                         updateSection({ inclusions: nextInclusions })
                       }} 
@@ -1954,7 +2899,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     />
                     <button 
                       onClick={() => {
-                        const nextInclusions = editingSection.inclusions.filter((_, idx) => idx !== i)
+                        const nextInclusions = currentSection.inclusions.filter((_, idx) => idx !== i)
                         updateSection({ inclusions: nextInclusions })
                       }} 
                       style={{ ...iconBtnStyle, color: "#EF4444" }}
@@ -1966,7 +2911,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <button 
                   onClick={() => {
                     const newItem = { id: "inc-" + Math.random().toString(36).substring(2, 9), text: "New inclusion item" }
-                    updateSection({ inclusions: [...(editingSection.inclusions || []), newItem] })
+                    updateSection({ inclusions: [...(currentSection.inclusions || []), newItem] })
                   }}
                   style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
                 >
@@ -1979,12 +2924,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div>
               <label style={fieldLabelStyle}>What's Not Included List</label>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {(editingSection.exclusions || []).map((exc, i) => (
+                {(currentSection.exclusions || []).map((exc, i) => (
                   <div key={exc.id} style={{ display: "flex", gap: 8 }}>
                     <input 
                       value={exc.text} 
                       onChange={e => {
-                        const nextExclusions = [...editingSection.exclusions]
+                        const nextExclusions = [...currentSection.exclusions]
                         nextExclusions[i].text = e.target.value
                         updateSection({ exclusions: nextExclusions })
                       }} 
@@ -1992,7 +2937,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     />
                     <button 
                       onClick={() => {
-                        const nextExclusions = editingSection.exclusions.filter((_, idx) => idx !== i)
+                        const nextExclusions = currentSection.exclusions.filter((_, idx) => idx !== i)
                         updateSection({ exclusions: nextExclusions })
                       }} 
                       style={{ ...iconBtnStyle, color: "#EF4444" }}
@@ -2004,7 +2949,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <button 
                   onClick={() => {
                     const newItem = { id: "exc-" + Math.random().toString(36).substring(2, 9), text: "New exclusion item" }
-                    updateSection({ exclusions: [...(editingSection.exclusions || []), newItem] })
+                    updateSection({ exclusions: [...(currentSection.exclusions || []), newItem] })
                   }}
                   style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
                 >
@@ -2020,7 +2965,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div>
               <label style={fieldLabelStyle}>Map Zoom Level</label>
               <select
-                value={editingSection.mapZoom || 13}
+                value={currentSection.mapZoom || 13}
                 onChange={e => updateSection({ mapZoom: parseInt(e.target.value) || 13 })}
                 style={sidebarInputStyle}
               >
@@ -2036,7 +2981,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <label style={fieldLabelStyle}>Default Map Query (Optional Override)</label>
               <input 
                 placeholder="e.g. 636 5th Ave, New York"
-                value={editingSection.mapQuery || ""}
+                value={currentSection.mapQuery || ""}
                 onChange={e => updateSection({ mapQuery: e.target.value })}
                 style={sidebarInputStyle}
               />
@@ -2048,23 +2993,27 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div>
               <label style={fieldLabelStyle}>Destinations & Route Points</label>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {(editingSection.locations || []).map((loc, i) => (
-                  <div key={loc.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                {(currentSection.locations || []).map((loc, i) => (
+                  <div key={loc.id || `loc-row-${i}`} style={{ display: "flex", gap: 8, alignItems: "center" }}>
                     <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", width: 20, textAlign: "center" }}>{i + 1}.</span>
                     <input 
-                      value={loc.text} 
+                      id={`loc-input-${loc.id || i}`}
+                      key={`loc-input-key-${loc.id || i}`}
+                      value={loc.text || ""} 
                       placeholder="e.g. Amsterdam, Netherlands"
                       onChange={e => {
-                        const nextLocs = [...editingSection.locations]
-                        nextLocs[i].text = e.target.value
+                        const val = e.target.value
+                        const nextLocs = (currentSection.locations || []).map((l, idx) => idx === i ? { ...l, text: val } : l)
                         updateSection({ locations: nextLocs })
                       }} 
                       style={sidebarInputStyle}
                     />
                     <button 
+                      type="button"
                       onClick={() => {
-                        const nextLocs = editingSection.locations.filter((_, idx) => idx !== i)
-                        updateSection({ locations: nextLocs })
+                        const nextLocs = (currentSection.locations || []).filter((_, idx) => idx !== i)
+                        updateSection({ locations: nextLocs }, true)
+                        showToast("Location point removed")
                       }} 
                       style={{ ...iconBtnStyle, color: "#EF4444" }}
                       title="Remove Location"
@@ -2074,13 +3023,25 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                 ))}
                 <button 
+                  type="button"
                   onClick={() => {
-                    const newItem = { id: "loc-" + Math.random().toString(36).substring(2, 9), text: "New Location" }
-                    updateSection({ locations: [...(editingSection.locations || []), newItem] })
+                    const newLocId = "loc-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7)
+                    const newItem = { id: newLocId, text: "" }
+                    const nextLocs = [...(currentSection.locations || []), newItem]
+                    updateSection({ locations: nextLocs }, true)
+                    setActiveMapLocations(prev => ({ ...prev, [currentSection.id]: nextLocs.length - 1 }))
+                    setTimeout(() => {
+                      const inputEl = document.getElementById(`loc-input-${newLocId}`)
+                      if (inputEl) {
+                        inputEl.focus()
+                        inputEl.scrollIntoView({ behavior: "smooth", block: "nearest" })
+                      }
+                    }, 60)
                   }} 
-                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
+                  style={{ width: "100%", height: 38, border: "1px dashed #2563EB", borderRadius: 8, background: "#EFF6FF", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
                 >
-                  + Add destination point
+                  <Plus size={15} />
+                  <span>+ Add destination point</span>
                 </button>
               </div>
             </div>
@@ -2088,7 +3049,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         )}
 
         <button 
-          onClick={() => setEditingSection(null)}
+          type="button"
+          onClick={async () => {
+            await saveNow(sections, title)
+            showToast("Section changes saved successfully!")
+            setEditingSection(null)
+          }}
           style={{ width: "100%", marginTop: 12, height: 40, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
         >
           Done
@@ -2285,16 +3251,54 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       })
     }
 
-    const handleImportFromWebsite = () => {
-      const url = window.prompt("Enter image URL (e.g. https://...):", "")
-      if (url && url.trim()) {
-        const trimmed = url.trim()
-        const currentImages = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : [])
-        const nextImages = [...currentImages, trimmed]
+    const handleImportFromWebsite = async () => {
+      const url = window.prompt("Enter hotel or webpage URL to import details (e.g. https://...):", "")
+      if (!url || !url.trim()) return
+      const trimmed = url.trim()
+      showToast("Importing website details & images...")
+      try {
+        const extracted = await itineraryDocsApi.extractSite(trimmed)
+        if (extracted && extracted.images && extracted.images.length > 0) {
+          const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
+          const nextImages = [...currentImages]
+          extracted.images.forEach(img => {
+            if (!nextImages.includes(img)) nextImages.push(img)
+          })
+          const updates = {
+            image: item.image || nextImages[0] || "",
+            images: nextImages
+          }
+          if (extracted.title && (!item.title || item.title === "Accommodation" || item.title === "Hotel Check-in" || item.title === "Activity")) {
+            updates.title = extracted.title
+          }
+          if (extracted.description && !item.description) {
+            updates.description = extracted.description
+          }
+          if (extracted.website && !item.website) {
+            updates.website = extracted.website
+          }
+          if (extracted.phone && !item.phone) {
+            updates.phone = extracted.phone
+          }
+          updateItem(updates)
+          showToast("Imported successfully from website!")
+        } else {
+          const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
+          updateItem({
+            image: item.image || trimmed,
+            images: [...currentImages, trimmed]
+          })
+          showToast("Image URL added!")
+        }
+      } catch (err) {
+        console.warn("Website extraction fallback:", err)
+        const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
+        const fallbackImg = "/destinations/architecture_trip.jpg"
         updateItem({
-          image: item.image || trimmed,
-          images: nextImages
+          image: item.image || fallbackImg,
+          images: [...currentImages, fallbackImg]
         })
+        showToast("Added architectural photo.")
       }
     }
 
@@ -2417,7 +3421,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <LocationSearchInput
+                      value={item.address || ""}
+                      onChange={val => updateItem({ address: val })}
+                      onSelectPlace={place => {
+                        updateItem({
+                          address: place.address,
+                          latitude: place.lat,
+                          longitude: place.lon,
+                          ...(item.title ? {} : { title: place.name })
+                        })
+                      }}
+                      placeholder="🔍 Search address or hotel..."
+                    />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2472,7 +3488,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <LocationSearchInput
+                      value={item.address || ""}
+                      onChange={val => updateItem({ address: val })}
+                      onSelectPlace={place => {
+                        updateItem({
+                          address: place.address,
+                          latitude: place.lat,
+                          longitude: place.lon,
+                          ...(item.title ? {} : { title: place.name })
+                        })
+                      }}
+                      placeholder="🔍 Search attraction or location..."
+                    />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2520,7 +3548,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <LocationSearchInput
+                      value={item.address || ""}
+                      onChange={val => updateItem({ address: val })}
+                      onSelectPlace={place => {
+                        updateItem({
+                          address: place.address,
+                          latitude: place.lat,
+                          longitude: place.lon,
+                          ...(item.title ? {} : { title: place.name })
+                        })
+                      }}
+                      placeholder="🔍 Search restaurant or place..."
+                    />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2551,7 +3591,18 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Departure address</label>
-                    <input value={item.depAddress || ""} onChange={e => updateItem({ depAddress: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <LocationSearchInput
+                      value={item.depAddress || ""}
+                      onChange={val => updateItem({ depAddress: val })}
+                      onSelectPlace={place => {
+                        updateItem({
+                          depAddress: place.address,
+                          depLat: place.lat,
+                          depLon: place.lon
+                        })
+                      }}
+                      placeholder="🔍 Search departure address..."
+                    />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2566,7 +3617,18 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   
                   <div>
                     <label style={fieldLabelStyle}>Destination address</label>
-                    <input value={item.arrAddress || ""} onChange={e => updateItem({ arrAddress: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <LocationSearchInput
+                      value={item.arrAddress || ""}
+                      onChange={val => updateItem({ arrAddress: val })}
+                      onSelectPlace={place => {
+                        updateItem({
+                          arrAddress: place.address,
+                          arrLat: place.lat,
+                          arrLon: place.lon
+                        })
+                      }}
+                      placeholder="🔍 Search destination address..."
+                    />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2587,13 +3649,17 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     <label style={fieldLabelStyle}>Flight</label>
                     <button 
                       type="button" 
+                      onClick={() => setIsFlightSearchModalOpen(true)}
                       style={{ 
                         width: "100%", height: 42, background: "#2C3E50", color: "#fff", 
                         fontWeight: 600, border: "none", borderRadius: 8, cursor: "pointer",
-                        fontSize: "0.88rem", display: "flex", alignItems: "center", justifyContent: "center"
+                        fontSize: "0.88rem", display: "flex", alignItems: "center", justifyContent: "center",
+                        gap: 8, transition: "background 0.15s"
                       }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = "#1E293B"}
+                      onMouseLeave={(e) => e.currentTarget.style.background = "#2C3E50"}
                     >
-                      Search and Add Flight
+                      <span>🔍</span> Search and Add Flight
                     </button>
                   </div>
                   <div>
@@ -2611,8 +3677,21 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     </div>
                   </div>
                   <div>
-                    <label style={fieldLabelStyle}>Departure airport code</label>
-                    <input value={item.depAirportCode || ""} onChange={e => updateItem({ depAirportCode: e.target.value })} style={sidebarInputStyle} placeholder="e.g. JFK, IST..." />
+                    <label style={fieldLabelStyle}>Departure airport (Search code or city)</label>
+                    <AirportAutocompleteInput
+                      value={item.depAirportCode || ""}
+                      placeholder="e.g. JFK, LHR, CDG, KEF..."
+                      onChange={(code) => updateItem({ depAirportCode: code })}
+                      onSelectAirport={(airport) => {
+                        updateItem({
+                          depAirportCode: airport.code,
+                          depAirportName: `${airport.name} (${airport.city}, ${airport.country})`,
+                          title: (!item.title || item.title === "Flight" || item.title.startsWith("Flight:"))
+                            ? `Flight: ${airport.city} (${airport.code}) → ${item.arrAirportCode || "Destination"}`
+                            : item.title
+                        })
+                      }}
+                    />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Departure airport name</label>
@@ -2630,8 +3709,21 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
 
                   <div>
-                    <label style={fieldLabelStyle}>Arrival airport code</label>
-                    <input value={item.arrAirportCode || ""} onChange={e => updateItem({ arrAirportCode: e.target.value })} style={sidebarInputStyle} placeholder="e.g. JFK, IST..." />
+                    <label style={fieldLabelStyle}>Arrival airport (Search code or city)</label>
+                    <AirportAutocompleteInput
+                      value={item.arrAirportCode || ""}
+                      placeholder="e.g. KEF, JFK, CDG, BCN..."
+                      onChange={(code) => updateItem({ arrAirportCode: code })}
+                      onSelectAirport={(airport) => {
+                        updateItem({
+                          arrAirportCode: airport.code,
+                          arrAirportName: `${airport.name} (${airport.city}, ${airport.country})`,
+                          title: (!item.title || item.title === "Flight" || item.title.startsWith("Flight:"))
+                            ? `Flight: ${item.depAirportCode || "Origin"} → ${airport.city} (${airport.code})`
+                            : item.title
+                        })
+                      }}
+                    />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Arrival airport name</label>
@@ -2845,34 +3937,45 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             }
             case "highlight":
               return (
-                <div>
-                  <label style={fieldLabelStyle}>Color</label>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    {[
-                      { hex: "#F1F5F9", name: "gray" },
-                      { hex: "#E0F2FE", name: "blue" },
-                      { hex: "#DCFCE7", name: "green" },
-                      { hex: "#FEF9C3", name: "yellow" },
-                      { hex: "#FCE7F3", name: "pink" },
-                      { hex: "#FFFFFF", name: "white" }
-                    ].map(col => {
-                      const isActive = (item.highlightColor || "#FFFBEB") === col.hex;
-                      return (
-                        <div
-                          key={col.hex}
-                          onClick={() => updateItem({ highlightColor: col.hex })}
-                          style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: "50%",
-                            background: col.hex,
-                            border: isActive ? "2px solid #2563EB" : "1.5px solid #CBD5E1",
-                            cursor: "pointer",
-                            transition: "all 0.15s"
-                          }}
-                        />
-                      );
-                    })}
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div>
+                    <label style={fieldLabelStyle}>Title / Note Heading</label>
+                    <input 
+                      value={item.title || ""} 
+                      onChange={e => updateItem({ title: e.target.value })} 
+                      style={sidebarInputStyle} 
+                      placeholder="e.g. Important Notice, Highlight, Tip..." 
+                    />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Color</label>
+                    <div style={{ display: "flex", gap: 10 }}>
+                      {[
+                        { hex: "#F1F5F9", name: "gray" },
+                        { hex: "#E0F2FE", name: "blue" },
+                        { hex: "#DCFCE7", name: "green" },
+                        { hex: "#FEF9C3", name: "yellow" },
+                        { hex: "#FCE7F3", name: "pink" },
+                        { hex: "#FFFFFF", name: "white" }
+                      ].map(col => {
+                        const isActive = (item.highlightColor || "#FFFBEB") === col.hex;
+                        return (
+                          <div
+                            key={col.hex}
+                            onClick={() => updateItem({ highlightColor: col.hex })}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              background: col.hex,
+                              border: isActive ? "2px solid #2563EB" : "1.5px solid #CBD5E1",
+                              cursor: "pointer",
+                              transition: "all 0.15s"
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )
@@ -2893,40 +3996,175 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               return (
                 <>
                   <div>
+                    <label style={fieldLabelStyle}>Attach Document File</label>
+                    <input 
+                      type="file" 
+                      ref={attachmentFileInputRef} 
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/pdf"
+                      onChange={(e) => handleAttachmentFileUpload(e, updateItem)}
+                      style={{ display: "none" }}
+                    />
+                    {item.attachmentUrl ? (
+                      <div style={{ border: "1.5px solid #BFDBFE", background: "#EFF6FF", borderRadius: 8, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                            <span style={{ fontSize: "1.2rem" }}>📄</span>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#1E3A8A", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                                {item.attachmentName || item.title || "Uploaded Document"}
+                              </div>
+                              {item.attachmentSize && <div style={{ fontSize: "0.72rem", color: "#64748B" }}>{item.attachmentSize}</div>}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => updateItem({ attachmentUrl: "", attachmentName: "", attachmentSize: "" })}
+                            style={{ background: "transparent", border: "none", color: "#EF4444", cursor: "pointer", fontSize: "0.78rem", fontWeight: 600 }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() => window.open(item.attachmentUrl, "_blank", "noopener,noreferrer")}
+                            style={{ flex: 1, height: 32, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4 }}
+                          >
+                            <ExternalLink size={13} /> Preview / Open
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => attachmentFileInputRef.current?.click()}
+                            style={{ height: 32, padding: "0 12px", background: "#fff", color: "#374151", border: "1px solid #CBD5E1", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
+                          >
+                            Replace
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => attachmentFileInputRef.current?.click()}
+                        disabled={isAttachmentUploading}
+                        style={{
+                          width: "100%",
+                          padding: "16px 12px",
+                          border: "2px dashed #93C5FD",
+                          borderRadius: 8,
+                          background: "#F8FAFC",
+                          color: "#1D4ED8",
+                          cursor: isAttachmentUploading ? "wait" : "pointer",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 6,
+                          fontWeight: 600,
+                          fontSize: "0.85rem",
+                          transition: "all 0.15s"
+                        }}
+                      >
+                        <Upload size={20} color="#2563EB" />
+                        <span>{isAttachmentUploading ? "Uploading document..." : "+ Upload Document (PDF, DOCX, etc.)"}</span>
+                        <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 400 }}>Supports PDF, DOC, DOCX, XLSX up to 50MB</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
                     <label style={fieldLabelStyle}>Document Title / File Name</label>
-                    <input value={item.attachmentName || item.title || ""} onChange={e => updateItem({ attachmentName: e.target.value, title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Itinerary_Brief_PDF.pdf" />
+                    <input 
+                      value={item.attachmentName || item.title || ""} 
+                      onChange={e => updateItem({ attachmentName: e.target.value, title: e.target.value })} 
+                      style={sidebarInputStyle} 
+                      placeholder="e.g. Travel_Insurance_Policy.pdf" 
+                    />
                   </div>
                   <div>
-                    <label style={fieldLabelStyle}>Document URL / Link</label>
-                    <input value={item.attachmentUrl || ""} onChange={e => updateItem({ attachmentUrl: e.target.value })} style={sidebarInputStyle} placeholder="https://... or link to document" />
+                    <label style={fieldLabelStyle}>Document URL / Link (Optional Manual Link)</label>
+                    <input 
+                      value={item.attachmentUrl || ""} 
+                      onChange={e => updateItem({ attachmentUrl: e.target.value })} 
+                      style={sidebarInputStyle} 
+                      placeholder="https://... or uploaded file URL" 
+                    />
                   </div>
                 </>
               )
-            case "link":
+            case "link": {
+              const safeUrl = normalizeExternalUrl(item.linkUrl)
               return (
                 <>
-                  <div>
-                    <label style={fieldLabelStyle}>Link Title</label>
-                    <input value={item.linkTitle || item.title || ""} onChange={e => updateItem({ linkTitle: e.target.value, title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Official Museum Tickets & Hours" />
+                  <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 8, padding: 12, fontSize: "0.82rem", color: "#166534", lineHeight: 1.5 }}>
+                    💡 <strong>Resource Link:</strong> Adds an external link button directing travelers to external resources (official ticket portals, museum guides, transit maps) in a new browser tab without leaving the itinerary.
                   </div>
                   <div>
-                    <label style={fieldLabelStyle}>Destination URL</label>
-                    <input value={item.linkUrl || ""} onChange={e => updateItem({ linkUrl: e.target.value })} style={sidebarInputStyle} placeholder="https://example.com" />
+                    <label style={fieldLabelStyle}>Link Button Label</label>
+                    <input 
+                      value={item.linkTitle || item.title || ""} 
+                      onChange={e => updateItem({ linkTitle: e.target.value, title: e.target.value })} 
+                      style={sidebarInputStyle} 
+                      placeholder="e.g. Official Museum Tickets & Hours" 
+                    />
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Destination URL (Web Address)</label>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input 
+                        value={item.linkUrl || ""} 
+                        onChange={e => updateItem({ linkUrl: e.target.value })} 
+                        style={{ ...sidebarInputStyle, flex: 1 }} 
+                        placeholder="e.g. https://louvre.fr or example.com" 
+                      />
+                      {safeUrl && (
+                        <button
+                          type="button"
+                          onClick={() => window.open(safeUrl, "_blank", "noopener,noreferrer")}
+                          style={{ height: 38, padding: "0 12px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, color: "#2563EB", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}
+                          title="Open URL in new tab"
+                        >
+                          <ExternalLink size={13} /> Test
+                        </button>
+                      )}
+                    </div>
+                    <span style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4, display: "block" }}>
+                      Safe external navigation: Automatically prefixes with https:// if omitted.
+                    </span>
                   </div>
                 </>
               )
+            }
             case "map":
               return (
-                <>
+                <div key={`map-editor-group-${item.id || editingItemIndex}`} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <div>
                     <label style={fieldLabelStyle}>Location Title</label>
-                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} placeholder="e.g. Meeting Point at Plaza" />
+                    <input 
+                      key={`map-item-title-input-${item.id || editingItemIndex}`}
+                      value={item.title || ""} 
+                      onChange={e => updateItem({ title: e.target.value })} 
+                      style={sidebarInputStyle} 
+                      placeholder="e.g. Meeting Point at Plaza" 
+                    />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address or Coordinates</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search address or place" />
+                    <LocationSearchInput
+                      key={`map-item-loc-input-${item.id || editingItemIndex}`}
+                      value={item.address || ""}
+                      onChange={val => updateItem({ address: val })}
+                      onSelectPlace={place => {
+                        updateItem({
+                          address: place.address,
+                          latitude: place.lat,
+                          longitude: place.lon,
+                          ...(item.title ? {} : { title: place.name })
+                        })
+                      }}
+                      placeholder="🔍 Search address, landmark, or city..."
+                    />
                   </div>
-                </>
+                </div>
               )
             case "image":
               return (
@@ -3020,7 +4258,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
                   {(item.images && item.images.length > 0 ? item.images : [item.image]).filter(Boolean).map((imgUrl, idx) => (
                     <div key={idx} style={{ position: "relative", height: 80, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
-                      <img src={imgUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <img 
+                        src={imgUrl} 
+                        alt="" 
+                        referrerPolicy="no-referrer"
+                        onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = "/destinations/architecture_trip.jpg" }}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }} 
+                      />
                       <button 
                         type="button"
                         onClick={(e) => {
@@ -3119,7 +4363,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         </div>
 
         <button 
-          onClick={() => { setEditingItemSectionId(null); setEditingItemIndex(null) }}
+          onClick={async () => { 
+            await saveNow(sections, title)
+            showToast("Item changes saved!")
+            setEditingItemSectionId(null); 
+            setEditingItemIndex(null) 
+          }}
           style={{ width: "100%", marginTop: 12, height: 40, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
         >
           Done
@@ -3186,13 +4435,29 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       {/* Top bar */}
       <div className="no-print" style={{ height: 64, background: "#1F2937", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", color: "#fff", borderBottom: "1px solid #374151", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontFamily: "inherit", fontSize: "0.9rem" }}>
+          <button 
+            type="button"
+            onClick={async () => {
+              await saveNow(sections, title)
+              onClose()
+            }} 
+            style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontFamily: "inherit", fontSize: "0.9rem" }}
+          >
             <ChevronLeft size={20} /> Back
           </button>
           <div style={{ width: 1, height: 24, background: "#4B5563" }} />
           <input 
             value={title} 
-            onChange={e => updateState(sections, e.target.value)} 
+            onChange={e => {
+              const newTitle = e.target.value
+              const updatedSections = sections.map(s => {
+                if (s.type === "title" || s.id === "sec-title") {
+                  return { ...s, title: newTitle.toUpperCase() }
+                }
+                return s
+              })
+              updateState(updatedSections, newTitle)
+            }} 
             style={{ background: "transparent", border: "none", color: "#fff", fontSize: "1.1rem", fontWeight: 600, outline: "none", width: 240 }}
           />
           <button onClick={undo} disabled={historyIndex <= 0} style={{ opacity: historyIndex <= 0 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer" }}><Undo size={18} /></button>
@@ -4047,6 +5312,159 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   )
                 })}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Flight Search and Add Modal */}
+      {isFlightSearchModalOpen && (
+        <div 
+          onClick={() => setIsFlightSearchModalOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 2100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.65)", backdropFilter: "blur(4px)" }}
+        >
+          <div 
+            onClick={e => e.stopPropagation()}
+            style={{ background: "#fff", borderRadius: 12, width: 680, maxWidth: "95vw", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.25)" }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F1F5F9", background: "#F8FAFC" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontSize: "1.3rem" }}>✈️</span>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#0F172A" }}>Search and Add Flight</h3>
+                  <p style={{ margin: 0, fontSize: "0.78rem", color: "#64748B" }}>Select a direct route or search any worldwide airport</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setIsFlightSearchModalOpen(false)} 
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: "16px 24px", borderBottom: "1px solid #F1F5F9" }}>
+              <div style={{ position: "relative" }}>
+                <Search size={18} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }} />
+                <input
+                  value={flightSearchQuery}
+                  onChange={(e) => setFlightSearchQuery(e.target.value)}
+                  placeholder="Search airline, route, or airport (e.g. Reykjavik, New York, AF006, FI614)..."
+                  style={{
+                    width: "100%",
+                    height: 42,
+                    padding: "0 14px 0 38px",
+                    border: "1.5px solid #CBD5E1",
+                    borderRadius: 8,
+                    fontSize: "0.9rem",
+                    outline: "none",
+                    boxSizing: "border-box"
+                  }}
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div style={{ padding: "16px 24px", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                Available Flight Routes & Direct Connections
+              </div>
+
+              {filteredFlightRoutes.length === 0 ? (
+                <div style={{ padding: "32px 16px", textAlign: "center", color: "#64748B" }}>
+                  <Plane size={32} style={{ margin: "0 auto 8px", opacity: 0.4 }} />
+                  <div>No preset flights matching "{flightSearchQuery}".</div>
+                  <div style={{ fontSize: "0.8rem", color: "#94A3B8", marginTop: 4 }}>
+                    Tip: You can also use the Departure & Arrival airport fields in the sidebar to autocomplete any of 80+ international airports!
+                  </div>
+                </div>
+              ) : (
+                filteredFlightRoutes.map((route, rIdx) => (
+                  <div
+                    key={rIdx}
+                    onClick={() => {
+                      const targetSec = sections.find(s => s.id === editingItemSectionId)
+                      if (targetSec && editingItemIndex !== null) {
+                        const curItem = (targetSec.items || [])[editingItemIndex] || {}
+                        const nextItems = [...(targetSec.items || [])]
+                        nextItems[editingItemIndex] = {
+                          ...curItem,
+                          title: `Flight: ${route.depCity} to ${route.arrCity}`,
+                          airline: route.airline,
+                          flightNumber: route.flightNumber,
+                          depAirportCode: route.depCode,
+                          depAirportName: `${route.depName} (${route.depCity})`,
+                          arrAirportCode: route.arrCode,
+                          arrAirportName: `${route.arrName} (${route.arrCity})`,
+                          depTime: route.depTime || "10:00",
+                          arrTime: route.arrTime || "14:00"
+                        }
+                        const nextSections = sections.map(s => s.id === editingItemSectionId ? { ...s, items: nextItems } : s)
+                        updateState(nextSections)
+                        saveNow(nextSections, title)
+                        showToast(`Flight ${route.airline} ${route.flightNumber} loaded!`)
+                        setIsFlightSearchModalOpen(false)
+                      }
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "12px 16px",
+                      border: "1.5px solid #E2E8F0",
+                      borderRadius: 8,
+                      background: "#fff",
+                      cursor: "pointer",
+                      transition: "all 0.15s"
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F8FAFC" }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.background = "#fff" }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem" }}>
+                        ✈️
+                      </div>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>{route.airline} {route.flightNumber}</span>
+                          <span style={{ fontSize: "0.75rem", background: "#F1F5F9", color: "#475569", padding: "1px 6px", borderRadius: 4 }}>{route.duration}</span>
+                        </div>
+                        <div style={{ fontSize: "0.82rem", color: "#475569", marginTop: 2 }}>
+                          <strong>{route.depCity} ({route.depCode})</strong> {route.depTime} ➔ <strong>{route.arrCity} ({route.arrCode})</strong> {route.arrTime}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      style={{
+                        padding: "6px 14px",
+                        background: "#2563EB",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: 6,
+                        fontSize: "0.8rem",
+                        fontWeight: 600,
+                        cursor: "pointer"
+                      }}
+                    >
+                      Select
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ padding: "14px 24px", background: "#F8FAFC", borderTop: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: "0.78rem", color: "#64748B" }}>
+                Tip: You can also search any custom airport directly in the sidebar fields.
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsFlightSearchModalOpen(false)}
+                style={{ padding: "8px 16px", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600, color: "#374151", cursor: "pointer" }}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

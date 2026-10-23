@@ -12,7 +12,7 @@ import { itineraryDocsApi, inquiriesApi, authApi, isAdmin, tripsApi } from "../l
 import RouteMapVisualizer from "../components/RouteMapVisualizer"
 import Logo from "../components/Logo"
 
-import { DESTINATION_PHOTOS, resolveDestinationPhoto, getDefaultSections } from "../components/ItineraryEditor"
+import { DESTINATION_PHOTOS, resolveDestinationPhoto, getDefaultSections, formatDateDisplay, normalizeExternalUrl } from "../components/ItineraryEditor"
 
 // Authentic high-fidelity architectural photo palette ensuring unique, sequential images across all sections
 export const ARCHITECTURAL_IMAGE_PALETTE = [
@@ -2086,8 +2086,8 @@ export default function SharedItineraryPage() {
                             >
                               
                               {/* Item Header with Clean Vector Icon Matching WeTravel */}
-                              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                                <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F1F5F9", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                                <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F1F5F9", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}>
                                   {item.type === "flight" && <Plane size={16} color="#334155" />}
                                   {item.type === "transport" && <Car size={16} color="#334155" />}
                                   {item.type === "accommodation" && <Bed size={16} color="#334155" />}
@@ -2095,9 +2095,19 @@ export default function SharedItineraryPage() {
                                   {item.type === "meal" && <Utensils size={16} color="#334155" />}
                                   {!["flight", "transport", "accommodation", "activity", "meal"].includes(item.type) && <MapPin size={16} color="#334155" />}
                                 </div>
-                                <h3 style={{ fontSize: "1.05rem", fontWeight: 600, color: "#111827", margin: 0 }}>
-                                  {item.title}
-                                </h3>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <h3 style={{ fontSize: "1.05rem", fontWeight: 600, color: "#111827", margin: 0 }}>
+                                    {item.title}
+                                  </h3>
+                                  {(item.date || item.time) && (
+                                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.78rem", color: "#64748B", fontWeight: 500, marginTop: 3, marginBottom: 4 }}>
+                                      <Clock size={13} color="#94A3B8" />
+                                      {item.date && <span>{formatDateDisplay(item.date)}</span>}
+                                      {item.date && item.time && <span>•</span>}
+                                      {item.time && <span>{item.time}</span>}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
 
                               {/* Item Details */}
@@ -2105,14 +2115,14 @@ export default function SharedItineraryPage() {
                               {item.type === "flight" && (
                                 <div style={{ background: "#FAFAFA", border: "1px solid #E2E8F0", borderRadius: 8, padding: "16px 20px", margin: "6px 0 10px" }}>
                                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                                    <div style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: 500 }}>{item.depDate || ""}</div>
+                                    <div style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: 500 }}>{item.depDate ? formatDateDisplay(item.depDate) : ""}</div>
                                     <div style={{ display: "flex", alignItems: "center", gap: 12, color: "#94A3B8", flex: 1, margin: "0 20px" }}>
                                       <div style={{ flex: 1, borderTop: "1.5px dashed #CBD5E1" }} />
                                       <Plane size={15} color="#475569" style={{ transform: "rotate(90deg)" }} />
                                       <div style={{ flex: 1, borderTop: "1.5px dashed #CBD5E1" }} />
                                     </div>
                                     <div style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: 500 }}>
-                                      {item.arrDate ? `${item.arrDate}${item.arrAirportCode ? ` / ${item.arrAirportCode}` : ""}` : (item.arrAirportCode || "")}
+                                      {item.arrDate ? `${formatDateDisplay(item.arrDate)}${item.arrAirportCode ? ` / ${item.arrAirportCode}` : ""}` : (item.arrAirportCode || "")}
                                     </div>
                                   </div>
                                   {item.airline && (
@@ -2160,7 +2170,7 @@ export default function SharedItineraryPage() {
                                 <div style={{ margin: "4px 0 8px" }}>
                                   {item.checkInDate && (
                                     <div style={{ fontSize: "0.82rem", color: "#64748B", marginBottom: 8 }}>
-                                      Check in: <span style={{ fontWeight: 600, color: "#334155" }}>{item.checkInDate}</span>
+                                      Check in: <span style={{ fontWeight: 600, color: "#334155" }}>{formatDateDisplay(item.checkInDate)}</span>
                                     </div>
                                   )}
                                   {item.description && (
@@ -2179,7 +2189,7 @@ export default function SharedItineraryPage() {
                                   )}
                                   {item.website && (
                                     <a
-                                      href={item.website}
+                                      href={normalizeExternalUrl(item.website)}
                                       target="_blank"
                                       rel="noreferrer"
                                       style={{
@@ -2240,8 +2250,187 @@ export default function SharedItineraryPage() {
                                 </div>
                               )}
 
+                              {/* 6. HIGHLIGHT CALLOUT BOX */}
+                              {item.type === "highlight" && (() => {
+                                const color = item.highlightColor || "#FFFBEB"
+                                const colorMap = {
+                                  "#F1F5F9": { border: "#CBD5E1", text: "#334155" },
+                                  "#E0F2FE": { border: "#BAE6FD", text: "#0369A1" },
+                                  "#DCFCE7": { border: "#BBF7D0", text: "#15803D" },
+                                  "#FEF9C3": { border: "#FDE68A", text: "#78350F" },
+                                  "#FFFBEB": { border: "#FDE68A", text: "#78350F" },
+                                  "#FCE7F3": { border: "#FBCFE8", text: "#BE185D" },
+                                  "#FFFFFF": { border: "#E2E8F0", text: "#334155" }
+                                }
+                                const theme = colorMap[color] || { border: "#E2E8F0", text: "#334155" }
+                                return (
+                                  <div style={{ display: "flex", gap: 12, padding: "16px", background: color, border: `1.5px solid ${theme.border}`, borderRadius: 8, color: theme.text, fontSize: "0.85rem", marginTop: 4 }}>
+                                    <span style={{ fontSize: "1.1rem" }}>📢</span>
+                                    <div style={{ flex: 1, lineHeight: 1.6 }}>
+                                      {item.title && item.title !== "Highlight" && (
+                                        <div style={{ fontWeight: 700, marginBottom: 4 }}>{item.title}</div>
+                                      )}
+                                      <div>{item.description || item.highlightText}</div>
+                                    </div>
+                                  </div>
+                                )
+                              })()}
+
+                              {/* 7. INTERACTIVE EMBEDDED MAP - No Duplicate Title */}
+                              {item.type === "map" && (() => {
+                                const mapQuery = item.address || item.title || ""
+                                const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=14&ie=UTF8&iwloc=&output=embed`
+                                return (
+                                  <div style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
+                                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: "0.88rem", color: "#1E293B" }}>
+                                        <span>🗺️</span>
+                                        <span style={{ fontWeight: 600 }}>{item.address ? `📍 ${item.address}` : "Interactive Map"}</span>
+                                      </div>
+                                      {mapQuery && (
+                                        <a
+                                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          style={{ color: "#2563EB", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600 }}
+                                        >
+                                          Open Maps ↗
+                                        </a>
+                                      )}
+                                    </div>
+                                    {mapQuery ? (
+                                      <iframe
+                                        title="Interactive Map"
+                                        src={embedUrl}
+                                        width="100%"
+                                        height="280"
+                                        style={{ border: 0, display: "block" }}
+                                        loading="lazy"
+                                        referrerPolicy="no-referrer-when-downgrade"
+                                      />
+                                    ) : (
+                                      <div style={{ padding: 24, textAlign: "center", color: "#64748B", background: "#F8FAFC", fontSize: "0.85rem" }}>
+                                        Location details pending.
+                                      </div>
+                                    )}
+                                  </div>
+                                )
+                              })()}
+
+                              {/* 8. BOOKING BUTTON */}
+                              {item.type === "bookingButton" && (
+                                <div style={{ marginTop: 8 }}>
+                                  <a
+                                    href={normalizeExternalUrl(item.buttonUrl)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      height: 42,
+                                      padding: "0 24px",
+                                      background: item.highlightColor || "#111827",
+                                      color: (item.buttonTextTheme || "Light").toLowerCase() === "dark" ? "#1E293B" : "#FFFFFF",
+                                      borderRadius: 8,
+                                      fontWeight: 600,
+                                      fontSize: "0.9rem",
+                                      textDecoration: "none"
+                                    }}
+                                  >
+                                    {item.buttonText || "Book Now"}
+                                  </a>
+                                </div>
+                              )}
+
+                              {/* 9. ATTACHMENT / DOCUMENT */}
+                              {item.type === "attachment" && (
+                                <div style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8 }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 10, overflow: "hidden" }}>
+                                    <span style={{ fontSize: "1.4rem" }}>📄</span>
+                                    <div style={{ minWidth: 0 }}>
+                                      <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#1E293B", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                                        {item.fileName || item.attachmentName || item.title || "Document"}
+                                      </div>
+                                      {item.fileSize && (
+                                        <div style={{ fontSize: "0.75rem", color: "#64748B" }}>
+                                          {item.fileSize > 1024 * 1024 ? `${(item.fileSize / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(item.fileSize / 1024)} KB`}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {(item.fileUrl || item.attachmentUrl || item.url) && (
+                                    <a
+                                      href={item.fileUrl || item.attachmentUrl || item.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      download={item.fileName || "document.pdf"}
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 6,
+                                        padding: "7px 14px",
+                                        background: "#1E293B",
+                                        color: "#FFFFFF",
+                                        borderRadius: 6,
+                                        fontSize: "0.80rem",
+                                        fontWeight: 600,
+                                        textDecoration: "none"
+                                      }}
+                                    >
+                                      <Download size={14} />
+                                      <span>Download</span>
+                                    </a>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* 10. RESOURCE LINK */}
+                              {item.type === "link" && (
+                                <div style={{ marginTop: 8 }}>
+                                  <a
+                                    href={normalizeExternalUrl(item.linkUrl || item.url)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 8,
+                                      height: 38,
+                                      padding: "0 18px",
+                                      border: "1px solid #CBD5E1",
+                                      borderRadius: 8,
+                                      background: "#FFFFFF",
+                                      color: "#1E293B",
+                                      fontSize: "0.84rem",
+                                      fontWeight: 600,
+                                      textDecoration: "none",
+                                      transition: "all 0.15s"
+                                    }}
+                                    onMouseEnter={e => e.currentTarget.style.borderColor = "#111827"}
+                                    onMouseLeave={e => e.currentTarget.style.borderColor = "#CBD5E1"}
+                                  >
+                                    <span>{item.linkText || item.title || "Open Resource"}</span>
+                                    <ExternalLink size={14} />
+                                  </a>
+                                </div>
+                              )}
+
+                              {/* 11. IMAGE */}
+                              {item.type === "image" && (item.image || (item.images && item.images[0])) && (
+                                <div style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                                  <img 
+                                    src={item.image || item.images[0]} 
+                                    alt={item.title || "Itinerary photo"} 
+                                    referrerPolicy="no-referrer"
+                                    onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = "/destinations/architecture_trip.jpg" }}
+                                    style={{ width: "100%", maxHeight: 420, objectFit: "cover", display: "block" }} 
+                                  />
+                                </div>
+                              )}
+
                               {/* Generic item fallback */}
-                              {!["flight", "transport", "accommodation", "activity", "meal"].includes(item.type) && item.description && (
+                              {!["flight", "transport", "accommodation", "activity", "meal", "highlight", "map", "bookingButton", "attachment", "link", "image"].includes(item.type) && item.description && (
                                 <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "#475569", lineHeight: 1.65 }}>
                                   {item.description}
                                 </p>
