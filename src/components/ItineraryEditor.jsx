@@ -4,11 +4,12 @@ import {
   X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, 
   CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
   Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search,
-  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload
+  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload, Download, Loader2, RefreshCw, AlertCircle, Info, ArrowRight, ArrowLeftRight, CheckCircle2
 } from "lucide-react"
-import { itineraryDocsApi, tripsApi, crmApi } from "../lib/api"
+import { itineraryDocsApi, tripsApi, crmApi, flightApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import RouteMapVisualizer, { KNOWN_LOCATIONS } from "./RouteMapVisualizer"
+import { generateAndDownloadBrochurePdf } from "../utils/itineraryPdfGenerator"
 
 // Destination photo catalog mapping key architectural destinations & topics to authentic photos
 export const DESTINATION_PHOTOS = {
@@ -59,7 +60,7 @@ export const DESTINATION_PHOTOS = {
 }
 
 export const ARCHITECTURAL_IMAGE_PALETTE = [
-  "/destinations/architecture_trip.jpg",
+  "/destinations/hero-architecture.jpg",
   "/destinations/trip-tokyo.jpg",
   "/destinations/trip-barcelona.jpg",
   "/rotterdam-cube-houses.jpg",
@@ -332,6 +333,69 @@ export const POPULAR_FLIGHT_ROUTES = [
     duration: "9h 30m"
   }
 ]
+
+export const AIRLINE_CARRIER_NAMES = {
+  UX: "Air Europa",
+  IB: "Iberia",
+  VY: "Vueling",
+  AF: "Air France",
+  LH: "Lufthansa",
+  BA: "British Airways",
+  KL: "KLM",
+  TP: "TAP Air Portugal",
+  AZ: "ITA Airways",
+  LX: "Swiss",
+  OS: "Austrian Airlines",
+  SN: "Brussels Airlines",
+  SK: "Scandinavian Airlines",
+  AY: "Finnair",
+  FI: "Icelandair",
+  FR: "Ryanair",
+  U2: "easyJet",
+  W6: "Wizz Air",
+  DL: "Delta Air Lines",
+  AA: "American Airlines",
+  UA: "United Airlines",
+  EK: "Emirates",
+  QR: "Qatar Airways",
+  TK: "Turkish Airlines",
+  JL: "Japan Airlines",
+  NH: "All Nippon Airways",
+  SQ: "Singapore Airlines"
+}
+
+export const getAirlineName = (codeOrName) => {
+  if (!codeOrName) return "Commercial Airline"
+  const upper = String(codeOrName).trim().toUpperCase()
+  return AIRLINE_CARRIER_NAMES[upper] || codeOrName
+}
+
+export const parseFlightDateTime = (dtStr, fallbackDate = "") => {
+  if (!dtStr) return { date: fallbackDate, time: "10:00", displayTime: "--:--" }
+  let clean = String(dtStr).trim()
+  let datePart = fallbackDate
+  let timePart = "10:00"
+
+  if (clean.includes("T")) {
+    const parts = clean.split("T")
+    datePart = parts[0] || fallbackDate
+    timePart = parts[1] ? parts[1].slice(0, 5) : "10:00"
+  } else if (clean.includes(" ")) {
+    const parts = clean.split(" ")
+    const dateSegment = parts[0]
+    timePart = parts[1] ? parts[1].slice(0, 5) : "10:00"
+    if (dateSegment && dateSegment.includes("/")) {
+      const [d, m, y] = dateSegment.split("/")
+      if (y && m && d) datePart = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`
+    } else if (dateSegment && dateSegment.includes("-")) {
+      datePart = dateSegment
+    }
+  } else if (clean.includes(":")) {
+    timePart = clean.slice(0, 5)
+  }
+
+  return { date: datePart, time: timePart, displayTime: timePart }
+}
 
 // Interactive Airport Autocomplete Input Component
 export function AirportAutocompleteInput({ value, onChange, onSelectAirport, placeholder = "Search airport by code or city...", style }) {
@@ -991,6 +1055,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [connectedTripId, setConnectedTripId] = useState(itinerary.trip_id || "")
   const [availableTrips, setAvailableTrips] = useState([])
   const [copiedLink, setCopiedLink] = useState(false)
+  const [brochureVersion, setBrochureVersion] = useState("full") // "full" | "compact"
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
 
   // Feedback Data State
   const [feedbackList, setFeedbackList] = useState(() => {
@@ -1088,6 +1154,33 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }
   }
 
+  const handleDownloadBrochure = (version = brochureVersion) => {
+    try {
+      setIsGeneratingPdf(true)
+      const connectedTrip = availableTrips.find(t => String(t.id) === String(connectedTripId)) || null
+      const filename = generateAndDownloadBrochurePdf({
+        itinerary: {
+          ...itinerary,
+          name: title,
+          currency,
+          destination: itinerary.destination
+        },
+        sections,
+        version,
+        shareUrl,
+        customerEmail,
+        currentUser,
+        connectedTrip
+      })
+      showToast(`Brochure ${filename} prepared! Save as PDF from print dialog.`)
+    } catch (err) {
+      console.error("PDF generation failed:", err)
+      showToast("Failed to generate PDF brochure.")
+    } finally {
+      setTimeout(() => setIsGeneratingPdf(false), 800)
+    }
+  }
+
   // Active editors
   const [editingSection, setEditingSection] = useState(null) // section object
   const [editingItemSectionId, setEditingItemSectionId] = useState(null)
@@ -1100,8 +1193,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   useEffect(() => {
     if (window.location.search.includes("print=true")) {
       const timer = setTimeout(() => {
-        window.print()
-      }, 1200)
+        handleDownloadBrochure("full")
+      }, 1000)
       return () => clearTimeout(timer)
     }
   }, [])
@@ -1195,6 +1288,148 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
   const [isFlightSearchModalOpen, setIsFlightSearchModalOpen] = useState(false)
   const [flightSearchQuery, setFlightSearchQuery] = useState("")
+  // Servivuelo live flight search state
+  const [flightOrigin, setFlightOrigin] = useState("MAD")
+  const [flightDestination, setFlightDestination] = useState("BCN")
+  const [flightDate, setFlightDate] = useState(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 14)
+    return d.toISOString().split("T")[0]
+  })
+  const [flightDirectOnly, setFlightDirectOnly] = useState(false)
+  const [isSearchingServivuelo, setIsSearchingServivuelo] = useState(false)
+  const [servivueloResults, setServivueloResults] = useState([])
+  const [servivueloAlternatives, setServivueloAlternatives] = useState([])
+  const [servivueloMessage, setServivueloMessage] = useState(null)
+  const [servivueloError, setServivueloError] = useState(null)
+  const [hasSearchedServivuelo, setHasSearchedServivuelo] = useState(false)
+  const [flightModalTab, setFlightModalTab] = useState("live") // "live" | "presets"
+
+  const handleSearchServivuelo = async (customOrig, customDest) => {
+    const orig = ((customOrig || flightOrigin) || "").trim().toUpperCase()
+    const dest = ((customDest || flightDestination) || "").trim().toUpperCase()
+    if (!orig || orig.length !== 3) {
+      alert("Please enter a valid 3-letter origin airport code (e.g. MAD, JFK, LHR).")
+      return
+    }
+    if (!dest || dest.length !== 3) {
+      alert("Please enter a valid 3-letter destination airport code (e.g. BCN, CDG, FRA).")
+      return
+    }
+    if (orig === dest) {
+      alert("Departure and arrival airports cannot be the same.")
+      return
+    }
+    if (!flightDate) {
+      alert("Please select a departure date.")
+      return
+    }
+
+    if (customOrig) setFlightOrigin(customOrig)
+    if (customDest) setFlightDestination(customDest)
+
+    setIsSearchingServivuelo(true)
+    setServivueloError(null)
+    setServivueloMessage(null)
+    setHasSearchedServivuelo(true)
+
+    try {
+      const payload = {
+        legs: [{
+          origin: orig,
+          destination: dest,
+          departure_date: flightDate
+        }],
+        one_way: true,
+        direct_only: flightDirectOnly,
+        low_cost: true,
+        pax: { adults: 1 }
+      }
+      const data = await flightApi.searchServivuelo(payload)
+      const list = Array.isArray(data?.flights) ? data.flights : []
+      const alts = Array.isArray(data?.alternatives) ? data.alternatives : []
+      setServivueloResults(list)
+      setServivueloAlternatives(alts)
+      setServivueloMessage(data?.message || null)
+    } catch (err) {
+      console.warn("Servivuelo live flight search notice:", err)
+      setServivueloError(err.message || "Servivuelo provider is currently taking longer to respond. You can retry or pick a route from Popular Presets.")
+      setServivueloResults([])
+    } finally {
+      setIsSearchingServivuelo(false)
+    }
+  }
+
+  const handleSelectFlight = (flight) => {
+    const targetSec = sections.find(s => s.id === editingItemSectionId)
+    if (targetSec && editingItemIndex !== null) {
+      const curItem = (targetSec.items || [])[editingItemIndex] || {}
+      const nextItems = [...(targetSec.items || [])]
+
+      const isServivuelo = Boolean(flight.flight_ref || flight.offer_id || flight.departure_time)
+
+      let airline = ""
+      let flightNumber = ""
+      let depAirportCode = ""
+      let depAirportName = ""
+      let depDateStr = flightDate || ""
+      let depTimeStr = "10:00"
+      let arrAirportCode = ""
+      let arrAirportName = ""
+      let arrDateStr = flightDate || ""
+      let arrTimeStr = "14:00"
+
+      if (isServivuelo) {
+        airline = getAirlineName(flight.airline)
+        flightNumber = flight.flight_number || ""
+        depAirportCode = (flight.origin || flightOrigin || "").toUpperCase()
+        arrAirportCode = (flight.destination || flightDestination || "").toUpperCase()
+
+        const depMatch = AIRPORTS_DATABASE.find(a => a.code.toUpperCase() === depAirportCode)
+        depAirportName = depMatch ? `${depMatch.name} (${depMatch.city})` : `${depAirportCode} Airport`
+
+        const arrMatch = AIRPORTS_DATABASE.find(a => a.code.toUpperCase() === arrAirportCode)
+        arrAirportName = arrMatch ? `${arrMatch.name} (${arrMatch.city})` : `${arrAirportCode} Airport`
+
+        const depParsed = parseFlightDateTime(flight.departure_time, flightDate)
+        const arrParsed = parseFlightDateTime(flight.arrival_time, flightDate)
+        depDateStr = depParsed.date
+        depTimeStr = depParsed.time
+        arrDateStr = arrParsed.date
+        arrTimeStr = arrParsed.time
+      } else {
+        airline = flight.airline
+        flightNumber = flight.flightNumber
+        depAirportCode = flight.depCode
+        depAirportName = `${flight.depName} (${flight.depCity})`
+        arrAirportCode = flight.arrCode
+        arrAirportName = `${flight.arrName} (${flight.arrCity})`
+        depTimeStr = flight.depTime || "10:00"
+        arrTimeStr = flight.arrTime || "14:00"
+      }
+
+      nextItems[editingItemIndex] = {
+        ...curItem,
+        title: `Flight: ${airline} ${flightNumber} (${depAirportCode} → ${arrAirportCode})`.trim(),
+        airline,
+        flightNumber,
+        depAirportCode,
+        depAirportName,
+        depDate: depDateStr,
+        depTime: depTimeStr,
+        arrAirportCode,
+        arrAirportName,
+        arrDate: arrDateStr,
+        arrTime: arrTimeStr
+      }
+
+      const nextSections = sections.map(s => s.id === editingItemSectionId ? { ...s, items: nextItems } : s)
+      updateState(nextSections)
+      saveNow(nextSections, title)
+      showToast(`Flight ${airline} ${flightNumber} loaded!`)
+      setIsFlightSearchModalOpen(false)
+    }
+  }
   const attachmentFileInputRef = useRef(null)
   const [isAttachmentUploading, setIsAttachmentUploading] = useState(false)
 
@@ -1326,6 +1561,102 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }
   }
 
+  const handleOpenOrDownloadAttachment = useCallback((rawUrl, rawName, forceDownload = false) => {
+    if (!rawUrl) {
+      showToast("No attachment file URL found.")
+      return
+    }
+
+    const fileName = (rawName || "document").trim()
+    const lowerName = fileName.toLowerCase()
+    const isOfficeDoc = /\.(docx?|xlsx?|pptx?|csv)$/i.test(lowerName) || /application\/(vnd\.openxmlformats|msword|vnd\.ms-|csv)/i.test(String(rawUrl))
+    const isPdf = /\.pdf$/i.test(lowerName) || (typeof rawUrl === "string" && (rawUrl.startsWith("data:application/pdf") || rawUrl.includes(".pdf")))
+    const isImage = /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(lowerName) || (typeof rawUrl === "string" && rawUrl.startsWith("data:image/"))
+
+    // Resolve relative backend uploads path
+    let url = rawUrl
+    if (typeof url === "string") {
+      if (url.startsWith("/uploads/")) {
+        const apiOrigin = import.meta.env.VITE_API_BASE_URL 
+          ? new URL(import.meta.env.VITE_API_BASE_URL).origin 
+          : "http://localhost:8000"
+        url = `${apiOrigin}${url}`
+      } else if (url.startsWith("uploads/")) {
+        const apiOrigin = import.meta.env.VITE_API_BASE_URL 
+          ? new URL(import.meta.env.VITE_API_BASE_URL).origin 
+          : "http://localhost:8000"
+        url = `${apiOrigin}/${url}`
+      }
+    }
+
+    // 1. DATA URL HANDLING (avoids browser "about:blank#blocked" security block)
+    if (typeof url === "string" && url.startsWith("data:")) {
+      try {
+        const parts = url.split(",")
+        const mimeMatch = parts[0].match(/:(.*?);/)
+        const mimeType = mimeMatch ? mimeMatch[1] : "application/octet-stream"
+        const bstr = atob(parts[1])
+        let n = bstr.length
+        const u8arr = new Uint8Array(n)
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n)
+        }
+        const blob = new Blob([u8arr], { type: mimeType })
+        const blobUrl = URL.createObjectURL(blob)
+
+        // For natively previewable formats (PDF or image) when Preview is requested:
+        if (!forceDownload && (isPdf || isImage) && !isOfficeDoc) {
+          const win = window.open(blobUrl, "_blank", "noopener,noreferrer")
+          if (!win) {
+            // Popup blocked by browser: fallback to direct download
+            const a = document.createElement("a")
+            a.href = blobUrl
+            a.download = fileName
+            document.body.appendChild(a)
+            a.click()
+            document.body.removeChild(a)
+          }
+        } else {
+          // Direct download request, or Office file (.docx, .xlsx, .pptx) that browsers cannot display inline:
+          const a = document.createElement("a")
+          a.href = blobUrl
+          a.download = fileName
+          document.body.appendChild(a)
+          a.click()
+          document.body.removeChild(a)
+          if (isOfficeDoc && !forceDownload) {
+            showToast(`Downloading "${fileName}" to open in Word/Office`)
+          }
+        }
+
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+        return
+      } catch (err) {
+        console.error("Error processing attachment data URL:", err)
+        showToast("Failed to process attachment.")
+        return
+      }
+    }
+
+    // 2. REMOTE / HTTP URL HANDLING
+    if (forceDownload || isOfficeDoc) {
+      // Trigger download using an anchor tag
+      const a = document.createElement("a")
+      a.href = url
+      a.download = fileName
+      a.target = "_blank"
+      a.rel = "noopener noreferrer"
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      if (isOfficeDoc && !forceDownload) {
+        showToast(`Downloading "${fileName}" to open in Word/Office`)
+      }
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer")
+    }
+  }, [showToast])
+
   // Filtered popular flight routes for flight search modal
   const filteredFlightRoutes = useMemo(() => {
     if (!flightSearchQuery.trim()) return POPULAR_FLIGHT_ROUTES
@@ -1356,13 +1687,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
           {showDep && (
             <span>
-              🛫 <strong style={{ color: "#1E293B" }}>Takeoff:</strong> {formatDateDisplay(item.depDate)} {item.depTime ? `@ ${item.depTime}` : ""}
+              🛫 <strong style={{ color: "#1E293B" }}>Takeoff:</strong> {formatDateDisplay(item.depDate)} {item.depTime ? ` ${item.depTime}` : ""}
             </span>
           )}
           {showDep && showArr && <span style={{ color: "#CBD5E1" }}>•</span>}
           {showArr && (
             <span>
-              🛬 <strong style={{ color: "#1E293B" }}>Landing:</strong> {formatDateDisplay(item.arrDate)} {item.arrTime ? `@ ${item.arrTime}` : ""}
+              🛬 <strong style={{ color: "#1E293B" }}>Landing:</strong> {formatDateDisplay(item.arrDate)} {item.arrTime ? ` ${item.arrTime}` : ""}
             </span>
           )}
         </div>
@@ -1378,13 +1709,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
           {showDep && (
             <span>
-              Depart: {formatDateDisplay(item.depDate)} {item.depTime ? `@ ${item.depTime}` : ""}
+              Depart: {formatDateDisplay(item.depDate)} {item.depTime ? ` ${item.depTime}` : ""}
             </span>
           )}
           {showDep && showArr && <span style={{ color: "#CBD5E1" }}>•</span>}
           {showArr && (
             <span>
-              Arrive: {formatDateDisplay(item.arrDate)} {item.arrTime ? `@ ${item.arrTime}` : ""}
+              Arrive: {formatDateDisplay(item.arrDate)} {item.arrTime ? ` ${item.arrTime}` : ""}
             </span>
           )}
         </div>
@@ -1400,13 +1731,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
           {showIn && (
             <span>
-              ▶ Check in: {formatDateDisplay(item.checkInDate)} {item.checkInTime ? `@ ${item.checkInTime}` : ""}
+              ▶ Check in: {formatDateDisplay(item.checkInDate)} {item.checkInTime ? ` ${item.checkInTime}` : ""}
             </span>
           )}
           {showIn && showOut && <span style={{ color: "#CBD5E1" }}>•</span>}
           {showOut && (
             <span>
-              ◀ Check out: {formatDateDisplay(item.checkOutDate)} {item.checkOutTime ? `@ ${item.checkOutTime}` : ""}
+              ◀ Check out: {formatDateDisplay(item.checkOutDate)} {item.checkOutTime ? ` ${item.checkOutTime}` : ""}
             </span>
           )}
         </div>
@@ -2096,7 +2427,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation()
-                    window.open(item.attachmentUrl, "_blank", "noopener,noreferrer")
+                    handleOpenOrDownloadAttachment(item.attachmentUrl, item.attachmentName || item.title || "document", true)
                   }}
                   style={{
                     padding: "6px 14px",
@@ -2201,7 +2532,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         return (
           <div style={{ marginTop: 12 }}>
             {(item.image || (item.images && item.images.length > 0)) ? (
-              <div style={{ borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+              <div style={{ borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0", position: "relative" }}>
                 <img 
                   src={item.image || item.images[0]} 
                   alt={item.title || "Image"} 
@@ -2209,9 +2540,20 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   referrerPolicy="no-referrer"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src = "/destinations/architecture_trip.jpg";
+                    e.currentTarget.style.display = "none";
+                    if (e.currentTarget.nextElementSibling && e.currentTarget.nextElementSibling.classList.contains("img-error-fallback")) {
+                      e.currentTarget.nextElementSibling.style.display = "flex";
+                    }
                   }}
                 />
+                <div 
+                  className="img-error-fallback"
+                  style={{ display: "none", width: "100%", minHeight: 180, background: "#F8FAFC", color: "#64748B", fontSize: "0.85rem", alignItems: "center", justifyContent: "center", flexDirection: "column", padding: "24px", textAlign: "center" }}
+                >
+                  <span style={{ fontSize: "1.6rem", marginBottom: 6 }}>⚠️</span>
+                  <span style={{ fontWeight: 600 }}>Image could not be loaded from remote server</span>
+                  <span style={{ fontSize: "0.75rem", color: "#94A3B8", marginTop: 4 }}>The remote host might block hotlinking. Try uploading the image file directly.</span>
+                </div>
               </div>
             ) : (
               <div style={{ padding: "28px 16px", border: "1.5px dashed #CBD5E1", borderRadius: 8, textAlign: "center", color: "#64748B", fontSize: "0.85rem", background: "#FAFBFD" }}>
@@ -2721,7 +3063,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     {renderItemDateTimeMeta(item)}
                     {item.type !== "highlight" && renderDescriptionContent(item.description, item.title)}
                     {item.type !== "image" && (item.image || (item.images && item.images.length > 0)) && (
-                      <div style={{ marginTop: 10, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                      <div style={{ marginTop: 10, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0", position: "relative" }}>
                         <img 
                           src={item.image || item.images[0]} 
                           alt={item.title || "Photo"} 
@@ -2729,9 +3071,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           referrerPolicy="no-referrer"
                           onError={(e) => {
                             e.currentTarget.onerror = null;
-                            e.currentTarget.src = "/destinations/architecture_trip.jpg";
+                            e.currentTarget.style.display = "none";
+                            if (e.currentTarget.nextElementSibling && e.currentTarget.nextElementSibling.classList.contains("img-error-fallback")) {
+                              e.currentTarget.nextElementSibling.style.display = "flex";
+                            }
                           }}
                         />
+                        <div 
+                          className="img-error-fallback"
+                          style={{ display: "none", width: "100%", minHeight: 140, background: "#F8FAFC", color: "#64748B", fontSize: "0.82rem", alignItems: "center", justifyContent: "center", flexDirection: "column", padding: "16px", textAlign: "center" }}
+                        >
+                          <span style={{ fontSize: "1.4rem", marginBottom: 4 }}>⚠️</span>
+                          <span style={{ fontWeight: 600 }}>Image could not be loaded from remote server</span>
+                        </div>
                       </div>
                     )}
                     {renderDynamicPreview(item)}
@@ -3200,6 +3552,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       }, 600)
     }
 
+    const isStockPlaceholder = (src) => {
+      if (!src || typeof src !== "string") return true
+      const s = src.toLowerCase()
+      return s.includes("architecture_trip.jpg") || s.includes("image.png")
+    }
+
     const handleItemImageUpload = async (e) => {
       const files = Array.from(e.target.files || [])
       if (files.length === 0) return
@@ -3227,11 +3585,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         if (uploadedUrls.length > 0) {
           const currentImages = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : [])
-          const nextImages = [...currentImages, ...uploadedUrls]
+          const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && !uploadedUrls.includes(img))
+          const nextImages = [...uploadedUrls, ...cleanExisting]
           updateItem({
-            image: item.image || uploadedUrls[0],
+            image: uploadedUrls[0],
             images: nextImages
           })
+          showToast("Image uploaded successfully!")
         }
       } catch (err) {
         console.error("Item image upload failed:", err)
@@ -3252,23 +3612,61 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }
 
     const handleImportFromWebsite = async () => {
-      const url = window.prompt("Enter hotel or webpage URL to import details (e.g. https://...):", "")
+      const url = window.prompt("Enter image URL or website URL to import (e.g. https://...):", "")
       if (!url || !url.trim()) return
       const trimmed = url.trim()
+
+      // Unpack Google Image redirect / query parameters if present (e.g. google.com/imgres?imgurl=...)
+      let candidateUrl = trimmed
+      try {
+        const u = new URL(trimmed)
+        for (const p of ["imgurl", "image_url", "mediaurl", "img_url"]) {
+          const val = u.searchParams.get(p)
+          if (val && (/\.(jpg|jpeg|png|webp|gif|svg|avif)/i.test(val) || val.startsWith("http"))) {
+            candidateUrl = decodeURIComponent(val)
+            break
+          }
+        }
+      } catch {}
+
+      // Direct image / data URL detection (including URLs with query params)
+      const isDirectImage = /\.(jpg|jpeg|png|webp|gif|svg|avif)($|\?)/i.test(candidateUrl) || 
+                            candidateUrl.startsWith("data:image/") ||
+                            candidateUrl.startsWith("blob:") ||
+                            candidateUrl.includes("images.unsplash.com") ||
+                            candidateUrl.includes("wikimedia.org") ||
+                            candidateUrl.includes("cloudinary.com") ||
+                            candidateUrl.includes("googleusercontent.com") ||
+                            candidateUrl.includes("pinimg.com") ||
+                            candidateUrl.includes("staticflickr.com") ||
+                            candidateUrl.includes("/uploads/") ||
+                            candidateUrl.includes("/destinations/")
+
+      if (isDirectImage) {
+        const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
+        const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && img !== candidateUrl)
+        const nextImages = [candidateUrl, ...cleanExisting]
+        updateItem({
+          image: candidateUrl,
+          images: nextImages
+        })
+        showToast("Image imported successfully!")
+        return
+      }
+
       showToast("Importing website details & images...")
       try {
-        const extracted = await itineraryDocsApi.extractSite(trimmed)
-        if (extracted && extracted.images && extracted.images.length > 0) {
+        const extracted = await itineraryDocsApi.extractSite(candidateUrl)
+        const extractedImages = (extracted?.images || []).filter(img => !isStockPlaceholder(img))
+        if (extractedImages.length > 0) {
           const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-          const nextImages = [...currentImages]
-          extracted.images.forEach(img => {
-            if (!nextImages.includes(img)) nextImages.push(img)
-          })
+          const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && !extractedImages.includes(img))
+          const nextImages = [...extractedImages, ...cleanExisting]
           const updates = {
-            image: item.image || nextImages[0] || "",
+            image: extractedImages[0],
             images: nextImages
           }
-          if (extracted.title && (!item.title || item.title === "Accommodation" || item.title === "Hotel Check-in" || item.title === "Activity")) {
+          if (extracted.title && (!item.title || item.title === "Accommodation" || item.title === "Hotel Check-in" || item.title === "Activity" || item.title === "Image")) {
             updates.title = extracted.title
           }
           if (extracted.description && !item.description) {
@@ -3283,22 +3681,34 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           updateItem(updates)
           showToast("Imported successfully from website!")
         } else {
-          const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-          updateItem({
-            image: item.image || trimmed,
-            images: [...currentImages, trimmed]
-          })
-          showToast("Image URL added!")
+          // If website scraping returned no images, only set candidateUrl if it looks like an image URL
+          if (isDirectImage) {
+            const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
+            const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && img !== candidateUrl)
+            const nextImages = [candidateUrl, ...cleanExisting]
+            updateItem({
+              image: candidateUrl,
+              images: nextImages
+            })
+            showToast("Image imported successfully!")
+          } else {
+            showToast("No images found at this link. Please enter a direct image address or upload a file.")
+          }
         }
       } catch (err) {
-        console.warn("Website extraction fallback:", err)
-        const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-        const fallbackImg = "/destinations/architecture_trip.jpg"
-        updateItem({
-          image: item.image || fallbackImg,
-          images: [...currentImages, fallbackImg]
-        })
-        showToast("Added architectural photo.")
+        console.warn("Website extraction fallback to direct URL:", err)
+        if (isDirectImage) {
+          const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
+          const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && img !== candidateUrl)
+          const nextImages = [candidateUrl, ...cleanExisting]
+          updateItem({
+            image: candidateUrl,
+            images: nextImages
+          })
+          showToast("Image imported successfully!")
+        } else {
+          showToast("Could not extract image from this link. Please enter a direct image URL or upload a file.")
+        }
       }
     }
 
@@ -3649,7 +4059,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     <label style={fieldLabelStyle}>Flight</label>
                     <button 
                       type="button" 
-                      onClick={() => setIsFlightSearchModalOpen(true)}
+                      onClick={() => {
+                        if (item.depAirportCode) setFlightOrigin(item.depAirportCode.toUpperCase())
+                        if (item.arrAirportCode) setFlightDestination(item.arrAirportCode.toUpperCase())
+                        if (item.depDate) setFlightDate(item.depDate)
+                        setFlightModalTab("live")
+                        setIsFlightSearchModalOpen(true)
+                      }}
                       style={{ 
                         width: "100%", height: 42, background: "#2C3E50", color: "#fff", 
                         fontWeight: 600, border: "none", borderRadius: 8, cursor: "pointer",
@@ -3764,7 +4180,6 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 </>
               )
             case "bookingButton": {
-              const linkedTrip = availableTrips.find(t => String(t.id) === String(item.connectedTripId || connectedTripId))
               return (
                 <>
                   <div>
@@ -3777,97 +4192,6 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       onChange={e => updateItem({ buttonText: e.target.value.slice(0, 62) })} 
                       style={sidebarInputStyle} 
                     />
-                  </div>
-
-                  <div>
-                    <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
-                      <span>Connect trip</span>
-                      <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Connect this button to one of your active trips on WeTravel">i</span>
-                    </label>
-                    {(item.connectedTripId || connectedTripId) ? (
-                      <div style={{ border: "1.5px solid #86EFAC", borderRadius: 8, padding: 14, display: "flex", flexDirection: "column", gap: 10, background: "#F0FDF4" }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                          <span style={{ fontSize: "0.85rem", color: "#166534", fontWeight: 600 }}>
-                            ✅ {linkedTrip?.title || linkedTrip?.destination || `Trip #${item.connectedTripId || connectedTripId}`}
-                          </span>
-                          <button 
-                            type="button" 
-                            onClick={() => { updateItem({ connectedTripId: "", buttonUrl: "" }); setConnectedTripId(""); }}
-                            style={{ background: "transparent", border: "none", color: "#DC2626", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}
-                          >
-                            Disconnect
-                          </button>
-                        </div>
-                        <select 
-                          value={item.connectedTripId || connectedTripId || ""} 
-                          onChange={e => {
-                            const tid = e.target.value
-                            updateItem({ connectedTripId: tid, buttonUrl: tid ? `/manage-trip/${tid}` : "" })
-                            if (tid) setConnectedTripId(tid)
-                          }}
-                          style={{ ...sidebarInputStyle, height: 36, fontSize: "0.8rem" }}
-                        >
-                          <option value="">Change trip...</option>
-                          {availableTrips.map(t => (
-                            <option key={t.id} value={t.id}>{t.title || t.destination}</option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : (
-                      <div style={{ border: "1.5px solid #FCA5A5", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "#FEF2F2", textAlign: "center" }}>
-                        <span style={{ fontSize: "0.85rem", color: "#64748B", fontWeight: 500 }}>No connected trip</span>
-                        <button 
-                          type="button" 
-                          onClick={() => setShowConnectTripSelector(prev => !prev)}
-                          style={{ 
-                            background: "#2D3748", color: "#fff", border: "none", borderRadius: 6, 
-                            padding: "8px 16px", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" 
-                          }}
-                        >
-                          {showConnectTripSelector ? "Close Selection" : "Connect Now"}
-                        </button>
-                        {showConnectTripSelector && (
-                          <div style={{ width: "100%", marginTop: 8 }}>
-                            <select 
-                              value="" 
-                              onChange={e => {
-                                const tid = e.target.value
-                                if (tid) {
-                                  updateItem({ connectedTripId: tid, buttonUrl: `/manage-trip/${tid}` })
-                                  setConnectedTripId(tid)
-                                  setShowConnectTripSelector(false)
-                                }
-                              }}
-                              style={{ ...sidebarInputStyle, height: 38, fontSize: "0.82rem" }}
-                            >
-                              <option value="">-- Choose active trip --</option>
-                              {availableTrips.map(t => (
-                                <option key={t.id} value={t.id}>{t.title || t.destination} ({t.currency || "€"}{t.price || 0})</option>
-                              ))}
-                            </select>
-                            <button 
-                              type="button"
-                              onClick={() => setIsBookingModalOpen(true)}
-                              style={{ marginTop: 6, background: "transparent", border: "none", color: "#2563EB", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}
-                            >
-                              Or open full trip connect dialog →
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <div style={{ color: (item.connectedTripId || connectedTripId) ? "#16A34A" : "#EF4444", fontSize: "0.75rem", marginTop: 6, fontWeight: 500 }}>
-                      {(item.connectedTripId || connectedTripId) ? "Connected to active booking checkout." : "Connect your trip to activate the booking button."}
-                    </div>
-                    <div style={{ marginTop: 10 }}>
-                      <label style={{ fontSize: "0.78rem", color: "#64748B", fontWeight: 600, display: "block", marginBottom: 4 }}>Or Custom Booking URL</label>
-                      <input 
-                        value={item.buttonUrl || ""} 
-                        onChange={e => updateItem({ buttonUrl: e.target.value })} 
-                        placeholder="https://..." 
-                        style={{ ...sidebarInputStyle, height: 36, fontSize: "0.82rem" }} 
-                      />
-                    </div>
                   </div>
 
                   <div>
@@ -4027,7 +4351,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                         <div style={{ display: "flex", gap: 8 }}>
                           <button
                             type="button"
-                            onClick={() => window.open(item.attachmentUrl, "_blank", "noopener,noreferrer")}
+                            onClick={() => handleOpenOrDownloadAttachment(item.attachmentUrl, item.attachmentName || item.title || "document", false)}
                             style={{ flex: 1, height: 32, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4 }}
                           >
                             <ExternalLink size={13} /> Preview / Open
@@ -4253,31 +4577,67 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               style={{ display: "none" }} 
             />
 
-            {(item.image || (item.images && item.images.length > 0)) ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
-                  {(item.images && item.images.length > 0 ? item.images : [item.image]).filter(Boolean).map((imgUrl, idx) => (
-                    <div key={idx} style={{ position: "relative", height: 80, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
-                      <img 
-                        src={imgUrl} 
-                        alt="" 
-                        referrerPolicy="no-referrer"
-                        onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = "/destinations/architecture_trip.jpg" }}
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }} 
-                      />
-                      <button 
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleRemoveItemImage(idx)
+            {(() => {
+              const validItemImages = (item.images && item.images.length > 0 ? item.images : (item.image ? [item.image] : [])).filter(Boolean).filter(img => !isStockPlaceholder(img))
+              return validItemImages.length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
+                    {validItemImages.map((imgUrl, idx) => {
+                      const isPrimary = (item.image === imgUrl) || (!item.image && idx === 0)
+                      return (
+                      <div 
+                        key={idx} 
+                        onClick={() => updateItem({ image: imgUrl })}
+                        style={{ 
+                          position: "relative", 
+                          height: 80, 
+                          borderRadius: 8, 
+                          overflow: "hidden", 
+                          border: isPrimary ? "2px solid #2563EB" : "1px solid #E2E8F0",
+                          cursor: "pointer",
+                          boxShadow: isPrimary ? "0 0 0 2px rgba(37,99,235,0.2)" : "none"
                         }}
-                        style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "0.75rem" }}
-                        title="Remove image"
+                        title="Click to set as primary display image"
                       >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
+                        <img 
+                          src={imgUrl} 
+                          alt="" 
+                          referrerPolicy="no-referrer"
+                          onError={e => { 
+                            e.currentTarget.onerror = null; 
+                            e.currentTarget.style.display = "none";
+                            if (e.currentTarget.nextElementSibling && e.currentTarget.nextElementSibling.classList.contains("img-error-fallback")) {
+                              e.currentTarget.nextElementSibling.style.display = "flex";
+                            }
+                          }}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }} 
+                        />
+                        <div 
+                          className="img-error-fallback"
+                          style={{ display: "none", width: "100%", height: "100%", background: "#F1F5F9", color: "#64748B", fontSize: "0.68rem", fontWeight: 600, alignItems: "center", justifyContent: "center", flexDirection: "column", padding: "6px", textAlign: "center" }}
+                        >
+                          <span style={{ fontSize: "1rem", marginBottom: 2 }}>⚠️</span>
+                          <span>Image error</span>
+                        </div>
+                        {isPrimary && (
+                          <div style={{ position: "absolute", bottom: 4, left: 4, background: "#2563EB", color: "#fff", fontSize: "0.62rem", fontWeight: 700, padding: "1px 6px", borderRadius: 4, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                            Primary
+                          </div>
+                        )}
+                        <button 
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleRemoveItemImage(idx)
+                          }}
+                          style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "0.75rem" }}
+                          title="Remove image"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )
+                  })}
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button 
@@ -4318,8 +4678,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   🔗 Import from website
                 </div>
               </div>
-            )}
-          </div>
+            )
+          })()}
+        </div>
         )}
 
         {/* Add Additional Content options grid */}
@@ -4653,7 +5014,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
           <button 
             type="button"
-            onClick={() => window.print()} 
+            onClick={() => handleDownloadBrochure("full")} 
             style={{ 
               height: 34,
               border: "1px solid #E5E7EB", 
@@ -4670,41 +5031,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               transition: "all 0.15s",
               whiteSpace: "nowrap"
             }} 
-            title="Export PDF"
+            title="Download PDF Brochure"
           >
             <FileText size={15} style={{ flexShrink: 0 }} />
             <span>Export</span>
           </button>
 
-          <button 
-            type="button"
-            onClick={() => setIsBookingModalOpen(true)}
-            style={{ 
-              height: 34, 
-              padding: "0 16px", 
-              background: "#2563EB", 
-              border: "none", 
-              color: "#fff", 
-              borderRadius: 6, 
-              fontWeight: 700, 
-              fontSize: "0.82rem", 
-              cursor: "pointer", 
-              fontFamily: "inherit", 
-              transition: "background 0.15s",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              justifyContent: "center",
-              whiteSpace: "nowrap",
-              boxShadow: "0 1px 2px rgba(37, 99, 235, 0.2)"
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = "#1D4ED8"}
-            onMouseLeave={e => e.currentTarget.style.background = "#2563EB"}
-            title="Connect this itinerary to an active trip package"
-          >
-            <LinkIcon size={14} style={{ flexShrink: 0 }} />
-            <span>Connect Trip</span>
-          </button>
+          
         </div>
       </div>
 
@@ -4929,11 +5262,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       {/* Share Modal */}
       {isShareModalOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
-          <div style={{ background: "#fff", borderRadius: 12, width: 540, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }}>
+          <div style={{ background: "#fff", borderRadius: 12, width: 520, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F3F4F6" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Share2 size={20} style={{ color: "#2563EB" }} />
-                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Share Itinerary</span>
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Share itinerary</span>
               </div>
               <button onClick={() => setIsShareModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
                 <X size={20} />
@@ -4941,44 +5274,143 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             </div>
 
             <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+              {/* Share as a link */}
               <div>
-                <label style={fieldLabelStyle}>Public Share Link</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input 
-                    readOnly 
-                    value={shareUrl} 
-                    style={{ ...sidebarInputStyle, flex: 1, background: "#F9FAFB", color: "#2563EB", fontWeight: 500 }} 
-                  />
-                  <button 
-                    onClick={handleCopyShareLink} 
-                    style={{ height: 42, padding: "0 18px", background: copiedLink ? "#22C55E" : "#2563EB", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+                <label style={{ display: "block", fontSize: "0.86rem", fontWeight: 600, color: "#374151", marginBottom: 8 }}>
+                  Share as a link
+                </label>
+                <input 
+                  readOnly 
+                  value={shareUrl} 
+                  style={{ ...sidebarInputStyle, width: "100%", background: "#F9FAFB", color: "#2563EB", fontWeight: 500, marginBottom: 8 }} 
+                />
+                <button 
+                  onClick={handleCopyShareLink} 
+                  style={{ width: "100%", height: 42, background: copiedLink ? "#16A34A" : "#1E293B", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.88rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, transition: "background 0.15s" }}
+                >
+                  {copiedLink ? <Check size={16} /> : <Copy size={16} />}
+                  {copiedLink ? "Copied to Clipboard!" : "Copy to Clipboard"}
+                </button>
+              </div>
+
+              {/* Download as brochure */}
+              <div style={{ borderTop: "1px solid #F3F4F6", paddingTop: 18 }}>
+                <label style={{ display: "block", fontSize: "0.86rem", fontWeight: 600, color: "#374151", marginBottom: 12 }}>
+                  Download as brochure
+                </label>
+                
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+                  {/* Option 1: Full version */}
+                  <label 
+                    onClick={() => setBrochureVersion("full")}
+                    style={{ 
+                      display: "flex", 
+                      alignItems: "flex-start", 
+                      gap: 12, 
+                      padding: "10px 14px", 
+                      borderRadius: 8, 
+                      border: brochureVersion === "full" ? "1.5px solid #2563EB" : "1px solid #E5E7EB", 
+                      background: brochureVersion === "full" ? "#EFF6FF" : "#FFFFFF", 
+                      cursor: "pointer",
+                      transition: "all 0.15s"
+                    }}
                   >
-                    {copiedLink ? <Check size={16} /> : <Copy size={16} />}
-                    {copiedLink ? "Copied!" : "Copy Link"}
-                  </button>
+                    <input 
+                      type="radio" 
+                      name="brochureVersion" 
+                      checked={brochureVersion === "full"} 
+                      onChange={() => setBrochureVersion("full")} 
+                      style={{ marginTop: 3, cursor: "pointer", accentColor: "#2563EB" }}
+                    />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: "0.90rem", color: "#111827" }}>Full version</div>
+                      <div style={{ fontSize: "0.80rem", color: "#6B7280", marginTop: 2 }}>
+                        Detailed view with highlight images and map
+                      </div>
+                    </div>
+                  </label>
+
+                  {/* Option 2: Compact version */}
+                  <label 
+                    onClick={() => setBrochureVersion("compact")}
+                    style={{ 
+                      display: "flex", 
+                      alignItems: "flex-start", 
+                      gap: 12, 
+                      padding: "10px 14px", 
+                      borderRadius: 8, 
+                      border: brochureVersion === "compact" ? "1.5px solid #2563EB" : "1px solid #E5E7EB", 
+                      background: brochureVersion === "compact" ? "#EFF6FF" : "#FFFFFF", 
+                      cursor: "pointer",
+                      transition: "all 0.15s"
+                    }}
+                  >
+                    <input 
+                      type="radio" 
+                      name="brochureVersion" 
+                      checked={brochureVersion === "compact"} 
+                      onChange={() => setBrochureVersion("compact")} 
+                      style={{ marginTop: 3, cursor: "pointer", accentColor: "#2563EB" }}
+                    />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: "0.90rem", color: "#111827" }}>Compact version</div>
+                      <div style={{ fontSize: "0.80rem", color: "#6B7280", marginTop: 2 }}>
+                        Concise view of activity titles, times and locations
+                      </div>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Download brochure button */}
+                <button 
+                  onClick={() => handleDownloadBrochure(brochureVersion)} 
+                  disabled={isGeneratingPdf}
+                  style={{ 
+                    width: "100%", 
+                    height: 44, 
+                    border: "1.5px solid #D1D5DB", 
+                    borderRadius: 8, 
+                    background: "#FFFFFF", 
+                    color: "#1F2937", 
+                    fontWeight: 700, 
+                    fontSize: "0.88rem", 
+                    cursor: isGeneratingPdf ? "wait" : "pointer", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center", 
+                    gap: 8,
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                    transition: "all 0.15s"
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"}
+                  onMouseLeave={e => e.currentTarget.style.background = "#FFFFFF"}
+                >
+                  <FileText size={17} style={{ color: "#4B5563" }} />
+                  {isGeneratingPdf ? "Preparing brochure..." : "Download brochure"}
+                </button>
+
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12, fontSize: "0.78rem", color: "#6B7280" }}>
+                  <span>Want to share with other companies on WeTravel?</span>
+                  <span 
+                    onClick={() => handleCopyShareLink()} 
+                    style={{ color: "#2563EB", fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}
+                  >
+                    Click Here
+                  </span>
                 </div>
               </div>
 
-              <div>
-                <label style={fieldLabelStyle}>Quick Share Actions</label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              {/* Quick Actions & Email */}
+              <div style={{ borderTop: "1px solid #F3F4F6", paddingTop: 16 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                  <label style={{ fontSize: "0.84rem", fontWeight: 600, color: "#374151" }}>Send via Email to Client</label>
                   <button 
                     onClick={() => window.open(shareUrl, "_blank")}
-                    style={{ height: 44, border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                    style={{ background: "transparent", border: "none", color: "#2563EB", fontWeight: 600, fontSize: "0.78rem", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}
                   >
-                    <ExternalLink size={16} /> Open Public Preview
-                  </button>
-                  <button 
-                    onClick={() => window.print()}
-                    style={{ height: 44, border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", color: "#374151", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-                  >
-                    📄 Export as PDF
+                    <ExternalLink size={13} /> Open Preview
                   </button>
                 </div>
-              </div>
-
-              <div>
-                <label style={fieldLabelStyle}>Send via Email to Client</label>
                 <div style={{ display: "flex", gap: 8 }}>
                   <input 
                     value={customerEmail} 
@@ -4988,15 +5420,15 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   />
                   <a 
                     href={`mailto:${customerEmail}?subject=${encodeURIComponent("Itinerary: " + title)}&body=${encodeURIComponent("Here is your custom itinerary: " + shareUrl)}`}
-                    style={{ height: 42, padding: "0 18px", background: "#10B981", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.85rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+                    style={{ height: 42, padding: "0 16px", background: "#10B981", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: "0.84rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
                   >
-                    <Send size={15} /> Send Email
+                    <Send size={14} /> Send
                   </a>
                 </div>
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", padding: "16px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", padding: "14px 24px", background: "#F9FAFB", borderTop: "1px solid #F3F4F6" }}>
               <button onClick={() => setIsShareModalOpen(false)} style={{ height: 38, padding: "0 20px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontWeight: 600, fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}>
                 Close
               </button>
@@ -5317,7 +5749,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         </div>
       )}
 
-      {/* Flight Search and Add Modal */}
+      {/* Flight Search and Add Modal (Servivuelo API Integration) */}
       {isFlightSearchModalOpen && (
         <div 
           onClick={() => setIsFlightSearchModalOpen(false)}
@@ -5325,143 +5757,640 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         >
           <div 
             onClick={e => e.stopPropagation()}
-            style={{ background: "#fff", borderRadius: 12, width: 680, maxWidth: "95vw", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.25)" }}
+            style={{ background: "#fff", borderRadius: 14, width: 780, maxWidth: "96vw", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.28)" }}
           >
+            {/* Modal Header */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F1F5F9", background: "#F8FAFC" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: "1.3rem" }}>✈️</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 42, height: 42, borderRadius: 10, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.3rem" }}>
+                  ✈️
+                </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#0F172A" }}>Search and Add Flight</h3>
-                  <p style={{ margin: 0, fontSize: "0.78rem", color: "#64748B" }}>Select a direct route or search any worldwide airport</p>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <h3 style={{ margin: 0, fontSize: "1.08rem", fontWeight: 700, color: "#0F172A" }}>Search and Add Flight</h3>
+                    <span style={{ fontSize: "0.68rem", fontWeight: 700, background: "#DBEAFE", color: "#1D4ED8", padding: "2px 8px", borderRadius: 12, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                      Servivuelo API
+                    </span>
+                  </div>
+                  <p style={{ margin: "2px 0 0 0", fontSize: "0.78rem", color: "#64748B" }}>
+                    Search real-time airline schedules, live routes & GDS flight availability
+                  </p>
                 </div>
               </div>
               <button 
                 onClick={() => setIsFlightSearchModalOpen(false)} 
-                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", padding: 6, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center" }}
+                onMouseEnter={e => e.currentTarget.style.color = "#374151"}
+                onMouseLeave={e => e.currentTarget.style.color = "#9CA3AF"}
               >
                 <X size={20} />
               </button>
             </div>
 
-            <div style={{ padding: "16px 24px", borderBottom: "1px solid #F1F5F9" }}>
-              <div style={{ position: "relative" }}>
-                <Search size={18} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }} />
-                <input
-                  value={flightSearchQuery}
-                  onChange={(e) => setFlightSearchQuery(e.target.value)}
-                  placeholder="Search airline, route, or airport (e.g. Reykjavik, New York, AF006, FI614)..."
-                  style={{
-                    width: "100%",
-                    height: 42,
-                    padding: "0 14px 0 38px",
-                    border: "1.5px solid #CBD5E1",
-                    borderRadius: 8,
-                    fontSize: "0.9rem",
-                    outline: "none",
-                    boxSizing: "border-box"
-                  }}
-                  autoFocus
-                />
-              </div>
+            {/* Modal Navigation Tabs */}
+            <div style={{ display: "flex", borderBottom: "1px solid #E2E8F0", background: "#fff", padding: "0 24px" }}>
+              <button
+                type="button"
+                onClick={() => setFlightModalTab("live")}
+                style={{
+                  padding: "12px 18px",
+                  border: "none",
+                  borderBottom: flightModalTab === "live" ? "2.5px solid #2563EB" : "2.5px solid transparent",
+                  background: "transparent",
+                  fontWeight: flightModalTab === "live" ? 700 : 500,
+                  color: flightModalTab === "live" ? "#2563EB" : "#64748B",
+                  fontSize: "0.88rem",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  transition: "all 0.15s"
+                }}
+              >
+                <span>⚡ Live Flight Search (Servivuelo)</span>
+                {servivueloResults.length > 0 && (
+                  <span style={{ fontSize: "0.72rem", background: "#DCFCE7", color: "#15803D", padding: "1px 6px", borderRadius: 10, fontWeight: 700 }}>
+                    {servivueloResults.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFlightModalTab("presets")}
+                style={{
+                  padding: "12px 18px",
+                  border: "none",
+                  borderBottom: flightModalTab === "presets" ? "2.5px solid #2563EB" : "2.5px solid transparent",
+                  background: "transparent",
+                  fontWeight: flightModalTab === "presets" ? 700 : 500,
+                  color: flightModalTab === "presets" ? "#2563EB" : "#64748B",
+                  fontSize: "0.88rem",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  transition: "all 0.15s"
+                }}
+              >
+                <span>⭐ Popular Route Presets ({POPULAR_FLIGHT_ROUTES.length})</span>
+              </button>
             </div>
 
-            <div style={{ padding: "16px 24px", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                Available Flight Routes & Direct Connections
-              </div>
+            {/* Tab 1: Live Servivuelo Search */}
+            {flightModalTab === "live" && (
+              <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+                {/* Search Bar / Form */}
+                <div style={{ padding: "18px 24px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
+                  <form onSubmit={e => { e.preventDefault(); handleSearchServivuelo(); }} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr 1.1fr auto", gap: 10, alignItems: "flex-end" }}>
+                      {/* Origin */}
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                          Origin (IATA)
+                        </label>
+                        <input
+                          type="text"
+                          list="originAirportsList"
+                          value={flightOrigin}
+                          onChange={e => setFlightOrigin(e.target.value.toUpperCase())}
+                          placeholder="e.g. MAD, JFK"
+                          maxLength={3}
+                          style={{
+                            width: "100%",
+                            height: 38,
+                            padding: "0 10px",
+                            border: "1.5px solid #CBD5E1",
+                            borderRadius: 6,
+                            fontSize: "0.88rem",
+                            fontWeight: 600,
+                            boxSizing: "border-box",
+                            textTransform: "uppercase"
+                          }}
+                        />
+                        <datalist id="originAirportsList">
+                          {AIRPORTS_DATABASE.map(a => (
+                            <option key={a.code} value={a.code}>{a.name} ({a.city}, {a.country})</option>
+                          ))}
+                        </datalist>
+                      </div>
 
-              {filteredFlightRoutes.length === 0 ? (
-                <div style={{ padding: "32px 16px", textAlign: "center", color: "#64748B" }}>
-                  <Plane size={32} style={{ margin: "0 auto 8px", opacity: 0.4 }} />
-                  <div>No preset flights matching "{flightSearchQuery}".</div>
-                  <div style={{ fontSize: "0.8rem", color: "#94A3B8", marginTop: 4 }}>
-                    Tip: You can also use the Departure & Arrival airport fields in the sidebar to autocomplete any of 80+ international airports!
-                  </div>
+                      {/* Swap button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tmp = flightOrigin;
+                          setFlightOrigin(flightDestination);
+                          setFlightDestination(tmp);
+                        }}
+                        title="Swap Origin and Destination"
+                        style={{
+                          height: 38,
+                          width: 38,
+                          borderRadius: 6,
+                          border: "1px solid #CBD5E1",
+                          background: "#fff",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: "#64748B",
+                          transition: "all 0.15s"
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.color = "#2563EB"; }}
+                        onMouseLeave={e => { e.currentTarget.style.borderColor = "#CBD5E1"; e.currentTarget.style.color = "#64748B"; }}
+                      >
+                        <ArrowLeftRight size={16} />
+                      </button>
+
+                      {/* Destination */}
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                          Destination (IATA)
+                        </label>
+                        <input
+                          type="text"
+                          list="destAirportsList"
+                          value={flightDestination}
+                          onChange={e => setFlightDestination(e.target.value.toUpperCase())}
+                          placeholder="e.g. BCN, CDG"
+                          maxLength={3}
+                          style={{
+                            width: "100%",
+                            height: 38,
+                            padding: "0 10px",
+                            border: "1.5px solid #CBD5E1",
+                            borderRadius: 6,
+                            fontSize: "0.88rem",
+                            fontWeight: 600,
+                            boxSizing: "border-box",
+                            textTransform: "uppercase"
+                          }}
+                        />
+                        <datalist id="destAirportsList">
+                          {AIRPORTS_DATABASE.map(a => (
+                            <option key={a.code} value={a.code}>{a.name} ({a.city}, {a.country})</option>
+                          ))}
+                        </datalist>
+                      </div>
+
+                      {/* Date */}
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                          Departure Date
+                        </label>
+                        <input
+                          type="date"
+                          value={flightDate}
+                          min={new Date().toISOString().split("T")[0]}
+                          onChange={e => setFlightDate(e.target.value)}
+                          style={{
+                            width: "100%",
+                            height: 38,
+                            padding: "0 8px",
+                            border: "1.5px solid #CBD5E1",
+                            borderRadius: 6,
+                            fontSize: "0.85rem",
+                            boxSizing: "border-box"
+                          }}
+                        />
+                      </div>
+
+                      {/* Submit Search */}
+                      <button
+                        type="submit"
+                        disabled={isSearchingServivuelo}
+                        style={{
+                          height: 38,
+                          padding: "0 18px",
+                          background: isSearchingServivuelo ? "#94A3B8" : "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: 6,
+                          fontWeight: 600,
+                          fontSize: "0.88rem",
+                          cursor: isSearchingServivuelo ? "not-allowed" : "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          boxShadow: "0 2px 4px rgba(37,99,235,0.2)",
+                          whiteSpace: "nowrap"
+                        }}
+                      >
+                        {isSearchingServivuelo ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            Searching...
+                          </>
+                        ) : (
+                          <>
+                            <Search size={16} />
+                            Search Flights
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Quick Suggestions & Options */}
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, paddingTop: 4 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "0.74rem", color: "#64748B", fontWeight: 600 }}>Quick routes:</span>
+                        {[
+                          { orig: "MAD", dest: "BCN", label: "Madrid ➔ Barcelona" },
+                          { orig: "MAD", dest: "CDG", label: "Madrid ➔ Paris" },
+                          { orig: "BCN", dest: "LHR", label: "Barcelona ➔ London" },
+                          { orig: "CDG", dest: "JFK", label: "Paris ➔ New York" },
+                          { orig: "FRA", dest: "MAD", label: "Frankfurt ➔ Madrid" },
+                        ].map(qr => (
+                          <button
+                            key={qr.label}
+                            type="button"
+                            onClick={() => {
+                              setFlightOrigin(qr.orig);
+                              setFlightDestination(qr.dest);
+                              handleSearchServivuelo(qr.orig, qr.dest);
+                            }}
+                            style={{
+                              padding: "3px 8px",
+                              fontSize: "0.72rem",
+                              background: (flightOrigin === qr.orig && flightDestination === qr.dest) ? "#DBEAFE" : "#fff",
+                              border: "1px solid #CBD5E1",
+                              color: (flightOrigin === qr.orig && flightDestination === qr.dest) ? "#1D4ED8" : "#334155",
+                              borderRadius: 4,
+                              cursor: "pointer",
+                              fontWeight: 500,
+                              transition: "all 0.12s"
+                            }}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = "#CBD5E1"}
+                          >
+                            {qr.orig} ➔ {qr.dest}
+                          </button>
+                        ))}
+                      </div>
+
+                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.78rem", color: "#475569", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={flightDirectOnly}
+                          onChange={e => setFlightDirectOnly(e.target.checked)}
+                          style={{ cursor: "pointer" }}
+                        />
+                        Direct flights only
+                      </label>
+                    </div>
+                  </form>
                 </div>
-              ) : (
-                filteredFlightRoutes.map((route, rIdx) => (
-                  <div
-                    key={rIdx}
-                    onClick={() => {
-                      const targetSec = sections.find(s => s.id === editingItemSectionId)
-                      if (targetSec && editingItemIndex !== null) {
-                        const curItem = (targetSec.items || [])[editingItemIndex] || {}
-                        const nextItems = [...(targetSec.items || [])]
-                        nextItems[editingItemIndex] = {
-                          ...curItem,
-                          title: `Flight: ${route.depCity} to ${route.arrCity}`,
-                          airline: route.airline,
-                          flightNumber: route.flightNumber,
-                          depAirportCode: route.depCode,
-                          depAirportName: `${route.depName} (${route.depCity})`,
-                          arrAirportCode: route.arrCode,
-                          arrAirportName: `${route.arrName} (${route.arrCity})`,
-                          depTime: route.depTime || "10:00",
-                          arrTime: route.arrTime || "14:00"
-                        }
-                        const nextSections = sections.map(s => s.id === editingItemSectionId ? { ...s, items: nextItems } : s)
-                        updateState(nextSections)
-                        saveNow(nextSections, title)
-                        showToast(`Flight ${route.airline} ${route.flightNumber} loaded!`)
-                        setIsFlightSearchModalOpen(false)
-                      }
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "12px 16px",
-                      border: "1.5px solid #E2E8F0",
-                      borderRadius: 8,
-                      background: "#fff",
-                      cursor: "pointer",
-                      transition: "all 0.15s"
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F8FAFC" }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.background = "#fff" }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem" }}>
-                        ✈️
+
+                {/* Live Flight Results Display */}
+                <div style={{ flex: 1, padding: "18px 24px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
+                  {isSearchingServivuelo ? (
+                    <div style={{ padding: "48px 16px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
+                      <div style={{ width: 50, height: 50, borderRadius: "50%", background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Loader2 size={28} className="animate-spin" />
                       </div>
                       <div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>{route.airline} {route.flightNumber}</span>
-                          <span style={{ fontSize: "0.75rem", background: "#F1F5F9", color: "#475569", padding: "1px 6px", borderRadius: 4 }}>{route.duration}</span>
-                        </div>
-                        <div style={{ fontSize: "0.82rem", color: "#475569", marginTop: 2 }}>
-                          <strong>{route.depCity} ({route.depCode})</strong> {route.depTime} ➔ <strong>{route.arrCity} ({route.arrCode})</strong> {route.arrTime}
+                        <div style={{ fontWeight: 700, fontSize: "1rem", color: "#0F172A" }}>Connecting to Servivuelo API...</div>
+                        <div style={{ fontSize: "0.82rem", color: "#64748B", marginTop: 4 }}>
+                          Fetching real-time flights & availability between {flightOrigin} and {flightDestination}
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      style={{
-                        padding: "6px 14px",
-                        background: "#2563EB",
-                        color: "#fff",
-                        border: "none",
-                        borderRadius: 6,
-                        fontSize: "0.8rem",
-                        fontWeight: 600,
-                        cursor: "pointer"
-                      }}
-                    >
-                      Select
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
+                  ) : hasSearchedServivuelo ? (
+                    <>
+                      {servivueloResults.length > 0 ? (
+                        <>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                              Available Servivuelo Live Flights ({servivueloResults.length} found)
+                            </div>
+                            <span style={{ fontSize: "0.75rem", color: "#059669", fontWeight: 600, display: "flex", alignItems: "center", gap: 4 }}>
+                              <CheckCircle2 size={13} /> Live Inventory
+                            </span>
+                          </div>
 
-            <div style={{ padding: "14px 24px", background: "#F8FAFC", borderTop: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "0.78rem", color: "#64748B" }}>
-                Tip: You can also search any custom airport directly in the sidebar fields.
+                          {servivueloResults.map((flight, idx) => {
+                            const depParsed = parseFlightDateTime(flight.departure_time, flightDate)
+                            const arrParsed = parseFlightDateTime(flight.arrival_time, flightDate)
+                            const depTime = depParsed.displayTime
+                            const arrTime = arrParsed.displayTime
+                            const airlineName = getAirlineName(flight.airline)
+                            const price = flight.total_price || flight.price_per_passenger || null
+                            const stopsLabel = flight.stops === 0 ? "Direct" : `${flight.stops} stop(s)`
+
+                            return (
+                              <div
+                                key={flight.offer_id || idx}
+                                onClick={() => handleSelectFlight(flight)}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  padding: "14px 18px",
+                                  border: "1.5px solid #E2E8F0",
+                                  borderRadius: 10,
+                                  background: "#fff",
+                                  cursor: "pointer",
+                                  transition: "all 0.15s",
+                                  gap: 16
+                                }}
+                                onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F8FAFC"; e.currentTarget.style.transform = "translateY(-1px)"; }}
+                                onMouseLeave={e => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.background = "#fff"; e.currentTarget.style.transform = "none"; }}
+                              >
+                                {/* Left: Airline info */}
+                                <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 170 }}>
+                                  <div style={{ width: 40, height: 40, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1rem" }}>
+                                    ✈️
+                                  </div>
+                                  <div>
+                                    <div style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>
+                                      {airlineName || flight.airline || "Commercial Airline"}
+                                    </div>
+                                    <div style={{ fontSize: "0.76rem", color: "#64748B", fontWeight: 600, marginTop: 2 }}>
+                                      {flight.flight_number || "Scheduled"}
+                                    </div>
+                                    <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+                                      <span style={{ fontSize: "0.68rem", background: "#F1F5F9", color: "#475569", padding: "1px 5px", borderRadius: 3 }}>
+                                        {flight.cabin_class || "Economy"}
+                                      </span>
+                                      {flight.baggage_included && (
+                                        <span style={{ fontSize: "0.68rem", background: "#EFF6FF", color: "#1D4ED8", padding: "1px 5px", borderRadius: 3 }}>
+                                          {flight.baggage_included}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Center: Route & Times */}
+                                <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 20 }}>
+                                  <div style={{ textAlign: "right" }}>
+                                    <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#0F172A" }}>{depTime}</div>
+                                    <div style={{ fontSize: "0.76rem", color: "#475569", fontWeight: 600 }}>{flight.origin || flightOrigin}</div>
+                                  </div>
+
+                                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 90 }}>
+                                    <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 500 }}>
+                                      {flight.duration || ""}
+                                    </span>
+                                    <div style={{ width: "100%", height: 2, background: "#CBD5E1", position: "relative", margin: "4px 0" }}>
+                                      <div style={{ position: "absolute", right: -2, top: -4, width: 0, height: 0, borderTop: "4px solid transparent", borderBottom: "4px solid transparent", borderLeft: "5px solid #64748B" }} />
+                                    </div>
+                                    <span style={{ fontSize: "0.68rem", fontWeight: 600, color: flight.stops === 0 ? "#059669" : "#D97706" }}>
+                                      {stopsLabel}
+                                    </span>
+                                  </div>
+
+                                  <div style={{ textAlign: "left" }}>
+                                    <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#0F172A" }}>{arrTime}</div>
+                                    <div style={{ fontSize: "0.76rem", color: "#475569", fontWeight: 600 }}>{flight.destination || flightDestination}</div>
+                                  </div>
+                                </div>
+
+                                {/* Right: Price & Select */}
+                                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+                                  {price ? (
+                                    <div style={{ fontSize: "1.08rem", fontWeight: 800, color: "#059669" }}>
+                                      €{Number(price).toFixed(2)}
+                                    </div>
+                                  ) : null}
+                                  {flight.available_seats !== undefined && flight.available_seats !== null && (
+                                    <span style={{ fontSize: "0.7rem", color: "#64748B" }}>
+                                      {flight.available_seats} seats left
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    style={{
+                                      padding: "6px 14px",
+                                      background: "#2563EB",
+                                      color: "#fff",
+                                      border: "none",
+                                      borderRadius: 6,
+                                      fontSize: "0.82rem",
+                                      fontWeight: 600,
+                                      cursor: "pointer",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: 4
+                                    }}
+                                  >
+                                    Select Flight
+                                  </button>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </>
+                      ) : servivueloAlternatives.length > 0 ? (
+                        <>
+                          <div style={{ padding: "10px 14px", background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 8, fontSize: "0.82rem", color: "#92400E", display: "flex", alignItems: "center", gap: 8 }}>
+                            <Info size={16} />
+                            <span>No exact flight matches found, but here are available alternatives:</span>
+                          </div>
+
+                          {servivueloAlternatives.map((flight, idx) => {
+                            const depParsed = parseFlightDateTime(flight.departure_time, flightDate)
+                            const arrParsed = parseFlightDateTime(flight.arrival_time, flightDate)
+                            const depTime = depParsed.displayTime
+                            const arrTime = arrParsed.displayTime
+                            const airlineName = getAirlineName(flight.airline)
+                            const price = flight.total_price || flight.price_per_passenger || null
+
+                            return (
+                              <div
+                                key={flight.offer_id || idx}
+                                onClick={() => handleSelectFlight(flight)}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  padding: "14px 18px",
+                                  border: "1.5px solid #E2E8F0",
+                                  borderRadius: 10,
+                                  background: "#fff",
+                                  cursor: "pointer"
+                                }}
+                              >
+                                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                  <div style={{ width: 38, height: 38, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                    ✈️
+                                  </div>
+                                  <div>
+                                    <div style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>
+                                      {flight.airline || "Alternative Flight"} {flight.flight_number || ""}
+                                    </div>
+                                    <div style={{ fontSize: "0.8rem", color: "#475569" }}>
+                                      {flight.origin} ({depTime}) ➔ {flight.destination} ({arrTime})
+                                    </div>
+                                  </div>
+                                </div>
+                                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                  {price && <span style={{ fontWeight: 700, color: "#059669" }}>€{Number(price).toFixed(2)}</span>}
+                                  <button type="button" style={{ padding: "6px 14px", background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.8rem", fontWeight: 600 }}>
+                                    Select
+                                  </button>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </>
+                      ) : (
+                        <div style={{ padding: "36px 16px", textAlign: "center", color: "#64748B", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+                          <Plane size={36} style={{ opacity: 0.4 }} />
+                          <div style={{ fontWeight: 600, color: "#1E293B", fontSize: "0.95rem" }}>
+                            {servivueloMessage || "No commercial flights found for this route and date."}
+                          </div>
+                          {servivueloError && (
+                            <div style={{ fontSize: "0.78rem", color: "#DC2626", maxWidth: 440 }}>
+                              {servivueloError}
+                            </div>
+                          )}
+                          <div style={{ fontSize: "0.82rem", color: "#64748B" }}>
+                            You can try a different date or choose from our curated Popular Route Presets.
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setFlightModalTab("presets")}
+                            style={{
+                              marginTop: 6,
+                              padding: "8px 18px",
+                              background: "#F1F5F9",
+                              border: "1px solid #CBD5E1",
+                              borderRadius: 6,
+                              fontSize: "0.82rem",
+                              fontWeight: 600,
+                              color: "#1E293B",
+                              cursor: "pointer"
+                            }}
+                          >
+                            View Popular Route Presets
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ padding: "48px 16px", textAlign: "center", color: "#64748B", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+                      <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem" }}>
+                        ✈️
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: "1rem", color: "#0F172A" }}>
+                          Live Servivuelo GDS Flight Search
+                        </div>
+                        <div style={{ fontSize: "0.82rem", color: "#64748B", marginTop: 4, maxWidth: 460 }}>
+                          Enter your Origin and Destination airport codes above (e.g. MAD, BCN, CDG, JFK), choose your departure date, and click <strong>Search Flights</strong> to display real-time commercial airline schedules.
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tab 2: Popular Route Presets */}
+            {flightModalTab === "presets" && (
+              <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+                <div style={{ padding: "16px 24px", borderBottom: "1px solid #F1F5F9" }}>
+                  <div style={{ position: "relative" }}>
+                    <Search size={18} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }} />
+                    <input
+                      value={flightSearchQuery}
+                      onChange={(e) => setFlightSearchQuery(e.target.value)}
+                      placeholder="Search airline, route, or airport (e.g. Reykjavik, New York, AF006, FI614)..."
+                      style={{
+                        width: "100%",
+                        height: 40,
+                        padding: "0 14px 0 38px",
+                        border: "1.5px solid #CBD5E1",
+                        borderRadius: 8,
+                        fontSize: "0.88rem",
+                        outline: "none",
+                        boxSizing: "border-box"
+                      }}
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div style={{ padding: "16px 24px", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    Curated International Flight Routes ({filteredFlightRoutes.length})
+                  </div>
+
+                  {filteredFlightRoutes.length === 0 ? (
+                    <div style={{ padding: "32px 16px", textAlign: "center", color: "#64748B" }}>
+                      <Plane size={32} style={{ margin: "0 auto 8px", opacity: 0.4 }} />
+                      <div>No preset flights matching "{flightSearchQuery}".</div>
+                      <div style={{ fontSize: "0.8rem", color: "#94A3B8", marginTop: 4 }}>
+                        Tip: You can use the Live Flight Search tab to search any commercial route worldwide via Servivuelo!
+                      </div>
+                    </div>
+                  ) : (
+                    filteredFlightRoutes.map((route, rIdx) => (
+                      <div
+                        key={rIdx}
+                        onClick={() => handleSelectFlight(route)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          padding: "12px 16px",
+                          border: "1.5px solid #E2E8F0",
+                          borderRadius: 8,
+                          background: "#fff",
+                          cursor: "pointer",
+                          transition: "all 0.15s"
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F8FAFC" }}
+                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.background = "#fff" }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                          <div style={{ width: 40, height: 40, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem" }}>
+                            ✈️
+                          </div>
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <span style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>{route.airline} {route.flightNumber}</span>
+                              <span style={{ fontSize: "0.75rem", background: "#F1F5F9", color: "#475569", padding: "1px 6px", borderRadius: 4 }}>{route.duration}</span>
+                            </div>
+                            <div style={{ fontSize: "0.82rem", color: "#475569", marginTop: 2 }}>
+                              <strong>{route.depCity} ({route.depCode})</strong> {route.depTime} ➔ <strong>{route.arrCity} ({route.arrCode})</strong> {route.arrTime}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          style={{
+                            padding: "6px 14px",
+                            background: "#2563EB",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: 6,
+                            fontSize: "0.8rem",
+                            fontWeight: 600,
+                            cursor: "pointer"
+                          }}
+                        >
+                          Select
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Modal Footer */}
+            <div style={{ padding: "12px 24px", background: "#F8FAFC", borderTop: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: "0.76rem", color: "#64748B", display: "flex", alignItems: "center", gap: 6 }}>
+                <span>🔒 Servivuelo GDS Connected</span>
+                <span>•</span>
+                <span>Directly fills itinerary flight schedule</span>
               </span>
               <button
                 type="button"
                 onClick={() => setIsFlightSearchModalOpen(false)}
-                style={{ padding: "8px 16px", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600, color: "#374151", cursor: "pointer" }}
+                style={{ padding: "7px 16px", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600, color: "#374151", cursor: "pointer" }}
               >
                 Close
               </button>

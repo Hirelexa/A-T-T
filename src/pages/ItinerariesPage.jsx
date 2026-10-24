@@ -2400,28 +2400,6 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
 
                   <div>
                     <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
-                      <span>Connect trip</span>
-                      <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Connect this button to one of your active trips on WeTravel">i</span>
-                    </label>
-                    <div style={{ border: "1.5px solid #FFC2C2", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "#FEF2F2", textAlign: "center" }}>
-                      <span style={{ fontSize: "0.85rem", color: "#64748B", fontWeight: 500 }}>No connected trip</span>
-                      <button 
-                        type="button" 
-                        style={{ 
-                          background: "#2D3748", color: "#fff", border: "none", borderRadius: 6, 
-                          padding: "8px 16px", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" 
-                        }}
-                      >
-                        Connect Now
-                      </button>
-                    </div>
-                    <div style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: 6, fontWeight: 500 }}>
-                      Connect your trip to activate the booking button.
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ ...fieldLabelStyle, display: "flex", alignItems: "center", gap: 6 }}>
                       <span>Highlight color</span>
                       <span style={{ fontSize: "0.68rem", color: "#64748B", cursor: "pointer", border: "1px solid #CBD5E1", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }} title="Customize the background color accent of this button">i</span>
                     </label>
