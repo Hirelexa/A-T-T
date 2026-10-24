@@ -510,11 +510,77 @@ function ItemList({ items, setItems, addLabel, listId, onMoveItem, otherListName
               cursor: 'default',
             }}
           >
-            <div
-              title="Drag to reorder or move between sections"
-              style={{ cursor: 'grab', display: 'flex', alignItems: 'center', padding: '4px', color: '#9CA3AF', touchAction: 'none' }}
-            >
-              <GripVertical size={16} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <div
+                title="Drag to reorder or move between sections"
+                style={{ cursor: 'grab', display: 'flex', alignItems: 'center', padding: '4px 2px', color: '#9CA3AF', touchAction: 'none' }}
+              >
+                <GripVertical size={16} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <button
+                  type="button"
+                  title="Move up"
+                  disabled={i === 0}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (i > 0) {
+                      if (onMoveItem) onMoveItem(listId, i, listId, i - 1)
+                      else {
+                        const copy = [...items]
+                        const [m] = copy.splice(i, 1)
+                        copy.splice(i - 1, 0, m)
+                        setItems(copy)
+                      }
+                    }
+                  }}
+                  style={{
+                    border: '1px solid #E5E7EB',
+                    background: i === 0 ? '#F9FAFB' : '#fff',
+                    color: i === 0 ? '#D1D5DB' : '#4B5563',
+                    cursor: i === 0 ? 'not-allowed' : 'pointer',
+                    borderRadius: 3,
+                    padding: '2px 4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    lineHeight: 1,
+                  }}
+                >
+                  <ChevronUp size={11} />
+                </button>
+                <button
+                  type="button"
+                  title="Move down"
+                  disabled={i === items.length - 1}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (i < items.length - 1) {
+                      if (onMoveItem) onMoveItem(listId, i, listId, i + 1)
+                      else {
+                        const copy = [...items]
+                        const [m] = copy.splice(i, 1)
+                        copy.splice(i + 1, 0, m)
+                        setItems(copy)
+                      }
+                    }
+                  }}
+                  style={{
+                    border: '1px solid #E5E7EB',
+                    background: i === items.length - 1 ? '#F9FAFB' : '#fff',
+                    color: i === items.length - 1 ? '#D1D5DB' : '#4B5563',
+                    cursor: i === items.length - 1 ? 'not-allowed' : 'pointer',
+                    borderRadius: 3,
+                    padding: '2px 4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    lineHeight: 1,
+                  }}
+                >
+                  <ChevronDown size={11} />
+                </button>
+              </div>
             </div>
             <div style={{ flex: 1, position: 'relative' }}>
               <input

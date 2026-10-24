@@ -161,6 +161,18 @@ export const motApi = {
     json(`/mot/admin/bookings/${id}/approve`, { method: "POST", body: JSON.stringify({ note: note || null }) }),
   declineBooking: (id, note) =>
     json(`/mot/admin/bookings/${id}/decline`, { method: "POST", body: JSON.stringify({ note: note || null }) }),
+  searchFlights: (payload) =>
+    json("/mot/public/flights/search", { method: "POST", body: JSON.stringify(payload) }),
+  searchAirports: (q) =>
+    json(`/mot/public/flights/airports?q=${encodeURIComponent(q || "")}&limit=20`),
+}
+
+// ── Flights (Servivuelo API) ────────────────────────────
+export const flightApi = {
+  searchServivuelo: (payload) =>
+    json("/mot/public/flights/search", { method: "POST", body: JSON.stringify(payload) }),
+  searchAirports: (q) =>
+    json(`/mot/public/flights/airports?q=${encodeURIComponent(q || "")}&limit=20`),
 }
 
 // ── CRM ─────────────────────────────────────────────────

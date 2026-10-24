@@ -11,12 +11,13 @@ import {
 import { itineraryDocsApi, inquiriesApi, authApi, isAdmin, tripsApi } from "../lib/api"
 import RouteMapVisualizer from "../components/RouteMapVisualizer"
 import Logo from "../components/Logo"
+import { generateAndDownloadBrochurePdf } from "../utils/itineraryPdfGenerator"
 
 import { DESTINATION_PHOTOS, resolveDestinationPhoto, getDefaultSections, formatDateDisplay, normalizeExternalUrl } from "../components/ItineraryEditor"
 
 // Authentic high-fidelity architectural photo palette ensuring unique, sequential images across all sections
 export const ARCHITECTURAL_IMAGE_PALETTE = [
-  "/destinations/architecture_trip.jpg",
+  "/destinations/hero-architecture.jpg",
   "/destinations/trip-tokyo.jpg",
   "/destinations/trip-barcelona.jpg",
   "/rotterdam-cube-houses.jpg",
@@ -1244,8 +1245,16 @@ export default function SharedItineraryPage() {
 
           {/* Export / Print */}
           <button
-            onClick={() => window.print()}
-            title="Print or Save PDF"
+            onClick={() => {
+              generateAndDownloadBrochurePdf({
+                itinerary: doc || { name: title },
+                sections: sections || [],
+                version: "full",
+                shareUrl: window.location.href,
+                connectedTrip: connectedTrip
+              })
+            }}
+            title="Download PDF Brochure"
             style={{
               width: 34,
               height: 34,
@@ -1413,7 +1422,7 @@ export default function SharedItineraryPage() {
                               objectPosition: "center",
                               display: "block"
                             }}
-                            onError={(e) => { e.currentTarget.src = ARCHITECTURAL_IMAGE_PALETTE[secIdx % ARCHITECTURAL_IMAGE_PALETTE.length] || "/destinations/architecture_trip.jpg" }}
+                            onError={(e) => { e.currentTarget.src = ARCHITECTURAL_IMAGE_PALETTE[secIdx % ARCHITECTURAL_IMAGE_PALETTE.length] || "/destinations/hero-architecture.jpg" }}
                           />
 
                           {/* Gradient Overlay Scrim matching WeTravel Reference */}
@@ -1497,7 +1506,7 @@ export default function SharedItineraryPage() {
                           src={sec.image || getSectionImage(sec, secIdx, sections.length, connectedTrip, title, subtitle)} 
                           alt={(sec.title && sec.title !== "TITLE") ? sec.title : title}
                           style={{ width: "100%", height: "100%", objectFit: "cover" }} 
-                          onError={e => { e.currentTarget.src = ARCHITECTURAL_IMAGE_PALETTE[secIdx % ARCHITECTURAL_IMAGE_PALETTE.length] || "/destinations/architecture_trip.jpg" }}
+                          onError={e => { e.currentTarget.src = ARCHITECTURAL_IMAGE_PALETTE[secIdx % ARCHITECTURAL_IMAGE_PALETTE.length] || "/destinations/hero-architecture.jpg" }}
                         />
                         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.8) 100%)" }} />
                         <div style={{ position: "absolute", bottom: 18, left: 18, right: 18, color: "#fff" }}>
@@ -2362,9 +2371,32 @@ export default function SharedItineraryPage() {
                                   {(item.fileUrl || item.attachmentUrl || item.url) && (
                                     <a
                                       href={item.fileUrl || item.attachmentUrl || item.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      download={item.fileName || "document.pdf"}
+                                      download={item.fileName || item.attachmentName || item.title || "document"}
+                                      onClick={(e) => {
+                                        const raw = item.fileUrl || item.attachmentUrl || item.url
+                                        if (raw && typeof raw === "string" && raw.startsWith("data:")) {
+                                          e.preventDefault()
+                                          try {
+                                            const parts = raw.split(",")
+                                            const mime = parts[0].match(/:(.*?);/)?.[1] || "application/octet-stream"
+                                            const bstr = atob(parts[1])
+                                            let n = bstr.length
+                                            const u8 = new Uint8Array(n)
+                                            while (n--) u8[n] = bstr.charCodeAt(n)
+                                            const blob = new Blob([u8], { type: mime })
+                                            const bUrl = URL.createObjectURL(blob)
+                                            const a = document.createElement("a")
+                                            a.href = bUrl
+                                            a.download = item.fileName || item.attachmentName || item.title || "document"
+                                            document.body.appendChild(a)
+                                            a.click()
+                                            document.body.removeChild(a)
+                                            setTimeout(() => URL.revokeObjectURL(bUrl), 60000)
+                                          } catch (err) {
+                                            console.error("Download error:", err)
+                                          }
+                                        }
+                                      }}
                                       style={{
                                         display: "inline-flex",
                                         alignItems: "center",
@@ -2416,15 +2448,15 @@ export default function SharedItineraryPage() {
                                 </div>
                               )}
 
-                              {/* 11. IMAGE */}
-                              {item.type === "image" && (item.image || (item.images && item.images[0])) && (
-                                <div style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                              {/* Item Photo / Image */}
+                              {(item.image || (item.images && item.images[0])) && (
+                                <div style={{ marginTop: 10, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
                                   <img 
                                     src={item.image || item.images[0]} 
                                     alt={item.title || "Itinerary photo"} 
                                     referrerPolicy="no-referrer"
-                                    onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = "/destinations/architecture_trip.jpg" }}
-                                    style={{ width: "100%", maxHeight: 420, objectFit: "cover", display: "block" }} 
+                                    onError={e => { e.currentTarget.onerror = null; e.currentTarget.style.opacity = "0.7" }}
+                                    style={{ width: "100%", maxHeight: 380, objectFit: "cover", display: "block" }} 
                                   />
                                 </div>
                               )}
