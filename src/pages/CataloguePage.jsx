@@ -23,7 +23,9 @@ import {
   Globe,
   Copy,
   Star,
-  Sparkles
+  Sparkles,
+  ArrowUp,
+  ArrowDown
 } from "lucide-react"
 
 const C = {
@@ -1242,8 +1244,9 @@ function ToursTab({ showToast }) {
   const destDropdownRef = useRef(null)
 
   const [form, setForm] = useState({
-    title: "", city: "", description: "", cover_image: "", gallery: [], category: ""
+    title: "", city: "", description: "", cover_image: "", gallery: [], category: "", highlights: []
   })
+  const [newHighlightInput, setNewHighlightInput] = useState("")
   const [galleryUrlInput, setGalleryUrlInput] = useState("")
   const [destSearch, setDestSearch] = useState("")
   const [isOpenDest, setIsOpenDest] = useState(false)
@@ -1332,8 +1335,10 @@ function ToursTab({ showToast }) {
       is_recommended: false,
       is_featured: false,
       new_tag_override: "auto",
+      highlights: [],
       existingMeta: {},
     })
+    setNewHighlightInput("")
     setGalleryUrlInput("")
     setDestSearch("")
     setIsOpenDest(false)
@@ -1350,6 +1355,7 @@ function ToursTab({ showToast }) {
     let languages = ""
     let newTagOverride = "auto"
     let currentMeta = {}
+    let highlights = []
     if (tour.trip_metadata) {
       try {
         const meta = typeof tour.trip_metadata === "string" ? JSON.parse(tour.trip_metadata) : tour.trip_metadata
@@ -1363,9 +1369,15 @@ function ToursTab({ showToast }) {
         languages = currentMeta.languages || currentMeta.languages_available || ""
         if (currentMeta.new_tag_override) newTagOverride = currentMeta.new_tag_override
         else if (currentMeta.is_new !== undefined) newTagOverride = currentMeta.is_new ? "always" : "never"
+        if (Array.isArray(currentMeta.highlights)) {
+          highlights = [...currentMeta.highlights]
+        }
       } catch (e) {
         console.error("Failed to parse trip metadata", e)
       }
+    }
+    if (!highlights.length && Array.isArray(tour.highlights)) {
+      highlights = [...tour.highlights]
     }
     if (!languages && tour.languages) languages = tour.languages
     if (!isFeatured && tour.is_featured) isFeatured = !!tour.is_featured
@@ -1385,13 +1397,52 @@ function ToursTab({ showToast }) {
       is_recommended: isRecommended,
       is_featured: isFeatured,
       new_tag_override: newTagOverride,
+      highlights: highlights,
       existingMeta: currentMeta,
     })
+    setNewHighlightInput("")
     setDestSearch(tour.destination || "")
     setIsOpenDest(false)
     setEditingTourId(tour.id)
     setGalleryUrlInput("")
     setShowModal(true)
+  }
+
+  const handleAddHighlight = () => {
+    if (!newHighlightInput.trim()) return
+    const text = newHighlightInput.trim()
+    setForm(prev => ({
+      ...prev,
+      highlights: [...(prev.highlights || []), text]
+    }))
+    setNewHighlightInput("")
+  }
+
+  const handleEditHighlight = (index, value) => {
+    setForm(prev => {
+      const next = [...(prev.highlights || [])]
+      next[index] = value
+      return { ...prev, highlights: next }
+    })
+  }
+
+  const handleDeleteHighlight = (index) => {
+    setForm(prev => ({
+      ...prev,
+      highlights: (prev.highlights || []).filter((_, i) => i !== index)
+    }))
+  }
+
+  const handleMoveHighlight = (index, direction) => {
+    setForm(prev => {
+      const list = [...(prev.highlights || [])]
+      const targetIndex = direction === "up" ? index - 1 : index + 1
+      if (targetIndex < 0 || targetIndex >= list.length) return prev
+      const temp = list[index]
+      list[index] = list[targetIndex]
+      list[targetIndex] = temp
+      return { ...prev, highlights: list }
+    })
   }
 
   const handleToggleLock = (tour, e) => {
@@ -1514,9 +1565,14 @@ function ToursTab({ showToast }) {
 
     setSaving(true)
     const existingMeta = form.existingMeta || {}
+    const cleanedHighlights = (form.highlights || [])
+      .map(h => (typeof h === "string" ? h.trim() : ""))
+      .filter(Boolean)
+
     const metaPayload = {
       ...existingMeta,
       tripType: "tour",
+      highlights: cleanedHighlights,
       gallery: form.gallery,
       languages: form.languages ? form.languages.trim() : null,
       languages_available: form.languages ? form.languages.trim() : null,
@@ -2047,6 +2103,127 @@ function ToursTab({ showToast }) {
             onChange={val => setForm(p => ({ ...p, description: val }))}
             placeholder="Full tour description..."
           />
+        </div>
+
+        {/* Tour Highlights Management */}
+        <div style={{ ...s.fieldWrap, background: "#F8FAFC", border: `1px solid ${C.border}`, borderRadius: 8, padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <label style={{ ...s.label, color: C.dark, margin: 0, fontSize: "0.85rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+              <Sparkles size={15} color="#2563EB" /> {t("tours.tour_highlights", "Tour Highlights")}
+              <span style={{ fontSize: "0.72rem", fontWeight: 600, color: C.muted, background: "#fff", border: `1px solid ${C.border}`, padding: "2px 8px", borderRadius: 10 }}>
+                {(form.highlights || []).length} {form.highlights?.length === 1 ? "item" : "items"}
+              </span>
+            </label>
+          </div>
+          <p style={{ fontSize: "0.74rem", color: C.muted, margin: "0 0 12px 0" }}>
+            Add, edit, or delete key architectural landmarks and route highlights shown in the Tour Highlights section of the public website.
+          </p>
+
+          {/* Existing Highlights List */}
+          {(form.highlights || []).length > 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
+              {form.highlights.map((item, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    background: "#ffffff",
+                    border: `1px solid ${C.border}`,
+                    borderRadius: 6,
+                    padding: "6px 10px",
+                  }}
+                >
+                  <span style={{ color: "#FF6B5A", fontWeight: 900, fontSize: "1.2rem", lineHeight: 1, userSelect: "none" }}>·</span>
+                  <input
+                    type="text"
+                    value={item}
+                    onChange={(e) => handleEditHighlight(idx, e.target.value)}
+                    placeholder="Landmark name..."
+                    style={{
+                      flex: 1,
+                      border: "none",
+                      outline: "none",
+                      fontFamily: "inherit",
+                      fontSize: "0.84rem",
+                      color: C.dark,
+                      background: "transparent",
+                      padding: "4px 0",
+                    }}
+                  />
+                  <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleMoveHighlight(idx, "up")}
+                        title="Move up"
+                        style={{ background: "none", border: "none", color: C.muted, cursor: "pointer", padding: "3px 4px", display: "flex", alignItems: "center" }}
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                    )}
+                    {idx < form.highlights.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleMoveHighlight(idx, "down")}
+                        title="Move down"
+                        style={{ background: "none", border: "none", color: C.muted, cursor: "pointer", padding: "3px 4px", display: "flex", alignItems: "center" }}
+                      >
+                        <ArrowDown size={13} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteHighlight(idx)}
+                      title="Delete highlight"
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: C.red,
+                        cursor: "pointer",
+                        padding: "3px",
+                        display: "flex",
+                        alignItems: "center",
+                        borderRadius: 4,
+                        marginLeft: 4,
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ padding: "12px 14px", background: "#ffffff", border: `1px dashed ${C.border}`, borderRadius: 6, color: C.subtle, fontSize: "0.8rem", textAlign: "center", marginBottom: 12 }}>
+              No highlights configured yet. Add landmarks below to display them on the tour page.
+            </div>
+          )}
+
+          {/* Add Highlight Input Row */}
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              type="text"
+              value={newHighlightInput}
+              onChange={(e) => setNewHighlightInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddHighlight();
+                }
+              }}
+              placeholder="e.g. Sagrada Família, Eiffel Tower, Le Monolithe..."
+              style={{ ...s.input, flex: 1, height: 36, fontSize: "0.84rem" }}
+            />
+            <button
+              type="button"
+              onClick={handleAddHighlight}
+              style={{ ...s.btnPrimary, height: 36, whiteSpace: "nowrap", padding: "0 14px", fontSize: "0.82rem" }}
+            >
+              + Add Highlight
+            </button>
+          </div>
         </div>
         <div style={s.fieldWrap}>
           <label style={s.label}>{t("form.hero_image", "Hero Image *")}</label>
