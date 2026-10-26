@@ -242,6 +242,14 @@ export const paymentsApi = {
   createPayout:         (data)      => json("/payments/admin/payouts", { method: "POST", body: JSON.stringify(data) }),
   listVirtualCards:     (skip = 0, limit = 100) => json(`/payments/admin/wetravel-cards?skip=${skip}&limit=${limit}`),
   createVirtualCard:    (data)      => json("/payments/admin/wetravel-cards", { method: "POST", body: JSON.stringify(data) }),
+  // Personalized Payment Links
+  listLinks:            (params = {}) => {
+    const q = new URLSearchParams(params).toString()
+    return json(`/payments/links${q ? `?${q}` : ""}`)
+  },
+  createLink:           (data)      => json("/payments/links", { method: "POST", body: JSON.stringify(data) }),
+  getLink:              (id)        => json(`/payments/links/${id}`),
+  cancelLink:           (id)        => json(`/payments/links/${id}/cancel`, { method: "POST" }),
 }
 
 // ── Bookings ────────────────────────────────────────────
