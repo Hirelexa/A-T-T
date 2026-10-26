@@ -27,6 +27,12 @@ const TABS = [
   { id: "csr-page", label: "CSR Page", modules: ["tours"], pageKey: "csr" },
   { id: "events-page", label: "Events Page", modules: ["tours"], pageKey: "events" },
   { id: "tour-packages-page", label: "Tour Packages — Page Content", modules: ["tours"], pageKey: "tour-packages" },
+  { id: "tours-display-page", label: "Tours Catalogue Page", modules: ["tours"], pageKey: "tours-display" },
+  { id: "destinations-page", label: "Destinations Page", modules: ["tours"], pageKey: "destinations" },
+  { id: "blog-page", label: "Blog Listing Page", modules: ["tours"], pageKey: "blog" },
+  { id: "reviews-page", label: "Reviews Listing Page", modules: ["tours"], pageKey: "reviews" },
+  { id: "newsletter-page", label: "Newsletter Page", modules: ["tours"], pageKey: "newsletter" },
+  { id: "legal-note-page", label: "Legal Note Page", modules: ["tours"], pageKey: "legal-note" },
   { id: "global-header", label: "Global Header", modules: ["trips"], pageKey: "global-header" },
   { id: "trip-menu", label: "Menu Management", modules: ["trips"] },
   { id: "custom-pages", label: "Website Pages & URLs", modules: ["trips"] },
@@ -588,6 +594,65 @@ const TOURS_PAGE_CONFIGS = {
       { key: "intro", label: "Intro", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Paragraph", type: "textarea" },
+      ] },
+    ],
+  },
+  "tours-display": {
+    slug: "tours-display",
+    sections: [
+      { key: "hero", label: "Catalogue Page Header", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. Catalogue)", type: "text" },
+        { name: "title", label: "Page Title (e.g. All Architecture Tours)", type: "text" },
+        { name: "body", label: "Intro Description", type: "textarea" },
+      ] },
+    ],
+  },
+  destinations: {
+    slug: "destinations",
+    sections: [
+      { key: "hero", label: "Destinations Page Header", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. · DESTINATIONS)", type: "text" },
+        { name: "title", label: "Page Title", type: "text" },
+        { name: "body", label: "Intro Paragraph", type: "textarea" },
+      ] },
+    ],
+  },
+  blog: {
+    slug: "blog",
+    sections: [
+      { key: "hero", label: "Blog Listing Header", fields: [
+        { name: "title", label: "Page Title (e.g. BLOG ·)", type: "text" },
+        { name: "body", label: "Intro Description", type: "textarea" },
+      ] },
+    ],
+  },
+  reviews: {
+    slug: "reviews",
+    sections: [
+      { key: "hero", label: "Reviews Header and Intro", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. · Reviews)", type: "text" },
+        { name: "title", label: "Page Title (e.g. What our travellers say)", type: "text" },
+        { name: "body", label: "Intro Description", type: "textarea" },
+      ] },
+    ],
+  },
+  newsletter: {
+    slug: "newsletter",
+    sections: [
+      { key: "hero", label: "Newsletter Header and Intro", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. · Newsletter)", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Intro Description", type: "textarea" },
+      ] },
+    ],
+  },
+  "legal-note": {
+    slug: "legal-note",
+    sections: [
+      { key: "hero", label: "Legal Note Header Banner", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. Official Information)", type: "text" },
+        { name: "title", label: "Header Title", type: "text" },
+        { name: "body", label: "Intro Paragraph", type: "textarea" },
       ] },
     ],
   },
