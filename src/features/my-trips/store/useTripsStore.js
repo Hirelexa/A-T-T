@@ -44,6 +44,134 @@ export function initCheckoutQuestions(existingQuestions) {
   return unique
 }
 
+export const DEFAULT_POST_BOOKING_TASKS = [
+  {
+    id: 'default-task-participant-info',
+    title: 'Participant information',
+    subtitle: 'Information collected after checkout',
+    dueText: 'Right after checkout',
+    remindersText: 'Auto-reminders active',
+    questions: [
+      {
+        id: 'q-passport-pic',
+        type: 'file',
+        label: 'Passport document picture',
+        required: true,
+        editable: true,
+      },
+    ],
+  },
+  {
+    id: 'default-task-about-you',
+    title: 'Tell us about you',
+    subtitle: 'Information collected after checkout',
+    dueText: 'Right after checkout',
+    remindersText: 'Auto-reminders active',
+    questions: [
+      {
+        id: 'q-arch-relation',
+        type: 'radio',
+        label: 'What is your relation with architecture ?',
+        required: true,
+        editable: true,
+        options: [
+          'I am an active Architect',
+          'I am a retired Architect',
+          'I am an Architecture lover',
+        ],
+      },
+      {
+        id: 'q-itinerary-highlight',
+        type: 'text',
+        label: 'What is your highlight of the itinerary ?',
+        required: true,
+        editable: true,
+      },
+      {
+        id: 'q-comfortable-english',
+        type: 'radio',
+        label: 'Are you confortable in english ?',
+        required: true,
+        editable: true,
+        options: [
+          'English is not a problem for me',
+          'I can understand english',
+          'Not at all',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'default-task-health',
+    title: 'Tell us about your health',
+    subtitle: 'Information collected after checkout',
+    dueText: 'Right after checkout',
+    remindersText: 'Auto-reminders active',
+    questions: [
+      {
+        id: 'q-mobility-diff',
+        type: 'text',
+        label: 'Do you have mobility difficulties ?',
+        required: true,
+        editable: true,
+      },
+      {
+        id: 'q-dietary-rest',
+        type: 'text',
+        label: 'Do you have any dietary restrictions ?',
+        required: true,
+        editable: true,
+      },
+      {
+        id: 'q-health-prob',
+        type: 'text',
+        label: 'Do you have any health problems ?',
+        required: true,
+        editable: true,
+      },
+      {
+        id: 'q-emergency-contact',
+        type: 'text',
+        label: 'Do you want to share an emergency contact ?',
+        required: true,
+        editable: true,
+      },
+    ],
+  },
+]
+
+export function cloneDefaultPostBookingTasks() {
+  return DEFAULT_POST_BOOKING_TASKS.map(t => ({
+    ...t,
+    questions: (t.questions || []).map(q => ({
+      ...q,
+      options: Array.isArray(q.options) ? [...q.options] : undefined,
+    })),
+  }))
+}
+
+export function initPostBookingTasks(existingTasks) {
+  if (!Array.isArray(existingTasks) || existingTasks.length === 0) {
+    return cloneDefaultPostBookingTasks()
+  }
+  const titles = new Set(existingTasks.map(t => (t.title || '').trim().toLowerCase()))
+  const merged = [...existingTasks]
+  for (const defTask of DEFAULT_POST_BOOKING_TASKS) {
+    const key = (defTask.title || '').trim().toLowerCase()
+    if (!titles.has(key)) {
+      merged.push({
+        ...defTask,
+        questions: (defTask.questions || []).map(q => ({
+          ...q,
+          options: Array.isArray(q.options) ? [...q.options] : undefined,
+        })),
+      })
+      titles.add(key)
+    }
+  }
+  return merged
+}
+
 const defaultCheckoutQs = DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q }))
 
 const defaultTasks = []
@@ -90,7 +218,7 @@ function buildTripPayload(wizardData, status = 'draft') {
     // Post-booking checkout task blocks (Step 5) — kept separate from `tasks`,
     // which is reserved for the real ParticipantTask-backed list (Step 3,
     // TripTasksSection) and is never written into trip_metadata.
-    postBookingTasks: wizardData.postBookingTasks,
+    postBookingTasks: (wizardData.postBookingTasks && wizardData.postBookingTasks.length > 0) ? wizardData.postBookingTasks : cloneDefaultPostBookingTasks(),
     eSignature: wizardData.eSignature,
     settings: {
       ...(wizardData.settings || {}),
@@ -213,7 +341,7 @@ function mapApiTrip(t, tripTours = []) {
     // response itself, not trip_metadata, so reopening the wizard shows tasks that
     // were already saved instead of always starting empty.
     tasks: (t.tasks && t.tasks.length > 0) ? t.tasks : defaultTasks,
-    postBookingTasks: (meta.postBookingTasks && meta.postBookingTasks.length > 0) ? meta.postBookingTasks : defaultTasks,
+    postBookingTasks: initPostBookingTasks(meta.postBookingTasks),
     eSignature: meta.eSignature || { enabled: false },
     settings: {
       ...(meta.settings || {}),
@@ -306,6 +434,7 @@ const useTripsStore = create((set, get) => ({
   },
 
   fetchTripsFromAPI: async () => {
+    set({ isLoading: true, apiError: null })
     try {
       const [tripsData, toursData] = await Promise.all([
         tripsApi.list(0, 2000),
@@ -313,15 +442,20 @@ const useTripsStore = create((set, get) => ({
       ])
       const toursByTrip = {}
       ;(toursData || []).forEach(tour => {
-        if (tour.trip_id) {
+        if (tour?.trip_id) {
           toursByTrip[tour.trip_id] = toursByTrip[tour.trip_id] || []
           toursByTrip[tour.trip_id].push(tour)
         }
       })
       if (Array.isArray(tripsData)) {
-        set({ trips: tripsData.map(t => mapApiTrip(t, toursByTrip[t.id])) })
+        set({ trips: tripsData.map(t => mapApiTrip(t, toursByTrip[t.id])), isLoading: false })
+      } else {
+        set({ isLoading: false })
       }
-    } catch {}
+    } catch (err) {
+      set({ isLoading: false, apiError: err.message })
+      console.error('fetchTripsFromAPI failed:', err)
+    }
   },
 
   /* ─────────────────────────────────────────
@@ -416,7 +550,7 @@ const useTripsStore = create((set, get) => ({
       customParagraphs: [], packages: [], addons: [], offeringAddons: true,
       carbonOffset: false,
       checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
-      tasks: defaultTasks, postBookingTasks: defaultTasks,
+      tasks: defaultTasks, postBookingTasks: cloneDefaultPostBookingTasks(),
       eSignature: { enabled: false },
       settings: { welcomeMessage: DEFAULT_WELCOME_MESSAGE },
       tags: [],
@@ -527,10 +661,18 @@ const useTripsStore = create((set, get) => ({
         get().updateWizardData({ tripRef: trip.trip_ref })
       }
       if (trip?.id) {
-        await get().syncTripPackages(trip.id)
-        await get().syncTripTours(trip.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+        try {
+          await get().syncTripPackages(trip.id)
+        } catch (e) {
+          console.warn('syncTripPackages failed:', e)
+        }
+        try {
+          await get().syncTripTours(trip.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+        } catch (e) {
+          console.warn('syncTripTours failed:', e)
+        }
       }
-      await get().fetchTripsFromAPI()
+      get().fetchTripsFromAPI().catch(e => console.warn('Background fetchTripsFromAPI failed:', e))
       return trip
     } catch (err) {
       console.error('autoSaveDraft:', err)
@@ -921,27 +1063,7 @@ const useTripsStore = create((set, get) => ({
   },
   removeToast: (id) => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
 
-  /* ─────────────────────────────────────────
-     FETCH
-  ───────────────────────────────────────── */
-  fetchTripsFromAPI: async () => {
-    set({ isLoading: true, apiError: null })
-    try {
-      const data = await tripsApi.list()
-      if (Array.isArray(data)) {
-        // Array.prototype.map passes (element, index, array) — mapApiTrip's second
-        // param, tripTours, was silently receiving the numeric index instead of a
-        // tours array for every element past the first, which crashed
-        // resolveTripDates's `.filter` call on anything but index 0.
-        set({ trips: data.map(t => mapApiTrip(t)), isLoading: false })
-      } else {
-        set({ isLoading: false })
-      }
-    } catch (err) {
-      set({ isLoading: false, apiError: err.message })
-      console.error('fetchTripsFromAPI failed:', err)
-    }
-  },
+
 }))
 
 export default useTripsStore
