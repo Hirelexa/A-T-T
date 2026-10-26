@@ -1388,13 +1388,17 @@ function AddQuestionModal({ initialData, onSave, onClose }) {
   const [type, setType] = useState(initialData?.type || 'text')
   const [text, setText] = useState(initialData?.label || '')
   const [required, setRequired] = useState(initialData?.required ?? true)
+  const [optionsText, setOptionsText] = useState((initialData?.options || []).join('\n'))
+
+  const hasOptions = ['radio', 'checkbox', 'dropdown'].includes(type)
+
   return (
     <>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 900 }} onClick={onClose} />
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} onClick={e => e.stopPropagation()} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 901, background: '#fff', borderRadius: 8, padding: 24, width: 420, maxWidth: '90vw', fontFamily: 'inherit', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} onClick={e => e.stopPropagation()} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 901, background: '#fff', borderRadius: 8, padding: 24, width: 440, maxWidth: '90vw', fontFamily: 'inherit', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#374151' }}>{initialData ? 'Edit Question' : 'Add Question'}</h3>
-          <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.2rem' }}>✕</button>
+          <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.2rem' }}>×</button>
         </div>
         <div style={{ display: 'flex', gap: 14, marginBottom: 16 }}>
           <div style={{ flex: 1, position: 'relative' }}>
@@ -1405,20 +1409,47 @@ function AddQuestionModal({ initialData, onSave, onClose }) {
               <option value="radio">Single Choice</option>
               <option value="checkbox">Multi Choice</option>
               <option value="dropdown">Dropdown</option>
+              <option value="file">File Upload</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: 34, color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <span style={{ position: 'absolute', right: 10, top: 34, color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▾</span>
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Required?</label>
             <YesNo value={required} onChange={setRequired} />
           </div>
         </div>
-        <div style={{ marginBottom: 24 }}>
+        <div style={{ marginBottom: hasOptions ? 16 : 24 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 6 }}>Question Label</label>
           <input value={text} onChange={e => setText(e.target.value)} placeholder="Your question..." style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} autoFocus />
         </div>
+        {hasOptions && (
+          <div style={{ marginBottom: 24 }}>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 6 }}>Options (one per line)</label>
+            <textarea
+              rows={3}
+              value={optionsText}
+              onChange={e => setOptionsText(e.target.value)}
+              placeholder="Option 1&#10;Option 2&#10;Option 3"
+              style={{ ...baseInput, width: '100%', boxSizing: 'border-box', height: 'auto', padding: '8px 12px' }}
+            />
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
           <button onClick={onClose} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: '1.5px solid #2563EB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#2563EB' }}>Cancel</button>
-          <button onClick={() => { if (text.trim()) { onSave({ id: initialData?.id || `q-${Date.now()}`, type, label: text.trim(), required, editable: true }); onClose() } }} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', cursor: text.trim() ? 'pointer' : 'not-allowed', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#fff', opacity: text.trim() ? 1 : 0.6 }}>{initialData ? 'Update Question' : 'Save Question'}</button>
+          <button onClick={() => {
+            if (text.trim()) {
+              const opts = hasOptions ? optionsText.split('\n').map(s => s.trim()).filter(Boolean) : undefined
+              onSave({
+                id: initialData?.id || `q-${Date.now()}`,
+                type,
+                label: text.trim(),
+                required,
+                editable: true,
+                ...(opts && opts.length ? { options: opts } : {})
+              })
+              onClose()
+            }
+          }} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', cursor: text.trim() ? 'pointer' : 'not-allowed', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#fff', opacity: text.trim() ? 1 : 0.6 }}>{initialData ? 'Update Question' : 'Save Question'}</button>
         </div>
       </motion.div>
     </>
@@ -1428,8 +1459,8 @@ function AddQuestionModal({ initialData, onSave, onClose }) {
 function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onMoveQ, onUpdateTask, onDeleteTask, onDeleteQ }) {
   const [expanded, setExpanded] = useState(true)
   const title = isCheckout ? 'Checkout Info' : task?.title
-  const subtitle = isCheckout ? 'Information collected at checkout' : task?.subtitle
-  const dueText = isCheckout ? 'At checkout' : task?.dueText
+  const subtitle = isCheckout ? 'Information collected at checkout' : (task?.subtitle || 'Information collected after checkout')
+  const dueText = isCheckout ? 'At checkout' : (task?.dueText || 'Right after checkout')
 
   return (
     <div style={{ padding: 24, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 20 }}>
@@ -1453,30 +1484,56 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onMoveQ, onUp
               {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </button>
           </div>
-          {dueText && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: isCheckout ? '#9CA3AF' : '#2563EB' }}><Clock size={13} /> Due: {dueText}</div>}
-          {!isCheckout && task?.remindersText && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: '#F97316' }}><BellOff size={13} /> {task.remindersText}</div>}
+          {dueText && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: isCheckout ? '#9CA3AF' : '#0284C7' }}>
+              <Clock size={13} /> Due: {dueText}
+            </div>
+          )}
+          {!isCheckout && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: '#0284C7', cursor: 'pointer' }} title="Lock date configuration">
+              <Lock size={13} /> Set lock date (optional)
+            </div>
+          )}
         </div>
       </div>
       {expanded && (
         <>
           <div>
             {(questions || []).map((q, i) => (
-              <div key={q.id || i} style={{ display: 'flex', alignItems: 'center', padding: '12px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none' }}>
-                <GripVertical size={15} color="#9CA3AF" style={{ marginRight: 14, cursor: 'grab' }} />
-                <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#4B5563' }}>{q.label} {q.required && <span style={{ color: '#EF4444' }}>*</span>}</span>
-                <div style={{ display: 'flex', gap: 14, alignItems: 'center', color: '#9CA3AF' }}>
-                  <span style={{ cursor: 'pointer', display: 'flex' }} title="Edit question" onClick={() => onEditQ && onEditQ(q)}><Pencil size={13} /></span>
-                  <span style={{ cursor: 'pointer', display: 'flex' }} title="Delete question" onClick={() => onDeleteQ && onDeleteQ(q.id)}><Trash2 size={13} /></span>
-                  {onMoveQ && (
-                    <span style={{ cursor: 'pointer', display: 'flex' }} title="Move question" onClick={() => onMoveQ(i)}><ArrowUpDown size={13} /></span>
-                  )}
+              <div key={q.id || i} style={{ padding: '12px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none' }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <GripVertical size={15} color="#9CA3AF" style={{ marginRight: 14, cursor: 'grab' }} />
+                  <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#4B5563' }}>
+                    {q.label} {q.required && <span style={{ color: '#F97316' }}>*</span>}
+                  </span>
+                  <div style={{ display: 'flex', gap: 14, alignItems: 'center', color: '#9CA3AF' }}>
+                    <span style={{ cursor: 'pointer', display: 'flex' }} title="Edit question" onClick={() => onEditQ && onEditQ(q)}><Pencil size={13} /></span>
+                    <span style={{ cursor: 'pointer', display: 'flex' }} title="Delete question" onClick={() => onDeleteQ && onDeleteQ(q.id)}><Trash2 size={13} /></span>
+                    {onMoveQ && (
+                      <span style={{ cursor: 'pointer', display: 'flex' }} title="Move question" onClick={() => onMoveQ(i)}><ArrowUpDown size={13} /></span>
+                    )}
+                  </div>
                 </div>
+                {Array.isArray(q.options) && q.options.length > 0 && (
+                  <div style={{ marginLeft: 29, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {q.options.map((opt, oi) => (
+                      <span key={oi} style={{ fontSize: '0.75rem', color: '#4B5563', lineHeight: 1.4 }}>{opt}</span>
+                    ))}
+                  </div>
+                )}
+                {q.type === 'file' && (
+                  <div style={{ marginLeft: 29, marginTop: 8 }}>
+                    <button type="button" disabled style={{ padding: '5px 16px', border: '1px solid #D1D5DB', borderRadius: 4, background: '#F9FAFB', fontSize: '0.75rem', color: '#374151', cursor: 'default' }}>
+                      Upload
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
           <button onClick={onAddQ} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0, marginTop: 20 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-            <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add question</span>
+            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0284C7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+            <span style={{ fontSize: '0.8rem', color: '#0284C7', fontWeight: 600 }}>Add question</span>
           </button>
         </>
       )}
@@ -2812,15 +2869,17 @@ export default function CreateTripWizard({ onRouteBack }) {
     if (nextDef?.requiresTripId && !editingTripId) {
       // Trip doesn't exist yet — save it first so the gated step has an id to work with.
       try {
+        setAutoSaveMsg('Saving draft...')
         const trip = await autoSaveDraft()
         if (trip?.id) {
-          setAutoSaveMsg('Auto-saved')
+          setAutoSaveMsg('Draft saved')
           setTimeout(() => setAutoSaveMsg(''), 3000)
           setWizardStep(nextStep)
           scrollToTop()
         }
-      } catch {
-        // Error toast is dispatched by autoSaveDraft
+      } catch (err) {
+        setAutoSaveMsg(err?.message ? `Save failed: ${err.message}` : 'Save failed')
+        setTimeout(() => setAutoSaveMsg(''), 5000)
       }
       return
     }

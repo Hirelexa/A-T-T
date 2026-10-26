@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { PaymentLinksTab } from "../components/PaymentLinksTab"
 import { AnimatePresence } from "framer-motion"
 import { paymentsApi, bookingsApi, inquiriesApi } from "../lib/api"
 import { useLanguage } from "../i18n"
@@ -8,6 +9,7 @@ import { subscribeRealtime } from "../lib/realtime"
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
   { id: "business-payments", label: "Business Payments" },
+  { id: "payment-links",     label: "Payment Links" },
   { id: "payout-accounts",   label: "Payout Accounts" },
 ]
 
@@ -103,6 +105,7 @@ export default function PaymentsPage() {
   const categoriesTranslated = [
     { id: "balance",           label: t("payments.tab_balance", "Balance") },
     { id: "business-payments", label: t("payments.tab_business_payments", "Business Payments") },
+    { id: "payment-links",     label: t("payments.tab_payment_links", "Payment Links") },
     { id: "payout-accounts",   label: t("payments.tab_payout_accounts", "Payout Accounts") },
   ]
 
@@ -965,6 +968,8 @@ export default function PaymentsPage() {
               </table>
             </div>
           </>
+        ) : activeCategory === "payment-links" ? (
+          <PaymentLinksTab />
         ) : activeCategory === "payout-accounts" ? (
           <>
             <h1 style={{ fontFamily: "inherit", fontSize: "1.5rem", fontWeight: 600, color: "#4B5563", margin: "0 0 32px 0" }}>{t("payments.my_account", "My Account")}</h1>
