@@ -166,24 +166,36 @@ const TRIPS_PAGE_CONFIGS = {
       ] },
     ],
   },
-  club: {
+    club: {
     slug: "club",
     sections: [
-      { key: "hero", label: "Club Hero / Header", fields: [
-        { name: "subtitle", label: "Eyebrow (e.g. 01 / TRAVEL CLUB)", type: "text" },
-        { name: "title", label: "Club Title", type: "text" },
-        { name: "body", label: "Club Manifesto / Description", type: "textarea" },
-        { name: "image_url", label: "Cover Image or GIF", type: "image" },
+      { key: "hero", label: "Club Hero — Heading, Eyebrow & Media", fields: [
+        { name: "title", label: "Club Title / Main Heading", type: "text" },
+        { name: "subtitle", label: "Hero Subtitle / Description", type: "textarea" },
+        { name: "body", label: "Eyebrow Badge Text (e.g. Private Members Collective)", type: "text" },
+        { name: "image_url", label: "Cover Background Image or Video URL", type: "image" },
       ] },
-      { key: "privileges", label: "Member Privileges", fields: [
-        { name: "title", label: "Heading", type: "text" },
-        { name: "subtitle", label: "Subheading", type: "text" },
-        { name: "body", label: "Intro", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Club Benefits", itemFields: ["title", "body"], itemFieldLabels: { title: "Benefit Title", body: "Description" } },
-      { key: "membership_cta", label: "Membership Inquiry / CTA", fields: [
-        { name: "title", label: "CTA Heading", type: "text" },
-        { name: "subtitle", label: "CTA Button Label", type: "text" },
-        { name: "body", label: "Destination Link URL (default: /contact)", type: "text" },
+      { key: "hero_cta", label: "Hero Action Buttons & Links", fields: [
+        { name: "title", label: "Primary Button Label (default: Apply for Membership)", type: "text" },
+        { name: "subtitle", label: "Primary Button Link / Anchor (default: #join)", type: "text" },
+        { name: "body", label: "Secondary Button Label (default: Member Privileges)", type: "text" },
+        { name: "image_url", label: "Secondary Button Link / Anchor (default: #privileges)", type: "text" },
+      ] },
+      { key: "privileges", label: "Member Privileges & Benefits", fields: [
+        { name: "subtitle", label: "Section Eyebrow (e.g. Privileges & Benefits)", type: "text" },
+        { name: "title", label: "Section Heading (e.g. Why Join the Club)", type: "text" },
+        { name: "body", label: "Intro Narrative / Description", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemFields: ["subtitle", "title", "body", "image_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon Name (Building2, Users, Compass, Award) or Image URL" } },
+      { key: "membership_cta", label: "Membership Application — Header & Intro", fields: [
+        { name: "subtitle", label: "Section Eyebrow (e.g. Membership by Application)", type: "text" },
+        { name: "title", label: "Section Heading (e.g. Request Club Membership)", type: "text" },
+        { name: "body", label: "Intro Description / Review Timeline", type: "textarea" },
+      ] },
+      { key: "membership_form", label: "Membership Application — Form Buttons & Confirmations", fields: [
+        { name: "title", label: "Submit Button Text (default: Submit Membership Application)", type: "text" },
+        { name: "subtitle", label: "Success Confirmation Heading (default: Application Received)", type: "text" },
+        { name: "body", label: "Success Confirmation Message (supports {name} and {email})", type: "textarea" },
+        { name: "image_url", label: "Reset Button Text (default: Submit Another Inquiry)", type: "text" },
       ] },
     ],
   },
@@ -1609,6 +1621,235 @@ function MapColorsEditor({ value, onChange }) {
 // ════════════════════════════════════════
 //  PAGES (generic page/section content — Trips & Tours websites)
 // ════════════════════════════════════════
+
+function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) {
+  const hero = sectionForms.hero || {}
+  const heroCta = sectionForms.hero_cta || {}
+  const privileges = sectionForms.privileges || {}
+
+  const heroImage = hero.image_url || "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80"
+  const heroTitle = hero.title || "Architecture Trips CLUB"
+  const heroSubtitle = hero.subtitle || hero.body || "An exclusive private collective connecting architects, urbanists, and discerning cultural travellers with access to private masterpieces worldwide."
+  const heroBadge = (hero.body && hero.subtitle ? hero.body : hero.subtitle) || "Private Members Collective"
+  const heroBtn1 = heroCta.title || "Apply for Membership"
+  const heroBtn2 = heroCta.body || "Member Privileges"
+
+  const privEyebrow = privileges.subtitle || "Privileges & Benefits"
+  const privTitle = privileges.title || "Why Join the Club"
+  const privIntro = privileges.body || "Designed for architects, designers, collectors, and travellers who view cities not as tourist itineraries, but as living masterworks of human genius."
+
+  const displayItems = items.map((it, idx) => {
+    const f = itemForms[it.id] || {}
+    return {
+      num: f.subtitle || it.subtitle || `0${idx + 1}`,
+      title: f.title || it.title || `Privilege 0${idx + 1}`,
+      body: f.body || it.body || "",
+      icon: f.image_url || it.image_url || "Building2"
+    }
+  })
+
+  const previewUrls = {
+    ENG: { label: "English App", url: "http://localhost:8080/club", prod: "https://artchitectours-grid-journey.vercel.app/club" },
+    ESP: { label: "Spanish App", url: "http://localhost:8081/club", prod: "https://att-spanish.vercel.app/club" },
+    FRA: { label: "French App", url: "http://localhost:8082/club", prod: "https://att-french.vercel.app/club" }
+  }
+
+  const activeTarget = previewUrls[selectedLang] || previewUrls.ENG
+
+  return (
+    <div style={{ background: "#ffffff", border: "1px solid #e5e5ea", borderRadius: 10, padding: 18, marginBottom: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #f0f0f2", paddingBottom: 12, marginBottom: 16 }}>
+        <div>
+          <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#1c1c1e", textTransform: "uppercase", letterSpacing: "0.04em", display: "flex", alignItems: "center", gap: 6 }}>
+            <span>Live Interactive Preview</span>
+            <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "2px 8px", borderRadius: 12, background: "#eef6ff", color: "#1d5bb9" }}>
+              {selectedLang}
+            </span>
+          </div>
+          <div style={{ fontSize: "0.72rem", color: "#8e8e93", marginTop: 2 }}>
+            Real-time visual preview reflecting current field edits before saving
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8 }}>
+          <a
+            href={activeTarget.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "5px 12px",
+              borderRadius: 6,
+              background: "#1c1c1e",
+              color: "#ffffff",
+              fontSize: "0.74rem",
+              fontWeight: 600,
+              textDecoration: "none"
+            }}
+          >
+            <span>Open Local {activeTarget.label}</span>
+            <span>↗</span>
+          </a>
+          <a
+            href={activeTarget.prod}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "5px 12px",
+              borderRadius: 6,
+              background: "#f2f2f7",
+              color: "#1c1c1e",
+              fontSize: "0.74rem",
+              fontWeight: 600,
+              textDecoration: "none",
+              border: "1px solid #e5e5ea"
+            }}
+          >
+            <span>Production Link</span>
+            <span>↗</span>
+          </a>
+        </div>
+      </div>
+
+      <div style={{
+        position: "relative",
+        background: "#18181b",
+        color: "#ffffff",
+        borderRadius: 8,
+        overflow: "hidden",
+        padding: "36px 24px",
+        textAlign: "center",
+        minHeight: 220,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: 16
+      }}>
+        {heroImage && (
+          <img
+            src={heroImage}
+            alt={heroTitle}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              opacity: 0.35
+            }}
+          />
+        )}
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.3) 100%)" }} />
+
+        <div style={{ position: "relative", zIndex: 1, maxWidth: 640 }}>
+          <div style={{
+            display: "inline-block",
+            padding: "3px 12px",
+            borderRadius: 16,
+            background: "rgba(240, 93, 59, 0.2)",
+            border: "1px solid rgba(240, 93, 59, 0.4)",
+            color: "#f05d3b",
+            fontSize: "0.68rem",
+            fontWeight: 800,
+            textTransform: "uppercase",
+            letterSpacing: "0.15em",
+            marginBottom: 12
+          }}>
+            {heroBadge}
+          </div>
+
+          <h2 style={{
+            fontSize: "1.65rem",
+            fontWeight: 800,
+            textTransform: "uppercase",
+            letterSpacing: "-0.02em",
+            margin: "0 0 10px 0",
+            lineHeight: 1.1,
+            color: "#ffffff"
+          }}>
+            {heroTitle}
+          </h2>
+
+          <p style={{ fontSize: "0.82rem", color: "#e5e7eb", margin: "0 0 18px 0", lineHeight: 1.5 }}>
+            {heroSubtitle}
+          </p>
+
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <span style={{
+              padding: "7px 18px",
+              background: "#f05d3b",
+              color: "#ffffff",
+              fontSize: "0.72rem",
+              fontWeight: 800,
+              textTransform: "uppercase",
+              borderRadius: 3,
+              letterSpacing: "0.05em"
+            }}>
+              {heroBtn1}
+            </span>
+            <span style={{
+              padding: "7px 18px",
+              background: "rgba(255,255,255,0.12)",
+              color: "#ffffff",
+              fontSize: "0.72rem",
+              fontWeight: 800,
+              textTransform: "uppercase",
+              borderRadius: 3,
+              border: "1px solid rgba(255,255,255,0.2)",
+              letterSpacing: "0.05em"
+            }}>
+              {heroBtn2}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ background: "#fbfaf8", border: "1px solid #eae6de", borderRadius: 8, padding: 16 }}>
+        <div style={{ textAlign: "center", maxWidth: 500, margin: "0 auto 16px auto" }}>
+          <div style={{ fontSize: "0.68rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.15em", color: "#f05d3b" }}>
+            {privEyebrow}
+          </div>
+          <div style={{ fontSize: "1.15rem", fontWeight: 800, textTransform: "uppercase", color: "#1c1c1e", margin: "4px 0 6px 0" }}>
+            {privTitle}
+          </div>
+          <div style={{ fontSize: "0.75rem", color: "#545458", lineHeight: 1.4 }}>
+            {privIntro}
+          </div>
+        </div>
+
+        {displayItems.length > 0 ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+            {displayItems.map((card, idx) => (
+              <div key={idx} style={{ background: "#ffffff", border: "1px solid #e5e5ea", borderRadius: 6, padding: 12 }}>
+                <div style={{ fontSize: "0.65rem", fontWeight: 800, color: "#f05d3b", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>
+                  {card.num} • {card.icon}
+                </div>
+                <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#1c1c1e", marginBottom: 4, textTransform: "uppercase" }}>
+                  {card.title}
+                </div>
+                <div style={{ fontSize: "0.7rem", color: "#636366", lineHeight: 1.4 }}>
+                  {card.body}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ textAlign: "center", fontSize: "0.74rem", color: "#8e8e93", padding: "10px 0" }}>
+            4 Default Member Privileges will be rendered (Private Curated Access, Architect-Led Salons, Priority Booking, Biennale VIP).
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function GenericPageContent({ module, pageKey, pageLabel }) {
   const { t } = useLanguage()
   const admin = isAdmin()
@@ -1821,6 +2062,15 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
           <span>🌐 <strong>Language-specific override:</strong> Editing {selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"}. Auto-translated from English, but you can customize it anytime.</span>
         )}
       </div>
+
+      {pageKey === "club" && !loading && (
+        <ClubLivePreview
+          sectionForms={sectionForms}
+          itemForms={itemForms}
+          selectedLang={selectedLang}
+          items={findSection("privileges")?.items || []}
+        />
+      )}
 
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
