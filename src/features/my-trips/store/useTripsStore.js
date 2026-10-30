@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { tripsApi, toursApi, fixImageUrl } from '../../../lib/api'
-import { getEffectiveTripStatus, resolveTripDates } from '../utils/tripUtils'
+import { getEffectiveTripStatus, resolveTripDates, slugify } from '../utils/tripUtils'
 
 let nextId = 36
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
@@ -247,6 +247,7 @@ function buildTripPayload(wizardData, status = 'draft') {
     trip_metadata: JSON.stringify(metadata),
     waitlist_enabled: !!wizardData.waitlistEnabled,
     status,
+    ...(wizardData.slug ? { slug: slugify(wizardData.slug) } : (wizardData.title ? { slug: slugify(wizardData.title) } : {})),
     ...(wizardData.tripRef !== undefined ? { trip_ref: wizardData.tripRef } : {}),
     ...(wizardData.newId ? { new_id: wizardData.newId } : {}),
   }
@@ -295,6 +296,7 @@ function mapApiTrip(t, tripTours = []) {
   return {
     // List-view fields
     id: t.id,
+    slug: t.slug || '',
     tripRef: t.trip_ref || null,
     title: t.title || 'Untitled',
     destination: t.destination || '',
@@ -543,7 +545,7 @@ const useTripsStore = create((set, get) => ({
   openWizard: async (tripId = null) => {
 
     const blankData = {
-      title: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
+      title: '', slug: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
       duration: 0, coverImage: '', gallery: [], visibility: 'public',
       groupSize: { min: 1, max: 20 }, owner: '',
       about: '', includedItems: [], notIncludedItems: [],

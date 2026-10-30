@@ -281,3 +281,33 @@ export function debounce(fn, delay) {
     timer = setTimeout(() => fn(...args), delay)
   }
 }
+
+export function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+export function extractSlug(urlOrSlug) {
+  if (!urlOrSlug) return ''
+  let str = String(urlOrSlug).trim()
+  str = str.replace(/^https?:\/\/[^\/]+/i, '')
+  str = str.replace(/^\/?trips\/?/i, '')
+  str = str.split('?')[0].split('#')[0].replace(/^\/+|\/+$/g, '')
+  return slugify(str)
+}
+
+export function getTripOrigin() {
+  return (typeof window !== 'undefined' && window.location.hostname === 'localhost')
+    ? 'http://localhost:8080'
+    : 'https://artchitectourstravel.com'
+}
+
+export function getPublishedTripUrl(tripOrData) {
+  const slug = tripOrData?.slug ? slugify(tripOrData.slug) : slugify(tripOrData?.title || '')
+  return `${getTripOrigin()}/trips/${slug}`
+}
+
