@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { 
-  X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, 
+  X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, Bookmark, 
   CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
   Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search,
   Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload, Download, Loader2, RefreshCw, AlertCircle, Info, ArrowRight, ArrowLeftRight, CheckCircle2
 } from "lucide-react"
-import { itineraryDocsApi, tripsApi, crmApi, flightApi } from "../lib/api"
+import { itineraryDocsApi, tripsApi, crmApi, flightApi, libraryBlocksApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import RouteMapVisualizer, { KNOWN_LOCATIONS } from "./RouteMapVisualizer"
 import { generateAndDownloadBrochurePdf } from "../utils/itineraryPdfGenerator"
@@ -1189,6 +1189,106 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [insertAfterIndex, setInsertAfterIndex] = useState(null)
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false)
   const [activeMapLocations, setActiveMapLocations] = useState({})
+  const [libraryBlocks, setLibraryBlocks] = useState([])
+  const [librarySearch, setLibrarySearch] = useState("")
+  const [loadingLibrary, setLoadingLibrary] = useState(false)
+
+  const fetchLibraryBlocks = useCallback(async () => {
+    setLoadingLibrary(true)
+    try {
+      const data = await libraryBlocksApi.list()
+      setLibraryBlocks(Array.isArray(data) ? data : [])
+    } catch (e) {
+      console.error("Failed to fetch library blocks:", e)
+    } finally {
+      setLoadingLibrary(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isAddSectionModalOpen || isAddItemModalOpen) {
+      fetchLibraryBlocks()
+    }
+  }, [isAddSectionModalOpen, isAddItemModalOpen, fetchLibraryBlocks])
+
+  const insertLibraryBlock = (block) => {
+    let blockData = {}
+    try {
+      if (block.content) {
+        const parsed = typeof block.content === "string" ? JSON.parse(block.content) : block.content
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          blockData = parsed
+        } else {
+          blockData = { headline: block.content }
+        }
+      }
+    } catch {
+      blockData = { headline: block.content }
+    }
+
+    const clonedItems = (blockData.items || []).map(item => ({
+      ...item,
+      id: "item-" + Math.random().toString(36).substring(2, 9),
+    }))
+
+    const nextIdx = sections.length
+    const fallbackImage = ARCHITECTURAL_IMAGE_PALETTE[nextIdx % ARCHITECTURAL_IMAGE_PALETTE.length]
+
+    const newSection = {
+      id: "sec-" + Math.random().toString(36).substring(2, 9),
+      type: "content",
+      title: blockData.title || block.name || "Library Block",
+      subtitle: blockData.subtitle || "",
+      headline: blockData.headline || "",
+      image: blockData.image || fallbackImage,
+      items: clonedItems,
+    }
+
+    const nextSections = [...sections]
+    if (insertAfterIndex !== null && insertAfterIndex !== undefined && insertAfterIndex >= 0 && insertAfterIndex < nextSections.length) {
+      nextSections.splice(insertAfterIndex + 1, 0, newSection)
+    } else {
+      nextSections.push(newSection)
+    }
+
+    updateState(nextSections)
+    setIsAddSectionModalOpen(false)
+    setInsertAfterIndex(null)
+    setEditingSection(newSection)
+    setEditingItemIndex(null)
+    setEditingItemSectionId(null)
+
+    setTimeout(() => {
+      document.getElementById(newSection.id)?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }, 120)
+  }
+
+  const saveSectionToLibrary = async (sec) => {
+    try {
+      const payload = {
+        title: sec.title || "Untitled Block",
+        subtitle: sec.subtitle || "",
+        headline: sec.headline || "",
+        image: sec.image || "",
+        items: sec.items || [],
+      }
+      await libraryBlocksApi.create({
+        name: sec.title || "New Library Block",
+        block_type: sec.items?.[0]?.type || "custom",
+        content: JSON.stringify(payload),
+      })
+      alert(`"${sec.title || "Section"}" saved to your Library!`)
+    } catch (err) {
+      console.error("Failed to save section to library:", err)
+      alert("Failed to save section to Library: " + (err.message || "Unknown error"))
+    }
+  }
+
+  const filteredLibraryBlocks = useMemo(() => {
+    if (!librarySearch.trim()) return libraryBlocks
+    const q = librarySearch.toLowerCase()
+    return libraryBlocks.filter(b => (b.name || "").toLowerCase().includes(q) || (b.block_type || "").toLowerCase().includes(q))
+  }, [libraryBlocks, librarySearch])
 
   useEffect(() => {
     if (window.location.search.includes("print=true")) {
@@ -2606,6 +2706,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <button onClick={() => moveSection(idx, 1)} disabled={idx === sections.length - 1} style={{ ...iconBtnStyle, opacity: idx === sections.length - 1 ? 0.4 : 1 }} title="Move Down"><ArrowDown size={16} /></button>
             <button onClick={() => { setInsertAfterIndex(idx); setIsAddSectionModalOpen(true) }} style={{ ...iconBtnStyle, color: "#2563EB" }} title="Insert Section Below"><Plus size={16} /></button>
             <button onClick={() => { setEditingSection(sec); setActiveTab("itinerary") }} style={{ ...iconBtnStyle, color: "#2563EB" }} title="Edit Section"><Pencil size={16} /></button>
+            <button onClick={() => saveSectionToLibrary(sec)} style={iconBtnStyle} title="Save to Library"><Bookmark size={16} /></button>
             <button onClick={() => duplicateSection(sec)} style={iconBtnStyle} title="Duplicate"><Copy size={16} /></button>
             <button onClick={() => deleteSection(sec.id)} style={{ ...iconBtnStyle, color: "#EF4444" }} title="Delete"><Trash2 size={16} /></button>
           </div>
@@ -2713,6 +2814,27 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               title="Move Section Down"
             >
               <ArrowDown size={16} strokeWidth={2.5} />
+            </button>
+            <button 
+              onClick={() => saveSectionToLibrary(sec)} 
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#475569",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 5,
+                borderRadius: 6,
+                transition: "all 0.15s",
+                outline: "none"
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background = "#EFF6FF"; e.currentTarget.style.color = "#2563EB" }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#475569" }}
+              title="Save Section to Library"
+            >
+              <Bookmark size={16} strokeWidth={2.2} />
             </button>
             <button 
               onClick={() => duplicateSection(sec)} 
@@ -5613,7 +5735,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         >
           <div 
             onClick={e => e.stopPropagation()}
-            style={{ background: "#fff", borderRadius: 12, width: 500, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)" }}
+            style={{ background: "#fff", borderRadius: 14, width: 580, maxWidth: "95vw", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 25px 50px -12px rgba(0,0,0,0.25)" }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 24px", borderBottom: "1px solid #F3F4F6" }}>
               <div>
@@ -5635,37 +5757,153 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               </button>
             </div>
             
-            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-              <input style={sidebarInputStyle} placeholder="🔍 Search library sections" />
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16, overflowY: "auto", flex: 1 }}>
+              <div style={{ position: "relative" }}>
+                <Search size={18} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#64748B" }} />
+                <input 
+                  value={librarySearch}
+                  onChange={e => setLibrarySearch(e.target.value)}
+                  style={{ ...sidebarInputStyle, paddingLeft: 42, paddingRight: librarySearch ? 36 : 14 }} 
+                  placeholder="Search library blocks or sections..." 
+                />
+                {librarySearch && (
+                  <button onClick={() => setLibrarySearch("")} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
               
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 4 }}>
                 {/* Content section card */}
                 <div 
                   onClick={() => addSection("content")}
-                  style={{ padding: 20, border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", transition: "all 0.2s" }}
+                  style={{ padding: 16, border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", transition: "all 0.2s", background: "#fff" }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                 >
-                  <div style={{ fontSize: "2rem", marginBottom: 12 }}>📄</div>
-                  <h4 style={{ margin: "0 0 6px", color: "#111827", fontWeight: 700 }}>Content</h4>
-                  <p style={{ margin: 0, fontSize: "0.78rem", color: "#6B7280", lineHeight: 1.5 }}>
-                    Add activities, accommodations, images, descriptions and even videos.
+                  <div style={{ fontSize: "1.7rem", marginBottom: 8 }}>📄</div>
+                  <h4 style={{ margin: "0 0 4px", color: "#111827", fontWeight: 700, fontSize: "0.92rem" }}>Blank Content Section</h4>
+                  <p style={{ margin: 0, fontSize: "0.76rem", color: "#6B7280", lineHeight: 1.4 }}>
+                    Start with an empty section to add custom activities and text.
                   </p>
                 </div>
 
                 {/* Map section card */}
                 <div 
                   onClick={() => addSection("map")}
-                  style={{ padding: 20, border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", transition: "all 0.2s" }}
+                  style={{ padding: 16, border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", transition: "all 0.2s", background: "#fff" }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                 >
-                  <div style={{ fontSize: "2rem", marginBottom: 12 }}>🗺️</div>
-                  <h4 style={{ margin: "0 0 6px", color: "#111827", fontWeight: 700 }}>Map</h4>
-                  <p style={{ margin: 0, fontSize: "0.78rem", color: "#6B7280", lineHeight: 1.5 }}>
-                    Add locations to give your participant a view of the amazing places they will be exploring.
+                  <div style={{ fontSize: "1.7rem", marginBottom: 8 }}>🗺️</div>
+                  <h4 style={{ margin: "0 0 4px", color: "#111827", fontWeight: 700, fontSize: "0.92rem" }}>Interactive Map</h4>
+                  <p style={{ margin: 0, fontSize: "0.76rem", color: "#6B7280", lineHeight: 1.4 }}>
+                    Add locations and routes for an interactive itinerary map.
                   </p>
                 </div>
+              </div>
+
+              {/* Reusable Library Blocks */}
+              <div style={{ borderTop: "1px solid #E5E7EB", paddingTop: 16, marginTop: 4 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                  <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#374151", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                    📚 Reusable Library Blocks
+                  </span>
+                  <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
+                    {filteredLibraryBlocks.length} block{filteredLibraryBlocks.length === 1 ? "" : "s"} available
+                  </span>
+                </div>
+
+                {loadingLibrary ? (
+                  <div style={{ padding: "24px 0", textAlign: "center", color: "#9CA3AF", fontSize: "0.85rem" }}>
+                    Loading library blocks...
+                  </div>
+                ) : filteredLibraryBlocks.length === 0 ? (
+                  <div style={{ padding: "20px 16px", textAlign: "center", background: "#F9FAFB", borderRadius: 8, border: "1px dashed #E5E7EB" }}>
+                    <p style={{ margin: 0, fontSize: "0.85rem", color: "#6B7280" }}>
+                      {librarySearch ? `No library blocks matching "${librarySearch}"` : "No blocks in your Library yet."}
+                    </p>
+                    <p style={{ margin: "6px 0 0", fontSize: "0.75rem", color: "#9CA3AF" }}>
+                      Create blocks in <strong>Itinerary → Library</strong> or click the <strong>Bookmark</strong> icon on any section to save it.
+                    </p>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    {filteredLibraryBlocks.map(block => {
+                      let blockItemCount = 0
+                      let blockImage = null
+                      try {
+                        if (block.content) {
+                          const p = typeof block.content === "string" ? JSON.parse(block.content) : block.content
+                          if (Array.isArray(p.items)) blockItemCount = p.items.length
+                          if (p.image) blockImage = p.image
+                          else if (p.items?.[0]?.images?.[0]) blockImage = p.items[0].images[0]
+                        }
+                      } catch {}
+                      const displayImg = blockImage || ARCHITECTURAL_IMAGE_PALETTE[0]
+
+                      return (
+                        <div
+                          key={block.id}
+                          onClick={() => insertLibraryBlock(block)}
+                          style={{
+                            padding: "10px 14px",
+                            border: "1.5px solid #E5E7EB",
+                            borderRadius: 10,
+                            cursor: "pointer",
+                            background: "#fff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 14,
+                            transition: "all 0.15s"
+                          }}
+                          onMouseEnter={e => {
+                            e.currentTarget.style.borderColor = "#2563EB"
+                            e.currentTarget.style.background = "#F8FAFC"
+                          }}
+                          onMouseLeave={e => {
+                            e.currentTarget.style.borderColor = "#E5E7EB"
+                            e.currentTarget.style.background = "#fff"
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
+                            <img
+                              src={displayImg}
+                              alt=""
+                              style={{ width: 56, height: 42, borderRadius: 6, objectFit: "cover", flexShrink: 0, border: "1px solid #E2E8F0" }}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <h5 style={{ margin: 0, fontSize: "0.88rem", fontWeight: 600, color: "#1E293B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {block.name}
+                              </h5>
+                              <span style={{ fontSize: "0.75rem", color: "#64748B" }}>
+                                {block.block_type || "Custom"} • {blockItemCount} item{blockItemCount === 1 ? "" : "s"}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); insertLibraryBlock(block) }}
+                            style={{
+                              padding: "6px 14px",
+                              borderRadius: 6,
+                              background: "#EFF6FF",
+                              color: "#2563EB",
+                              border: "1px solid #BFDBFE",
+                              fontSize: "0.78rem",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              flexShrink: 0
+                            }}
+                          >
+                            + Insert Block
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
