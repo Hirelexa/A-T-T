@@ -7,6 +7,7 @@ import {
   Folder, FolderOpen, ChevronRight, Activity, CreditCard, UserCheck, Plane, CheckCircle, AlertCircle,
 } from 'lucide-react'
 import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE } from '../../store/useTripsStore'
+import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl } from '../../utils/tripUtils'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 import { PaymentPlanModal } from './PaymentPlanModal'
@@ -158,6 +159,29 @@ function Step1Basics({ basicsErrors = {} }) {
             </div>
             <span style={{ fontSize: '0.7rem', color: '#9CA3AF', marginTop: 4, display: 'block' }}>
               Modify this unique Trip ID / Reference anytime. Updates database references safely.
+            </span>
+          </div>
+        </div>
+        {/* Trip URL / Slug */}
+        <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
+          <div style={{ ...labelStyle, paddingTop: 10 }}>Trip URL</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' }}>
+              <span style={{ padding: '8px 10px', fontSize: '0.72rem', color: '#6B7280', background: '#F3F4F6', borderRight: '1px solid #E5E7EB', userSelect: 'none', whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
+                {getTripOrigin()}/trips/
+              </span>
+              <input
+                style={{ flex: 1, border: 'none', outline: 'none', padding: '8px 10px', fontSize: '0.75rem', fontFamily: 'monospace', background: '#fff', color: '#111' }}
+                value={d.slug !== undefined && d.slug !== '' ? d.slug : slugify(d.title || '')}
+                onChange={e => {
+                  const cleaned = extractSlug(e.target.value)
+                  set('slug', cleaned)
+                }}
+                placeholder="e.g. hello"
+              />
+            </div>
+            <span style={{ fontSize: '0.7rem', color: '#9CA3AF', marginTop: 4, display: 'block' }}>
+              Customize the public URL slug for this trip. Participants will access the trip at this URL.
             </span>
           </div>
         </div>
@@ -2761,30 +2785,13 @@ function ConfirmModal({ title, onClose, children }) {
   )
 }
 
-function slugify(text) {
-  if (!text) return ''
-  return text
-    .toString()
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
-function getPublishedTripUrl(tripOrData) {
-  const slug = tripOrData?.slug || slugify(tripOrData?.title || '')
-  const origin = (typeof window !== 'undefined' && window.location.hostname === 'localhost')
-    ? 'http://localhost:8080'
-    : 'https://artchitectourstravel.com'
-  return `${origin}/trips/${slug}`
-}
+// (slugify and getPublishedTripUrl imported from tripUtils)
 
 export default function CreateTripWizard({ onRouteBack }) {
   const {
     isWizardOpen, wizardStep, setWizardStep, closeWizard,
     saveDraft, autoSaveDraft, publishFromWizard, finishWizardPublish,
-    editingTripId, wizardData, openPreview, addToast,
+    editingTripId, wizardData, updateWizardData, openPreview, addToast,
   } = useTripsStore()
 
   const [autoSaveMsg, setAutoSaveMsg] = useState('')
@@ -2794,6 +2801,7 @@ export default function CreateTripWizard({ onRouteBack }) {
   const [showPublishConfirm, setShowPublishConfirm] = useState(false)
   const [isPublishedSuccess, setIsPublishedSuccess] = useState(false)
   const [publishedUrl, setPublishedUrl] = useState('')
+  const [customUrlInput, setCustomUrlInput] = useState('')
   const [copied, setCopied] = useState(false)
   const [prevStep, setPrevStep] = useState(wizardStep)
   const [basicsErrors, setBasicsErrors] = useState({})
@@ -2902,6 +2910,8 @@ export default function CreateTripWizard({ onRouteBack }) {
       return
     }
     setBasicsErrors({})
+    const currentSlug = wizardData.slug ? slugify(wizardData.slug) : slugify(wizardData.title || '')
+    setCustomUrlInput(currentSlug ? `${getTripOrigin()}/trips/${currentSlug}` : `${getTripOrigin()}/trips/`)
     setShowPublishConfirm(true)
   }
 
@@ -3048,13 +3058,13 @@ export default function CreateTripWizard({ onRouteBack }) {
                     <input
                       type="text"
                       readOnly
-                      value={publishedUrl || currentTripUrl}
+                      value={publishedUrl || customUrlInput || currentTripUrl}
                       style={{ flex: 1, padding: '8px 10px', fontSize: '0.75rem', border: '1px solid #86EFAC', borderRadius: 6, background: '#fff', color: '#14532D', fontFamily: 'monospace' }}
                       onClick={e => e.target.select()}
                     />
                     <button
                       type="button"
-                      onClick={() => handleCopyLink(publishedUrl || currentTripUrl)}
+                      onClick={() => handleCopyLink(publishedUrl || customUrlInput || currentTripUrl)}
                       style={{ height: 34, padding: '0 14px', borderRadius: 6, border: 'none', background: copied ? '#15803D' : '#2563EB', color: '#fff', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
                     >
                       {copied ? '✓ Copied!' : 'Copy Link'}
@@ -3063,7 +3073,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                 </div>
                 <div style={{ display: 'flex', gap: 10 }}>
                   <a
-                    href={publishedUrl || currentTripUrl}
+                    href={publishedUrl || customUrlInput || currentTripUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}
@@ -3097,29 +3107,64 @@ export default function CreateTripWizard({ onRouteBack }) {
                   ))}
                 </div>
 
-                {/* Published Trip URL field */}
-                <div style={{ padding: '10px 12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, marginBottom: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1E40AF', textTransform: 'uppercase' }}>
-                      Published Trip URL
-                    </span>
-                    <span style={{ fontSize: '0.65rem', color: '#3B82F6' }}>Direct share link</span>
+                {/* Published Trip URL field (Editable) */}
+                <div style={{ padding: '12px 14px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, marginBottom: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1E40AF', textTransform: 'uppercase' }}>
+                        Published Trip URL
+                      </span>
+                      <span style={{ fontSize: '0.62rem', background: '#DBEAFE', color: '#1E40AF', padding: '1px 6px', borderRadius: 4, fontWeight: 600 }}>
+                        Editable
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const defaultSlug = slugify(wizardData.title || '')
+                        const resetUrl = `${getTripOrigin()}/trips/${defaultSlug}`
+                        setCustomUrlInput(resetUrl)
+                        updateWizardData({ slug: defaultSlug })
+                      }}
+                      title="Reset URL based on Trip Title"
+                      style={{ background: 'none', border: 'none', color: '#2563EB', fontSize: '0.68rem', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                    >
+                      Reset to title
+                    </button>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input
                       type="text"
-                      readOnly
-                      value={currentTripUrl}
-                      style={{ flex: 1, padding: '6px 8px', fontSize: '0.72rem', border: '1px solid #93C5FD', borderRadius: 6, background: '#fff', color: '#1E3A8A', fontFamily: 'monospace' }}
-                      onClick={e => e.target.select()}
+                      value={customUrlInput}
+                      onChange={e => {
+                        const val = e.target.value
+                        setCustomUrlInput(val)
+                        const extracted = extractSlug(val)
+                        updateWizardData({ slug: extracted })
+                      }}
+                      onBlur={() => {
+                        const extracted = extractSlug(customUrlInput)
+                        if (extracted) {
+                          setCustomUrlInput(`${getTripOrigin()}/trips/${extracted}`)
+                          updateWizardData({ slug: extracted })
+                        }
+                      }}
+                      placeholder={`${getTripOrigin()}/trips/your-trip-slug`}
+                      style={{ flex: 1, padding: '7px 10px', fontSize: '0.74rem', border: '1.5px solid #93C5FD', borderRadius: 6, background: '#fff', color: '#1E3A8A', fontFamily: 'monospace', outline: 'none' }}
                     />
                     <button
                       type="button"
-                      onClick={() => handleCopyLink(currentTripUrl)}
-                      style={{ height: 30, padding: '0 12px', borderRadius: 6, border: 'none', background: copied ? '#16A34A' : '#2563EB', color: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
+                      onClick={() => handleCopyLink(customUrlInput || currentTripUrl)}
+                      style={{ height: 32, padding: '0 12px', borderRadius: 6, border: 'none', background: copied ? '#16A34A' : '#2563EB', color: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
                     >
                       {copied ? '✓ Copied' : 'Copy'}
                     </button>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: '0.68rem', color: '#4B5563' }}>
+                    <span>
+                      Slug: <strong style={{ color: '#1E40AF', fontFamily: 'monospace' }}>{extractSlug(customUrlInput) || '—'}</strong>
+                    </span>
+                    <span style={{ color: '#6B7280' }}>Customize the public URL path before publishing</span>
                   </div>
                 </div>
 
@@ -3130,8 +3175,10 @@ export default function CreateTripWizard({ onRouteBack }) {
                     onClick={async () => {
                       try {
                         setPublishing(true)
+                        const finalSlug = extractSlug(customUrlInput) || slugify(wizardData.title || '')
+                        updateWizardData({ slug: finalSlug })
                         const pubResult = await publishFromWizard()
-                        const finalUrl = getPublishedTripUrl(pubResult || wizardData)
+                        const finalUrl = getPublishedTripUrl(pubResult || { ...wizardData, slug: finalSlug })
                         setPublishedUrl(finalUrl)
                         setIsPublishedSuccess(true)
                       } catch (err) {

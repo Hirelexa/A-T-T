@@ -39,6 +39,15 @@ function formatDateRange(startIso, endIso) {
 }
 
 function getBlockImage(block) {
+  try {
+    if (block?.content) {
+      const parsed = typeof block.content === "string" ? JSON.parse(block.content) : block.content
+      if (parsed && typeof parsed === "object") {
+        if (parsed.image) return parsed.image
+        if (Array.isArray(parsed.items) && parsed.items[0]?.images?.[0]) return parsed.items[0].images[0]
+      }
+    }
+  } catch {}
   const type = block?.block_type || "custom"
   const images = {
     accommodation: "/csr/sustainable-travel-5.jpg",
@@ -2664,7 +2673,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             <Redo size={18} />
           </button>
         </div>
-        <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{block.name}</div>
+        <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{form.title || block.name}</div>
         <button onClick={handleSave} style={{ background: "#2563EB", border: "none", color: "#fff", height: 38, padding: "0 20px", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem" }}>
           {t("actions.done", "Done")}
         </button>
@@ -3293,16 +3302,55 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
 
   const handleBlockSave = async (formData) => {
     try {
-      if (blockFormModal && blockFormModal !== "new") {
+      const isEdit = Boolean(blockFormModal && typeof blockFormModal === "object" && blockFormModal.id && !blockFormModal.isNew)
+      if (isEdit) {
         const updated = await libraryBlocksApi.update(blockFormModal.id, formData)
         setBlocks(prev => prev.map(b => b.id === updated.id ? updated : b))
+        setBlockFormModal(null)
       } else {
-        const created = await libraryBlocksApi.create(formData)
+        // Prepare structured content payload with initial item
+        let contentPayload = formData.content
+        let parsed = null
+        if (contentPayload && typeof contentPayload === "string") {
+          try { parsed = JSON.parse(contentPayload) } catch {}
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          const typeIcons = {
+            accommodation: "bed", activity: "camera", meal: "utensils",
+            transport: "car", flight: "airplane", information: "info",
+            text: "info", highlight: "info", image: "camera", bookingButton: "info"
+          }
+          const initialData = {
+            title: formData.name,
+            subtitle: "",
+            headline: formData.content || "",
+            image: "",
+            items: [
+              {
+                id: "item-" + Math.random().toString(36).substring(2, 9),
+                type: formData.block_type || "accommodation",
+                title: formData.name,
+                icon: typeIcons[formData.block_type] || "info",
+                description: formData.content || "",
+                images: [],
+              }
+            ]
+          }
+          contentPayload = JSON.stringify(initialData)
+        }
+        const created = await libraryBlocksApi.create({
+          name: formData.name,
+          block_type: formData.block_type || "custom",
+          content: contentPayload,
+        })
         setBlocks(prev => [created, ...prev])
+        setBlockFormModal(null)
         navigate(`/i/editor/library/${created.id}`)
       }
-      setBlockFormModal(null)
-    } catch (e) { console.error("Failed to save block", e) }
+    } catch (e) {
+      console.error("Failed to save block", e)
+      alert(e.message || "Failed to save block. Please check that you are logged in.")
+    }
   }
 
   const handleBlockDuplicate = async (id) => {
@@ -3784,10 +3832,13 @@ export default function LibraryPage({ embed = false, embeddedTab = null }) {
             block={editingBlock}
             onClose={() => navigate("/itineraries/library")}
             onSave={async (updatedData) => {
-              setBlocks(prev => prev.map(b => b.id === editingBlock.id ? { ...b, content: JSON.stringify(updatedData) } : b))
+              const updatedName = updatedData?.title || editingBlock.name
+              const updatedContent = JSON.stringify(updatedData)
+              setBlocks(prev => prev.map(b => b.id === editingBlock.id ? { ...b, name: updatedName, content: updatedContent } : b))
               try {
                 await libraryBlocksApi.update(editingBlock.id, {
-                  content: JSON.stringify(updatedData)
+                  name: updatedName,
+                  content: updatedContent
                 })
               } catch (e) {
                 console.error("Failed to save block content in split editor", e)
