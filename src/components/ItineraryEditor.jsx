@@ -10,6 +10,8 @@ import { itineraryDocsApi, tripsApi, crmApi, flightApi, libraryBlocksApi } from 
 import { useLanguage } from "../i18n"
 import RouteMapVisualizer, { KNOWN_LOCATIONS } from "./RouteMapVisualizer"
 import { generateAndDownloadBrochurePdf } from "../utils/itineraryPdfGenerator"
+import useTripsStore from "../features/my-trips/store/useTripsStore"
+import { itineraryToTripDraft } from "../features/my-trips/utils/itineraryToTrip"
 
 // Destination photo catalog mapping key architectural destinations & topics to authentic photos
 export const DESTINATION_PHOTOS = {
@@ -1057,6 +1059,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [copiedLink, setCopiedLink] = useState(false)
   const [brochureVersion, setBrochureVersion] = useState("full") // "full" | "compact"
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
+  const [isConvertingToTrip, setIsConvertingToTrip] = useState(false)
 
   // Feedback Data State
   const [feedbackList, setFeedbackList] = useState(() => {
@@ -1081,6 +1084,32 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   useEffect(() => {
     tripsApi.list().then(setAvailableTrips).catch(() => setAvailableTrips([]))
   }, [])
+
+  // Itinerary → Trip: build a draft trip from this itinerary (texts, days,
+  // photos, inclusions), link the itinerary to it and open it in the trip
+  // wizard to add dates, prices and checkout settings.
+  const handleConvertToTrip = async () => {
+    if (isConvertingToTrip) return
+    setIsConvertingToTrip(true)
+    try {
+      const draft = itineraryToTripDraft(sections, title)
+      const tripId = await useTripsStore.getState().createTripFromItinerary(draft)
+      if (!tripId) return
+      setConnectedTripId(tripId)
+      await itineraryDocsApi.update(itinerary.id, {
+        name: title,
+        description: JSON.stringify(sections),
+        trip_id: tripId,
+        currency: currency || "EUR",
+      })
+      window.location.assign(`/edit-trip/${tripId}`)
+    } catch (err) {
+      console.error("Convert itinerary to trip failed:", err)
+      showToast("Could not create the trip — please try again.")
+    } finally {
+      setIsConvertingToTrip(false)
+    }
+  }
 
   const handleSaveSettings = async () => {
     try {
@@ -4974,7 +5003,16 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           >
             <Settings size={16} /> Settings
           </button>
-          <button 
+          <button
+            onClick={() => setIsBookingModalOpen(true)}
+            title="Turn this itinerary into a trip, or connect it to an existing one"
+            style={{ background: "transparent", border: "1px solid #4B5563", color: "#F3F4F6", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 6, fontWeight: 600, padding: "6px 12px", borderRadius: 6, transition: "background 0.15s" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#374151"}
+            onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+          >
+            <MousePointer size={16} /> {connectedTripId ? "Trip" : "Convert to trip"}
+          </button>
+          <button
             onClick={() => {
               autoSave(sections, title)
               setIsShareModalOpen(true)
@@ -5640,7 +5678,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F3F4F6" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <MousePointer size={20} style={{ color: "#2563EB" }} />
-                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Book & Connect Trip</span>
+                <span style={{ fontWeight: 700, color: "#111827", fontSize: "1.05rem" }}>Convert or connect to a trip</span>
               </div>
               <button onClick={() => setIsBookingModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
                 <X size={20} />
@@ -5666,6 +5704,22 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div style={{ padding: 16, border: "1px dashed #93C5FD", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 700, color: "#111827", fontSize: "0.9rem" }}>Or turn this itinerary into a new trip</div>
+                  <div style={{ fontSize: "0.8rem", color: "#6B7280", lineHeight: 1.45 }}>
+                    Creates a draft trip with this itinerary's title, texts, days, photos and inclusions, links it here and opens it to add dates and prices.
+                  </div>
+                </div>
+                <button
+                  onClick={handleConvertToTrip}
+                  disabled={isConvertingToTrip}
+                  style={{ flexShrink: 0, height: 38, padding: "0 16px", borderRadius: 8, background: isConvertingToTrip ? "#93C5FD" : "#111827", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.8rem", cursor: isConvertingToTrip ? "wait" : "pointer" }}
+                >
+                  {isConvertingToTrip ? "Creating…" : "Create trip →"}
+                </button>
               </div>
 
               {connectedTripId && (

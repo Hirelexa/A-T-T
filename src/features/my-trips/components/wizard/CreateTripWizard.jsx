@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE } from '../../store/useTripsStore'
 import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl } from '../../utils/tripUtils'
-import { uploadsApi, resourcesApi, toursApi, paymentsApi } from '../../../../lib/api'
+import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 import { PaymentPlanModal } from './PaymentPlanModal'
 
@@ -84,6 +84,9 @@ function Step1Basics({ basicsErrors = {} }) {
   const [photos, setPhotos] = useState(d.gallery || (d.coverImage ? [d.coverImage] : []))
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+  const pdfRef = useRef(null)
+  const [pdfUploading, setPdfUploading] = useState(false)
+  const [pdfError, setPdfError] = useState('')
   const [destinations, setDestinations] = useState([])
 
   useEffect(() => {
@@ -118,6 +121,27 @@ function Step1Basics({ basicsErrors = {} }) {
     } finally {
       setUploading(false)
       e.target.value = ''
+    }
+  }
+
+  async function handlePdfChange(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
+      setPdfError('Please choose a PDF file.')
+      return
+    }
+    setPdfError('')
+    setPdfUploading(true)
+    try {
+      const res = await itineraryDocsApi.upload(file)
+      updateWizardData({ programPdf: res.url })
+    } catch (err) {
+      console.error('Programme PDF upload failed:', err)
+      setPdfError('Upload failed — please try again.')
+    } finally {
+      setPdfUploading(false)
     }
   }
 
@@ -354,6 +378,33 @@ function Step1Basics({ basicsErrors = {} }) {
             {uploading ? 'Uploading...' : 'Upload Photo'}
           </button>
           <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>JPG, PNG, WEBP up to 20MB — first photo becomes cover</p>
+          <p style={{ margin: '4px 0 0', fontSize: '0.7rem', color: '#6B7280', lineHeight: 1.5 }}>
+            On the trip page these photos play as a slideshow. Upload them in itinerary order: while visitors scroll the
+            programme, Day 1 shows the cover, Day 2 the 2nd photo, Day 3 the 3rd, and so on.
+          </p>
+        </div>
+        {/* Programme PDF */}
+        <div style={{ marginBottom: 32 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit', marginBottom: 10 }}>Programme (PDF)</label>
+          <input ref={pdfRef} type="file" accept="application/pdf,.pdf" style={{ display: 'none' }} onChange={handlePdfChange} />
+          {d.programPdf ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB', marginBottom: 8 }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#B91C1C' }}>PDF</span>
+              <a href={d.programPdf} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: '#2563EB', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {decodeURIComponent(d.programPdf.split('/').pop() || 'programme.pdf')}
+              </a>
+              <button onClick={() => updateWizardData({ programPdf: '' })} style={{ border: 'none', background: 'none', color: '#6B7280', cursor: 'pointer', fontSize: '0.75rem' }}>Remove</button>
+            </div>
+          ) : null}
+          <button onClick={() => pdfRef.current?.click()} disabled={pdfUploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 20px', border: '1.5px dashed #2563EB', borderRadius: 8, background: pdfUploading ? '#F9FAFB' : '#fff', color: pdfUploading ? '#9CA3AF' : '#2563EB', cursor: pdfUploading ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600 }}>
+            <Upload size={15} />
+            {pdfUploading ? 'Uploading...' : d.programPdf ? 'Replace PDF' : 'Upload programme PDF'}
+          </button>
+          {pdfError && <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#EF4444', fontWeight: 600 }}>{pdfError}</p>}
+          <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#6B7280', lineHeight: 1.5 }}>
+            Visitors download it from the trip page after leaving their email (a lead is created and the link is emailed automatically).
+            Without a PDF, the download is a printable version of the programme built from this trip's web content.
+          </p>
         </div>
         {/* Group Size */}
         <div style={{ marginBottom: 32 }}>
@@ -1765,6 +1816,11 @@ function TripTasksSection({ tripId }) {
           </label>
           <span style={{ fontSize: '0.74rem', color: '#6B7280', marginTop: 2, display: 'block' }}>
             Organized into subfolders based on registration & payment status stages.
+          </span>
+          <span style={{ fontSize: '0.72rem', color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 6, padding: '6px 8px', marginTop: 8, display: 'block', lineHeight: 1.5, maxWidth: 560 }}>
+            Internal checklist for the team — participants do not see these tasks. (The participant questions in
+            step 5 “Checkout &amp; Settings” are saved with the trip but are not yet shown to participants on the
+            website either.)
           </span>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

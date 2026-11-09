@@ -208,6 +208,9 @@ function buildTripPayload(wizardData, status = 'draft') {
     hotels: wizardData.hotels,
     transport: wizardData.transport,
     customParagraphs: wizardData.customParagraphs,
+    // Downloadable programme (PDF) of a programmed trip — offered on the trip
+    // page behind an email form; without it the site prints the web programme.
+    programPdf: wizardData.programPdf || '',
     packages: wizardData.packages,
     addons: wizardData.addons,
     offeringAddons: wizardData.offeringAddons,
@@ -333,6 +336,7 @@ function mapApiTrip(t, tripTours = []) {
     hotels: meta.hotels || [],
     transport: meta.transport || [],
     customParagraphs: meta.customParagraphs || [],
+    programPdf: meta.programPdf || '',
     packages,
     addons: meta.addons || [],
     offeringAddons: meta.offeringAddons !== undefined ? meta.offeringAddons : true,
@@ -549,7 +553,7 @@ const useTripsStore = create((set, get) => ({
       duration: 0, coverImage: '', gallery: [], visibility: 'public',
       groupSize: { min: 1, max: 20 }, owner: '',
       about: '', includedItems: [], notIncludedItems: [],
-      customParagraphs: [], packages: [], addons: [], offeringAddons: true,
+      customParagraphs: [], programPdf: '', packages: [], addons: [], offeringAddons: true,
       carbonOffset: false,
       checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
       tasks: defaultTasks, postBookingTasks: cloneDefaultPostBookingTasks(),
@@ -1005,6 +1009,38 @@ const useTripsStore = create((set, get) => ({
     } catch {
       get().addToast({ type: 'error', message: 'Failed to delete task.' })
       return false
+    }
+  },
+
+  /**
+   * Itinerary → Trip: creates a DRAFT trip from an itinerary document's
+   * content (see utils/itineraryToTrip) plus one itinerary day per day
+   * section. Returns the new trip id (or null). The caller links the
+   * itinerary to it and opens /edit-trip/:id to finish dates and prices.
+   */
+  createTripFromItinerary: async ({ wizardData, days = [] }) => {
+    const base = {
+      checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
+      postBookingTasks: cloneDefaultPostBookingTasks(),
+      settings: { welcomeMessage: DEFAULT_WELCOME_MESSAGE },
+      packages: [], addons: [], offeringAddons: true, programPdf: '',
+    }
+    try {
+      const created = await tripsApi.create(buildTripPayload({ ...base, ...wizardData }, 'draft'))
+      if (!created?.id) throw new Error('The server did not return the new trip.')
+      for (const day of days) {
+        try {
+          await tripsApi.addItineraryDay(created.id, day)
+        } catch (e) {
+          console.warn('createTripFromItinerary: day not added', day.day_number, e)
+        }
+      }
+      get().fetchTripsFromAPI().catch(() => {})
+      get().addToast({ type: 'success', message: 'Trip created from the itinerary.' })
+      return created.id
+    } catch (err) {
+      get().addToast({ type: 'error', message: err?.message || 'Could not create the trip from this itinerary.' })
+      return null
     }
   },
 
