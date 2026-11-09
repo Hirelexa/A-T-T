@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useId, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 import CalendarSection from "../components/CalendarSection"
@@ -124,7 +124,10 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Closing Paragraph", type: "textarea" },
-      ], hasItems: true, itemsLabel: "The 4 Boxes: 1. See Our Trips Catalogue, 2. CO₂ Commitment, 3. Travel CLUB, 4. REVIEWS", itemFields: ["title", "subtitle", "link_url", "image_url"], itemFieldLabels: { title: "Box Title (Text)", subtitle: "Subtitle / Tag", link_url: "Destination Link URL", image_url: "Image or GIF URL" } },
+      ], hasItems: true, itemsLabel: "The 4 Boxes (the website shows Travel CLUB as the first big box and the Trips Catalogue as the small box on the bottom row, whatever the order here): See Our Trips Catalogue · CO₂ Commitment · Travel CLUB · REVIEWS", itemFields: ["title", "subtitle", "link_url", "image_url"], itemFieldLabels: { title: "Box Title (Text)", subtitle: "Subtitle / Tag", link_url: "Destination Link URL", image_url: "Image or GIF URL" } },
+      { key: "catalogue_download", label: "Trips Catalogue PDF (download on the “See our trips catalogue” box)", fields: [
+        { name: "image_url", label: "Catalogue PDF — visitors leave their email to download it; a lead is created and the link is emailed automatically. Upload it in English (ENG).", type: "pdf" },
+      ] },
       { key: "faq", label: "FAQ Section", fields: [
         { name: "subtitle", label: "Eyebrow / Tag (e.g. FAQ)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Frequently asked questions)", type: "text" },
@@ -2149,6 +2152,51 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                     label={f.label}
                     isVideo={f.type === "video"}
                   />
+                ) : f.type === "pdf" ? (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {form[f.name] ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", border: "1px solid #e5e5ea", borderRadius: 6, background: "#fafafa" }}>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 800, color: "#B91C1C" }}>PDF</span>
+                        <a href={form[f.name]} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {decodeURIComponent(String(form[f.name]).split("/").pop() || "catalogue.pdf")}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateSectionField(cfgSec.key, f.name, "")
+                            api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, selectedLang)
+                              .then(() => { showToast("PDF removed"); load() })
+                              .catch(err => showToast(err.message || "Remove failed", false))
+                          }}
+                          style={{ border: "none", background: "none", cursor: "pointer", fontSize: "0.75rem", color: "#6b7280" }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: "0.75rem", color: C.subtle }}>No PDF uploaded — the download button sends visitors to the catalogue page instead.</div>
+                    )}
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      disabled={uploadingKey === cfgSec.key}
+                      onChange={e => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ""
+                        if (!file) return
+                        setUploadingKey(cfgSec.key)
+                        itineraryDocsApi.upload(file)
+                          .then(res => {
+                            updateSectionField(cfgSec.key, f.name, res.url)
+                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, selectedLang)
+                          })
+                          .then(() => { showToast("PDF uploaded and saved"); load() })
+                          .catch(err => showToast(err.message || "Upload failed", false))
+                          .finally(() => setUploadingKey(null))
+                      }}
+                    />
+                    {uploadingKey === cfgSec.key && <div style={{ fontSize: "0.75rem", color: C.subtle }}>Uploading…</div>}
+                  </div>
                 ) : f.type === "heroStyling" ? (
                   <HeroStylingEditor
                     value={form[f.name]}
