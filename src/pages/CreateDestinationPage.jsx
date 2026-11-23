@@ -195,12 +195,17 @@ export default function CreateDestinationPage() {
               </div>
 
               <div style={fieldWrap}>
-                <label style={label}>{t("form.type", "Destination Type")} <span style={{ color: C.red }}>*</span></label>
+                <label style={label}>{t("form.site", "Website")} <span style={{ color: C.red }}>*</span></label>
                 <select value={form.destination_type} onChange={e => setForm(f => ({ ...f, destination_type: e.target.value }))} style={{ ...input, cursor: "pointer" }}>
-                  <option value="tours">Tours</option>
-                  <option value="trips">Trips (Clients)</option>
-                  <option value="both">Both</option>
+                  <option value="tours">Tours website (architectural-tours)</option>
+                  <option value="trips">Trips website</option>
+                  {form.destination_type === "both" && <option value="both">Both (legacy shared record)</option>}
                 </select>
+                <p style={{ fontSize: "0.75rem", color: form.destination_type === "both" ? C.red : C.subtle, margin: "6px 0 0" }}>
+                  {form.destination_type === "both"
+                    ? "This record is shared by both websites, so its text and Featured status cannot differ per site. Choose one website and create a separate destination for the other one."
+                    : "Tours and Trips destinations are separate: each website shows only its own destinations, with its own text and Featured status. Create one record per website if a city is on both."}
+                </p>
               </div>
 
               <div style={{ ...fieldWrap, display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
@@ -212,7 +217,7 @@ export default function CreateDestinationPage() {
                   style={{ cursor: "pointer" }}
                 />
                 <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.dark, cursor: "pointer", fontFamily: "inherit" }}>
-                  Show as Popular / Featured Tour City
+                  {form.destination_type === "trips" ? "Featured on the Trips website" : "Featured on the Tours website (homepage grid + top of the Destinations page)"}
                 </label>
               </div>
 
@@ -367,7 +372,7 @@ export default function CreateDestinationPage() {
                         <td style={td}>{d.region || "—"}</td>
                         <td style={td}>
                           {d.destination_type === "both"
-                            ? "Both"
+                            ? <span style={{ color: C.red, fontWeight: 600 }}>Both (legacy — split)</span>
                             : d.destination_type === "trips"
                             ? "Trips (Clients)"
                             : "Tours"}

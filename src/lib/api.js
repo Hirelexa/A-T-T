@@ -469,7 +469,8 @@ export const contentApi = {
   createPost:  (data)       => json("/cms/posts",              { method: "POST", body: JSON.stringify(data) }),
   listPosts:   (skip = 0, limit = 200) => json(`/cms/posts?skip=${skip}&limit=${limit}`),
   getPost:     (slug)       => json(`/cms/posts/${slug}`),
-  updatePost:  (slug, data) => json(`/cms/posts/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
+  updatePost:  (slug, data) => json(`/cms/posts/${encodeURIComponent(slug)}`, { method: "PUT",  body: JSON.stringify(data) }),
+  deletePost:  (slug)       => json(`/cms/posts/${encodeURIComponent(slug)}`, { method: "DELETE" }),
 }
 // ── CMS Pages (generic page/section content — Trips website) ────
 export const cmsPagesApi = {
@@ -637,16 +638,21 @@ function tripInquiryToInquiry(i) {
     firstName: i.firstName,
     lastName: i.lastName,
     email: i.email,
-    city: i.destination || null,
+    // Client feedback 23/11 §4: real columns first (city, preferredDate, …);
+    // the message parsing above only covers enquiries saved before them.
+    city: i.city || i.destination || null,
+    country: i.country || null,
     phone: i.phone || null,
     language: i.language || null,
     subscribeNewsletter: i.subscribeNewsletter,
-    date: parsedDate,
-    packageType: parsedPackageType,
+    date: i.preferredDate || parsedDate,
+    packageType: i.packageType || parsedPackageType,
     groupSize: i.groupSize,
-    duration: parsedDuration,
-    interests: parsedInterests,
+    duration: i.duration || parsedDuration,
+    interests: i.interests || parsedInterests,
     message: i.message,
+    // `source` routes replies to the right service; `origin` = which website/form.
+    origin: i.source || null,
     source: "trip",
     createdAt: i.createdAt,
     brevoContactId: i.brevoContactId,

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useId, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, blogPostsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 import CalendarSection from "../components/CalendarSection"
@@ -29,6 +29,7 @@ const TABS = [
   { id: "tour-packages-page", label: "Tour Packages — Page Content", modules: ["tours"], pageKey: "tour-packages" },
   { id: "tours-display-page", label: "Tours Catalogue Page", modules: ["tours"], pageKey: "tours-display" },
   { id: "destinations-page", label: "Destinations Page", modules: ["tours"], pageKey: "destinations" },
+  { id: "city-pages", label: "City Pages (hero, texts, SEO)", modules: ["tours"] },
   { id: "blog-page", label: "Blog Listing Page", modules: ["tours"], pageKey: "blog" },
   { id: "reviews-page", label: "Reviews Listing Page", modules: ["tours"], pageKey: "reviews" },
   { id: "newsletter-page", label: "Newsletter Page", modules: ["tours"], pageKey: "newsletter" },
@@ -397,10 +398,137 @@ const TRIPS_PAGE_CONFIGS = {
   },
 }
 
+const TOURS_MARQUEE_FIELDS = [
+  { name: "title", label: "Fallback text (used only when the phrase list below is empty — separate phrases with ·)", type: "text" },
+  // Stored in the language-independent media_json, so it is the same in every
+  // language (a text field would be machine-translated: "animated" → "animado").
+  { name: "media_json", jsonKey: "mode", label: "Display (all languages)", type: "jsonSelect", options: [
+    { value: "animated", label: "On — animated (scrolling)" },
+    { value: "paused", label: "On — static (no motion)" },
+    { value: "disabled", label: "Off (hidden)" },
+  ] },
+  { name: "image_url", label: "Link URL (optional — e.g. /contact or https://…)", type: "text" },
+]
+
+// City page template (client feedback 23/11 §9 + §12, follow-up 24/11 Part A).
+// One CMS page per Tours city: `destination-<public slug>` (the slug shown in
+// /destinations/<slug>). Every section is edited per language (language picker
+// above); a section with no text in a language is not shown in that language.
+// City pages are NEVER machine translated (§3.1).
+const HIDE = { name: "media_json", label: "Visibility", type: "visibility", help: "Hides the whole section on the website without deleting its text." }
+const RICH_HELP = "Blank line = new paragraph · **bold** · *italic* · [link text](https://…) or [link text](/tour/…) · lines starting with \"- \" become a list."
+const CITY_PAGE_SECTIONS = [
+  { key: "hero", label: "1 · Hero — titles on the photo", help: "The large block at the top of the page. These are display titles; the page's H1 is the \"H1 title\" of the Introduction section.", fields: [
+    { name: "body", label: "Country label", type: "text", help: "Small line above the city name, e.g. \"Spain\" / \"España\". Empty = the destination's country in the page language." },
+    { name: "title", label: "City name (large display text)", type: "text", help: "e.g. \"Barcelona\", \"Sevilla\", \"Londres\". Empty = the destination name." },
+    { name: "subtitle", label: "Tagline", type: "text", help: "Short line under the city name, e.g. \"Benchmark Urbanism & Smart City\"." },
+    { name: "image_url", label: "Hero image (optional)", type: "image", help: "Full-resolution photo. Empty = the destination's cover image (Content → Destinations)." },
+  ] },
+  { key: "intro", label: "2 · H1 title + introduction (main city text)", help: "The page's only H1 and the main description of the city — separate from the hero titles.", fields: [
+    { name: "title", label: "H1 title", type: "text", help: "Exactly as in the editorial document, e.g. \"Tours de Arquitectura en Sevilla\". Empty = \"Architecture tours in <city> with local architects\"." },
+    { name: "body", label: "Introduction text", type: "textarea", help: RICH_HELP },
+  ] },
+  { key: "audience", label: "3 · Who are these tours for?", help: "Collapsible section (open on load when it is the first one).", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Para quién son estos Tours?\" / \"Who are these Tours for?\"" },
+    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
+    HIDE,
+  ] },
+  { key: "unique", label: "4 · What makes them unique?", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Qué los hace únicos?\" / \"What makes them different?\"" },
+    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
+    HIDE,
+  ] },
+  { key: "features", label: "5 · Features of our tours (panel beside the introduction)", help: "Any number of rows; each row becomes a numbered tile with an icon.", fields: [
+    { name: "title", label: "Panel heading", type: "text", help: "e.g. \"Características de nuestros Tours\"." },
+    { name: "body", label: "Note under the table (optional)", type: "textarea", help: "e.g. \"Published route conditions.\"" },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Feature rows", itemsHelp: "One row per characteristic (Guides, Privacy, Flexibility, Languages…). Add, delete and reorder freely.", itemFields: ["title", "body"], itemFieldLabels: { title: "Characteristic (e.g. Guías)", body: "Description" } },
+  { key: "which_tour", label: "6 · Which tour is right for you?", help: "Shown after the city's tour cards. Link tour names to their pages with [Tour name](/tour/<tour-slug>).", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Qué Tour por Barcelona es para ti?\"" },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Options", itemsHelp: "One option per row. \"Lead-in\" is shown in bold before the text (optional).", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold (optional)", body: "Option text — " + RICH_HELP } },
+  { key: "pros", label: "7a · Pros and cons — heading + Pros column", help: "Pros and cons are two separate lists, so they can have different lengths (no empty boxes).", fields: [
+    { name: "title", label: "Section heading", type: "text", help: "e.g. \"Pros y contras de nuestros Tours\"." },
+    { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Pros\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Pros (✓ is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Pro" } },
+  { key: "cons", label: "7b · Pros and cons — Cons column", fields: [
+    { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Contras\" / \"Cons\"." },
+  ], hasItems: true, itemsLabel: "Cons (✗ is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Con" } },
+  { key: "tips", label: "8 · Tips for enjoying your tour", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Consejos para disfrutar de tu Tour\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Tips (numbered automatically)", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold, e.g. \"Define tus intereses:\"", body: "Tip text" } },
+  { key: "guides", label: "9 · Our guides (optional — overrides the shared block)", help: "Leave empty to show the shared \"Our guides\" text (City Pages → Shared blocks).", fields: [
+    { name: "title", label: "Heading", type: "text" },
+    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
+    HIDE,
+  ] },
+  { key: "resources", label: "10 · Recommended resources", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Recursos recomendados\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Resources", itemsHelp: "External links open in a new tab automatically.", itemFields: ["title", "body"], itemFieldLabels: { title: "Label (e.g. Libro, Web, Documental — or the resource name)", body: "Text with link — " + RICH_HELP } },
+  { key: "reviews", label: "11a · Client reviews", help: "Only real reviews. The section is hidden while there are none. Enter each review in the language it was written in (it only shows in that language version).", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Reviews clientes\" / \"Client reviews\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Reviews (carousel)", itemsHelp: "Quote, name + country and optional tour. To hide one review without deleting it, type hide in its last field.", itemFields: ["title", "subtitle", "body", "link_url"], itemFieldLabels: { title: "Quote (without quotation marks)", subtitle: "Name and country, e.g. \"James, from U.S.A.\"", body: "Tour (optional)", link_url: "Show/hide — leave empty to show, type hide to hide" } },
+  { key: "review_widgets", label: "11b · Review widgets (Trustpilot / Google)", help: "Shown inside the reviews section. Leave empty to show no widget.", fields: [
+    { name: "title", label: "Trustpilot Business Unit ID", type: "text", help: "From Trustpilot Business → Integrations → TrustBox (the data-businessunit-id value)." },
+    { name: "subtitle", label: "Trustpilot template ID (optional)", type: "text", help: "The data-template-id of the chosen TrustBox; empty = carousel." },
+    { name: "body", label: "Google reviews embed URL (https://…)", type: "text", help: "URL of the review widget to embed (shown in a frame)." },
+  ] },
+  { key: "related_posts", label: "12 · Related blog posts", help: "Shows up to 3 posts: the ones listed here first, then posts tagged with this city in Content → Blog Posts. Hidden when there are none.", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Artículos del blog relacionados\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Listed posts (optional)", itemFields: ["link_url", "title", "body"], itemFieldLabels: { link_url: "Post address, e.g. /blog/oodi-library-in-helsinki", title: "Post title (for your reference)", body: "Short description shown under the card" } },
+  { key: "cta", label: "13 · Closing call to action", help: "The coral band at the end. The \"Contact us\" button always links to the contact form with the city pre-filled.", fields: [
+    { name: "title", label: "Heading (optional)", type: "text", help: "Empty = \"Plan my architecture tour in <city>\"." },
+    { name: "body", label: "Text (optional)", type: "textarea", help: RICH_HELP + " Use [text](/contact) for the contact page." },
+    { name: "subtitle", label: "Button label (optional)", type: "text", help: "Empty = \"Contact us\" in the page language." },
+  ] },
+  { key: "seo", label: "SEO — meta title, description and keywords (not shown on the page)", fields: [
+    { name: "title", label: "Meta title", type: "text", help: "≤ 60 characters. Shown in Google results and the browser tab." },
+    { name: "subtitle", label: "Meta description", type: "textarea", help: "≤ 155 characters." },
+    { name: "body", label: "SEO notes / keywords (internal)", type: "textarea", help: "Main and secondary keywords from the editorial brief. Not published." },
+  ] },
+  { key: "editor_notes", label: "Editorial notes and sources (internal, not shown)", fields: [
+    { name: "body", label: "Notes", type: "textarea", help: "Sources and notes from the editorial documents. Not published." },
+  ] },
+  { key: "blog_ideas", label: "Blog ideas (internal, not shown)", fields: [
+    { name: "body", label: "Proposed future articles", type: "textarea", help: "One per line. These posts do not exist yet; they are never linked on the website." },
+  ] },
+  { key: "faq", label: "Optional · FAQ (collapsed accordion)", fields: [
+    { name: "title", label: "Heading", type: "text" },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Questions", itemFields: ["title", "body"], itemFieldLabels: { title: "Question", body: "Answer" } },
+  { key: "gallery", label: "Optional · Photo gallery", fields: [HIDE], hasItems: true, itemsLabel: "Photos (open enlarged on click)", itemFields: ["image_url", "title"], itemFieldLabels: { image_url: "Photo", title: "Caption / alt text" } },
+]
+
+// Blocks shared by every city page (page `city-pages-shared`), per language.
+const CITY_SHARED_SECTIONS = [
+  { key: "guides", label: "Our guides (shown on every city page)", help: "A city can override it in its own \"Our guides\" section. Leave a language empty to hide the block in that language.", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Our guides\" / \"Nuestros guías\"." },
+    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
+    HIDE,
+  ] },
+]
+
+/** Same rule as the website (architectural-canvas src/lib/destinations/slug.ts). */
+function publicCitySlug(dest, tourDestinations) {
+  const slugify = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+  const base = slugify(dest.name)
+  if (!base) return dest.slug
+  const sameName = tourDestinations.filter(d => slugify(d.name) === base).length
+  const takenAsDbSlug = tourDestinations.some(d => d.slug === base && d.id !== dest.id)
+  return sameName === 1 && (base === dest.slug || !takenAsDbSlug) ? base : dest.slug
+}
+
 const TOURS_PAGE_CONFIGS = {
   home: {
     slug: "home",
     sections: [
+      { key: "header_marquee", label: "Top Header Marquee (strip at the top of every page)", fields: TOURS_MARQUEE_FIELDS, hasItems: true, itemsLabel: "Marquee phrases (one per row, edit per language)", itemFields: ["title"], itemFieldLabels: { title: "Phrase" } },
+      { key: "marquee", label: "Homepage Marquee (strip under the hero videos)", fields: TOURS_MARQUEE_FIELDS, hasItems: true, itemsLabel: "Marquee phrases (one per row, edit per language)", itemFields: ["title"], itemFieldLabels: { title: "Phrase" } },
       { key: "hero", label: "Hero", fields: [
         { name: "title", label: "Headline (use line breaks for multiple lines)", type: "textarea" },
         { name: "subtitle", label: "Subheadline", type: "textarea" },
@@ -1853,11 +1981,78 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
   )
 }
 
-function GenericPageContent({ module, pageKey, pageLabel }) {
+function CityPagesContent() {
+  const [cities, setCities] = useState([])
+  const [selectedId, setSelectedId] = useState(() => localStorage.getItem("artch.city_page") || "")
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    toursApi.listDestinations()
+      .then(list => setCities((list || [])
+        .filter(d => d.slug && (d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type))
+        .sort((a, b) => (a.country || "").localeCompare(b.country || "") || a.name.localeCompare(b.name))))
+      .catch(() => setCities([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const selected = cities.find(c => String(c.id) === String(selectedId)) || null
+  const slug = selected ? publicCitySlug(selected, cities) : null
+  const siteOrigin = (import.meta.env.VITE_TOURS_SITE_URL || "https://architectural-canvas-three.vercel.app").replace(/\/$/, "")
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <PageHeader
+        title="City Pages"
+        subtitle="Choose a city to edit its page on the Tours website: the hero titles (country label, city title, tagline), the main description, SEO texts and the long-form sections. Each part is a separate field and is edited per language."
+      />
+      <div style={{ ...s.card, marginBottom: 20 }}>
+        <label style={s.label}>City</label>
+        <select
+          value={selectedId}
+          onChange={e => { setSelectedId(e.target.value); localStorage.setItem("artch.city_page", e.target.value) }}
+          style={{ ...s.input, cursor: "pointer" }}
+          disabled={loading}
+        >
+          <option value="">{loading ? "Loading cities…" : "— Select a city —"}</option>
+          {cities.map(c => <option key={c.id} value={c.id}>{c.country} → {c.name}</option>)}
+        </select>
+        {selected && (
+          <p style={{ fontSize: "0.78rem", color: C.subtle, margin: "10px 0 0" }}>
+            Page: <a href={`${siteOrigin}/destinations/${slug}`} target="_blank" rel="noreferrer">/destinations/{slug}</a>
+            {" · "}Cover image, country and Featured status are edited in Content → Destinations.
+          </p>
+        )}
+      </div>
+      <details style={{ ...s.card, marginBottom: 20 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: "0.88rem", color: C.dark }}>Shared blocks (same on every city page)</summary>
+        <div style={{ marginTop: 16 }}>
+          <GenericPageContent
+            module="tours"
+            pageKey="city:shared"
+            pageLabel="City pages — shared blocks"
+            configOverride={{ slug: "city-pages-shared", sections: CITY_SHARED_SECTIONS }}
+          />
+        </div>
+      </details>
+      {selected && (
+        <GenericPageContent
+          key={slug}
+          module="tours"
+          pageKey={`city:${slug}`}
+          pageLabel={`City page — ${selected.name}`}
+          configOverride={{ slug: `destination-${slug}`, sections: CITY_PAGE_SECTIONS }}
+        />
+      )}
+    </div>
+  )
+}
+
+function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro }) {
   const { t } = useLanguage()
   const admin = isAdmin()
   const api = module === "trips" ? cmsPagesApi : toursCmsPagesApi
-  const config = (module === "trips" ? TRIPS_PAGE_CONFIGS : TOURS_PAGE_CONFIGS)[pageKey]
+  const config = configOverride || (module === "trips" ? TRIPS_PAGE_CONFIGS : TOURS_PAGE_CONFIGS)[pageKey]
+  const isCityPage = /^(destination-|city-pages-shared$)/.test(String(config?.slug || ""))
 
   const [selectedLang, setSelectedLang] = useState("ENG")
   const [page, setPage] = useState(null)
@@ -2059,12 +2254,16 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
       </div>
 
       <div style={{ marginBottom: 20, padding: "8px 14px", borderRadius: 6, fontSize: "0.75rem", display: "flex", alignItems: "center", gap: 8, background: selectedLang === "ENG" ? "#eef6ff" : "#fbf7ee", border: `1px solid ${selectedLang === "ENG" ? "#cce3ff" : "#fae6b8"}`, color: selectedLang === "ENG" ? "#1d5bb9" : "#875f10" }}>
-        {selectedLang === "ENG" ? (
+        {isCityPage ? (
+          <span>🌐 <strong>{selectedLang === "ENG" ? "English" : selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"} version.</strong> City pages are never machine-translated: each language keeps its own text (imported from its language website — .com, .es, .fr, .com.br, .cat). A language left empty shows the English text.</span>
+        ) : selectedLang === "ENG" ? (
           <span>✨ <strong>English is the primary source language:</strong> Saving changes here automatically translates and saves content into Spanish, French, Portuguese, and Catalan.</span>
         ) : (
           <span>🌐 <strong>Language-specific override:</strong> Editing {selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"}. Auto-translated from English, but you can customize it anytime.</span>
         )}
       </div>
+
+      {intro}
 
       {pageKey === "club" && !loading && (
         <ClubLivePreview
@@ -2083,7 +2282,8 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
         const items = sec.items || []
         return (
           <div key={cfgSec.key} style={{ ...s.card, marginBottom: 20 }}>
-            <div style={{ fontWeight: 700, fontSize: "0.9rem", color: C.dark, marginBottom: 16 }}>{cfgSec.label}</div>
+            <div style={{ fontWeight: 700, fontSize: "0.9rem", color: C.dark, marginBottom: cfgSec.help ? 4 : 16 }}>{cfgSec.label}</div>
+            {cfgSec.help && <div style={{ fontSize: "0.75rem", color: C.subtle, marginBottom: 16, lineHeight: 1.45 }}>{cfgSec.help}</div>}
 
             {cfgSec.fields.map(f => (
               <Field key={f.name} label={f.label}>
@@ -2209,6 +2409,36 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                     value={form[f.name]}
                     onChange={(nextJson) => updateSectionField(cfgSec.key, f.name, nextJson)}
                   />
+                ) : f.type === "jsonSelect" ? (
+                  (() => {
+                    let cfg = {}
+                    try { cfg = form.media_json ? JSON.parse(form.media_json) : {} } catch { cfg = {} }
+                    return (
+                      <select
+                        style={{ ...s.input, cursor: "pointer" }}
+                        value={cfg[f.jsonKey] || (f.options?.[0]?.value ?? "")}
+                        onChange={e => updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...cfg, [f.jsonKey]: e.target.value }))}
+                      >
+                        {(f.options || []).map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                      </select>
+                    )
+                  })()
+                ) : f.type === "visibility" ? (
+                  // Show/hide switch stored in the section's language-independent media_json.
+                  (() => {
+                    let cfg = {}
+                    try { cfg = form.media_json ? JSON.parse(form.media_json) : {} } catch { cfg = {} }
+                    return (
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.82rem", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={!!cfg.hidden}
+                          onChange={e => updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...cfg, hidden: e.target.checked }))}
+                        />
+                        Hide this section on the website (all languages)
+                      </label>
+                    )
+                  })()
                 ) : f.type === "select" ? (
                   <select
                     style={{ ...s.input, cursor: "pointer" }}
@@ -2224,6 +2454,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                 ) : (
                   <input type="text" style={s.input} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                 )}
+                {f.help && <div style={{ fontSize: "0.72rem", color: C.subtle, marginTop: 4, lineHeight: 1.4 }}>{f.help}</div>}
               </Field>
             ))}
 
@@ -2243,7 +2474,7 @@ function GenericPageContent({ module, pageKey, pageLabel }) {
                     {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
                   </button>
                 </div>
-                <div style={{ fontSize: "0.7rem", color: C.subtle, marginBottom: 12 }}>{cfgSec.itemsLabel}</div>
+                <div style={{ fontSize: "0.7rem", color: C.subtle, marginBottom: 12 }}>{cfgSec.itemsHelp || cfgSec.itemsLabel}</div>
 
                 {items.length === 0 ? (
                   <div style={{ fontSize: "0.78rem", color: C.subtle, padding: "8px 0" }}>{t("content.no_items", "No items yet.")}</div>
@@ -2890,290 +3121,236 @@ function CalendarContent() {
   )
 }
 
-function PostsContent({ module }) {
+// Blog posts of the Tours website = the full articles in we_travel.blog_posts
+// (served at /we-travel/api/v1/cms/posts — what architectural-canvas renders at
+// /blog/<slug>). Client feedback 23/11: this tab used to edit the legacy
+// tours.blog_posts "link cards" (title + image + URL to the old WordPress
+// site), which the website no longer shows, so edits here never reached it.
+// Posts can be tagged with Tours cities (§5.3): a tagged post is listed in the
+// "related articles" of that city page and of every tour page in that city.
+const EMPTY_POST_FORM = { title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: true, categories: "", tags: "", cities: [] }
+
+function slugifyPost(v) {
+  return String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+}
+
+function splitCsv(v) {
+  return String(v || "").split(",").map(x => x.trim()).filter(Boolean)
+}
+
+function PostsContent() {
   const { t } = useLanguage()
   const admin = isAdmin()
-  const subTab = module // "tours" | "trips" — driven by the global Content Module dropdown
-
-  // Tours posts states
-  const [toursPosts, setToursPosts] = useState([])
-  const [toursLoading, setToursLoading] = useState(true)
-  const [showToursModal, setShowToursModal] = useState(false)
-  const [editToursPost, setEditToursPost] = useState(null)
-  const [toursForm, setToursForm] = useState({ title: "", image_url: "", tag: "Guide", url: "#" })
-  const [savingTours, setSavingTours] = useState(false)
-  const [uploadingToursImage, setUploadingToursImage] = useState(false)
-
-  // Trips posts states
-  const [tripsPosts, setTripsPosts] = useState([])
-  const [tripsLoading, setTripsLoading] = useState(true)
-  const [showTripsModal, setShowTripsModal] = useState(false)
-  const [editTripsPost, setEditTripsPost] = useState(null)
-  const [tripsForm, setTripsForm] = useState({ title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: false, tags: "" })
-  const [savingTrips, setSavingTrips] = useState(false)
-  const [uploadingTripsImage, setUploadingTripsImage] = useState(false)
-
+  const [posts, setPosts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState("")
+  const [cityFilter, setCityFilter] = useState("")
+  const [cities, setCities] = useState([])
+  const [showModal, setShowModal] = useState(false)
+  const [editPost, setEditPost] = useState(null)
+  const [form, setForm] = useState(EMPTY_POST_FORM)
+  const [citySearch, setCitySearch] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [toast, showToast, closeToast] = useToast()
 
-  // Load Tours posts
-  const loadTours = useCallback(() => {
-    setToursLoading(true)
-    blogPostsApi.list()
-      .then(res => setToursPosts(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setToursPosts([]))
-      .finally(() => setToursLoading(false))
-  }, [])
-
-  // Load Trips posts
-  const loadTrips = useCallback(() => {
-    setTripsLoading(true)
-    contentApi.listPosts()
-      .then(res => setTripsPosts(Array.isArray(res) ? res : res?.data || []))
-      .catch(() => setTripsPosts([]))
-      .finally(() => setTripsLoading(false))
+  const load = useCallback(() => {
+    setLoading(true)
+    contentApi.listPosts(0, 1000)
+      .then(res => setPosts(Array.isArray(res) ? res : res?.data || []))
+      .catch(() => setPosts([]))
+      .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => {
-    if (subTab === "tours") {
-      loadTours()
-    } else {
-      loadTrips()
-    }
-  }, [subTab, loadTours, loadTrips])
+    load()
+    // City tags are linked to the Tours city records (Content → Destinations).
+    toursApi.listDestinations()
+      .then(list => setCities((list || [])
+        .filter(d => d.slug && (d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type))
+        .sort((a, b) => a.name.localeCompare(b.name))))
+      .catch(() => setCities([]))
+  }, [load])
 
-  // Live updates: a blog post created/edited/deleted by another admin
-  // refreshes the Tours Website blog list instantly, without a manual refresh.
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
-      if (event_type === "blog_post.created" || event_type === "blog_post.updated" || event_type === "blog_post.deleted") {
-        loadTours()
-      }
+      if (event_type === "blog_post.created" || event_type === "blog_post.updated" || event_type === "blog_post.deleted") load()
     })
     return unsubscribe
-  }, [loadTours])
+  }, [load])
 
-  // Handlers for Tours
-  const openCreateTours = () => {
-    setToursForm({ title: "", image_url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800&auto=format&fit=crop", tag: "Guide", url: "#" })
-    setEditToursPost(null)
-    setShowToursModal(true)
-  }
-  const openEditTours = (p) => {
+  const cityBySlug = useMemo(() => new Map(cities.map(c => [c.slug, c])), [cities])
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return posts.filter(p => {
+      if (cityFilter && !splitCsv(p.cities).includes(cityFilter)) return false
+      if (!q) return true
+      return (p.title || "").toLowerCase().includes(q) || (p.slug || "").toLowerCase().includes(q) || (p.categories || "").toLowerCase().includes(q)
+    })
+  }, [posts, query, cityFilter])
+
+  const openCreate = () => { setForm(EMPTY_POST_FORM); setEditPost(null); setCitySearch(""); setShowModal(true) }
+  const openEdit = (p) => {
     if (!admin) return
-    setToursForm({ title: p.title || "", image_url: p.image_url || "", tag: p.tag || "Guide", url: p.url || "#" })
-    setEditToursPost(p)
-    setShowToursModal(true)
-  }
-  const handleSaveTours = () => {
-    if (!toursForm.title.trim() || !toursForm.image_url.trim()) {
-      showToast("Title and image URL are required", false)
-      return
-    }
-    setSavingTours(true)
-    const payload = { title: toursForm.title.trim(), image_url: toursForm.image_url.trim(), tag: toursForm.tag, url: toursForm.url }
-    const p = editToursPost ? blogPostsApi.update(editToursPost.id, payload) : blogPostsApi.create(payload)
-    p.then(() => { loadTours(); setShowToursModal(false); showToast(editToursPost ? "Tour post updated" : "Tour post created") })
-      .catch(e => showToast(e.message, false))
-      .finally(() => setSavingTours(false))
-  }
-  const handleDeleteTours = (p, e) => {
-    e.stopPropagation()
-    if (!window.confirm(`Delete blog post "${p.title}"? This cannot be undone.`)) return
-    blogPostsApi.delete(p.id)
-      .then(() => { loadTours(); showToast("Tour blog post deleted") })
-      .catch(e => showToast(e.message, false))
+    setForm({
+      title: p.title || "", slug: p.slug || "", body: p.body || "", excerpt: p.excerpt || "",
+      cover_image: p.cover_image || "", is_published: p.is_published !== false,
+      categories: p.categories || "", tags: p.tags || "", cities: splitCsv(p.cities),
+    })
+    setEditPost(p)
+    setCitySearch("")
+    setShowModal(true)
   }
 
-  // Handlers for Trips
-  const openCreateTrips = () => {
-    setTripsForm({ title: "", slug: "", body: "", excerpt: "", cover_image: "", is_published: false, tags: "" })
-    setEditTripsPost(null)
-    setShowTripsModal(true)
-  }
-  const openEditTrips = (p) => {
-    if (!admin) return
-    setTripsForm({ title: p.title || "", slug: p.slug || "", body: p.body || "", excerpt: p.excerpt || "", cover_image: p.cover_image || "", is_published: !!p.is_published, tags: p.tags || "" })
-    setEditTripsPost(p)
-    setShowTripsModal(true)
-  }
-  const handleSaveTrips = () => {
-    if (!tripsForm.title.trim() || (!editTripsPost && !tripsForm.slug.trim()) || !tripsForm.body.trim()) {
-      showToast("Title, slug and body are required", false)
+  const handleSave = () => {
+    const slug = editPost && form.slug === editPost.slug ? editPost.slug : slugifyPost(form.slug || form.title)
+    if (!form.title.trim() || !slug || !form.body.trim()) {
+      showToast("Title, URL slug and body are required", false)
       return
     }
-    setSavingTrips(true)
-    const payload = editTripsPost
-      ? { title: tripsForm.title, body: tripsForm.body, excerpt: tripsForm.excerpt, cover_image: tripsForm.cover_image, is_published: tripsForm.is_published, tags: tripsForm.tags }
-      : { title: tripsForm.title, slug: tripsForm.slug, body: tripsForm.body, excerpt: tripsForm.excerpt, cover_image: tripsForm.cover_image, is_published: tripsForm.is_published, tags: tripsForm.tags }
-    const p = editTripsPost ? contentApi.updatePost(editTripsPost.slug, payload) : contentApi.createPost(payload)
-    p.then(() => { loadTrips(); setShowTripsModal(false); showToast(editTripsPost ? "Trip post updated" : "Trip post created") })
+    setSaving(true)
+    const payload = {
+      title: form.title.trim(), slug, body: form.body, excerpt: form.excerpt,
+      cover_image: form.cover_image, is_published: form.is_published,
+      categories: form.categories, tags: form.tags, cities: form.cities.join(","),
+    }
+    const req = editPost ? contentApi.updatePost(editPost.slug, payload) : contentApi.createPost(payload)
+    req.then(() => { load(); setShowModal(false); showToast(editPost ? "Post updated" : "Post created") })
       .catch(e => showToast(e.message, false))
-      .finally(() => setSavingTrips(false))
+      .finally(() => setSaving(false))
   }
-  const handleDeleteTrips = (p, e) => {
+
+  const handleDelete = (p, e) => {
     e.stopPropagation()
     if (!window.confirm(`Delete blog post "${p.title}"? This cannot be undone.`)) return
     contentApi.deletePost(p.slug)
-      .then(() => { loadTrips(); showToast("Trip blog post deleted") })
-      .catch(e => showToast(e.message, false))
+      .then(() => { load(); showToast("Blog post deleted") })
+      .catch(err => showToast(err.message, false))
   }
 
+  const toggleCity = (slug) => setForm(f => ({ ...f, cities: f.cities.includes(slug) ? f.cities.filter(c => c !== slug) : [...f.cities, slug] }))
+  const cityOptions = cities.filter(c => !citySearch.trim() || `${c.name} ${c.country}`.toLowerCase().includes(citySearch.trim().toLowerCase()))
+
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 1000 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
         title={t("nav.posts", "Blog Posts")}
-        subtitle={t("content.posts_subtitle", "Manage blog articles published on the public Tours and Trips websites.")}
+        subtitle="Articles published on the Tours website (/blog). Tag a post with one or more cities to show it in the recommended articles of that city page and of every tour page in that city."
         action={admin ? (
-          <button 
-            onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
-            style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
-          >
-            {Ico.plus()} {subTab === "tours" ? t("content.new_tour_post", "New Tour Post") : t("content.new_trip_post", "New Trip Post")}
+          <button onClick={openCreate} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>
+            {Ico.plus()} {t("content.new_post", "New Post")}
           </button>
         ) : null}
       />
 
-      {subTab === "tours" ? (
-        // Tours Blog Posts List
-        <div style={s.cardFlat}>
-          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 1 }}>{t("content.cover", "COVER")}</div>
-            <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
-            <div style={{ flex: 2 }}>{t("content.tag", "TAG")}</div>
-            <div style={{ flex: 1.5 }}></div>
-          </div>
+      <div style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
+        <input style={{ ...s.input, flex: "1 1 260px" }} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search title, slug or category…" />
+        <select style={{ ...s.input, flex: "0 1 240px", cursor: "pointer" }} value={cityFilter} onChange={e => setCityFilter(e.target.value)}>
+          <option value="">All cities</option>
+          {cities.map(c => <option key={c.slug} value={c.slug}>{c.name} ({c.country})</option>)}
+        </select>
+      </div>
 
-          {toursLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
-          ) : toursPosts.length === 0 ? (
-            <EmptyState emoji="📝" title={t("content.no_tours_posts", "No tour blog posts yet")} subtitle={admin ? t("content.create_first_tour_post", "Create your first tour blog post to get started.") : t("content.check_back_later", "Check back later.")} />
-          ) : toursPosts.map(p => (
-            <div key={p.id} onClick={() => openEditTours(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-              <div style={{ flex: 1 }}>
-                <img src={p.image_url} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} />
-              </div>
-              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
-              <div style={{ flex: 2 }}><Badge label={p.tag || "Guide"} color="blue" /></div>
-              <div style={{ flex: 1.5, textAlign: "right" }}>
-                {admin && (
-                  <button onClick={(e) => handleDeleteTours(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
-                )}
-              </div>
-            </div>
-          ))}
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 0.8 }}>COVER</div>
+          <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
+          <div style={{ flex: 2 }}>CITY TAGS</div>
+          <div style={{ flex: 1.2 }}>{t("form.status", "STATUS")}</div>
+          <div style={{ flex: 1.4 }}>{t("content.published", "PUBLISHED")}</div>
+          <div style={{ flex: 0.8 }}></div>
         </div>
-      ) : (
-        // Trips Blog Posts List
-        <div style={s.cardFlat}>
-          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 3 }}>{t("form.title", "TITLE")}</div>
-            <div style={{ flex: 2 }}>{t("content.slug", "SLUG")}</div>
-            <div style={{ flex: 1.5 }}>{t("form.status", "STATUS")}</div>
-            <div style={{ flex: 2 }}>{t("content.published", "PUBLISHED")}</div>
-            <div style={{ flex: 1 }}></div>
-          </div>
-
-          {tripsLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
-          ) : tripsPosts.length === 0 ? (
-            <EmptyState emoji="📝" title={t("content.no_trips_posts", "No trip blog posts yet")} subtitle={admin ? t("content.create_first_trip_post", "Create your first trip blog post to get started.") : t("content.check_back_later", "Check back later.")} />
-          ) : tripsPosts.map(p => (
-            <div key={p.slug} onClick={() => openEditTrips(p)} style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.title}</div>
-              <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>/{p.slug}</div>
-              <div style={{ flex: 1.5 }}><Badge label={p.is_published ? "Published" : "Draft"} color={p.is_published ? "green" : "gray"} /></div>
-              <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{fmtDate(p.published_at)}</div>
-              <div style={{ flex: 1, textAlign: "right" }}>
-                {admin && (
-                  <button onClick={(e) => handleDeleteTrips(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
-                )}
-              </div>
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
+        ) : visible.length === 0 ? (
+          <EmptyState emoji="📝" title="No blog posts found" subtitle={admin ? "Create a post or change the search." : t("content.check_back_later", "Check back later.")} />
+        ) : visible.map(p => (
+          <div key={p.slug} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "10px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 0.8 }}>
+              {p.cover_image ? <img src={p.cover_image} alt="" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", border: `1px solid ${C.border}` }} /> : null}
             </div>
-          ))}
-        </div>
-      )}
+            <div style={{ flex: 3, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.86rem" }}>{p.title}</div>
+              <div style={{ fontSize: "0.72rem", color: C.subtle, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>/blog/{p.slug}</div>
+            </div>
+            <div style={{ flex: 2, display: "flex", flexWrap: "wrap", gap: 4 }}>
+              {splitCsv(p.cities).map(slug => <Badge key={slug} label={cityBySlug.get(slug)?.name || slug} color="blue" />)}
+            </div>
+            <div style={{ flex: 1.2 }}><Badge label={p.is_published ? "Published" : "Draft"} color={p.is_published ? "green" : "gray"} /></div>
+            <div style={{ flex: 1.4, fontSize: "0.8rem", color: C.muted }}>{fmtDate(p.published_at)}</div>
+            <div style={{ flex: 0.8, textAlign: "right" }}>
+              {admin && <button onClick={(e) => handleDelete(p, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>}
+            </div>
+          </div>
+        ))}
+      </div>
 
-      {/* Tours Blog Post Modal */}
-      <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursPost ? t("content.edit_tour_post", "Edit Tour Post") : t("content.new_tour_post", "New Tour Post")}
-        footer={<><button onClick={() => setShowToursModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTours} disabled={savingTours} style={s.btnPrimary}>{savingTours ? t("actions.saving", "Saving…") : editToursPost ? t("content.update_post", "Update Post") : t("content.create_post", "Create Post")}</button></>}
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editPost ? "Edit Blog Post" : "New Blog Post"}
+        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? t("actions.saving", "Saving…") : editPost ? t("content.update_post", "Update Post") : t("content.create_post", "Create Post")}</button></>}
       >
         <Field label={t("form.title", "Title")}>
-          <input type="text" style={s.input} value={toursForm.title} onChange={e => setToursForm(p => ({ ...p, title: e.target.value }))} placeholder="Post Title" />
+          <input type="text" style={s.input} value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="How to read Seville through its architecture" />
+        </Field>
+        <Field label="URL slug (the post is published at /blog/<slug>)">
+          <input type="text" style={s.input} value={form.slug} onChange={e => setForm(p => ({ ...p, slug: e.target.value }))} placeholder={slugifyPost(form.title) || "seville-architecture"} />
+          {editPost && form.slug !== editPost.slug && (
+            <div style={{ fontSize: "0.72rem", color: C.red, marginTop: 4 }}>Changing the slug changes the public URL; links to /blog/{editPost.slug} will stop working.</div>
+          )}
+        </Field>
+        <Field label="City tags — Tours cities this post is about (several allowed)">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+            {form.cities.length === 0 && <span style={{ fontSize: "0.78rem", color: C.subtle }}>No city selected</span>}
+            {form.cities.map(slug => (
+              <button key={slug} type="button" onClick={() => toggleCity(slug)} style={{ border: `1px solid ${C.border}`, background: "#EFF6FF", color: "#1D4ED8", borderRadius: 999, padding: "3px 10px", fontSize: "0.76rem", cursor: "pointer" }}>
+                {cityBySlug.get(slug)?.name || slug} ✕
+              </button>
+            ))}
+          </div>
+          <input type="text" style={s.input} value={citySearch} onChange={e => setCitySearch(e.target.value)} placeholder="Search a city…" />
+          <div style={{ maxHeight: 160, overflowY: "auto", border: `1px solid ${C.border}`, borderRadius: 6, marginTop: 6 }}>
+            {cityOptions.map(c => (
+              <label key={c.slug} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", fontSize: "0.82rem", cursor: "pointer", borderBottom: `1px solid ${C.bg}` }}>
+                <input type="checkbox" checked={form.cities.includes(c.slug)} onChange={() => toggleCity(c.slug)} />
+                {c.name} <span style={{ color: C.subtle }}>({c.country})</span>
+              </label>
+            ))}
+          </div>
+        </Field>
+        <Field label={t("content.excerpt", "Excerpt")}>
+          <textarea style={{ ...s.textarea, minHeight: 70 }} value={form.excerpt} onChange={e => setForm(p => ({ ...p, excerpt: e.target.value }))} placeholder="Short summary shown in listings" />
+        </Field>
+        <Field label="Body (HTML allowed)">
+          <textarea style={{ ...s.textarea, minHeight: 200, fontFamily: "monospace", fontSize: "0.78rem" }} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} placeholder="Post content…" />
         </Field>
         <Field label={t("form.cover_image", "Cover Image")}>
-          <ImageDropzone 
-            value={toursForm.image_url} 
+          <ImageDropzone
+            value={form.cover_image}
             module="tours"
             onChange={(val) => {
               if (val instanceof File) {
-                setUploadingToursImage(true)
+                setUploading(true)
                 uploadsApi.upload(val)
-                  .then(res => {
-                    setToursForm(p => ({ ...p, image_url: res.url }))
-                    showToast("Image uploaded successfully")
-                  })
+                  .then(res => { setForm(p => ({ ...p, cover_image: res.url })); showToast("Image uploaded successfully") })
                   .catch(err => showToast(err.message || "Upload failed", false))
-                  .finally(() => setUploadingToursImage(false))
+                  .finally(() => setUploading(false))
               } else {
-                setToursForm(p => ({ ...p, image_url: "" }))
+                setForm(p => ({ ...p, cover_image: "" }))
               }
-            }} 
-            uploading={uploadingToursImage} 
-            label="Tours Cover Image"
+            }}
+            uploading={uploading}
+            label="Cover Image"
           />
         </Field>
-        <Field label={t("content.tag", "Tag")}>
-          <input type="text" style={s.input} value={toursForm.tag} onChange={e => setToursForm(p => ({ ...p, tag: e.target.value }))} placeholder="Guide, News, Travel" />
-        </Field>
-        <Field label={t("content.post_url", "Post URL")}>
-          <input type="text" style={s.input} value={toursForm.url} onChange={e => setToursForm(p => ({ ...p, url: e.target.value }))} placeholder="#" />
-        </Field>
-      </Modal>
-
-      {/* Trips Blog Post Modal */}
-      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsPost ? t("content.edit_trip_post", "Edit Trip Post") : t("content.new_trip_post", "New Trip Post")}
-        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? t("actions.saving", "Saving…") : editTripsPost ? t("content.update_post", "Update Post") : t("content.create_post", "Create Post")}</button></>}
-      >
-        <Field label={t("form.title", "Title")}>
-          <input type="text" style={s.input} value={tripsForm.title} onChange={e => setTripsForm(p => ({ ...p, title: e.target.value }))} placeholder="10 Tips for Solo Travel" />
-        </Field>
-        <Field label={t("content.slug", "Slug")}>
-          <input type="text" style={{ ...s.input, background: editTripsPost ? C.bg : C.white }} disabled={!!editTripsPost} value={tripsForm.slug} onChange={e => setTripsForm(p => ({ ...p, slug: e.target.value }))} placeholder="10-tips-for-solo-travel" />
-        </Field>
-        <Field label={t("content.body", "Body")}>
-          <textarea style={{ ...s.textarea, minHeight: 140 }} value={tripsForm.body} onChange={e => setTripsForm(p => ({ ...p, body: e.target.value }))} placeholder="Post content…" />
-        </Field>
-        <Field label={t("content.excerpt", "Excerpt")}>
-          <textarea style={{ ...s.textarea, minHeight: 70 }} value={tripsForm.excerpt} onChange={e => setTripsForm(p => ({ ...p, excerpt: e.target.value }))} placeholder="Short summary shown in listings" />
-        </Field>
-        <Field label={t("form.cover_image", "Cover Image")}>
-          <ImageDropzone 
-            value={tripsForm.cover_image} 
-            module="trips"
-            onChange={(val) => {
-              if (val instanceof File) {
-                setUploadingTripsImage(true)
-                uploadsApi.upload(val)
-                  .then(res => {
-                    setTripsForm(p => ({ ...p, cover_image: res.url }))
-                    showToast("Image uploaded successfully")
-                  })
-                  .catch(err => showToast(err.message || "Upload failed", false))
-                  .finally(() => setUploadingTripsImage(false))
-              } else {
-                setTripsForm(p => ({ ...p, cover_image: "" }))
-              }
-            }} 
-            uploading={uploadingTripsImage} 
-            label="Trips Cover Image"
-          />
+        <Field label="Categories (comma separated — used for the blog filters)">
+          <input type="text" style={s.input} value={form.categories} onChange={e => setForm(p => ({ ...p, categories: e.target.value }))} placeholder="Blog, Spain, Architecture" />
         </Field>
         <Field label={t("content.tags", "Tags")}>
-          <input type="text" style={s.input} value={tripsForm.tags} onChange={e => setTripsForm(p => ({ ...p, tags: e.target.value }))} placeholder="travel, tips, solo (comma separated)" />
+          <input type="text" style={s.input} value={form.tags} onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} placeholder="seville, modernism (comma separated)" />
         </Field>
         <div style={s.checkboxRow}>
-          <input type="checkbox" id="post-published" checked={tripsForm.is_published} onChange={e => setTripsForm(p => ({ ...p, is_published: e.target.checked }))} />
+          <input type="checkbox" id="post-published" checked={form.is_published} onChange={e => setForm(p => ({ ...p, is_published: e.target.checked }))} />
           <label htmlFor="post-published" style={{ fontSize: "0.83rem", color: C.mid, fontFamily: "inherit" }}>{t("content.published_checkbox", "Published")}</label>
         </div>
       </Modal>
@@ -4857,7 +5034,8 @@ export default function ContentPage() {
       case "discounts": return <DiscountsContent />
       case "forms": return <FormsContent module={module} />
       case "newsletter-form": return <FormsContent module={module} defaultFormKey="newsletter" />
-      case "posts": return <PostsContent module={module} />
+      case "posts": return <PostsContent />
+      case "city-pages": return <CityPagesContent />
       case "packages": return <PackagesContent />
       case "reviews": return <ReviewsContent module={module} />
       case "testimonials": return <TestimonialsContent />
