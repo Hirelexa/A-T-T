@@ -1,5 +1,8 @@
+// The "upcoming" status key is the client's Catalogue: trips kept in the
+// inventory without (or before) fixed dates. The key stays "upcoming" because
+// that is what the backend stores; only the label says Catalogue.
 export const STATUS_CONFIG = {
-  upcoming:    { label: 'Upcoming',    color: '#000', bg: '#EEF2FF', dot: '#000' },
+  upcoming:    { label: 'Catalogue',   color: '#000', bg: '#EEF2FF', dot: '#000' },
   active:      { label: 'Active',      color: '#16A34A', bg: '#DCFCE7', dot: '#16A34A' },
   past:        { label: 'Past',        color: '#2563EB', bg: '#DBEAFE', dot: '#2563EB' },
   draft:       { label: 'Draft',       color: '#D97706', bg: '#FEF3C7', dot: '#D97706' },
@@ -13,12 +16,30 @@ const MONTH_NAMES = {
   sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
 }
 
+function parseTripMeta(trip) {
+  if (!trip || !trip.trip_metadata) return {}
+  if (typeof trip.trip_metadata !== 'string') return trip.trip_metadata || {}
+  try { return JSON.parse(trip.trip_metadata) || {} } catch { return {} }
+}
+
+/**
+ * A catalogue trip is offered without fixed dates ("Trip is Offered" =
+ * Catalogue in the wizard). It never has dates, so it can't turn "past" or
+ * "active" because of stale/legacy date fields.
+ */
+export function isCatalogueTrip(trip) {
+  if (!trip) return false
+  if (trip.tripOffered) return trip.tripOffered === 'catalogue'
+  return parseTripMeta(trip).tripOffered === 'catalogue'
+}
+
 /**
  * Extracts and normalizes start and end dates from trip database fields,
  * associated scheduled tours, and trip_metadata fields.
  */
 export function resolveTripDates(trip, tripTours = []) {
   if (!trip) return { startDate: null, endDate: null }
+  if (isCatalogueTrip(trip)) return { startDate: null, endDate: null }
   let startDate = trip.start_date || trip.startDate || null
   let endDate = trip.end_date || trip.endDate || null
 
@@ -115,7 +136,7 @@ export function isTargetActiveTrip(trip) {
  * - 'archived' (Deactivated): If manually deactivated / archived / cancelled
  * - 'past': If end date has passed (today > end_date)
  * - 'draft': If raw status is draft
- * - 'upcoming': For other imported catalogue trips
+ * - 'upcoming' (shown as "Catalogue"): trips without fixed dates and other imported catalogue trips
  */
 export function getEffectiveTripStatus(trip, tripTours = []) {
   if (!trip) return 'draft'
@@ -129,6 +150,11 @@ export function getEffectiveTripStatus(trip, tripTours = []) {
 
   if (rawStatus === 'archived' || rawStatus === 'deactivated' || rawStatus === 'cancelled') {
     return 'archived'
+  }
+
+  // Catalogue trips have no dates by definition: draft until published, then Catalogue.
+  if (isCatalogueTrip(trip)) {
+    return rawStatus === 'draft' ? 'draft' : 'upcoming'
   }
 
   const { startDate, endDate } = resolveTripDates(trip, tripTours)

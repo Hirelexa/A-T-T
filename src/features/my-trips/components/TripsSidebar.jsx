@@ -5,7 +5,7 @@ import { ALL_TAGS } from '../data/mockTrips'
 import { TAG_COLORS } from '../utils/tripUtils'
 
 const NAV_ITEMS = [
-  { view: 'upcoming',    label: 'Upcoming Trips' },
+  { view: 'upcoming',    label: 'Catalogue Trips' },
   { view: 'active',      label: 'Active Trips' },
   { view: 'past',        label: 'Past Trips' },
   { view: 'draft',       label: 'Draft Trips' },

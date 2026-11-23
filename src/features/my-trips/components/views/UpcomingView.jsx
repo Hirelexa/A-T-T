@@ -39,7 +39,7 @@ export default function UpcomingView() {
   const navigate = useNavigate()
   const { currentView, getFilteredTrips, viewMode, setViewMode } = useTripsStore()
   const trips = getFilteredTrips()
-  const title = currentView === 'active' ? 'Active Trips' : 'Upcoming Trips'
+  const title = currentView === 'active' ? 'Active Trips' : 'Catalogue Trips'
 
   return (
     <div>
