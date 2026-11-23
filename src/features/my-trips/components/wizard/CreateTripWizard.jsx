@@ -246,10 +246,11 @@ function Step1Basics({ basicsErrors = {} }) {
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
           <div style={{ ...labelStyle, paddingTop: 11 }}>Trip is Offered</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ position: 'relative', width: 130, flexShrink: 0, marginBottom: 12 }}>
+            <div style={{ position: 'relative', width: 240, flexShrink: 0, marginBottom: 12 }}>
               <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
                 <option value="oneTime">One Time</option>
                 <option value="recurring">Recurring</option>
+                <option value="catalogue">Catalogue (no fixed dates)</option>
               </select>
               <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
             </div>
@@ -298,6 +299,33 @@ function Step1Basics({ basicsErrors = {} }) {
               }
             }
             updateWizardData(nextData)
+          }
+
+          if (d.tripOffered === 'catalogue') {
+            return (
+              <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
+                <div style={{ ...labelStyle, paddingTop: 11 }}>Duration (Days)</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <input
+                    type="number"
+                    min={1}
+                    value={d.duration || ''}
+                    onChange={e => set('duration', e.target.value === '' ? '' : Number(e.target.value))}
+                    placeholder="Optional, e.g. 7"
+                    style={{ ...baseInput, width: 120 }}
+                  />
+                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
+                    Catalogue trip — kept in the inventory without dates. It is listed on the trips site as a Catalogue trip and never shows dates. Switch to "One Time" when a departure is confirmed.
+                  </p>
+                  {d.scheduledDepartures > 0 && (
+                    <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#B45309' }}>
+                      This trip still has {d.scheduledDepartures} scheduled departure{d.scheduledDepartures === 1 ? '' : 's'}. Remove {d.scheduledDepartures === 1 ? 'it' : 'them'} in "Manage dates" if the trip should appear on the website without dates.
+                    </p>
+                  )}
+                  <FieldError msg={basicsErrors.duration} />
+                </div>
+              </div>
+            )
           }
 
           return d.tripOffered === 'oneTime' ? (
@@ -3153,8 +3181,12 @@ export default function CreateTripWizard({ onRouteBack }) {
                   {[
                     { label: 'Title', value: wizardData.title || '—' },
                     { label: 'Destination', value: wizardData.destination || '—' },
-                    { label: 'Start', value: wizardData.startDate || '—' },
-                    { label: 'End', value: wizardData.endDate || '—' },
+                    ...(wizardData.tripOffered === 'catalogue'
+                      ? [{ label: 'Dates', value: 'Catalogue — no fixed dates' }]
+                      : [
+                          { label: 'Start', value: wizardData.startDate || '—' },
+                          { label: 'End', value: wizardData.endDate || '—' },
+                        ]),
                   ].map(r => (
                     <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 5 }}>
                       <span style={{ color: '#6B7280' }}>{r.label}</span>
