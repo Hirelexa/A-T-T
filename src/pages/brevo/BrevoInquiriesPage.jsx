@@ -483,9 +483,19 @@ export default function BrevoInquiriesPage() {
                   <div className="font-semibold text-gray-800">{selectedInquiry.phone || "—"}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.city_destination", "City / Destination")}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.city", "City")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.city || "—"}</div>
                 </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("form.country", "Country")}</span>
+                  <div className="font-semibold text-gray-800">{selectedInquiry.country || "—"}</div>
+                </div>
+                {selectedInquiry.origin && (
+                  <div>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.origin", "Website / form")}</span>
+                    <div className="font-semibold text-gray-800">{selectedInquiry.origin}</div>
+                  </div>
+                )}
                 <div>
                   <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">{t("inquiries.preferred_date", "Preferred Date")}</span>
                   <div className="font-semibold text-gray-800">{selectedInquiry.date || "—"}</div>

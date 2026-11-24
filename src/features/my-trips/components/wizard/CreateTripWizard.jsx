@@ -5,12 +5,16 @@ import {
   GripVertical, List, ListOrdered, Link as LinkIcon, Smile,
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
   Folder, FolderOpen, ChevronRight, Activity, CreditCard, UserCheck, Plane, CheckCircle, AlertCircle,
+  ExternalLink, Info,
 } from 'lucide-react'
-import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE } from '../../store/useTripsStore'
-import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl } from '../../utils/tripUtils'
+import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs } from '../../store/useTripsStore'
+import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl, normalizeGalleryItems, isPastTrip } from '../../utils/tripUtils'
+import { plainTextToRichHtml, richHtmlToPlainText } from '../../utils/richText'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
 import { PaymentPlanModal } from './PaymentPlanModal'
+import PhotoManager from './PhotoManager'
+import RichTextEditor from '../RichTextEditor'
 
 // ─── Shared helpers ──────────────────────────────────────
 function RichToolbar({ btns = ['B', 'I', 'U', 'S', '≡', '🔗'] }) {
@@ -75,19 +79,66 @@ function FieldError({ msg }) {
   return <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#EF4444', fontWeight: 600 }}>{msg}</p>
 }
 
+function HelpText({ children, style }) {
+  return <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#6B7280', lineHeight: 1.5, ...style }}>{children}</p>
+}
+
+function ToggleSwitch({ id, checked, onChange, label }) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={!!checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      style={{ position: 'relative', width: 38, height: 22, flexShrink: 0, borderRadius: 11, border: 'none', cursor: 'pointer', background: checked ? '#2563EB' : '#D1D5DB', transition: 'background 0.15s', padding: 0 }}
+    >
+      <span style={{ position: 'absolute', top: 3, left: checked ? 19 : 3, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.2)', transition: 'left 0.15s' }} />
+    </button>
+  )
+}
+
+// Photos of the trip being edited, as galleryItems — trips saved before the
+// photo manager only have `gallery` / `coverImage`.
+function galleryItemsOf(data = {}) {
+  const legacy = data.gallery?.length ? data.gallery : (data.coverImage ? [data.coverImage] : [])
+  return normalizeGalleryItems(data.galleryItems, legacy)
+}
+
+const PROGRAM_PDF_SLOTS = [
+  { lang: 'en', label: 'English' },
+  { lang: 'es', label: 'Spanish' },
+  { lang: 'fr', label: 'French' },
+]
+
 // ═══════════════════════════════════════════════════
 // STEP 1 — TRIP BASICS
 // ═══════════════════════════════════════════════════
 function Step1Basics({ basicsErrors = {} }) {
-  const { wizardData, updateWizardData } = useTripsStore()
+  const { wizardData, updateWizardData, editingTripId, tripItinerary, tripItineraryTripId, fetchTripItinerary } = useTripsStore()
   const d = wizardData
-  const [photos, setPhotos] = useState(d.gallery || (d.coverImage ? [d.coverImage] : []))
-  const [uploading, setUploading] = useState(false)
-  const fileRef = useRef(null)
   const pdfRef = useRef(null)
-  const [pdfUploading, setPdfUploading] = useState(false)
-  const [pdfError, setPdfError] = useState('')
+  const pdfLangRef = useRef('en')
+  const [pdfUploading, setPdfUploading] = useState({})
+  const [pdfErrors, setPdfErrors] = useState({})
   const [destinations, setDestinations] = useState([])
+  const [departures, setDepartures] = useState([])
+
+  // Itinerary days (Step 3) feed the photo manager's "Itinerary day" select.
+  useEffect(() => {
+    if (editingTripId) fetchTripItinerary(editingTripId)
+  }, [editingTripId, fetchTripItinerary])
+
+  // Departures decide the automatic "Past trip" badge (all dates passed).
+  useEffect(() => {
+    if (!editingTripId) { setDepartures([]); return }
+    let cancelled = false
+    toursApi.list(0, 100, editingTripId)
+      .then(list => { if (!cancelled) setDepartures(Array.isArray(list) ? list : []) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [editingTripId])
 
   useEffect(() => {
     toursApi.listDestinations()
@@ -106,58 +157,88 @@ function Step1Basics({ basicsErrors = {} }) {
 
   function set(key, val) { updateWizardData({ [key]: val }) }
 
-  async function handleFileChange(e) {
-    const files = Array.from(e.target.files)
-    if (files.length === 0) return
-    setUploading(true)
-    try {
-      const results = await Promise.all(files.map(file => uploadsApi.upload(file)))
-      const urls = results.map(r => r.url)
-      const updated = [...photos, ...urls]
-      setPhotos(updated)
-      updateWizardData({ gallery: updated, coverImage: updated[0] })
-    } catch (err) {
-      console.error('Photo upload failed:', err)
-    } finally {
-      setUploading(false)
-      e.target.value = ''
+  // ── Photos ──
+  const galleryItems = galleryItemsOf(d)
+  // Reads the latest store state so uploads finishing later never drop edits
+  // made meanwhile (captions, order…). `gallery` + `coverImage` stay in sync
+  // for the parts of the admin that still read them.
+  function setGalleryItems(updater) {
+    const current = galleryItemsOf(useTripsStore.getState().wizardData)
+    const next = typeof updater === 'function' ? updater(current) : updater
+    updateWizardData({ galleryItems: next, gallery: next.map(p => p.url), coverImage: next[0]?.url || '' })
+  }
+  const itineraryDays = editingTripId && tripItineraryTripId === editingTripId ? (tripItinerary || []) : []
+  const dayOptions = (() => {
+    const byIndex = new Map()
+    for (const day of itineraryDays) {
+      const n = Number(day?.day_number)
+      if (!Number.isInteger(n) || n < 1 || byIndex.has(n - 1)) continue
+      byIndex.set(n - 1, { value: n - 1, label: `Day ${n}${day.title ? ` — ${day.title}` : ''}` })
     }
+    const list = Array.from(byIndex.values()).sort((a, b) => a.value - b.value)
+    return list.length ? list : null
+  })()
+
+  // ── Programme PDFs (one per language) ──
+  const programPdfs = normalizeProgramPdfs(d.programPdfs, d.programPdf)
+  function setProgramPdf(lang, url) {
+    const cur = useTripsStore.getState().wizardData
+    const next = { ...normalizeProgramPdfs(cur.programPdfs, cur.programPdf), [lang]: url || null }
+    updateWizardData({ programPdfs: next, programPdf: next.en || next.es || next.fr || '' })
   }
 
   async function handlePdfChange(e) {
     const file = e.target.files?.[0]
+    const lang = pdfLangRef.current
     e.target.value = ''
     if (!file) return
     if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
-      setPdfError('Please choose a PDF file.')
+      setPdfErrors(prev => ({ ...prev, [lang]: 'Please choose a PDF file.' }))
       return
     }
-    setPdfError('')
-    setPdfUploading(true)
+    setPdfErrors(prev => ({ ...prev, [lang]: '' }))
+    setPdfUploading(prev => ({ ...prev, [lang]: true }))
     try {
       const res = await itineraryDocsApi.upload(file)
-      updateWizardData({ programPdf: res.url })
+      if (!res?.url) throw new Error('No URL returned')
+      setProgramPdf(lang, res.url)
     } catch (err) {
       console.error('Programme PDF upload failed:', err)
-      setPdfError('Upload failed — please try again.')
+      setPdfErrors(prev => ({ ...prev, [lang]: 'Upload failed — please try again.' }))
     } finally {
-      setPdfUploading(false)
+      setPdfUploading(prev => ({ ...prev, [lang]: false }))
     }
   }
 
-  function removePhoto(idx) {
-    const updated = photos.filter((_, i) => i !== idx)
-    setPhotos(updated)
-    updateWizardData({ gallery: updated, coverImage: updated[0] || '' })
+  function choosePdf(lang) {
+    pdfLangRef.current = lang
+    pdfRef.current?.click()
   }
 
-  const coverImg = photos[0] || d.coverImage
+  const pastTrip = isPastTrip(d, departures)
   const rowStyle = { display: 'flex', alignItems: 'center', marginBottom: 20 }
   const labelStyle = { width: 150, flexShrink: 0, fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit' }
 
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
+        {/* Source itinerary (Itineraries → "Convert or connect to a trip") */}
+        {d.sourceItineraryId && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, marginBottom: 24, fontSize: '0.75rem', color: '#1E40AF' }}>
+            <Info size={15} style={{ flexShrink: 0 }} />
+            <span style={{ minWidth: 0 }}>
+              Created from itinerary:{' '}
+              <a
+                href={`/i/editor/itinerary/${encodeURIComponent(d.sourceItineraryId)}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontWeight: 700, color: '#1D4ED8', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                {d.sourceItineraryName || 'Open itinerary'} <ExternalLink size={12} />
+              </a>
+            </span>
+          </div>
+        )}
         {/* Trip Title */}
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
           <div style={{ ...labelStyle, paddingTop: 12 }}>Trip Title <span style={{ color: '#EF4444' }}>*</span></div>
@@ -242,18 +323,31 @@ function Step1Basics({ basicsErrors = {} }) {
             </select>
           </div>
         </div>
-        {/* Trip Offered */}
+        {/* Trip type (stored as trip_metadata.tripOffered) */}
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
-          <div style={{ ...labelStyle, paddingTop: 11 }}>Trip is Offered</div>
+          <div style={{ ...labelStyle, paddingTop: 11 }}>Trip type</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ position: 'relative', width: 240, flexShrink: 0, marginBottom: 12 }}>
-              <select value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
-                <option value="oneTime">One Time</option>
-                <option value="recurring">Recurring</option>
-                <option value="catalogue">Catalogue (no fixed dates)</option>
-              </select>
-              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', width: 280, maxWidth: '100%', flexShrink: 0 }}>
+                <select aria-label="Trip type" value={d.tripOffered || 'oneTime'} onChange={e => set('tripOffered', e.target.value)} style={{ ...baseSelect, width: '100%', paddingRight: 30 }}>
+                  <option value="oneTime">Open trip — one-time dates</option>
+                  <option value="recurring">Open trip — recurring dates</option>
+                  <option value="catalogue">Catalogue — no dates</option>
+                </select>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+              </div>
+              {pastTrip && (
+                <span
+                  title="Set automatically: all of this trip's dates have passed. It cannot be changed here."
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.7rem', fontWeight: 700, color: '#1D4ED8', background: '#DBEAFE', border: '1px solid #BFDBFE', padding: '4px 10px', borderRadius: 12, cursor: 'default' }}
+                >
+                  <Clock size={12} /> Past trip (automatic)
+                </span>
+              )}
             </div>
+            <HelpText>
+              Open trips show their dates and appear in the homepage calendar. When all dates have passed the trip automatically becomes a Past trip. Catalogue trips never show dates.
+            </HelpText>
           </div>
         </div>
 
@@ -315,7 +409,7 @@ function Step1Basics({ basicsErrors = {} }) {
                     style={{ ...baseInput, width: 120 }}
                   />
                   <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
-                    Catalogue trip — kept in the inventory without dates. It is listed on the trips site as a Catalogue trip and never shows dates. Switch to "One Time" when a departure is confirmed.
+                    Catalogue trip — kept in the inventory without dates. It is listed on the trips site as a Catalogue trip and never shows dates. Switch to "Open trip — one-time dates" when a departure is confirmed.
                   </p>
                   {d.scheduledDepartures > 0 && (
                     <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#B45309' }}>
@@ -376,63 +470,75 @@ function Step1Basics({ basicsErrors = {} }) {
             </div>
           )
         })()}
-        {/* Photos */}
+        {/* Photos (trip_metadata.galleryItems) */}
         <div style={{ marginBottom: 32 }}>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit', marginBottom: 10 }}>Photos</label>
-          <input ref={fileRef} type="file" multiple accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
-          {coverImg ? (
-            <div style={{ position: 'relative', width: '100%', height: 200, borderRadius: 8, overflow: 'hidden', marginBottom: 10 }}>
-              <img src={coverImg} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <button onClick={() => removePhoto(0)} style={{ position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: '50%', background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
-              <span style={{ position: 'absolute', bottom: 8, left: 8, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: '0.65rem', padding: '2px 8px', borderRadius: 4 }}>Cover photo</span>
-            </div>
-          ) : (
-            <div style={{ width: '100%', height: 130, borderRadius: 8, background: '#F9FAFB', border: '1.5px dashed #D1D5DB', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-              <span style={{ color: '#9CA3AF', fontSize: '0.75rem' }}>No cover photo yet</span>
-            </div>
-          )}
-          {photos.length > 1 && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-              {photos.slice(1).map((img, i) => (
-                <div key={i} style={{ position: 'relative', width: 80, height: 64, borderRadius: 6, overflow: 'hidden' }}>
-                  <img src={img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <button onClick={() => removePhoto(i + 1)} style={{ position: 'absolute', top: 3, right: 3, width: 18, height: 18, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '0.6rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
-                </div>
-              ))}
-            </div>
-          )}
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 20px', border: '1.5px dashed #2563EB', borderRadius: 8, background: uploading ? '#F9FAFB' : '#fff', color: uploading ? '#9CA3AF' : '#2563EB', cursor: uploading ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600 }}>
-            <Upload size={15} />
-            {uploading ? 'Uploading...' : 'Upload Photo'}
-          </button>
-          <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>JPG, PNG, WEBP up to 20MB — first photo becomes cover</p>
-          <p style={{ margin: '4px 0 0', fontSize: '0.7rem', color: '#6B7280', lineHeight: 1.5 }}>
-            On the trip page these photos play as a slideshow. Upload them in itinerary order: while visitors scroll the
-            programme, Day 1 shows the cover, Day 2 the 2nd photo, Day 3 the 3rd, and so on.
+          <PhotoManager items={galleryItems} setItems={setGalleryItems} dayOptions={dayOptions} fallbackDayCount={60} />
+          <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
+            JPG, PNG, WEBP up to 20MB — select or drop several photos at once. Drag a photo (or use the arrows) to change the order.
           </p>
+          <HelpText style={{ marginTop: 4 }}>
+            The cover is the first photo. All photos play as a slideshow at the top of the trip page (arrows, swipe, auto-advance). A photo linked to an itinerary day is shown when the visitor scrolls to that day; days without a linked photo use the gallery in order.
+          </HelpText>
+          {!dayOptions && galleryItems.length > 0 && (
+            <HelpText style={{ marginTop: 4, color: '#9CA3AF' }}>
+              {editingTripId
+                ? 'This trip has no itinerary days yet (step 3), so Day 1–60 are offered.'
+                : 'Itinerary days are added in step 3 after the first save, so Day 1–60 are offered for now.'}
+            </HelpText>
+          )}
         </div>
-        {/* Programme PDF */}
+        {/* Programme PDF — one per language (trip_metadata.programPdfs) */}
         <div style={{ marginBottom: 32 }}>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', fontFamily: 'inherit', marginBottom: 10 }}>Programme (PDF)</label>
           <input ref={pdfRef} type="file" accept="application/pdf,.pdf" style={{ display: 'none' }} onChange={handlePdfChange} />
-          {d.programPdf ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB', marginBottom: 8 }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#B91C1C' }}>PDF</span>
-              <a href={d.programPdf} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: '#2563EB', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {decodeURIComponent(d.programPdf.split('/').pop() || 'programme.pdf')}
-              </a>
-              <button onClick={() => updateWizardData({ programPdf: '' })} style={{ border: 'none', background: 'none', color: '#6B7280', cursor: 'pointer', fontSize: '0.75rem' }}>Remove</button>
-            </div>
-          ) : null}
-          <button onClick={() => pdfRef.current?.click()} disabled={pdfUploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 20px', border: '1.5px dashed #2563EB', borderRadius: 8, background: pdfUploading ? '#F9FAFB' : '#fff', color: pdfUploading ? '#9CA3AF' : '#2563EB', cursor: pdfUploading ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600 }}>
-            <Upload size={15} />
-            {pdfUploading ? 'Uploading...' : d.programPdf ? 'Replace PDF' : 'Upload programme PDF'}
-          </button>
-          {pdfError && <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#EF4444', fontWeight: 600 }}>{pdfError}</p>}
-          <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#6B7280', lineHeight: 1.5 }}>
-            Visitors download it from the trip page after leaving their email (a lead is created and the link is emailed automatically).
-            Without a PDF, the download is a printable version of the programme built from this trip's web content.
-          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {PROGRAM_PDF_SLOTS.map(({ lang, label }) => {
+              const url = programPdfs[lang]
+              const busy = !!pdfUploading[lang]
+              return (
+                <div key={lang}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', border: '1px solid #E5E7EB', borderRadius: 8, background: url ? '#F9FAFB' : '#fff' }}>
+                    <span style={{ width: 64, flexShrink: 0, fontSize: '0.72rem', fontWeight: 700, color: '#374151' }}>{label}</span>
+                    {url ? (
+                      <>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#B91C1C' }}>PDF</span>
+                        <a href={url} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: '#2563EB', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {(() => { try { return decodeURIComponent(url.split('/').pop() || 'programme.pdf') } catch { return url.split('/').pop() || 'programme.pdf' } })()}
+                        </a>
+                      </>
+                    ) : (
+                      <span style={{ flex: 1, minWidth: 0, fontSize: '0.72rem', color: '#9CA3AF' }}>No PDF — generated automatically from the trip page</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => choosePdf(lang)}
+                      disabled={busy}
+                      aria-label={`${url ? 'Replace' : 'Upload'} the ${label} programme PDF`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', border: '1.5px dashed #2563EB', borderRadius: 6, background: busy ? '#F9FAFB' : '#fff', color: busy ? '#9CA3AF' : '#2563EB', cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.7rem', fontWeight: 600, flexShrink: 0 }}
+                    >
+                      <Upload size={13} />
+                      {busy ? 'Uploading…' : url ? 'Replace' : 'Upload'}
+                    </button>
+                    {url && (
+                      <button
+                        type="button"
+                        onClick={() => setProgramPdf(lang, null)}
+                        aria-label={`Remove the ${label} programme PDF`}
+                        style={{ border: 'none', background: 'none', color: '#6B7280', cursor: 'pointer', fontSize: '0.72rem', flexShrink: 0 }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {pdfErrors[lang] && <p style={{ margin: '4px 0 0', fontSize: '0.7rem', color: '#EF4444', fontWeight: 600 }}>{pdfErrors[lang]}</p>}
+                </div>
+              )
+            })}
+          </div>
+          <HelpText>
+            Visitors download it from the 'Download the program' button on Open trips after leaving their email. If no PDF is uploaded for a language, a PDF is generated automatically from the trip page content.
+          </HelpText>
         </div>
         {/* Group Size */}
         <div style={{ marginBottom: 32 }}>
@@ -858,26 +964,42 @@ function TransportList({ transport, setTransport }) {
   )
 }
 
-function CustomParagraph({ para, updatePara, deletePara }) {
+function CustomParagraph({ para, index, total, updatePara, deletePara, onMoveUp, onMoveDown }) {
   const [open, setOpen] = useState(true)
+  const moveBtn = (disabled) => ({ border: '1px solid #E5E7EB', background: disabled ? '#F9FAFB' : '#fff', color: disabled ? '#D1D5DB' : '#4B5563', cursor: disabled ? 'not-allowed' : 'pointer', borderRadius: 4, width: 24, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
+  const name = `Paragraph ${index + 1}`
   return (
     <div style={{ paddingBottom: 24, borderBottom: '1px solid #E5E7EB', marginBottom: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <GripVertical size={15} color="#9CA3AF" />
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151' }}>Paragraph</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button type="button" onClick={onMoveUp} disabled={index === 0} aria-label={`Move ${name} up`} title="Move up" style={moveBtn(index === 0)}>
+              <ChevronUp size={13} />
+            </button>
+            <button type="button" onClick={onMoveDown} disabled={index === total - 1} aria-label={`Move ${name} down`} title="Move down" style={moveBtn(index === total - 1)}>
+              <ChevronDown size={13} />
+            </button>
+          </div>
+          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {name}{para.title ? ` — ${para.title}` : ''}
+          </span>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF' }}>{open ? '∧' : '∨'}</button>
-          <button onClick={deletePara} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Trash2 size={14} /></button>
+        <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+          <button type="button" onClick={() => setOpen(!open)} aria-label={open ? `Collapse ${name}` : `Expand ${name}`} aria-expanded={open} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF' }}>{open ? '∧' : '∨'}</button>
+          <button type="button" onClick={deletePara} aria-label={`Delete ${name}`} title="Delete paragraph" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Trash2 size={14} /></button>
         </div>
       </div>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <input value={para.title || ''} onChange={e => updatePara({ ...para, title: e.target.value })} placeholder="Paragraph title (e.g. Food)" style={{ ...baseInput, width: '100%' }} />
+          <input value={para.title || ''} onChange={e => updatePara({ ...para, title: e.target.value })} placeholder="Paragraph title (e.g. Food)" aria-label={`${name} title`} style={{ ...baseInput, width: '100%' }} />
           <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
-            <RichToolbar />
-            <textarea value={para.content || ''} onChange={e => updatePara({ ...para, content: e.target.value })} placeholder="Enter your custom paragraph here" rows={4} style={{ width: '100%', padding: 14, border: 'none', fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+            <RichTextEditor
+              value={para.contentHtml || plainTextToRichHtml(para.content || '')}
+              onChange={html => updatePara({ ...para, contentHtml: html, content: richHtmlToPlainText(html) })}
+              placeholder="Enter your custom paragraph here"
+              minHeight={100}
+              ariaLabel={`${name} text`}
+            />
           </div>
         </div>
       )}
@@ -952,6 +1074,19 @@ function Step2TripPage() {
     updateWizardData({ includedItems: dest, notIncludedItems: src })
   }
 
+  // Custom paragraphs — always edit the latest list in the store (the rich
+  // text editors report changes from DOM events).
+  const latestParagraphs = () => useTripsStore.getState().wizardData.customParagraphs || []
+  const updateParagraph = (index, para) => set('customParagraphs', latestParagraphs().map((it, idx) => idx === index ? para : it))
+  const deleteParagraph = (index) => set('customParagraphs', latestParagraphs().filter((_, idx) => idx !== index))
+  const moveParagraph = (from, to) => {
+    const list = [...latestParagraphs()]
+    if (to < 0 || to >= list.length) return
+    const [moved] = list.splice(from, 1)
+    list.splice(to, 0, moved)
+    set('customParagraphs', list.map((p, i) => (p.id ? p : { ...p, id: `para-${Date.now()}-${i}` })))
+  }
+
   return (
     <div style={{ display: 'flex', gap: 32, maxWidth: 940, margin: '0 auto', width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0, padding: 32, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff' }}>
@@ -962,21 +1097,39 @@ function Step2TripPage() {
             <span style={{ fontSize: '0.75rem', color: '#111', fontWeight: 500 }}>Build stunning trip pages in minutes</span>
           </div>
         </div>
-        {/* About */}
+        {/* About (trip_metadata.aboutHtml + plain-text about/description) */}
         <div style={{ marginBottom: 24, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151' }}>About this trip</span>
           </div>
           <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
-            <RichToolbar />
-            <textarea value={d.about || ''} onChange={e => set('about', e.target.value)} placeholder="Enter a short overview of the trip" rows={5} style={{ width: '100%', padding: 14, border: 'none', fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+            <RichTextEditor
+              value={d.aboutHtml || plainTextToRichHtml(d.about || '')}
+              onChange={html => updateWizardData({ aboutHtml: html, about: richHtmlToPlainText(html) })}
+              placeholder="Enter a short overview of the trip"
+              minHeight={130}
+              ariaLabel="About this trip"
+            />
           </div>
+          <HelpText>
+            Shown on the trip page right under the title, as the trip's introduction ('About this trip'). The words 'Click to download the Programme' automatically become a link to the programme PDF download.
+          </HelpText>
         </div>
-        {/* Custom paragraphs */}
+        {/* Custom paragraphs (trip_metadata.customParagraphs) */}
+        <HelpText style={{ margin: '0 0 16px' }}>Custom paragraphs appear under 'About this trip', in this order.</HelpText>
         {customParagraphs.map((para, i) => (
-          <CustomParagraph key={para.id || i} para={para} updatePara={p => set('customParagraphs', customParagraphs.map((it, idx) => idx === i ? p : it))} deletePara={() => set('customParagraphs', customParagraphs.filter((_, idx) => idx !== i))} />
+          <CustomParagraph
+            key={para.id || i}
+            para={para}
+            index={i}
+            total={customParagraphs.length}
+            updatePara={p => updateParagraph(i, p)}
+            deletePara={() => deleteParagraph(i)}
+            onMoveUp={() => moveParagraph(i, i - 1)}
+            onMoveDown={() => moveParagraph(i, i + 1)}
+          />
         ))}
-        <button onClick={() => set('customParagraphs', [...customParagraphs, { id: `para-${Date.now()}`, title: '', content: '' }])} style={{ marginBottom: 32, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
+        <button onClick={() => set('customParagraphs', [...latestParagraphs(), { id: `para-${Date.now()}`, title: '', content: '', contentHtml: '' }])} style={{ marginBottom: 32, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
           <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
           <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add custom paragraph</span>
         </button>
@@ -1027,6 +1180,23 @@ function Step2TripPage() {
         <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Hotels</label>
           <HotelList hotels={hotels} setHotels={items => set('hotels', items)} />
+          {/* trip_metadata.allowOwnAccommodation */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginTop: 18, padding: '12px 14px', border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB' }}>
+            <ToggleSwitch
+              id="allow-own-accommodation"
+              checked={!!d.allowOwnAccommodation}
+              onChange={v => set('allowOwnAccommodation', v)}
+              label="Show the 'arrange your own hotel' note on the trip page"
+            />
+            <label htmlFor="allow-own-accommodation" style={{ fontSize: '0.75rem', color: '#374151', lineHeight: 1.5, cursor: 'pointer' }}>
+              Show the 'arrange your own hotel' note on the trip page (Catalogue / tailor-made trips only — never shown on Open trips)
+            </label>
+          </div>
+          {d.allowOwnAccommodation && d.tripOffered !== 'catalogue' && (
+            <HelpText style={{ color: '#B45309' }}>
+              This trip's type is an Open trip (Trip Basics → Trip type), so the note is not shown on its page.
+            </HelpText>
+          )}
         </div>
         {/* Transport */}
         <div style={{ marginBottom: 16 }}>
@@ -1718,7 +1888,8 @@ const TASK_SUBFOLDERS = [
     color: '#2563EB',
     bgColor: '#EFF6FF',
     borderColor: '#BFDBFE',
-    description: 'Participant information collected during initial registration & sign-up (e.g. Passport details, Emergency contact)',
+    unlock: 'At booking',
+    description: 'Unlocks as soon as the booking is made (e.g. passport details, emergency contact).',
   },
   {
     key: 'post_deposit',
@@ -1727,7 +1898,8 @@ const TASK_SUBFOLDERS = [
     color: '#16A34A',
     bgColor: '#F0FDF4',
     borderColor: '#BBF7D0',
-    description: 'Tasks unlocked after the participant pays the first deposit (e.g. Room preference, Flight booking confirmation)',
+    unlock: 'Deposit received',
+    description: 'Unlocks when the deposit is received (e.g. room preference, flight details).',
   },
   {
     key: 'health_medical',
@@ -1736,7 +1908,8 @@ const TASK_SUBFOLDERS = [
     color: '#D97706',
     bgColor: '#FFFBEB',
     borderColor: '#FDE68A',
-    description: 'Health information, medical questionnaires, dietary restrictions, and vaccination / insurance proof',
+    unlock: 'Deposit received',
+    description: 'Unlocks when the deposit is received (e.g. medical questionnaire, dietary needs, insurance/vaccination proof).',
   },
   {
     key: 'pre_departure',
@@ -1745,12 +1918,93 @@ const TASK_SUBFOLDERS = [
     color: '#7C3AED',
     bgColor: '#FAF5FF',
     borderColor: '#E9D5FF',
-    description: 'Final travel documents, packing checklist confirmation, and pre-departure meeting link',
+    unlock: '30 days before departure',
+    description: 'Unlocks 30 days before departure (e.g. final documents, packing checklist).',
   },
 ]
 
+// What the participant is asked to give for a task (ParticipantTask.task_type).
+const TASK_TYPES = [
+  { value: 'text', label: 'Short answer' },
+  { value: 'textarea', label: 'Long answer' },
+  { value: 'file', label: 'File upload' },
+  { value: 'checkbox', label: 'Checkbox (confirm)' },
+  { value: 'select', label: 'Choice list' },
+  { value: 'date', label: 'Date' },
+]
+
+function taskTypeLabel(value) {
+  return (TASK_TYPES.find(t => t.value === value) || TASK_TYPES[0]).label
+}
+
+function parseTaskOptions(text) {
+  return String(text || '').split('\n').map(s => s.trim()).filter(Boolean)
+}
+
+// "Add example tasks": one per stage, to show the admin how the flow works.
+const EXAMPLE_TASKS = [
+  { stage: 'registration', title: 'Passport details', description: 'Full name as written in your passport, passport number, nationality and expiry date.', task_type: 'text', options: [], is_mandatory: false },
+  { stage: 'post_deposit', title: 'Room preference', description: 'Which room type would you like?', task_type: 'select', options: ['Single', 'Double', 'Twin'], is_mandatory: false },
+  { stage: 'health_medical', title: 'Dietary requirements', description: 'Tell us about any allergies, intolerances or dietary preferences.', task_type: 'textarea', options: [], is_mandatory: false },
+  { stage: 'pre_departure', title: 'Upload your flight tickets', description: 'Upload your flight tickets or e-ticket receipt (PDF or image).', task_type: 'file', options: [], is_mandatory: false },
+]
+
+function TaskTypeFields({ taskType, optionsText, onChange, idPrefix }) {
+  const type = taskType || 'text'
+  const missingOptions = type === 'select' && parseTaskOptions(optionsText).length === 0
+  return (
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <label htmlFor={`${idPrefix}-type`} style={{ fontSize: '0.7rem', fontWeight: 600, color: '#4B5563' }}>Answer type</label>
+        <select
+          id={`${idPrefix}-type`}
+          value={type}
+          onChange={e => onChange({ task_type: e.target.value })}
+          style={{ ...baseSelect, height: 34, padding: '0 10px', fontSize: '0.75rem', width: 190, appearance: 'auto' }}
+        >
+          {TASK_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+      </div>
+      {type === 'select' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
+          <label htmlFor={`${idPrefix}-options`} style={{ fontSize: '0.7rem', fontWeight: 600, color: '#4B5563' }}>Choices (one per line)</label>
+          <textarea
+            id={`${idPrefix}-options`}
+            value={optionsText || ''}
+            onChange={e => onChange({ optionsText: e.target.value })}
+            placeholder={'Single\nDouble\nTwin'}
+            rows={3}
+            style={{ width: '100%', padding: 8, border: `1px solid ${missingOptions ? '#FCA5A5' : '#E5E7EB'}`, borderRadius: 6, fontFamily: 'inherit', fontSize: '0.75rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
+          />
+          {missingOptions && <span style={{ fontSize: '0.68rem', color: '#B91C1C' }}>Add at least one choice.</span>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function taskPayloadFrom(draft, fallbackStage = 'registration') {
+  const taskType = TASK_TYPES.some(t => t.value === draft.task_type) ? draft.task_type : 'text'
+  return {
+    title: draft.title.trim(),
+    description: draft.description ? draft.description.trim() : null,
+    is_mandatory: !!draft.is_mandatory,
+    stage: draft.stage || fallbackStage,
+    task_type: taskType,
+    options: taskType === 'select' ? parseTaskOptions(draft.optionsText) : [],
+  }
+}
+
+function canSaveTask(draft) {
+  if (!draft || !draft.title || !draft.title.trim()) return false
+  if (draft.task_type === 'select' && parseTaskOptions(draft.optionsText).length === 0) return false
+  return true
+}
+
+const EMPTY_TASK_DRAFT = { title: '', description: '', is_mandatory: false, stage: 'registration', task_type: 'text', optionsText: '' }
+
 function TripTasksSection({ tripId }) {
-  const { wizardData, addTripTask, updateTripTask, deleteTripTask, updateWizardData } = useTripsStore()
+  const { wizardData, addTripTask, addTripTasks, updateTripTask, deleteTripTask, updateWizardData } = useTripsStore()
   const items = wizardData.tasks || []
 
   const [openFolders, setOpenFolders] = useState({
@@ -1760,43 +2014,45 @@ function TripTasksSection({ tripId }) {
     pre_departure: true,
   })
   const [activeAddStage, setActiveAddStage] = useState(null)
-  const [addDraft, setAddDraft] = useState({ title: '', description: '', is_mandatory: false, stage: 'registration' })
+  const [addDraft, setAddDraft] = useState(EMPTY_TASK_DRAFT)
   const [editingTask, setEditingTask] = useState(null)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [showExample, setShowExample] = useState(false)
+  const [addingExamples, setAddingExamples] = useState(false)
 
   const toggleFolder = (key) => {
     setOpenFolders(prev => ({ ...prev, [key]: !prev[key] }))
   }
 
   const handleCreateTask = async (stageKey) => {
-    if (!addDraft.title.trim()) return
+    if (!canSaveTask(addDraft)) return
     setSaving(true)
-    const targetStage = stageKey || addDraft.stage || 'registration'
-    const payload = {
-      title: addDraft.title.trim(),
-      description: addDraft.description ? addDraft.description.trim() : null,
-      is_mandatory: !!addDraft.is_mandatory,
-      stage: targetStage,
-    }
+    const payload = taskPayloadFrom({ ...addDraft, stage: stageKey || addDraft.stage })
     const created = await addTripTask(tripId, payload)
     if (created) {
-      updateWizardData({ tasks: [...items, created] })
-      setAddDraft({ title: '', description: '', is_mandatory: false, stage: 'registration' })
+      updateWizardData({ tasks: [...(useTripsStore.getState().wizardData.tasks || []), { ...payload, ...created }] })
+      setAddDraft(EMPTY_TASK_DRAFT)
       setActiveAddStage(null)
     }
     setSaving(false)
   }
 
-  const handleSaveEdit = async () => {
-    if (!editingTask || !editingTask.title.trim()) return
-    setSaving(true)
-    const payload = {
-      title: editingTask.title.trim(),
-      description: editingTask.description ? editingTask.description.trim() : null,
-      is_mandatory: !!editingTask.is_mandatory,
-      stage: editingTask.stage || 'registration',
+  const handleAddExamples = async () => {
+    if (!window.confirm('Add 4 example tasks, one per stage (Passport details, Room preference, Dietary requirements, Upload your flight tickets)?\n\nThey are real tasks: participants who book will receive them. Edit or delete them as needed.')) return
+    setAddingExamples(true)
+    const created = await addTripTasks(tripId, EXAMPLE_TASKS)
+    if (created.length) {
+      updateWizardData({ tasks: [...(useTripsStore.getState().wizardData.tasks || []), ...created] })
+      setOpenFolders({ registration: true, post_deposit: true, health_medical: true, pre_departure: true })
     }
+    setAddingExamples(false)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!canSaveTask(editingTask)) return
+    setSaving(true)
+    const payload = taskPayloadFrom(editingTask)
     const updated = await updateTripTask(tripId, editingTask.id, payload)
     if (updated) {
       updateWizardData({
@@ -1837,7 +2093,7 @@ function TripTasksSection({ tripId }) {
 
   return (
     <div style={{ marginBottom: 36, paddingBottom: 28, borderBottom: '1px solid #E5E7EB' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
         <div>
           <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 700, color: '#1F2937', margin: 0 }}>
             Participant Tasks & Subfolders
@@ -1845,10 +2101,11 @@ function TripTasksSection({ tripId }) {
           <span style={{ fontSize: '0.74rem', color: '#6B7280', marginTop: 2, display: 'block' }}>
             Organized into subfolders based on registration & payment status stages.
           </span>
-          <span style={{ fontSize: '0.72rem', color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 6, padding: '6px 8px', marginTop: 8, display: 'block', lineHeight: 1.5, maxWidth: 560 }}>
-            Internal checklist for the team — participants do not see these tasks. (The participant questions in
-            step 5 “Checkout &amp; Settings” are saved with the trip but are not yet shown to participants on the
-            website either.)
+          <span style={{ fontSize: '0.72rem', color: '#1E40AF', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 6, padding: '8px 10px', marginTop: 8, display: 'flex', gap: 8, lineHeight: 1.5, maxWidth: 560 }}>
+            <Info size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span>
+              Each task is a question or document request sent to participants after they book. When a stage unlocks, the booking contact receives an email with a private link to the 'My trip tasks' page, where participants answer or upload files. Answers appear in Manage trip → Participant tasks. Mandatory tasks must be completed before the next stage.
+            </span>
           </span>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1869,6 +2126,42 @@ function TripTasksSection({ tripId }) {
             </span>
           ))}
         </div>
+      </div>
+
+      {/* How it works + example tasks */}
+      <div style={{ marginBottom: 16, border: '1px solid #E5E7EB', borderRadius: 8, background: '#FAFAFA' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 12px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowExample(v => !v)}
+            aria-expanded={showExample}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: '0.76rem', fontWeight: 600, color: '#2563EB' }}
+          >
+            <ChevronRight size={14} style={{ transform: showExample ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }} />
+            How this works — example
+          </button>
+          <button
+            type="button"
+            onClick={handleAddExamples}
+            disabled={addingExamples}
+            title="Creates one example task in each stage"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', borderRadius: 6, border: '1px solid #BFDBFE', background: '#EFF6FF', color: '#2563EB', cursor: addingExamples ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.72rem', fontWeight: 600 }}
+          >
+            <Sparkles size={13} />
+            {addingExamples ? 'Adding…' : 'Add example tasks'}
+          </button>
+        </div>
+        {showExample && (
+          <div style={{ padding: '4px 14px 14px 32px', fontSize: '0.74rem', color: '#4B5563', lineHeight: 1.6 }}>
+            <p style={{ margin: '0 0 6px' }}>Anna books this trip on 1 March:</p>
+            <ol style={{ margin: 0, paddingLeft: 18, listStyle: 'decimal' }}>
+              <li><strong>Registration</strong> unlocks right away — Anna gets an email with her private 'My trip tasks' link and enters her <em>Passport details</em> (short answer).</li>
+              <li>Her deposit arrives on 5 March — <strong>Post-deposit</strong> and <strong>Health &amp; Medical</strong> unlock: she picks “Double” for <em>Room preference</em> (choice list) and writes her <em>Dietary requirements</em> (long answer).</li>
+              <li>30 days before departure, <strong>Pre-departure</strong> unlocks: she uses <em>Upload your flight tickets</em> (file upload).</li>
+            </ol>
+            <p style={{ margin: '6px 0 0' }}>You follow her answers in Manage trip → Participant tasks. A task marked Mandatory must be done before the next stage. “Add example tasks” creates exactly these four tasks so you can edit them.</p>
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -1902,17 +2195,20 @@ function TripTasksSection({ tripId }) {
                   userSelect: 'none',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
                   <div style={{ color: folder.color, display: 'flex', alignItems: 'center' }}>
                     {isOpen ? <FolderOpen size={18} /> : <Folder size={18} />}
                   </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#1F2937' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#1F2937' }} title={folder.description}>
                         {folder.title}
                       </span>
                       <span style={{ fontSize: '0.68rem', fontWeight: 700, color: folder.color, background: '#fff', padding: '1px 7px', borderRadius: 10, border: `1px solid ${folder.borderColor}` }}>
                         {folderTasks.length} {folderTasks.length === 1 ? 'task' : 'tasks'}
+                      </span>
+                      <span title={folder.description} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.66rem', fontWeight: 600, color: '#4B5563', background: '#fff', padding: '1px 7px', borderRadius: 10, border: '1px solid #E5E7EB' }}>
+                        <Clock size={10} /> Unlocks: {folder.unlock}
                       </span>
                     </div>
                     <span style={{ fontSize: '0.72rem', color: '#6B7280', marginTop: 1, display: 'block' }}>
@@ -1921,19 +2217,20 @@ function TripTasksSection({ tripId }) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 10 }}>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
                       if (!isOpen) toggleFolder(folder.key)
                       setActiveAddStage(isAddingHere ? null : folder.key)
-                      setAddDraft({ title: '', description: '', is_mandatory: false, stage: folder.key })
+                      setAddDraft({ ...EMPTY_TASK_DRAFT, stage: folder.key })
                     }}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 4,
+                      whiteSpace: 'nowrap',
                       padding: '4px 10px',
                       borderRadius: 6,
                       background: '#fff',
@@ -2005,14 +2302,20 @@ function TripTasksSection({ tripId }) {
                               rows={2}
                               style={{ width: '100%', padding: 10, border: '1px solid #E5E7EB', borderRadius: 6, fontFamily: 'inherit', fontSize: '0.78rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
                             />
+                            <TaskTypeFields
+                              idPrefix={`edit-task-${task.id}`}
+                              taskType={editingTask.task_type}
+                              optionsText={editingTask.optionsText}
+                              onChange={patch => setEditingTask(prev => ({ ...prev, ...patch }))}
+                            />
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.74rem', fontWeight: 600, color: '#4B5563', cursor: 'pointer' }}>
                                 <input
                                   type="checkbox"
-                                  checked={editingTask.is_mandatory}
+                                  checked={!!editingTask.is_mandatory}
                                   onChange={e => setEditingTask(prev => ({ ...prev, is_mandatory: e.target.checked }))}
                                 />
-                                Mandatory task
+                                Mandatory (required before next stage)
                               </label>
                               <div style={{ display: 'flex', gap: 8 }}>
                                 <button
@@ -2025,7 +2328,7 @@ function TripTasksSection({ tripId }) {
                                 <button
                                   type="button"
                                   onClick={handleSaveEdit}
-                                  disabled={saving || !editingTask.title.trim()}
+                                  disabled={saving || !canSaveTask(editingTask)}
                                   style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: folder.color, fontSize: '0.75rem', fontWeight: 600, color: '#fff', cursor: 'pointer' }}
                                 >
                                   {saving ? 'Saving...' : 'Save Changes'}
@@ -2053,9 +2356,12 @@ function TripTasksSection({ tripId }) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
                             <div style={{ color: '#9CA3AF' }}><GripVertical size={15} /></div>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1F2937' }}>
                                   {task.title}
+                                </span>
+                                <span title="Answer type" style={{ fontSize: '0.65rem', fontWeight: 600, color: '#4B5563', background: '#F3F4F6', padding: '1px 6px', borderRadius: 4 }}>
+                                  {taskTypeLabel(task.task_type)}
                                 </span>
                                 {task.is_mandatory && (
                                   <span style={{ fontSize: '0.65rem', fontWeight: 700, color: '#DC2626', background: '#FEE2E2', padding: '1px 6px', borderRadius: 4 }}>
@@ -2066,6 +2372,11 @@ function TripTasksSection({ tripId }) {
                               {task.description && (
                                 <p style={{ margin: '2px 0 0', fontSize: '0.74rem', color: '#6B7280', lineHeight: 1.3 }}>
                                   {task.description}
+                                </p>
+                              )}
+                              {task.task_type === 'select' && Array.isArray(task.options) && task.options.length > 0 && (
+                                <p style={{ margin: '2px 0 0', fontSize: '0.7rem', color: '#9CA3AF', lineHeight: 1.3 }}>
+                                  Choices: {task.options.join(' · ')}
                                 </p>
                               )}
                             </div>
@@ -2095,7 +2406,12 @@ function TripTasksSection({ tripId }) {
 
                             <button
                               type="button"
-                              onClick={() => setEditingTask({ ...task, stage: task.stage || folder.key })}
+                              onClick={() => setEditingTask({
+                                ...task,
+                                stage: task.stage || folder.key,
+                                task_type: task.task_type || 'text',
+                                optionsText: Array.isArray(task.options) ? task.options.join('\n') : '',
+                              })}
                               title="Edit task"
                               style={{ background: 'none', border: 'none', color: '#2563EB', cursor: 'pointer', padding: 4 }}
                             >
@@ -2156,6 +2472,12 @@ function TripTasksSection({ tripId }) {
                         rows={2}
                         style={{ width: '100%', padding: 10, border: '1px solid #E5E7EB', borderRadius: 6, fontFamily: 'inherit', fontSize: '0.78rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
                       />
+                      <TaskTypeFields
+                        idPrefix={`new-task-${folder.key}`}
+                        taskType={addDraft.task_type}
+                        optionsText={addDraft.optionsText}
+                        onChange={patch => setAddDraft(prev => ({ ...prev, ...patch }))}
+                      />
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.74rem', fontWeight: 600, color: '#4B5563', cursor: 'pointer' }}>
                           <input
@@ -2176,7 +2498,7 @@ function TripTasksSection({ tripId }) {
                           <button
                             type="button"
                             onClick={() => handleCreateTask(folder.key)}
-                            disabled={saving || !addDraft.title.trim()}
+                            disabled={saving || !canSaveTask(addDraft)}
                             style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: folder.color, fontSize: '0.75rem', fontWeight: 600, color: '#fff', cursor: 'pointer' }}
                           >
                             {saving ? 'Adding...' : 'Add to ' + folder.badge}

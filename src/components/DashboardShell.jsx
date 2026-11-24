@@ -13,7 +13,7 @@ const MAIN_NAV = [
   { label: "Itineraries",        path: "/itineraries" },
   { label: "Make Your Own Trip", path: "/mot" },
   { label: "Content",            path: "/content",            adminOnly: true },
-  { label: "Database (Brevo)",   path: "/brevo" },
+  { label: "Database (Brevo)",   path: "/brevo", also: ["/leads", "/email-templates", "/site-settings"] },
   { label: "Payments",           path: "/payments" },
   { label: "Reports",            path: "/reports" },
   { label: "Users",              path: "/users",              adminOnly: true },
@@ -67,7 +67,7 @@ export function DashboardShell({ children }) {
             `}} />
             <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: 0, gap: 24 }}>
               {MAIN_NAV.filter(item => !item.adminOnly || isAdmin()).map(item => {
-                const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (item.path === "/itineraries" && location.pathname.startsWith("/library"))
+                const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (item.path === "/itineraries" && location.pathname.startsWith("/library")) || (item.also || []).some(p => location.pathname.startsWith(p))
                 return (
                   <li key={item.label}>
                     <button

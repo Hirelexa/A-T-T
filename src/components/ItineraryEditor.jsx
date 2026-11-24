@@ -1085,14 +1085,22 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     tripsApi.list().then(setAvailableTrips).catch(() => setAvailableTrips([]))
   }, [])
 
-  // Itinerary → Trip: build a draft trip from this itinerary (texts, days,
-  // photos, inclusions), link the itinerary to it and open it in the trip
-  // wizard to add dates, prices and checkout settings.
+  // Trip type of the trip created by "Create trip": an Open trip whose dates
+  // are added in the wizard, or a Catalogue trip (never has dates).
+  const [convertTripType, setConvertTripType] = useState("oneTime")
+
+  // Itinerary → Trip: build a DRAFT trip from this itinerary (texts, days,
+  // photos per day, inclusions, highlights, hotels, prices), link the
+  // itinerary to it and open it in the trip wizard to finish it.
   const handleConvertToTrip = async () => {
     if (isConvertingToTrip) return
     setIsConvertingToTrip(true)
     try {
-      const draft = itineraryToTripDraft(sections, title)
+      const draft = itineraryToTripDraft(sections, title, {
+        itineraryId: itinerary.id,
+        tripOffered: convertTripType,
+        currency: currency || "EUR",
+      })
       const tripId = await useTripsStore.getState().createTripFromItinerary(draft)
       if (!tripId) return
       setConnectedTripId(tripId)
@@ -5706,20 +5714,40 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 </select>
               </div>
 
-              <div style={{ padding: 16, border: "1px dashed #93C5FD", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                <div>
-                  <div style={{ fontWeight: 700, color: "#111827", fontSize: "0.9rem" }}>Or turn this itinerary into a new trip</div>
-                  <div style={{ fontSize: "0.8rem", color: "#6B7280", lineHeight: 1.45 }}>
-                    Creates a draft trip with this itinerary's title, texts, days, photos and inclusions, links it here and opens it to add dates and prices.
+              <div style={{ padding: 16, border: "1px dashed #93C5FD", borderRadius: 8, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, color: "#111827", fontSize: "0.9rem" }}>Or turn this itinerary into a new trip</div>
+                    <div style={{ fontSize: "0.8rem", color: "#6B7280", lineHeight: 1.45 }}>
+                      Creates a draft trip with this itinerary's title, texts, days, photos (linked to their day), inclusions, highlights, hotels and prices, links it here and opens it to finish it. It stays a draft until you publish it.
+                    </div>
                   </div>
+                  <button
+                    onClick={handleConvertToTrip}
+                    disabled={isConvertingToTrip}
+                    style={{ flexShrink: 0, height: 38, padding: "0 16px", borderRadius: 8, background: isConvertingToTrip ? "#93C5FD" : "#111827", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.8rem", cursor: isConvertingToTrip ? "wait" : "pointer" }}
+                  >
+                    {isConvertingToTrip ? "Creating…" : "Create trip →"}
+                  </button>
                 </div>
-                <button
-                  onClick={handleConvertToTrip}
-                  disabled={isConvertingToTrip}
-                  style={{ flexShrink: 0, height: 38, padding: "0 16px", borderRadius: 8, background: isConvertingToTrip ? "#93C5FD" : "#111827", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.8rem", cursor: isConvertingToTrip ? "wait" : "pointer" }}
-                >
-                  {isConvertingToTrip ? "Creating…" : "Create trip →"}
-                </button>
+                <div role="radiogroup" aria-label="Type of the new trip" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+                  {[
+                    { value: "oneTime", label: "Open trip (dates to be added)" },
+                    { value: "catalogue", label: "Catalogue (no dates)" },
+                  ].map(opt => (
+                    <label key={opt.value} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.82rem", color: "#374151", cursor: "pointer" }}>
+                      <input
+                        type="radio"
+                        name="convert-trip-type"
+                        value={opt.value}
+                        checked={convertTripType === opt.value}
+                        onChange={() => setConvertTripType(opt.value)}
+                        disabled={isConvertingToTrip}
+                      />
+                      {opt.label}
+                    </label>
+                  ))}
+                </div>
               </div>
 
               {connectedTripId && (
@@ -5744,11 +5772,17 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <button onClick={() => setIsBookingModalOpen(false)} style={{ height: 38, padding: "0 18px", border: "1.5px solid #E5E7EB", borderRadius: 8, background: "#fff", fontWeight: 600, fontSize: "0.85rem", color: "#6B7280", cursor: "pointer" }}>
                 Close
               </button>
-              <button 
+              <button
                 onClick={() => {
                   handleSaveSettings()
+                  // Record on the connected trip which itinerary it comes from
+                  // (shown in the trip wizard as "Created from itinerary: …").
+                  if (connectedTripId) {
+                    useTripsStore.getState().linkTripToItinerary(connectedTripId, { id: itinerary.id, name: title })
+                      .then(ok => { if (!ok) showToast("Itinerary saved, but the trip could not be updated with the link.") })
+                  }
                   setIsBookingModalOpen(false)
-                }} 
+                }}
                 style={{ height: 38, padding: "0 22px", borderRadius: 8, background: "#2563EB", color: "#fff", border: "none", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}
               >
                 Connect & Save

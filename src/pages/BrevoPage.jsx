@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from "react-router-dom"
-import { DashboardShell } from "../components/DashboardShell"
+import BrevoSidebarLayout, { BREVO_SECTIONS } from "../components/BrevoSidebarLayout"
 import { useLanguage } from "../i18n"
 import BrevoDashboard from "./brevo/BrevoDashboard"
 import BrevoContactsListsPage from "./brevo/BrevoContactsListsPage"
@@ -13,41 +13,11 @@ import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 import BrevoContactsPage from "./brevo/BrevoContactsPage"
 import { useEffect } from "react"
 
-const SECTIONS = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "inquiries", label: "Inquiries" },
-  { id: "contacts", label: "Contacts" },
-  {
-    id: "crm", label: "CRM",
-    subTabs: [
-      { id: "lists", label: "Lists" },
-      { id: "segments", label: "Segments" },
-    ],
-  },
-  {
-    id: "marketing", label: "Marketing",
-    subTabs: [
-      { id: "templates", label: "Newsletters & Templates" },
-      { id: "campaigns", label: "Campaigns" },
-    ],
-  },
-  {
-    id: "automations", label: "Automations",
-    subTabs: [
-      { id: "workflows", label: "Workflows" },
-      { id: "messages", label: "Messages" },
-      { id: "logs", label: "Logs" },
-    ],
-  },
-]
+// Sections that live inside /brevo (the ones with their own route, like
+// /leads and /email-templates, are rendered by their page components).
+const SECTIONS = BREVO_SECTIONS.filter(sec => !sec.path)
 
 const s = {
-  sidebarBtn: (active) => ({
-    width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px",
-    borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500,
-    color: active ? "#2563EB" : "#4B5563", background: active ? "#F3F4F6" : "transparent",
-    border: "none", cursor: "pointer", textAlign: "left",
-  }),
   subTab: (active) => ({
     padding: "8px 16px", borderRadius: 8, fontFamily: "inherit", fontSize: "0.82rem", fontWeight: active ? 600 : 500,
     color: active ? "#fff" : "#4B5563", background: active ? "#2563EB" : "#F3F4F6",
@@ -63,16 +33,15 @@ export default function BrevoPage() {
   useEffect(() => {
     if (sectionParam === "itineraries") {
       navigate(`/itineraries${tabParam ? `/${tabParam}` : ""}`, { replace: true })
+      return
     }
+    // /brevo/leads, /brevo/email-templates → their standalone routes
+    const routed = BREVO_SECTIONS.find(sec => sec.path && sec.id === sectionParam)
+    if (routed) navigate(routed.path, { replace: true })
   }, [sectionParam, tabParam, navigate])
 
   const activeSection = SECTIONS.find(sec => sec.id === sectionParam) || SECTIONS[0]
   const activeTab = tabParam || activeSection.subTabs?.[0]?.id
-
-  const goToSection = (sec) => {
-    if (sec.subTabs) navigate(`/brevo/${sec.id}/${sec.subTabs[0].id}`)
-    else navigate(`/brevo/${sec.id}`)
-  }
 
   const renderContent = () => {
     if (activeSection.id === "dashboard") return <BrevoDashboard />
@@ -95,38 +64,21 @@ export default function BrevoPage() {
   }
 
   return (
-    <DashboardShell>
-      <aside style={{ width: 240, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", height: "calc(100vh - 64px)", overflowY: "auto", padding: 24, boxSizing: "border-box" }}>
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-          {SECTIONS.map(sec => {
-            const active = sec.id === activeSection.id
-            return (
-              <li key={sec.id}>
-                <button onClick={() => goToSection(sec)} style={s.sidebarBtn(active)}>
-                  {t("nav." + sec.id, sec.label)}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </aside>
-
-      <main style={{ flex: 1, minWidth: 0, padding: "24px 32px", overflow: "auto", background: "#F9FAFB" }}>
-        {activeSection.subTabs && (
-          <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-            {activeSection.subTabs.map(tOption => (
-              <button
-                key={tOption.id}
-                onClick={() => navigate(`/brevo/${activeSection.id}/${tOption.id}`)}
-                style={s.subTab(tOption.id === activeTab)}
-              >
-                {t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
-              </button>
-            ))}
-          </div>
-        )}
-        {renderContent()}
-      </main>
-    </DashboardShell>
+    <BrevoSidebarLayout activeId={activeSection.id}>
+      {activeSection.subTabs && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+          {activeSection.subTabs.map(tOption => (
+            <button
+              key={tOption.id}
+              onClick={() => navigate(`/brevo/${activeSection.id}/${tOption.id}`)}
+              style={s.subTab(tOption.id === activeTab)}
+            >
+              {t("nav." + tOption.id.replace(/-/g, "_"), tOption.label)}
+            </button>
+          ))}
+        </div>
+      )}
+      {renderContent()}
+    </BrevoSidebarLayout>
   )
 }

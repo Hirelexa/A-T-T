@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { tripsApi, toursApi, fixImageUrl } from '../../../lib/api'
-import { getEffectiveTripStatus, resolveTripDates, slugify } from '../utils/tripUtils'
+import { getEffectiveTripStatus, resolveTripDates, slugify, normalizeGalleryItems } from '../utils/tripUtils'
+import { sanitizeRichHtml, richHtmlToPlainText, plainTextToRichHtml } from '../utils/richText'
 
 let nextId = 36
 const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
@@ -199,26 +200,96 @@ function wizardDates(wizardData = {}) {
   return { startDate: wizardData.startDate, endDate: wizardData.endDate }
 }
 
+// Programme PDF per language (trip_metadata.programPdfs). Trips saved before
+// the per-language slots only have `programPdf`, treated as the English one.
+export const PROGRAM_PDF_LANGS = ['en', 'es', 'fr']
+
+export function normalizeProgramPdfs(programPdfs, legacyPdf = '') {
+  const out = { en: null, es: null, fr: null }
+  if (programPdfs && typeof programPdfs === 'object') {
+    for (const lang of PROGRAM_PDF_LANGS) {
+      const url = programPdfs[lang]
+      out[lang] = typeof url === 'string' && url.trim() ? url : null
+    }
+  } else if (typeof legacyPdf === 'string' && legacyPdf.trim()) {
+    out.en = legacyPdf
+  }
+  return out
+}
+
+// Custom paragraphs are edited as rich text: contentHtml is the sanitised
+// editor HTML, content its plain-text version (translation pipeline, legacy
+// readers). Paragraphs saved before the editor only have `content`.
+function normalizeCustomParagraphs(list) {
+  return (Array.isArray(list) ? list : []).map((p, i) => {
+    const rawHtml = typeof p?.contentHtml === 'string' ? p.contentHtml : ''
+    const contentHtml = rawHtml ? sanitizeRichHtml(rawHtml) : plainTextToRichHtml(p?.content || '')
+    const content = rawHtml ? richHtmlToPlainText(contentHtml) : String(p?.content || '')
+    return { id: p?.id || `para-${i + 1}`, title: String(p?.title || ''), content, contentHtml }
+  })
+}
+
+// Same TripPackage payload for the wizard sync and the itinerary conversion.
+function packageApiPayload(pkg) {
+  return {
+    name: pkg.name || 'Package',
+    price: Number(pkg.fullPrice),
+    currency: pkg.currency || 'USD',
+    type: pkg.type === 'Private' ? 'Private' : 'Shared',
+    min_pax: pkg.minPax ? Number(pkg.minPax) : null,
+    max_pax: pkg.maxPax ? Number(pkg.maxPax) : null,
+    description: pkg.description || null,
+    deposit_amount: pkg.depositAmount ? Number(pkg.depositAmount) : null,
+    installment_count: pkg.installmentCount ? Number(pkg.installmentCount) : null,
+  }
+}
+
 function buildTripPayload(wizardData, status = 'draft') {
+  // Photos: galleryItems is the source of truth (order, caption, alt text,
+  // linked itinerary day); `gallery` + cover_image are kept for older readers.
+  const legacyGallery = wizardData.gallery?.length
+    ? wizardData.gallery
+    : (wizardData.coverImage ? [wizardData.coverImage] : [])
+  const galleryItems = normalizeGalleryItems(wizardData.galleryItems, legacyGallery)
+    .map(item => ({ ...item, url: fixImageUrl(item.url) }))
+  const galleryUrls = galleryItems.map(item => item.url)
+
+  // "About this trip": sanitised rich text + plain text (about/description).
+  const rawAboutHtml = typeof wizardData.aboutHtml === 'string' ? wizardData.aboutHtml : ''
+  const aboutHtml = rawAboutHtml ? sanitizeRichHtml(rawAboutHtml) : ''
+  const about = rawAboutHtml ? richHtmlToPlainText(aboutHtml) : (wizardData.about || '')
+  const description = (typeof wizardData.about === 'string' || rawAboutHtml) ? about : (wizardData.description || '')
+
+  const programPdfs = normalizeProgramPdfs(wizardData.programPdfs, wizardData.programPdf)
+
   const metadata = {
     // See mapApiTrip's `source` comment — trips with no explicit source (i.e. every
     // trip created/edited in this wizard) are tagged "wordpress_import" so they pass
     // the CRM calendar's and the public site's WordPress-only scoping filter.
     source: wizardData.source || 'wordpress_import',
-    about: wizardData.about,
+    about,
+    ...(aboutHtml ? { aboutHtml } : {}),
     tripType: wizardData.tripType,
     tripOffered: wizardData.tripOffered,
     visibility: wizardData.visibility,
-    gallery: (wizardData.gallery || []).map(fixImageUrl),
+    gallery: galleryUrls,
+    galleryItems,
     includedItems: wizardData.includedItems,
     notIncludedItems: wizardData.notIncludedItems,
     highlights: wizardData.highlights,
     hotels: wizardData.hotels,
+    // "Arrange your own hotel" note — Catalogue / tailor-made trips only.
+    allowOwnAccommodation: !!wizardData.allowOwnAccommodation,
     transport: wizardData.transport,
-    customParagraphs: wizardData.customParagraphs,
-    // Downloadable programme (PDF) of a programmed trip — offered on the trip
-    // page behind an email form; without it the site prints the web programme.
-    programPdf: wizardData.programPdf || '',
+    customParagraphs: normalizeCustomParagraphs(wizardData.customParagraphs),
+    // Downloadable programme (PDF) per language — offered on the trip page
+    // behind an email form; without one the site generates it from the page.
+    // `programPdf` stays for readers that only know a single PDF.
+    programPdfs,
+    programPdf: programPdfs.en || programPdfs.es || programPdfs.fr || '',
+    ...(wizardData.sourceItineraryId
+      ? { sourceItineraryId: String(wizardData.sourceItineraryId), sourceItineraryName: wizardData.sourceItineraryName || '' }
+      : {}),
     packages: wizardData.packages,
     addons: wizardData.addons,
     offeringAddons: wizardData.offeringAddons,
@@ -247,11 +318,12 @@ function buildTripPayload(wizardData, status = 'draft') {
     title: wizardData.title || 'Untitled',
     destination: wizardData.destination || '',
     destination_id: wizardData.destinationId ? String(wizardData.destinationId) : null,
-    description: wizardData.about || wizardData.description || '',
+    description,
     duration_days: Number.isInteger(durationVal) && durationVal > 0 ? durationVal : null,
     start_date: formatDateTime(dates.startDate),
     end_date: formatDateTime(dates.endDate),
-    cover_image: fixImageUrl(wizardData.coverImage || (wizardData.gallery?.[0]) || null),
+    // The cover is the first photo of the gallery.
+    cover_image: galleryUrls[0] || null,
     min_pax: Number.isInteger(minPax) ? minPax : null,
     max_pax: Number.isInteger(maxPax) ? maxPax : null,
     includes: wizardData.includedItems?.map(i => i.label).filter(Boolean).join(', ') || null,
@@ -291,7 +363,16 @@ function mapApiTrip(t, tripTours = []) {
   const rawGallery = meta.gallery?.length
     ? meta.gallery
     : (t.cover_image ? [t.cover_image] : [])
-  const gallery = rawGallery.map(fixImageUrl)
+  // galleryItems (order + caption/alt/day) when saved by the photo manager,
+  // otherwise built from the legacy URL list.
+  const galleryItems = normalizeGalleryItems(
+    Array.isArray(meta.galleryItems)
+      ? meta.galleryItems.map(item => (item && typeof item === 'object' ? { ...item, url: fixImageUrl(item.url) } : item))
+      : [],
+    rawGallery.map(fixImageUrl),
+  )
+  const gallery = galleryItems.map(item => item.url)
+  const programPdfs = normalizeProgramPdfs(meta.programPdfs, meta.programPdf)
 
   // Real TripPackage rows (persisted via syncTripPackages) are the source of truth
   // once they exist — trip_metadata.packages is only a fallback for trips created
@@ -349,19 +430,26 @@ function mapApiTrip(t, tripTours = []) {
     // WordPress-migrated trips. Real WordPress imports set their own explicit source.
     source: meta.source || 'wordpress_import',
     about: meta.about || t.description || '',
+    aboutHtml: typeof meta.aboutHtml === 'string' ? meta.aboutHtml : '',
     tripType: meta.tripType || '',
     tripOffered,
     scheduledDepartures,
     visibility: meta.visibility || 'public',
     gallery,
+    galleryItems,
     groupSize: meta.groupSize || { min: t.min_pax || 1, max: t.max_pax || 20 },
     includedItems,
     notIncludedItems,
     highlights: meta.highlights || [],
     hotels: meta.hotels || [],
+    allowOwnAccommodation: !!meta.allowOwnAccommodation,
     transport: meta.transport || [],
-    customParagraphs: meta.customParagraphs || [],
-    programPdf: meta.programPdf || '',
+    customParagraphs: (Array.isArray(meta.customParagraphs) ? meta.customParagraphs : [])
+      .map((p, i) => ({ ...p, id: p?.id || `para-${i + 1}` })),
+    programPdfs,
+    programPdf: programPdfs.en || programPdfs.es || programPdfs.fr || '',
+    sourceItineraryId: meta.sourceItineraryId || null,
+    sourceItineraryName: meta.sourceItineraryName || '',
     packages,
     addons: meta.addons || [],
     offeringAddons: meta.offeringAddons !== undefined ? meta.offeringAddons : true,
@@ -438,6 +526,9 @@ const useTripsStore = create((set, get) => ({
 
   /* ── Trip resources (packages / tasks / itinerary) ── */
   tripItinerary: [],
+  // Which trip `tripItinerary` belongs to (the photo manager in Trip Basics
+  // must not offer the days of a previously opened trip).
+  tripItineraryTripId: null,
 
   /* ── Toasts ── */
   toasts: [],
@@ -583,10 +674,12 @@ const useTripsStore = create((set, get) => ({
 
     const blankData = {
       title: '', slug: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
-      duration: 0, coverImage: '', gallery: [], visibility: 'public',
+      duration: 0, coverImage: '', gallery: [], galleryItems: [], visibility: 'public',
       groupSize: { min: 1, max: 20 }, owner: '',
-      about: '', includedItems: [], notIncludedItems: [],
-      customParagraphs: [], programPdf: '', packages: [], addons: [], offeringAddons: true,
+      about: '', aboutHtml: '', includedItems: [], notIncludedItems: [],
+      allowOwnAccommodation: false,
+      customParagraphs: [], programPdf: '', programPdfs: { en: null, es: null, fr: null },
+      packages: [], addons: [], offeringAddons: true,
       carbonOffset: false,
       checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
       tasks: defaultTasks, postBookingTasks: cloneDefaultPostBookingTasks(),
@@ -608,6 +701,7 @@ const useTripsStore = create((set, get) => ({
       editingTripId: tripId,
       wizardStep: 1,
       wizardData: trip ? { ...trip } : { ...blankData, ...(preset || {}) },
+      ...(get().tripItineraryTripId !== tripId ? { tripItinerary: [], tripItineraryTripId: null } : {}),
     })
   },
 
@@ -921,17 +1015,7 @@ const useTripsStore = create((set, get) => ({
         syncedPackages.push(pkg)
         continue
       }
-      const payload = {
-        name: pkg.name || 'Package',
-        price,
-        currency: pkg.currency || 'USD',
-        type: pkg.type === 'Private' ? 'Private' : 'Shared',
-        min_pax: pkg.minPax ? Number(pkg.minPax) : null,
-        max_pax: pkg.maxPax ? Number(pkg.maxPax) : null,
-        description: pkg.description || null,
-        deposit_amount: pkg.depositAmount ? Number(pkg.depositAmount) : null,
-        installment_count: pkg.installmentCount ? Number(pkg.installmentCount) : null,
-      }
+      const payload = packageApiPayload(pkg)
       if (existingIds.includes(pkg.id)) {
         await tripsApi.updatePackage(tripId, pkg.id, payload).catch(err => console.error('updatePackage failed', pkg.id, err))
         keptIds.add(pkg.id)
@@ -1023,6 +1107,26 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  // Adds several tasks in a row (e.g. "Add example tasks") with one toast
+  // instead of one per task. Returns the created tasks.
+  addTripTasks: async (tripId, list = []) => {
+    const created = []
+    for (const data of list) {
+      try {
+        const task = await tripsApi.addTask(tripId, data)
+        if (task) created.push({ ...data, ...task })
+      } catch (err) {
+        console.warn('addTripTasks: task not added', data?.title, err)
+      }
+    }
+    if (created.length === list.length) {
+      get().addToast({ type: 'success', message: `${created.length} task${created.length === 1 ? '' : 's'} added.` })
+    } else {
+      get().addToast({ type: 'error', message: `Only ${created.length} of ${list.length} tasks could be added.` })
+    }
+    return created
+  },
+
   updateTripTask: async (tripId, taskId, data) => {
     try {
       const updated = await tripsApi.updateTask(tripId, taskId, data)
@@ -1048,15 +1152,18 @@ const useTripsStore = create((set, get) => ({
   /**
    * Itinerary → Trip: creates a DRAFT trip from an itinerary document's
    * content (see utils/itineraryToTrip) plus one itinerary day per day
-   * section. Returns the new trip id (or null). The caller links the
-   * itinerary to it and opens /edit-trip/:id to finish dates and prices.
+   * section and one bookable package per price found in the itinerary.
+   * Returns the new trip id (or null). The caller links the itinerary to it
+   * and opens /edit-trip/:id to finish dates and prices.
    */
   createTripFromItinerary: async ({ wizardData, days = [] }) => {
     const base = {
       checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
       postBookingTasks: cloneDefaultPostBookingTasks(),
       settings: { welcomeMessage: DEFAULT_WELCOME_MESSAGE },
-      packages: [], addons: [], offeringAddons: true, programPdf: '',
+      packages: [], addons: [], offeringAddons: true,
+      programPdf: '', programPdfs: { en: null, es: null, fr: null },
+      allowOwnAccommodation: false,
     }
     try {
       const created = await tripsApi.create(buildTripPayload({ ...base, ...wizardData }, 'draft'))
@@ -1068,6 +1175,17 @@ const useTripsStore = create((set, get) => ({
           console.warn('createTripFromItinerary: day not added', day.day_number, e)
         }
       }
+      // Prices from the itinerary become real TripPackage rows (as the wizard's
+      // package sync would do), so they show up in Pricing & Add-ons.
+      for (const pkg of wizardData?.packages || []) {
+        const price = Number(pkg.fullPrice)
+        if (!pkg.fullPrice || Number.isNaN(price)) continue
+        try {
+          await tripsApi.addPackage(created.id, packageApiPayload(pkg))
+        } catch (e) {
+          console.warn('createTripFromItinerary: package not added', pkg.name, e)
+        }
+      }
       get().fetchTripsFromAPI().catch(() => {})
       get().addToast({ type: 'success', message: 'Trip created from the itinerary.' })
       return created.id
@@ -1077,10 +1195,41 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  /**
+   * Records on an existing trip which itinerary document it was connected to
+   * (trip_metadata.sourceItineraryId / sourceItineraryName — the wizard shows
+   * "Created from itinerary: …"). Merges into the trip's current metadata so
+   * nothing else is lost. Returns true on success.
+   */
+  linkTripToItinerary: async (tripId, itinerary) => {
+    if (!tripId || !itinerary?.id) return false
+    const sourceItineraryId = String(itinerary.id)
+    const sourceItineraryName = itinerary.name || ''
+    try {
+      const trip = await tripsApi.get(tripId)
+      let meta = trip?.trip_metadata || {}
+      if (typeof meta === 'string') {
+        try { meta = JSON.parse(meta) || {} } catch { meta = {} }
+      }
+      if (meta.sourceItineraryId === sourceItineraryId && meta.sourceItineraryName === sourceItineraryName) return true
+      await tripsApi.update(tripId, {
+        trip_metadata: JSON.stringify({ ...meta, sourceItineraryId, sourceItineraryName }),
+      })
+      set(s => ({
+        trips: s.trips.map(t => t.id === tripId ? { ...t, sourceItineraryId, sourceItineraryName } : t),
+        wizardData: s.editingTripId === tripId ? { ...s.wizardData, sourceItineraryId, sourceItineraryName } : s.wizardData,
+      }))
+      return true
+    } catch (err) {
+      console.error('linkTripToItinerary failed:', err)
+      return false
+    }
+  },
+
   fetchTripItinerary: async (tripId) => {
     try {
       const data = await tripsApi.listItinerary(tripId)
-      if (Array.isArray(data)) set({ tripItinerary: data })
+      if (Array.isArray(data)) set({ tripItinerary: data, tripItineraryTripId: tripId })
     } catch {
       // keep existing on error
     }

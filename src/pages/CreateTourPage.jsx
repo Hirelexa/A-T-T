@@ -450,6 +450,8 @@ function emptyForm() {
   return {
     title: "",
     city: "",
+    destination_id: "",
+    country: "",
     duration: "4h",
     min_pax: 1,
     max_pax: 25,
@@ -512,7 +514,11 @@ export default function CreateTourPage() {
     fetchTours()
     toursApi.listDestinations()
       .then(data => {
-        const tourDestinations = (data || []).filter(dest => dest.destination_type === "tours" || dest.destination_type === "both")
+        // Tours and Trips destinations are separate records (§8.2) — only Tours
+        // cities can be linked to a tour ("both" = legacy shared record).
+        const tourDestinations = (data || [])
+          .filter(dest => dest.destination_type === "tours" || dest.destination_type === "both")
+          .sort((a, b) => (a.country || "").localeCompare(b.country || "") || a.name.localeCompare(b.name))
         setDestinations(tourDestinations)
       })
       .catch(() => setDestinations([]))
@@ -522,6 +528,18 @@ export default function CreateTourPage() {
       setCategories(combined)
     }).catch(() => {})
   }, [fetchTours])
+
+  // Resolve the linked Tours city (and its country) for the tour being edited:
+  // by id when the tour is linked, otherwise by matching the stored city name
+  // to a Tours destination (legacy tours saved without a link).
+  useEffect(() => {
+    if (!destinations.length || !form.city) return
+    const byId = form.destination_id ? destinations.find(d => String(d.id) === String(form.destination_id)) : null
+    const match = byId || destinations.find(d => d.name.toLowerCase() === form.city.toLowerCase())
+    if (match && (String(match.id) !== String(form.destination_id) || match.country !== form.country || match.name !== form.city)) {
+      setForm(p => ({ ...p, city: match.name, destination_id: match.id, country: match.country || "" }))
+    }
+  }, [destinations, form.city, form.destination_id, form.country])
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -768,6 +786,10 @@ export default function CreateTourPage() {
     setForm({
       title: tour.title || "",
       city: tour.destination || "",
+      // Country → City → Tour (client feedback 23/11 §8.3): the tour is linked to
+      // its Tours city record by id; the country comes from that record.
+      destination_id: tour.destination_id || "",
+      country: "",
       min_pax: tour.min_pax || 1,
       max_pax: tour.max_pax || 25,
       description: tour.description || "",
@@ -796,7 +818,8 @@ export default function CreateTourPage() {
 
   const handleSubmit = async () => {
     if (!form.title.trim()) { setError("Please enter a tour title."); return }
-    if (!form.city.trim()) { setError("Please select a city."); return }
+    if (!form.city.trim() || !form.destination_id) { setError("Please select the tour's city from the list (Country → City → Tour)."); return }
+    if (!form.country.trim()) { setError("The selected city has no country. Set the country on the destination (Content → Destinations) first."); return }
     if (!form.cover_image) { setError("Please provide a hero image or image URL."); return }
     if (!form.description.trim()) { setError("Please enter a description."); return }
 
@@ -821,6 +844,7 @@ export default function CreateTourPage() {
       const metaPayload = {
         ...existingMeta,
         tripType: "tour",
+        country: form.country.trim(),
         gallery: form.gallery,
         languages: form.languages ? form.languages.trim() : null,
         languages_available: form.languages ? form.languages.trim() : null,
@@ -845,6 +869,7 @@ export default function CreateTourPage() {
       const payload = {
         title: form.title.trim(),
         destination: form.city.trim(),
+        destination_id: String(form.destination_id),
         description: form.description.trim(),
         cover_image: form.cover_image,
         duration_days: null,
@@ -904,7 +929,7 @@ export default function CreateTourPage() {
               <button
                 type="button"
                 onClick={() => setIsWebsiteSeoOpen(true)}
-                style={{ ...s.btnSecondary, height: 38, borderColor: "#2563EB", color: "#2563EB", background: "#EFF6FF", display: "inline-flex", alignItems: "center", gap: 6 }}
+                style={{ height: 38, padding: "0 14px", border: "1px solid #2563EB", borderRadius: 8, fontWeight: 600, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit", color: "#2563EB", background: "#EFF6FF", display: "inline-flex", alignItems: "center", gap: 6 }}
                 title="Manage SEO meta tags for public pages"
               >
                 <Search size={15} /> Website Content SEO Manager
@@ -944,7 +969,7 @@ export default function CreateTourPage() {
                     onChange={e => {
                       setDestSearch(e.target.value);
                       const match = destinations.find(d => d.name.toLowerCase() === e.target.value.toLowerCase());
-                      setForm(p => ({ ...p, city: match ? match.name : "" }));
+                      setForm(p => ({ ...p, city: match ? match.name : "", destination_id: match ? match.id : "", country: match ? (match.country || "") : "" }));
                     }}
                   />
                   {isOpenDest && (
@@ -979,7 +1004,7 @@ export default function CreateTourPage() {
                             <div
                               key={d.id}
                               onClick={() => {
-                                setForm(p => ({ ...p, city: d.name }));
+                                setForm(p => ({ ...p, city: d.name, destination_id: d.id, country: d.country || "" }));
                                 setDestSearch(d.name);
                                 setIsOpenDest(false);
                               }}
@@ -1003,7 +1028,15 @@ export default function CreateTourPage() {
                   )}
                 </div>
                 <p style={{ fontSize: "0.75rem", color: C.subtle, marginTop: 6 }}>
-                  Select an existing destination to link this tour on the website.
+                  Select the Tours city this tour belongs to. The website navigation follows Country → City → Tour, so a tour without a city cannot be reached.
+                </p>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={label}>{t("form.country", "Country")} <span style={{ color: C.red }}>*</span></label>
+                <input value={form.country} readOnly style={{ ...input, background: "#F3F4F6", color: form.country ? C.dark : C.subtle }} placeholder="Set automatically from the selected city" />
+                <p style={{ fontSize: "0.75rem", color: C.subtle, marginTop: 6 }}>
+                  Taken from the city's destination record. To change it, edit the destination's country.
                 </p>
               </div>
 

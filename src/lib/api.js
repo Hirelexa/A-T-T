@@ -85,7 +85,10 @@ async function json(path, options = {}) {
     } else if (typeof message === 'object' && message !== null) {
       message = JSON.stringify(message)
     }
-    throw new Error(message)
+    const error = new Error(message)
+    // Callers can tell "not there (yet)" (404) apart from real failures.
+    error.status = res.status
+    throw error
   }
   if (res.status === 204) return null
   return res.json()
@@ -293,11 +296,98 @@ export const siteStatsApi = {
 }
 
 // ── Site Reviews (Reviews section on the trips website) ──────────────
+// Fields: id, author_name, location, trip_title, trip_slug, month, year,
+// content, photo_url, rating (1-5|null), sort_order, is_active, created_at,
+// source ('manual'|'google'). The public site only gets active ones; the admin
+// passes includeInactive to also see hidden reviews.
 export const siteReviewsApi = {
-  list:   ()          => json("/site-reviews"),
-  create: (data)       => json("/site-reviews",              { method: "POST", body: JSON.stringify(data) }),
-  update: (id, data)   => json(`/site-reviews/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
-  delete: (id)         => json(`/site-reviews/${id}`,         { method: "DELETE" }),
+  list:    (opts = {})  => json(`/site-reviews${opts.includeInactive ? "?include_inactive=true" : ""}`),
+  create:  (data)       => json("/site-reviews",              { method: "POST", body: JSON.stringify(data) }),
+  update:  (id, data)   => json(`/site-reviews/${id}`,         { method: "PUT",  body: JSON.stringify(data) }),
+  delete:  (id)         => json(`/site-reviews/${id}`,         { method: "DELETE" }),
+  // body { reviews: [...] } → { created: n }
+  bulk:    (reviews)    => json("/site-reviews/bulk",          { method: "POST", body: JSON.stringify({ reviews }) }),
+  // ids in display order → { ok: true }
+  reorder: (ids)        => json("/site-reviews/reorder",       { method: "PUT",  body: JSON.stringify({ ids }) }),
+}
+
+// ── Leads (email-gated PDF downloads: trips catalogue / trip programme) ──
+function leadsQuery(filters = {}) {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(filters)) {
+    if (v != null && v !== "") qs.set(k, String(v))
+  }
+  const str = qs.toString()
+  return str ? `?${str}` : ""
+}
+
+export const leadsApi = {
+  // filters: { kind, trip, q, date_from, date_to, page, limit } → { data, meta: { total, page, limit } }
+  list:  (filters = {}) => json(`/leads${leadsQuery(filters)}`),
+  // → { total, byKind: { catalogue, programme }, byTrip: [{ tripSlug, tripTitle, count, last }] }
+  stats: ()             => json("/leads/stats"),
+  // Same filters as list. Fetched with the auth header (it's an admin-only
+  // endpoint, so a plain <a href> would 401) and returned as a Blob.
+  exportCsv: async (filters = {}) => {
+    const rest = Object.fromEntries(Object.entries(filters).filter(([k]) => k !== "page" && k !== "limit"))
+    const res = await request(`/leads/export.csv${leadsQuery(rest)}`, { headers: { Accept: "text/csv" } })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }))
+      throw new Error(typeof err.detail === "string" ? err.detail : "Export failed")
+    }
+    return res.blob()
+  },
+}
+
+// ── Automatic email templates (transactional emails sent by the backend) ──
+// The TEMPLATE language (en|es|fr) is sent as `template_lang`, which the
+// backend reads in preference to `lang` — so it can never be confused with the
+// admin UI language. (request() appends its own `lang=<UI language>` only when
+// the path has no "lang=" substring; "template_lang=" matches that check, so in
+// practice it is skipped here, and it would be harmless if it were added.)
+function withTemplateLang(path, lang) {
+  const code = String(lang || "en").toLowerCase()
+  return `${path}${path.includes("?") ? "&" : "?"}template_lang=${encodeURIComponent(code)}`
+}
+
+export const emailTemplatesApi = {
+  // → { data: [{ key, name, category, description, trigger, recipient, variables, builtinDesign, languages: { en: { customized, enabled, subject }, ... } }] }
+  list:    ()                 => json("/email-templates"),
+  // → { key, lang, subject, bodyHtml, defaultSubject, defaultBodyHtml, customized, enabled, variables, sampleData, builtinDesign }
+  get:     (key, lang)        => json(withTemplateLang(`/email-templates/${encodeURIComponent(key)}`, lang)),
+  // data { subject, bodyHtml, enabled } → same shape as get
+  update:  (key, lang, data)  => json(withTemplateLang(`/email-templates/${encodeURIComponent(key)}`, lang), { method: "PUT", body: JSON.stringify(data) }),
+  // reset to the built-in default → same shape as get
+  reset:   (key, lang)        => json(withTemplateLang(`/email-templates/${encodeURIComponent(key)}`, lang), { method: "DELETE" }),
+  // data { subject?, bodyHtml? } → { subject, html, source } (full branded HTML rendered with sample data;
+  // source = "built-in"|"default"|"custom"|"draft"|"disabled"; send no draft to preview what is sent today)
+  preview: (key, lang, data)  => json(withTemplateLang(`/email-templates/${encodeURIComponent(key)}/preview`, lang), { method: "POST", body: JSON.stringify(data || {}) }),
+  // data { to, subject?, bodyHtml? } → { sent, detail }
+  test:    (key, lang, data)  => json(withTemplateLang(`/email-templates/${encodeURIComponent(key)}/test`, lang), { method: "POST", body: JSON.stringify(data) }),
+}
+
+// ── Site settings (Database → Company & email settings) ──
+// Admin-only key/value settings stored by we_travel. Keys and value shapes:
+//   company       { name, legalName, phone, email, address, website, license }
+//   notifications { teamEmails: ["info@artchitectours.com"] }
+//   reminders     { paymentEnabled: false, departureEnabled: false }
+//   reviews       { order: "newest" | "manual" }
+// Errors carry `status` (404 = endpoint/key not available yet).
+export const siteSettingsApi = {
+  // → { key, value }
+  get:    (key)        => json(`/settings/${encodeURIComponent(key)}`),
+  // → { key, value }
+  update: (key, value) => json(`/settings/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify({ value }) }),
+  // → { data: [{ type: "payment"|"departure", bookingId, bookingRef, tripName, contactName, contactEmail, sendOn, dueDate, amount, currency, alreadySent }] }
+  upcomingReminders: (days = 60) => json(`/settings/reminders/upcoming?days=${encodeURIComponent(days)}`),
+}
+
+// ── Participant task answers (private "My trip tasks" link per booking) ──
+export const taskResponsesApi = {
+  // → { stages: [...], tasks: [...], bookings: [{ bookingId, bookingRef, status, contactName, contactEmail, participants, link, stages, responses, progress }] }
+  list:     (tripId)            => json(`/trips/${tripId}/task-responses`),
+  // → { sent, link }
+  sendLink: (tripId, bookingId) => json(`/trips/${tripId}/bookings/${bookingId}/task-link/send`, { method: "POST" }),
 }
 
 // ── Analytics ───────────────────────────────────────────
@@ -469,7 +559,8 @@ export const contentApi = {
   createPost:  (data)       => json("/cms/posts",              { method: "POST", body: JSON.stringify(data) }),
   listPosts:   (skip = 0, limit = 200) => json(`/cms/posts?skip=${skip}&limit=${limit}`),
   getPost:     (slug)       => json(`/cms/posts/${slug}`),
-  updatePost:  (slug, data) => json(`/cms/posts/${slug}`,       { method: "PUT",  body: JSON.stringify(data) }),
+  updatePost:  (slug, data) => json(`/cms/posts/${encodeURIComponent(slug)}`, { method: "PUT",  body: JSON.stringify(data) }),
+  deletePost:  (slug)       => json(`/cms/posts/${encodeURIComponent(slug)}`, { method: "DELETE" }),
 }
 // ── CMS Pages (generic page/section content — Trips website) ────
 export const cmsPagesApi = {
@@ -637,16 +728,21 @@ function tripInquiryToInquiry(i) {
     firstName: i.firstName,
     lastName: i.lastName,
     email: i.email,
-    city: i.destination || null,
+    // Client feedback 23/11 §4: real columns first (city, preferredDate, …);
+    // the message parsing above only covers enquiries saved before them.
+    city: i.city || i.destination || null,
+    country: i.country || null,
     phone: i.phone || null,
     language: i.language || null,
     subscribeNewsletter: i.subscribeNewsletter,
-    date: parsedDate,
-    packageType: parsedPackageType,
+    date: i.preferredDate || parsedDate,
+    packageType: i.packageType || parsedPackageType,
     groupSize: i.groupSize,
-    duration: parsedDuration,
-    interests: parsedInterests,
+    duration: i.duration || parsedDuration,
+    interests: i.interests || parsedInterests,
     message: i.message,
+    // `source` routes replies to the right service; `origin` = which website/form.
+    origin: i.source || null,
     source: "trip",
     createdAt: i.createdAt,
     brevoContactId: i.brevoContactId,
@@ -738,6 +834,41 @@ export const websiteTripsApi = {
         return true
       })
       .map(toWebsiteTrip)
+  },
+  // Website trips with their photos (cover first, then the gallery in display
+  // order) — for "Choose from trip photos" pickers in Content. URLs are the
+  // stored full-size ones. → [{ id, slug, title, destination, status, photos: [{ url, caption }] }]
+  listPhotos: async () => {
+    const rows = await tripsApi.list()
+    const out = []
+    for (const t of Array.isArray(rows) ? rows : []) {
+      const meta = websiteTripMeta(t)
+      if (meta.tripType && meta.tripType !== "trip" && meta.tripType !== "both") continue
+      const seen = new Set()
+      const photos = []
+      const add = (url, caption = "") => {
+        const u = typeof url === "string" ? fixImageUrl(url.trim()) : ""
+        if (!u || seen.has(u)) return
+        seen.add(u)
+        photos.push({ url: u, caption })
+      }
+      add(t.cover_image)
+      for (const item of Array.isArray(meta.galleryItems) ? meta.galleryItems : []) {
+        if (typeof item === "string") add(item)
+        else if (item && typeof item === "object") add(item.url, item.caption || item.alt || "")
+      }
+      for (const url of Array.isArray(meta.gallery) ? meta.gallery : []) add(url)
+      if (!photos.length) continue
+      out.push({
+        id: t.id,
+        slug: t.slug,
+        title: t.title || t.destination || "Untitled",
+        destination: t.destination || "",
+        status: t.status,
+        photos,
+      })
+    }
+    return out.sort((a, b) => String(a.title).localeCompare(String(b.title)))
   },
   get: (id) => tripsApi.get(id).then(toWebsiteTrip),
   delete: (id) => tripsApi.delete(id),
