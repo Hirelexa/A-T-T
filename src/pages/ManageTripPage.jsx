@@ -4,6 +4,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { useLanguage } from "../i18n"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
+import TripTaskResponsesTab from "../components/TripTaskResponsesTab"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
 import * as XLSX from "xlsx"
 import {
@@ -1233,6 +1234,7 @@ const TABS = [
   { key: "summary", labelKey: "manage.tab_summary", label: "Summary" },
   { key: "bookings", labelKey: "manage.tab_bookings", label: "Bookings" },
   { key: "participants", labelKey: "manage.tab_participants", label: "Participants" },
+  { key: "tasks", labelKey: "manage.tab_participant_tasks", label: "Participant tasks" },
   { key: "messages", labelKey: "manage.tab_messages", label: "Messages" },
   { key: "opportunities", labelKey: "manage.tab_opportunities", label: "Opportunities" },
 ]
@@ -1260,6 +1262,7 @@ export default function ManageTripPage() {
     switch (activeTab) {
       case "bookings": return <TripBookingsTab tripId={id} showToast={showToast} />
       case "participants": return <TripParticipantsTab tripId={id} tripTitle={summary?.title || summary?.destination} />
+      case "tasks": return <TripTaskResponsesTab tripId={id} tripTitle={summary?.title || summary?.destination} showToast={showToast} />
       case "messages": return <TripMessagesTab tripId={id} showToast={showToast} />
       case "opportunities": return <TripOpportunitiesTab tripId={id} showToast={showToast} />
       default: return <TripSummaryPanel summary={summary} />

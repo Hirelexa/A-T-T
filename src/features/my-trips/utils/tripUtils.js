@@ -197,6 +197,73 @@ export function getEffectiveTripStatus(trip, tripTours = []) {
   return 'upcoming'
 }
 
+function localTodayStr() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * True when every known date of a dated (Open) trip is before today: the
+ * trip's own end/start date and the return/departure of each non-cancelled
+ * departure (Tour row). Catalogue trips and trips without any date → false.
+ */
+export function areAllTripDatesPast(trip, tours = []) {
+  if (!trip || isCatalogueTrip(trip)) return false
+  const ends = []
+  const tripEnd = trip.endDate || trip.end_date || trip.startDate || trip.start_date
+  if (tripEnd) ends.push(String(tripEnd).slice(0, 10))
+  for (const tour of Array.isArray(tours) ? tours : []) {
+    if (!tour || tour.status === 'cancelled') continue
+    const end = tour.return_date || tour.departure_date
+    if (end) ends.push(String(end).slice(0, 10))
+  }
+  if (!ends.length) return false
+  const today = localTodayStr()
+  return ends.every(end => end < today)
+}
+
+/**
+ * "Past trip" is automatic: an Open trip whose (effective) status is past, or
+ * whose dates are all in the past. Catalogue trips are never past.
+ */
+export function isPastTrip(trip, tours = []) {
+  if (!trip || isCatalogueTrip(trip)) return false
+  if (String(trip.status || '').toLowerCase() === 'past') return true
+  return areAllTripDatesPast(trip, tours)
+}
+
+function toDayIndex(value) {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isInteger(n) && n >= 0 ? n : null
+}
+
+/**
+ * Normalises trip_metadata.galleryItems — [{ url, caption, alt, day }] in
+ * display order, `day` = 0-based itinerary day index (Day 1 → 0) or null.
+ * Trips saved before galleryItems existed only have `gallery` (URL strings):
+ * pass it as `fallbackUrls` to build the items from it.
+ */
+export function normalizeGalleryItems(items, fallbackUrls = []) {
+  const source = Array.isArray(items) && items.length
+    ? items
+    : (Array.isArray(fallbackUrls) ? fallbackUrls : [])
+  const seen = new Set()
+  const out = []
+  for (const item of source) {
+    const url = typeof item === 'string' ? item : item?.url
+    if (!url || typeof url !== 'string' || seen.has(url)) continue
+    seen.add(url)
+    out.push({
+      url,
+      caption: typeof item?.caption === 'string' ? item.caption : '',
+      alt: typeof item?.alt === 'string' ? item.alt : '',
+      day: toDayIndex(item?.day),
+    })
+  }
+  return out
+}
+
 export const SORT_OPTIONS = [
   { value: 'date-created-latest',  label: 'Date Created: Latest' },
   { value: 'date-created-oldest',  label: 'Date Created: Oldest' },

@@ -2,12 +2,16 @@ import { useState, useEffect, useCallback, useId, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteReviewsApi, siteStatsApi, reviewsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
+import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteStatsApi, reviewsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import NewsPage from "./NewsPage"
 import CalendarSection from "../components/CalendarSection"
 import TripMenuContent from "../components/TripMenuContent"
 import CustomPagesContent from "../components/CustomPagesContent"
+import CataloguePdfsEditor from "../components/CataloguePdfsEditor"
+import TripsReviewsManager from "../components/TripsReviewsManager"
+import IconPicker, { IconGlyph } from "../components/IconPicker"
+import TripPhotoPicker from "../components/TripPhotoPicker"
 
 // `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
 // The sidebar only shows tabs relevant to the module currently selected in
@@ -56,6 +60,15 @@ const TABS = [
 // Each page's `slug` matches its seeded CmsPage slug; each section lists only
 // the fields that actually exist on that page, with human labels instead of
 // raw section keys, so admins see exactly what's editable — nothing generic.
+//
+// Optional per-section keys used by the generic editor (GenericPageContent):
+//   help / itemsHelp            — explanatory text under the section / item list
+//   itemFieldTypes              — { image_url: "icon" | "tripPhoto" } (default: image upload)
+//   fixedLang                   — always save the section in this language (e.g. "ENG")
+// Field-level: type "icon" (IconPicker); `jsonMirror` on a select also stores
+// the value in the section's language-independent media_json under that key.
+const PENALTY_ROWS_HELP = "Rows appear in this order; edit per language with the language selector. Adding, deleting or moving a row applies to every language."
+
 const TRIPS_PAGE_CONFIGS = {
   home: {
     slug: "home",
@@ -125,9 +138,12 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Subheading", type: "text" },
         { name: "body", label: "Closing Paragraph", type: "textarea" },
-      ], hasItems: true, itemsLabel: "The 4 Boxes (the website shows Travel CLUB as the first big box and the Trips Catalogue as the small box on the bottom row, whatever the order here): See Our Trips Catalogue · CO₂ Commitment · Travel CLUB · REVIEWS", itemFields: ["title", "subtitle", "link_url", "image_url"], itemFieldLabels: { title: "Box Title (Text)", subtitle: "Subtitle / Tag", link_url: "Destination Link URL", image_url: "Image or GIF URL" } },
-      { key: "catalogue_download", label: "Trips Catalogue PDF (download on the “See our trips catalogue” box)", fields: [
-        { name: "image_url", label: "Catalogue PDF — visitors leave their email to download it; a lead is created and the link is emailed automatically. Upload it in English (ENG).", type: "pdf" },
+      ], hasItems: true, itemsLabel: "The 4 boxes",
+        itemsHelp: "The 4 boxes: See our trips catalogue · CO₂ commitment · Travel CLUB · Reviews (the website shows Travel CLUB as the first big box and the catalogue as the small box on the bottom row, whatever the order here). Use real Artchitectours trip photos — upload one or click “Choose from trip photos”. Recommended links: catalogue → /trips?type=catalog · CO₂ → /about#csr · Club → /club · Reviews → /about#reviews.",
+        itemFields: ["title", "subtitle", "link_url", "image_url"], itemFieldLabels: { title: "Box title", subtitle: "Small label above the title (e.g. Catalogue)", link_url: "Link (e.g. /club or /trips?type=catalog)", image_url: "Image" }, itemFieldTypes: { image_url: "tripPhoto" } },
+      { key: "catalogue_download", label: "Trips Catalogue PDF (download on the “See our trips catalogue” box)", autoSaves: true, fields: [
+        // Per-language PDFs live in media_json ({"pdfs":{"ENG","ESP","FRA"}}); image_url keeps the English one (legacy).
+        { name: "media_json", label: "Catalogue PDF — visitors leave their email to download it; a lead is created and the link is emailed automatically.", type: "cataloguePdfs", help: "Visitors get the PDF in the site's language after leaving their email; if a language has no PDF the English one is sent." },
       ] },
       { key: "faq", label: "FAQ Section", fields: [
         { name: "subtitle", label: "Eyebrow / Tag (e.g. FAQ)", type: "text" },
@@ -189,7 +205,13 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Section Eyebrow (e.g. Privileges & Benefits)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Why Join the Club)", type: "text" },
         { name: "body", label: "Intro Narrative / Description", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemFields: ["subtitle", "title", "body", "image_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon Name (Building2, Users, Compass, Award) or Image URL" } },
+      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon. The extra Passport card is set in “Passport benefit card” below.", itemFields: ["subtitle", "title", "body", "image_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon" }, itemFieldTypes: { image_url: "icon" } },
+      { key: "passport_benefit", label: "Passport benefit card (Why join the club)", help: "Shown as an extra card in 'Why join the club', linking to the Passport section on the Contact page.", fields: [
+        { name: "subtitle", label: "Card number / tag (e.g. 05)", type: "text" },
+        { name: "title", label: "Title", type: "text" },
+        { name: "body", label: "Text", type: "textarea" },
+        { name: "image_url", label: "Icon", type: "icon" },
+      ] },
       { key: "membership_cta", label: "Membership Application — Header & Intro", fields: [
         { name: "subtitle", label: "Section Eyebrow (e.g. Membership by Application)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Request Club Membership)", type: "text" },
@@ -265,10 +287,11 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
       ] },
-      { key: "what_we_handle", label: "What We Handle", fields: [
+      { key: "what_we_handle", label: "What We Handle (service cards)", help: "Each card shows its own description — fill the description for every card.", fields: [
         { name: "subtitle", label: "Eyebrow", type: "text" },
         { name: "title", label: "Heading", type: "text" },
-      ], hasItems: true, itemsLabel: "Bullet Points", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+        { name: "body", label: "Intro", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Service cards", itemsHelp: "One card per service, in display order: title, its own description and an icon.", itemFields: ["title", "body", "image_url"], itemFieldLabels: { title: "Service", body: "Description", image_url: "Icon" }, itemFieldTypes: { image_url: "icon" } },
     ],
   },
   about: {
@@ -326,22 +349,36 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Eyebrow (e.g. \"Tailor-Made Architectural Programs & Incentives\")", type: "text" },
         { name: "title", label: "Quote / Heading", type: "textarea" },
       ] },
+      { key: "reviews_summary", label: "Google reviews box (manual figures)", help: "Used only when the live Google connection is not configured on the server; otherwise the live rating and total from Google are shown.", fields: [
+        { name: "title", label: "Rating (e.g. 5.0)", type: "text" },
+        { name: "subtitle", label: "Total number of Google reviews (e.g. 38)", type: "text" },
+        { name: "body", label: "Link to the Google reviews listing", type: "text", help: "Full https://… address of the Google reviews page." },
+      ] },
       { key: "booking_intro", label: "Booking Conditions — Heading, License & Preamble", fields: [
         { name: "subtitle", label: "Eyebrow (e.g. \"04 / Terms & Policy\")", type: "text" },
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "License & Preamble Paragraphs (blank line between each)", type: "textarea" },
+        { name: "image_url", label: "Travel agency licence number shown in the badge (e.g. GC-002939)", type: "text", help: "Same in every language. Check the number: the footer and Legal note use GC-002148, the booking conditions GC-002939." },
       ] },
-      { key: "booking_travel_rules", label: "Booking Conditions — Travel Services Rules (Package Programs)", fields: [], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
+      { key: "booking_travel_rules", label: "Booking Conditions — Travel Services Rules (Package Programs)", fields: [
+        { name: "title", label: "Tab label (e.g. \"01. Travel Services (Package Programs)\")", type: "text" },
+      ], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
       { key: "booking_travel_penalties", label: "Booking Conditions — Travel Services Penalty Scale Table", fields: [
         { name: "subtitle", label: "Table Title", type: "text" },
+        { name: "title", label: "Intro sentence (e.g. 'The customer has the right to cancel the order in writing…')", type: "textarea" },
         { name: "body", label: "Table Footnote (e.g. \"*Once air tickets are issued...\")", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemFields: ["title", "body"], itemFieldLabels: { title: "Prior Time Before Departure (e.g. \"More than 90 days\")", body: "Cancellation Fee % (e.g. \"15% of the price\")" } },
-      { key: "booking_tours_rules", label: "Booking Conditions — Guided Tours & Getaways Rules", fields: [], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
+      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Prior Time Before Departure (e.g. \"More than 90 days\")", body: "Cancellation Fee % (e.g. \"15% of the price\")" } },
+      { key: "booking_tours_rules", label: "Booking Conditions — Guided Tours & Getaways Rules", fields: [
+        { name: "title", label: "Tab label (e.g. \"02. Guided Tours & Getaways\")", type: "text" },
+      ], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
       { key: "booking_tours_penalties", label: "Booking Conditions — Guided Tours Penalty Scale Table", fields: [
         { name: "subtitle", label: "Table Title", type: "text" },
+        { name: "title", label: "Intro sentence (e.g. 'For day tours, excursions and architectural getaways…')", type: "textarea" },
         { name: "body", label: "Jurisdiction Notice (e.g. \"Legal Jurisdiction: Any dispute...\")", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemFields: ["title", "body"], itemFieldLabels: { title: "Notice Period Before Tour (e.g. \"More than 30 days\")", body: "Cancellation Fee % (e.g. \"No charge (0%)\")" } },
-      { key: "booking_legal", label: "Booking Conditions — Legal Jurisdiction & Exclusions Cards", fields: [], hasItems: true, itemsLabel: "Legal & Exclusion Cards", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Body Text" } },
+      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Notice Period Before Tour (e.g. \"More than 30 days\")", body: "Cancellation Fee % (e.g. \"No charge (0%)\")" } },
+      { key: "booking_legal", label: "Booking Conditions — Legal Jurisdiction & Exclusions Cards", fields: [
+        { name: "title", label: "Tab label (e.g. \"03. Legal Jurisdiction & Exclusions\")", type: "text" },
+      ], hasItems: true, itemsLabel: "Legal & Exclusion Cards", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Body Text" } },
     ],
   },
   contact: {
@@ -368,8 +405,13 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "body", label: "Content / Body", type: "textarea" },
         { name: "image_url", label: "Image", type: "image" },
       ] },
-      { key: "passport_trips", label: "Passport — Full Trips & Tours Discounts", fields: [], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
-      { key: "passport_visits", label: "Passport — Guided Visits Discounts", fields: [], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
+      { key: "passport_trips", label: "Passport — Full Trips & Tours Discounts", fields: [
+        { name: "title", label: "Column heading (e.g. \"Full trips & tours\")", type: "text" },
+      ], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
+      { key: "passport_visits", label: "Passport — Guided Visits Discounts", help: "Check the tiers go up: today 5–6 visits (15%) is lower than 3–4 visits (20%).", fields: [
+        { name: "title", label: "Column heading (e.g. \"Guided visits (4h / 8h)\")", type: "text" },
+        { name: "body", label: "Note under the tables", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
       { key: "newsletter", label: "Newsletter Subscription", fields: [
         { name: "title", label: "Heading", type: "text" },
         { name: "subtitle", label: "Intro Line", type: "text" },
@@ -387,6 +429,16 @@ const TRIPS_PAGE_CONFIGS = {
           { value: "disabled", label: "Disabled (hidden)" },
         ] },
         { name: "image_url", label: "Link URL (optional click destination)", type: "text" },
+      ] },
+      // Language-independent: always saved in English (the website reads the
+      // English value, and media_json.palette, for every language).
+      { key: "theme", label: "Colour palette", fixedLang: "ENG", help: "Changes the colours of the whole Trips website (buttons, bars, tags, map dots, tabs). Save in English; it applies to every language.", fields: [
+        { name: "title", label: "Colour palette", type: "select", jsonMirror: "palette", options: [
+          { value: "classic", label: "Classic (current bright coral)" },
+          { value: "soft", label: "Soft coral & sand" },
+          { value: "terracotta", label: "Terracotta & slate" },
+          { value: "stone", label: "Stone & brick" },
+        ] },
       ] },
     ],
   },
@@ -807,8 +859,6 @@ const TOURS_PAGE_CONFIGS = {
     ],
   },
 }
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 // ─── Design tokens (copied/adapted from AccountPage.jsx) ──
 const C = {
@@ -1778,6 +1828,17 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
       icon: f.image_url || it.image_url || "Building2"
     }
   })
+  // Extra "Passport" card (section passport_benefit), shown last when filled in.
+  const passport = sectionForms.passport_benefit || {}
+  if (passport.title || passport.body) {
+    displayItems.push({
+      num: passport.subtitle || `0${displayItems.length + 1}`,
+      title: passport.title || "Passport",
+      body: passport.body || "",
+      icon: passport.image_url || "Stamp",
+      passport: true,
+    })
+  }
 
   const previewUrls = {
     ENG: { label: "English App", url: "http://localhost:8080/club", prod: "https://artchitectours-grid-journey.vercel.app/club" },
@@ -1959,8 +2020,9 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
             {displayItems.map((card, idx) => (
               <div key={idx} style={{ background: "#ffffff", border: "1px solid #e5e5ea", borderRadius: 6, padding: 12 }}>
-                <div style={{ fontSize: "0.65rem", fontWeight: 800, color: "#f05d3b", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>
-                  {card.num} • {card.icon}
+                <div style={{ fontSize: "0.65rem", fontWeight: 800, color: "#f05d3b", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                  <IconGlyph value={card.icon} size={16} color="#f05d3b" />
+                  <span>{card.num}{card.passport ? " · Passport → Contact page" : ""}</span>
                 </div>
                 <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#1c1c1e", marginBottom: 4, textTransform: "uppercase" }}>
                   {card.title}
@@ -2047,6 +2109,31 @@ function CityPagesContent() {
   )
 }
 
+function parseJsonObject(raw) {
+  try {
+    const v = raw ? JSON.parse(raw) : {}
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+// Current value of a section `select` field: the language-independent
+// media_json copy first (jsonMirror), then the text column if it is one of the
+// options, else the first option.
+function selectValue(f, form) {
+  const options = f.options || []
+  const valid = (v) => options.some(opt => opt.value === v)
+  if (f.jsonMirror) {
+    const mirrored = parseJsonObject(form.media_json)[f.jsonMirror]
+    if (valid(mirrored)) return mirrored
+  }
+  if (valid(form[f.name])) return form[f.name]
+  return options[0]?.value ?? ""
+}
+
+const itemLabelStyle = { display: "block", fontSize: "0.68rem", fontWeight: 600, color: C.muted, margin: "0 0 3px", fontFamily: "inherit" }
+
 function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro }) {
   const { t } = useLanguage()
   const admin = isAdmin()
@@ -2066,6 +2153,8 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const [uploadingItemId, setUploadingItemId] = useState(null)
   // Which hero-media slot (0-2) is mid-upload, keyed by section — `${sectionKey}:${slot}`
   const [uploadingHeroSlot, setUploadingHeroSlot] = useState(null)
+  // "Choose from trip photos" target: { sectionKey, itemId } | null
+  const [photoPickerFor, setPhotoPickerFor] = useState(null)
   const [toast, showToast, closeToast] = useToast()
 
   // Reset language selection when module switches to prevent cross-module leaks
@@ -2144,7 +2233,17 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
     const allowedNames = cfgSec ? cfgSec.fields.map(f => f.name) : Object.keys(form)
     const payload = {}
     for (const name of allowedNames) payload[name] = form[name]
-    const p1 = api.updateSection(config.slug, sectionKey, payload, selectedLang)
+    // A select with `jsonMirror` also keeps its value in media_json, which is
+    // language-independent (the text columns get machine-translated).
+    const mirrored = (cfgSec?.fields || []).filter(f => f.jsonMirror)
+    if (mirrored.length) {
+      const cfg = parseJsonObject(form.media_json)
+      for (const f of mirrored) cfg[f.jsonMirror] = selectValue(f, form)
+      payload.media_json = JSON.stringify(cfg)
+      for (const f of mirrored) payload[f.name] = cfg[f.jsonMirror]
+    }
+    const saveLang = cfgSec?.fixedLang || selectedLang
+    const p1 = api.updateSection(config.slug, sectionKey, payload, saveLang)
     const p2 = (sectionKey === "marquee" && config.slug === "global-header")
       ? api.updateSection("home", "header_marquee", payload, selectedLang).catch(() => {})
       : (sectionKey === "header_marquee" && config.slug === "home")
@@ -2152,7 +2251,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
       : Promise.resolve()
 
     Promise.all([p1, p2])
-      .then(() => { showToast("Saved"); load() })
+      .then(() => { showToast(cfgSec?.fixedLang ? "Saved — applies to every language" : "Saved"); load() })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingKey(null))
   }
@@ -2165,9 +2264,12 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
     setItemForms(p => ({ ...p, [itemId]: { ...p[itemId], [field]: value } }))
   }
 
-  const handleAddItem = (sectionKey) => {
+  const handleAddItem = (sectionKey, items = []) => {
     setAddingItemKey(sectionKey)
-    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: 999 }, selectedLang)
+    // New rows go last, each with its own sort_order (a shared fixed value made
+    // the up/down arrows unable to move rows added one after another).
+    const nextOrder = items.reduce((max, it) => Math.max(max, Number(it.sort_order) || 0), -1) + 1
+    api.createItem(config.slug, sectionKey, { title: "New item", sort_order: nextOrder }, selectedLang)
       .then(() => { 
         load() 
         showToast(selectedLang === "ENG" ? "Item added & auto-translated" : "Item added") 
@@ -2194,14 +2296,39 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const handleMoveItem = (sectionKey, items, index, direction) => {
     const targetIndex = index + direction
     if (targetIndex < 0 || targetIndex >= items.length) return
-    const a = items[index]
-    const b = items[targetIndex]
-    Promise.all([
-      api.updateItem(config.slug, sectionKey, a.id, { sort_order: b.sort_order }, selectedLang),
-      api.updateItem(config.slug, sectionKey, b.id, { sort_order: a.sort_order }, selectedLang),
-    ])
+    // Renumber the rows 0…n-1 in their new order and save only the ones that
+    // change. (Swapping the two sort_order values did nothing when both rows
+    // had the same value, e.g. rows added one after another.) The order is
+    // shared by every language.
+    const next = [...items]
+    const [moved] = next.splice(index, 1)
+    next.splice(targetIndex, 0, moved)
+    const updates = next
+      .map((it, i) => (Number(it.sort_order) === i ? null : api.updateItem(config.slug, sectionKey, it.id, { sort_order: i }, selectedLang)))
+      .filter(Boolean)
+    Promise.all(updates)
       .then(load)
-      .catch(e => showToast(e.message, false))
+      .catch(e => { showToast(e.message, false); load() })
+  }
+
+  // Icon / photo choices save straight away (like image uploads), so they can
+  // never be lost by forgetting to press Save.
+  const saveItemImage = (sectionKey, itemId, value, message) => {
+    updateItemField(itemId, "image_url", value)
+    setUploadingItemId(itemId)
+    api.updateItem(config.slug, sectionKey, itemId, { image_url: value }, selectedLang)
+      .then(() => showToast(message))
+      .catch(err => showToast(err.message || "Save failed", false))
+      .finally(() => setUploadingItemId(null))
+  }
+
+  const saveSectionIcon = (sectionKey, fieldName, value) => {
+    updateSectionField(sectionKey, fieldName, value)
+    setUploadingKey(sectionKey)
+    api.updateSection(config.slug, sectionKey, { [fieldName]: value }, selectedLang)
+      .then(() => showToast(value ? "Icon saved" : "Icon removed"))
+      .catch(err => showToast(err.message || "Save failed", false))
+      .finally(() => setUploadingKey(null))
   }
 
   if (!config) return null
@@ -2284,10 +2411,21 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
           <div key={cfgSec.key} style={{ ...s.card, marginBottom: 20 }}>
             <div style={{ fontWeight: 700, fontSize: "0.9rem", color: C.dark, marginBottom: cfgSec.help ? 4 : 16 }}>{cfgSec.label}</div>
             {cfgSec.help && <div style={{ fontSize: "0.75rem", color: C.subtle, marginBottom: 16, lineHeight: 1.45 }}>{cfgSec.help}</div>}
+            {cfgSec.fixedLang && cfgSec.fixedLang !== selectedLang && (
+              <div style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16 }}>
+                This setting is the same in every language — saving it here saves the English value.
+              </div>
+            )}
 
             {cfgSec.fields.map(f => (
               <Field key={f.name} label={f.label}>
-                {f.type === "heroMedia" ? (
+                {f.type === "icon" ? (
+                  <IconPicker
+                    value={form[f.name]}
+                    busy={uploadingKey === cfgSec.key}
+                    onChange={(val) => saveSectionIcon(cfgSec.key, f.name, val)}
+                  />
+                ) : f.type === "heroMedia" ? (
                   <HeroMediaEditor
                     value={form[f.name]}
                     module={module}
@@ -2351,6 +2489,15 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                     uploading={uploadingKey === cfgSec.key}
                     label={f.label}
                     isVideo={f.type === "video"}
+                  />
+                ) : f.type === "cataloguePdfs" ? (
+                  <CataloguePdfsEditor
+                    section={findSection(cfgSec.key)}
+                    pageSlug={config.slug}
+                    sectionKey={cfgSec.key}
+                    api={api}
+                    onSaved={load}
+                    showToast={showToast}
                   />
                 ) : f.type === "pdf" ? (
                   <div style={{ display: "grid", gap: 8 }}>
@@ -2442,8 +2589,11 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                 ) : f.type === "select" ? (
                   <select
                     style={{ ...s.input, cursor: "pointer" }}
-                    value={form[f.name] || (f.options?.[0]?.value ?? "")}
-                    onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)}
+                    value={f.jsonMirror ? selectValue(f, form) : (form[f.name] || (f.options?.[0]?.value ?? ""))}
+                    onChange={e => {
+                      updateSectionField(cfgSec.key, f.name, e.target.value)
+                      if (f.jsonMirror) updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...parseJsonObject(form.media_json), [f.jsonMirror]: e.target.value }))
+                    }}
                   >
                     {(f.options || []).map(opt => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -2458,7 +2608,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
               </Field>
             ))}
 
-            {cfgSec.fields.length > 0 && (
+            {cfgSec.fields.length > 0 && !cfgSec.autoSaves && (
               <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: cfgSec.hasItems ? 20 : 0 }}>
                 <button onClick={() => handleSaveSection(cfgSec.key)} disabled={savingKey === cfgSec.key} style={s.btnPrimary}>
                   {savingKey === cfgSec.key ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
@@ -2470,7 +2620,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
               <div style={{ background: C.bg, borderRadius: 8, padding: 16 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                   <span style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid }}>{cfgSec.itemsLabel} ({items.length})</span>
-                  <button onClick={() => handleAddItem(cfgSec.key)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
+                  <button onClick={() => handleAddItem(cfgSec.key, items)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
                     {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
                   </button>
                 </div>
@@ -2486,28 +2636,66 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                   // full set for backward compatibility.
                   const itemFields = cfgSec.itemFields || ["title", "subtitle", "body", "link_url", "image_url"]
                   const fieldLabel = (name, fallback) => (cfgSec.itemFieldLabels && cfgSec.itemFieldLabels[name]) || fallback
+                  const imageType = cfgSec.itemFieldTypes?.image_url || "image"
+                  // Visible label above each field (placeholders disappear once a field is filled).
+                  const itemLabel = (name, fallback) => <span style={itemLabelStyle}>{fieldLabel(name, fallback)}</span>
                   return (
                     <div key={item.id} style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
-                      <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
+                      <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "flex-end" }}>
                         {(!itemFields.includes("title") && module === "tours") ? (
-                          <span style={{ flex: 1, fontSize: "0.74rem", fontWeight: 600, color: C.subtle, paddingLeft: 4 }}>Item #{idx + 1}</span>
+                          <span style={{ flex: 1, fontSize: "0.74rem", fontWeight: 600, color: C.subtle, paddingLeft: 4, alignSelf: "center" }}>Item #{idx + 1}</span>
                         ) : (
-                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fieldLabel("title", "Title")} />
+                          <label style={{ flex: 1, minWidth: 0, margin: 0 }}>
+                            {itemLabel("title", "Title")}
+                            <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fieldLabel("title", "Title")} />
+                          </label>
                         )}
-                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={s.btnIcon} title="Move up">↑</button>
-                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={s.btnIcon} title="Move down">↓</button>
+                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={{ ...s.btnIcon, height: 34 }} title="Move up" aria-label="Move up">↑</button>
+                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={{ ...s.btnIcon, height: 34 }} title="Move down" aria-label="Move down">↓</button>
                       </div>
                       {itemFields.includes("subtitle") && (
-                        <input type="text" style={{ ...s.input, height: 34, marginBottom: 8 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fieldLabel("subtitle", "Subtitle (optional)")} />
+                        <label style={{ display: "block", margin: "0 0 8px" }}>
+                          {itemLabel("subtitle", "Subtitle (optional)")}
+                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fieldLabel("subtitle", "Subtitle (optional)")} />
+                        </label>
                       )}
                       {itemFields.includes("body") && (
-                        <textarea style={{ ...s.textarea, minHeight: 50, marginBottom: 8 }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fieldLabel("body", "Body (optional)")} />
+                        <label style={{ display: "block", margin: "0 0 8px" }}>
+                          {itemLabel("body", "Body (optional)")}
+                          <textarea style={{ ...s.textarea, minHeight: 50, display: "block" }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fieldLabel("body", "Body (optional)")} />
+                        </label>
                       )}
                       {itemFields.includes("link_url") && (
-                        <input type="text" style={{ ...s.input, height: 34, marginBottom: 8 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
+                        <label style={{ display: "block", margin: "0 0 8px" }}>
+                          {itemLabel("link_url", "Link URL (optional)")}
+                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
+                        </label>
                       )}
-                      {itemFields.includes("image_url") && (
+                      {itemFields.includes("image_url") && imageType === "icon" && (
                         <div style={{ marginBottom: 8 }}>
+                          {itemLabel("image_url", "Icon")}
+                          <IconPicker
+                            value={iform.image_url}
+                            busy={uploadingItemId === item.id}
+                            onChange={(val) => saveItemImage(cfgSec.key, item.id, val, val ? "Icon saved" : "Icon removed")}
+                          />
+                        </div>
+                      )}
+                      {itemFields.includes("image_url") && imageType !== "icon" && (
+                        <div style={{ marginBottom: 8 }}>
+                          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                            {itemLabel("image_url", "Image")}
+                            {imageType === "tripPhoto" && (
+                              <button
+                                type="button"
+                                onClick={() => setPhotoPickerFor({ sectionKey: cfgSec.key, itemId: item.id })}
+                                disabled={uploadingItemId === item.id}
+                                style={{ ...s.btnGhost, height: 28, padding: "0 12px", fontSize: "0.7rem", marginBottom: 4 }}
+                              >
+                                Choose from trip photos
+                              </button>
+                            )}
+                          </div>
                           <ImageDropzone
                             value={iform.image_url}
                             module={module}
@@ -2548,6 +2736,17 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
           </div>
         )
       })}
+
+      <TripPhotoPicker
+        show={!!photoPickerFor}
+        currentUrl={photoPickerFor ? (itemForms[photoPickerFor.itemId]?.image_url || "") : ""}
+        onClose={() => setPhotoPickerFor(null)}
+        onSelect={(url) => {
+          const target = photoPickerFor
+          setPhotoPickerFor(null)
+          if (target) saveItemImage(target.sectionKey, target.itemId, url, "Trip photo chosen and saved")
+        }}
+      />
     </div>
   )
 }
@@ -3478,26 +3677,22 @@ function PackagesContent() {
 // ════════════════════════════════════════
 //  REVIEWS (Reviews section on the trips website)
 // ════════════════════════════════════════
+// Trips and Tours reviews are separate collections with separate editors:
+// Trips → /site-reviews (TripsReviewsManager), Tours → tours reviewsApi.
 function ReviewsContent({ module }) {
+  return module === "trips" ? <TripsReviewsManager /> : <ToursReviewsContent />
+}
+
+function ToursReviewsContent() {
   const { t } = useLanguage()
   const admin = isAdmin()
-  const subTab = module // "tours" | "trips" — driven by the global Content Module dropdown
 
-  // Tours reviews states
   const [toursReviews, setToursReviews] = useState([])
   const [toursLoading, setToursLoading] = useState(true)
   const [showToursModal, setShowToursModal] = useState(false)
   const [editToursReview, setEditToursReview] = useState(null)
   const [toursForm, setToursForm] = useState({ authorName: "", context: "Architectural Tour Barcelona", body: "" })
   const [savingTours, setSavingTours] = useState(false)
-
-  // Trips reviews states
-  const [tripsReviews, setTripsReviews] = useState([])
-  const [tripsLoading, setTripsLoading] = useState(true)
-  const [showTripsModal, setShowTripsModal] = useState(false)
-  const [editTripsReview, setEditTripsReview] = useState(null)
-  const [tripsForm, setTripsForm] = useState({ tripTitle: "", month: MONTHS[new Date().getMonth()], year: new Date().getFullYear(), content: "" })
-  const [savingTrips, setSavingTrips] = useState(false)
 
   const [toast, showToast, closeToast] = useToast()
 
@@ -3510,33 +3705,21 @@ function ReviewsContent({ module }) {
       .finally(() => setToursLoading(false))
   }, [])
 
-  // Load Trips reviews
-  const loadTrips = useCallback(() => {
-    setTripsLoading(true)
-    siteReviewsApi.list()
-      .then(res => setTripsReviews(Array.isArray(res) ? res : res?.data || []))
-      .catch(() => setTripsReviews([]))
-      .finally(() => setTripsLoading(false))
-  }, [])
-
   useEffect(() => {
     loadTours()
-    loadTrips()
-  }, [loadTours, loadTrips])
+  }, [loadTours])
 
   // Live updates: a review created/edited/deleted by another admin refreshes
-  // both lists instantly, without a manual refresh.
+  // the list instantly, without a manual refresh.
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
       if (event_type === "review.created" || event_type === "review.updated" || event_type === "review.deleted") {
         loadTours()
-        loadTrips()
       }
     })
     return unsubscribe
-  }, [loadTours, loadTrips])
+  }, [loadTours])
 
-  // Handlers for Tours
   const openCreateTours = () => {
     setToursForm({ authorName: "", context: "Architectural Tour Barcelona", body: "" })
     setEditToursReview(null)
@@ -3568,112 +3751,47 @@ function ReviewsContent({ module }) {
       .catch(e => showToast(e.message, false))
   }
 
-  // Handlers for Trips
-  const openCreateTrips = () => {
-    setTripsForm({ tripTitle: "", month: MONTHS[new Date().getMonth()], year: new Date().getFullYear(), content: "" })
-    setEditTripsReview(null)
-    setShowTripsModal(true)
-  }
-  const openEditTrips = (r) => {
-    if (!admin) return
-    setTripsForm({ tripTitle: r.trip_title || "", month: r.month || MONTHS[0], year: r.year || new Date().getFullYear(), content: r.content || "" })
-    setEditTripsReview(r)
-    setShowTripsModal(true)
-  }
-  const handleSaveTrips = () => {
-    if (!tripsForm.tripTitle.trim() || !tripsForm.content.trim()) {
-      showToast("Trip title and content are required", false)
-      return
-    }
-    setSavingTrips(true)
-    const payload = { trip_title: tripsForm.tripTitle.trim(), month: tripsForm.month, year: Number(tripsForm.year), content: tripsForm.content.trim() }
-    const p = editTripsReview ? siteReviewsApi.update(editTripsReview.id, payload) : siteReviewsApi.create(payload)
-    p.then(() => { loadTrips(); setShowTripsModal(false); showToast(editTripsReview ? "Trip review updated" : "Trip review created") })
-      .catch(e => showToast(e.message, false))
-      .finally(() => setSavingTrips(false))
-  }
-  const handleDeleteTrips = (r, e) => {
-    e.stopPropagation()
-    if (!window.confirm(`Delete review for "${r.trip_title}"? This cannot be undone.`)) return
-    siteReviewsApi.delete(r.id)
-      .then(() => { loadTrips(); showToast("Trip review deleted") })
-      .catch(e => showToast(e.message, false))
-  }
-
   return (
     <div style={{ maxWidth: 900 }}>
       <Toast {...toast} onClose={closeToast} />
       <PageHeader
-        title={module === "trips" ? t("nav.trips_review", "Trips Review") : t("nav.reviews", "Reviews")}
-        subtitle={module === "trips"
-          ? t("content.trips_reviews_subtitle", "Automatically pulled from Google Reviews when configured; the entries below are the manually-entered fallback shown otherwise.")
-          : t("content.reviews_subtitle", "Manage client reviews shown on the public Tours and Trips websites.")}
+        title={t("nav.reviews", "Reviews")}
+        subtitle={t("content.reviews_subtitle", "Manage client reviews shown on the public Tours and Trips websites.")}
         action={admin ? (
-          <button 
-            onClick={subTab === "tours" ? openCreateTours : openCreateTrips} 
+          <button
+            onClick={openCreateTours}
             style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
           >
-            {Ico.plus()} {subTab === "tours" ? t("content.new_tour_review", "New Tour Review") : t("content.new_trip_review", "New Trip Review")}
+            {Ico.plus()} {t("content.new_tour_review", "New Tour Review")}
           </button>
         ) : null}
       />
 
-
-      {subTab === "tours" ? (
-        // Tours Reviews list
-        <div style={s.cardFlat}>
-          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 3 }}>{t("content.author", "AUTHOR")}</div>
-            <div style={{ flex: 3 }}>{t("content.context_tour", "CONTEXT / TOUR")}</div>
-            <div style={{ flex: 5 }}>{t("content.content", "CONTENT")}</div>
-            <div style={{ flex: 1 }}></div>
-          </div>
-
-          {toursLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
-          ) : toursReviews.length === 0 ? (
-            <EmptyState emoji="⭐" title={t("content.no_tours_reviews", "No tour reviews yet")} subtitle={admin ? t("content.create_first_tour_review", "Create your first tour review to get started.") : t("content.check_back_later", "Check back later.")} />
-          ) : toursReviews.map(r => (
-            <div key={r.id} onClick={() => openEditTours(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.authorName}</div>
-              <div style={{ flex: 3, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.context}</div>
-              <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.body}"</div>
-              <div style={{ flex: 1, textAlign: "right" }}>
-                {admin && (
-                  <button onClick={(e) => handleDeleteTours(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
-                )}
-              </div>
-            </div>
-          ))}
+      <div style={s.cardFlat}>
+        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
+          <div style={{ flex: 3 }}>{t("content.author", "AUTHOR")}</div>
+          <div style={{ flex: 3 }}>{t("content.context_tour", "CONTEXT / TOUR")}</div>
+          <div style={{ flex: 5 }}>{t("content.content", "CONTENT")}</div>
+          <div style={{ flex: 1 }}></div>
         </div>
-      ) : (
-        // Trips Reviews list
-        <div style={s.cardFlat}>
-          <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-            <div style={{ flex: 3 }}>{t("content.trip_title", "TRIP TITLE")}</div>
-            <div style={{ flex: 2 }}>{t("content.month_year", "MONTH / YEAR")}</div>
-            <div style={{ flex: 6 }}>{t("content.content", "CONTENT")}</div>
-            <div style={{ flex: 1 }}></div>
-          </div>
 
-          {tripsLoading ? (
-            <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
-          ) : tripsReviews.length === 0 ? (
-            <EmptyState emoji="⭐" title={t("content.no_trips_reviews", "No trip reviews yet")} subtitle={admin ? t("content.create_first_trip_review", "Create your first trip review to get started.") : t("content.check_back_later", "Check back later.")} />
-          ) : tripsReviews.map(r => (
-            <div key={r.id} onClick={() => openEditTrips(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-              <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.trip_title}</div>
-              <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.month} {r.year}</div>
-              <div style={{ flex: 6, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.content}"</div>
-              <div style={{ flex: 1, textAlign: "right" }}>
-                {admin && (
-                  <button onClick={(e) => handleDeleteTrips(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
-                )}
-              </div>
+        {toursLoading ? (
+          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
+        ) : toursReviews.length === 0 ? (
+          <EmptyState emoji="⭐" title={t("content.no_tours_reviews", "No tour reviews yet")} subtitle={admin ? t("content.create_first_tour_review", "Create your first tour review to get started.") : t("content.check_back_later", "Check back later.")} />
+        ) : toursReviews.map(r => (
+          <div key={r.id} onClick={() => openEditTours(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.authorName}</div>
+            <div style={{ flex: 3, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{r.context}</div>
+            <div style={{ flex: 5, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit", fontStyle: "italic" }}>"{r.body}"</div>
+            <div style={{ flex: 1, textAlign: "right" }}>
+              {admin && (
+                <button onClick={(e) => handleDeleteTours(r, e)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+              )}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        ))}
+      </div>
 
       {/* Tours Review Modal */}
       <Modal show={showToursModal} onClose={() => setShowToursModal(false)} title={editToursReview ? t("content.edit_tour_review", "Edit Tour Review") : t("content.new_tour_review", "New Tour Review")}
@@ -3687,26 +3805,6 @@ function ReviewsContent({ module }) {
         </Field>
         <Field label={t("content.review_content_label", "Review Content")}>
           <textarea style={{ ...s.textarea, minHeight: 120 }} value={toursForm.body} onChange={e => setToursForm(p => ({ ...p, body: e.target.value }))} placeholder="Review text…" />
-        </Field>
-      </Modal>
-
-      {/* Trips Review Modal */}
-      <Modal show={showTripsModal} onClose={() => setShowTripsModal(false)} title={editTripsReview ? t("content.edit_trip_review", "Edit Trip Review") : t("content.new_trip_review", "New Trip Review")}
-        footer={<><button onClick={() => setShowTripsModal(false)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button><button onClick={handleSaveTrips} disabled={savingTrips} style={s.btnPrimary}>{savingTrips ? t("actions.saving", "Saving…") : editTripsReview ? t("content.update_review", "Update Review") : t("content.create_review", "Create Review")}</button></>}
-      >
-        <Field label={t("content.trip_title_label", "Trip Title")}>
-          <input type="text" style={s.input} value={tripsForm.tripTitle} onChange={e => setTripsForm(p => ({ ...p, tripTitle: e.target.value }))} placeholder="e.g. Japan" />
-        </Field>
-        <Field label={t("form.month", "Month")}>
-          <select style={{ ...s.input, cursor: "pointer" }} value={tripsForm.month} onChange={e => setTripsForm(p => ({ ...p, month: e.target.value }))}>
-            {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </Field>
-        <Field label={t("form.year", "Year")}>
-          <input type="number" style={s.input} value={tripsForm.year} onChange={e => setTripsForm(p => ({ ...p, year: e.target.value }))} placeholder={String(new Date().getFullYear())} />
-        </Field>
-        <Field label={t("content.content", "Content")}>
-          <textarea style={{ ...s.textarea, minHeight: 120 }} value={tripsForm.content} onChange={e => setTripsForm(p => ({ ...p, content: e.target.value }))} placeholder="Review text…" />
         </Field>
       </Modal>
     </div>

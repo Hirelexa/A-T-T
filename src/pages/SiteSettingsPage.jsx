@@ -1,0 +1,485 @@
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { useNavigate, useLocation } from "react-router-dom"
+import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2 } from "lucide-react"
+import BrevoSidebarLayout from "../components/BrevoSidebarLayout"
+import { siteSettingsApi } from "../lib/api"
+import { C, s, Toast, useToast, Badge, PageHeader, Notice, Switch, FormRow, fmtDay } from "../components/adminUi"
+
+// Company & email settings (Database → Company & email settings). Each card
+// is one key of the we_travel settings store (GET/PUT /settings/{key}).
+
+const DEFAULT_TEAM_EMAIL = "info@artchitectours.com"
+const UPCOMING_DAYS = 60
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+const COMPANY_FIELDS = ["name", "legalName", "phone", "email", "address", "website", "license"]
+
+// The two versions of the company details in use today (Nov 2026), so the
+// client can pick one. `fill` is what "Use this version" puts in the form.
+const COMPANY_VERSIONS = [
+  {
+    id: "emails",
+    where: "Automatic emails (footer)",
+    text: "Artchitectours S.L. · C/ Cifuentes 25, 08031 Barcelona, Spain · +34 93 178 00 20",
+    fill: { legalName: "Artchitectours S.L.", address: "C/ Cifuentes 25, 08031 Barcelona, Spain", phone: "+34 93 178 00 20" },
+  },
+  {
+    id: "website",
+    where: "Contact page & privacy text",
+    text: "Phone +34 935 196 690 · the privacy text names “Arquitectura Lúdica S.L.” (the website's search-engine data gives C/ Trafalgar 10, 2º Piso 2C, 08010 Barcelona)",
+    fill: { legalName: "Arquitectura Lúdica S.L.", address: "C/ Trafalgar 10, 2º Piso 2C, 08010 Barcelona, Spain", phone: "+34 935 196 690" },
+  },
+]
+
+function str(v) {
+  return typeof v === "string" ? v : v == null ? "" : String(v)
+}
+
+// Keep every value in the shape this page edits, whatever the server sends.
+const NORMALIZE = {
+  company: (v) => Object.fromEntries(COMPANY_FIELDS.map(k => [k, str(v?.[k])])),
+  notifications: (v) => {
+    const list = Array.isArray(v?.teamEmails) ? v.teamEmails.map(e => str(e).trim()).filter(Boolean) : null
+    return { teamEmails: list && list.length ? list : (v && Array.isArray(v.teamEmails) ? [] : [DEFAULT_TEAM_EMAIL]) }
+  },
+  reminders: (v) => ({ paymentEnabled: v?.paymentEnabled === true, departureEnabled: v?.departureEnabled === true }),
+  reviews: (v) => ({ order: v?.order === "manual" ? "manual" : "newest" }),
+}
+
+function errorText(e) {
+  if (e?.status === 404) return "Not available on the server yet (404) — the backend update must be deployed first."
+  if (e?.status === 401 || e?.status === 403) return "Your account is not allowed to change these settings (admin only)."
+  return e?.message || "Request failed"
+}
+
+// One settings key: loads it, keeps a draft, saves it.
+function useSetting(key) {
+  const normalize = NORMALIZE[key]
+  const [state, setState] = useState(() => ({ loading: true, error: "", missing: false, saved: normalize(null) }))
+  const [draft, setDraft] = useState(() => normalize(null))
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(() => {
+    setState(st => ({ ...st, loading: true, error: "" }))
+    siteSettingsApi.get(key)
+      .then(res => {
+        const value = normalize(res && typeof res === "object" && "value" in res ? res.value : res)
+        setState({ loading: false, error: "", missing: false, saved: value })
+        setDraft(value)
+      })
+      .catch(e => {
+        if (e?.status === 404) {
+          // Never saved yet (or the server has no settings yet): show the defaults.
+          const value = normalize(null)
+          setState({ loading: false, error: "", missing: true, saved: value })
+          setDraft(value)
+        } else {
+          setState(st => ({ ...st, loading: false, error: errorText(e) }))
+        }
+      })
+  }, [key, normalize])
+
+  useEffect(() => { load() }, [load])
+
+  const save = useCallback((value) => {
+    setSaving(true)
+    return siteSettingsApi.update(key, value)
+      .then(res => {
+        const next = normalize(res && typeof res === "object" && "value" in res ? res.value : value)
+        setState({ loading: false, error: "", missing: false, saved: next })
+        setDraft(next)
+        return next
+      })
+      .finally(() => setSaving(false))
+  }, [key, normalize])
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(state.saved)
+  return { ...state, draft, setDraft, save, saving, dirty, reload: load }
+}
+
+function fmtMoney(amount, currency) {
+  if (amount === null || amount === undefined || amount === "") return "—"
+  const n = Number(amount)
+  if (!Number.isFinite(n)) return str(amount)
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: str(currency || "EUR").toUpperCase() }).format(n)
+  } catch {
+    return `${n.toFixed(2)} ${str(currency)}`.trim()
+  }
+}
+
+function SectionCard({ id, icon: Icon, title, subtitle, children, status }) {
+  return (
+    <section id={id} style={{ ...s.card, scrollMarginTop: 16 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 16 }}>
+        <div style={{ width: 34, height: 34, borderRadius: 8, background: "#EEF6FF", color: C.primary, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Icon size={17} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={{ margin: "0 0 3px", fontSize: "0.98rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h2>
+          {subtitle && <div style={{ fontSize: "0.78rem", color: C.muted, lineHeight: 1.5 }}>{subtitle}</div>}
+        </div>
+        {status}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function LoadState({ setting, label }) {
+  if (setting.loading) return <div style={{ fontSize: "0.78rem", color: C.subtle, marginBottom: 12 }}>Loading…</div>
+  if (setting.error) {
+    return (
+      <Notice tone="error" action={<button type="button" onClick={setting.reload} style={s.btnGhost}>Retry</button>}>
+        Could not load the {label}: {setting.error}
+      </Notice>
+    )
+  }
+  if (setting.missing) {
+    return <div style={{ fontSize: "0.74rem", color: C.subtle, marginBottom: 12 }}>Not saved yet — showing the defaults.</div>
+  }
+  return null
+}
+
+function SaveBar({ setting, onSave, onDiscard, disabled, hint }) {
+  // A value never saved on the server can be saved as-is (e.g. the defaults).
+  const canSave = !disabled && !setting.saving && !setting.loading && !setting.error && (setting.dirty || setting.missing)
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+      {hint && <span style={{ marginRight: "auto", fontSize: "0.72rem", color: C.subtle }}>{hint}</span>}
+      {setting.dirty && !setting.saving && (
+        <button type="button" onClick={onDiscard} style={s.btnGhost}><Undo2 size={14} /> Discard changes</button>
+      )}
+      <button type="button" onClick={onSave} disabled={!canSave} style={{ ...s.btnPrimary, opacity: canSave ? 1 : 0.55 }}>
+        <Save size={14} /> {setting.saving ? "Saving…" : (setting.dirty || setting.missing) ? "Save" : "Saved"}
+      </button>
+    </div>
+  )
+}
+
+export default function SiteSettingsPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [toast, showToast, closeToast] = useToast()
+
+  const company = useSetting("company")
+  const notifications = useSetting("notifications")
+  const reminders = useSetting("reminders")
+  const reviews = useSetting("reviews")
+
+  const [upcoming, setUpcoming] = useState({ loading: true, error: "", missing: false, rows: [] })
+  const loadUpcoming = useCallback(() => {
+    setUpcoming(u => ({ ...u, loading: true, error: "" }))
+    siteSettingsApi.upcomingReminders(UPCOMING_DAYS)
+      .then(res => {
+        const rows = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []
+        setUpcoming({ loading: false, error: "", missing: false, rows })
+      })
+      .catch(e => setUpcoming({ loading: false, error: e?.status === 404 ? "" : errorText(e), missing: e?.status === 404, rows: [] }))
+  }, [])
+  useEffect(() => { loadUpcoming() }, [loadUpcoming])
+
+  const refreshAll = () => {
+    company.reload(); notifications.reload(); reminders.reload(); reviews.reload(); loadUpcoming()
+  }
+
+  // /site-settings#reviews-order (link from Content → Reviews) scrolls to that card.
+  const scrolled = useRef(false)
+  const anyLoading = company.loading || notifications.loading || reminders.loading || reviews.loading
+  useEffect(() => {
+    if (scrolled.current || anyLoading || !location.hash) return
+    scrolled.current = true
+    document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [anyLoading, location.hash])
+
+  const serverMissing = [company, notifications, reminders, reviews].every(x => x.missing) && upcoming.missing
+
+  // ── a) Company ──
+  const companyErrors = useMemo(() => {
+    const d = company.draft
+    const errs = {}
+    if (d.email.trim() && !EMAIL_RE.test(d.email.trim())) errs.email = "Enter a valid email address."
+    if (d.website.trim() && !/^https?:\/\/[^\s.]+\.\S+$/i.test(d.website.trim())) errs.website = "Enter the full address, starting with https://"
+    return errs
+  }, [company.draft])
+
+  const setCompanyField = (k, v) => company.setDraft(d => ({ ...d, [k]: v }))
+  const applyVersion = (version) => company.setDraft(d => ({
+    ...d,
+    ...version.fill,
+    name: d.name.trim() ? d.name : "Artchitectours",
+    email: d.email.trim() ? d.email : DEFAULT_TEAM_EMAIL,
+  }))
+  const saveCompany = () => {
+    if (Object.keys(companyErrors).length) { showToast("Check the highlighted fields", false); return }
+    const value = Object.fromEntries(COMPANY_FIELDS.map(k => [k, company.draft[k].trim()]))
+    company.save(value)
+      .then(() => showToast("Company details saved"))
+      .catch(e => showToast(errorText(e), false))
+  }
+
+  // ── b) Notification recipients ──
+  const [newEmail, setNewEmail] = useState("")
+  const [emailError, setEmailError] = useState("")
+  const teamEmails = notifications.draft.teamEmails
+  const addEmail = () => {
+    const email = newEmail.trim()
+    if (!email) return
+    if (!EMAIL_RE.test(email)) { setEmailError("Enter a valid email address."); return }
+    if (teamEmails.some(e => e.toLowerCase() === email.toLowerCase())) { setEmailError("This address is already in the list."); return }
+    notifications.setDraft(d => ({ ...d, teamEmails: [...d.teamEmails, email] }))
+    setNewEmail("")
+    setEmailError("")
+  }
+  const removeEmail = (email) => notifications.setDraft(d => ({ ...d, teamEmails: d.teamEmails.filter(e => e !== email) }))
+  const saveNotifications = () => {
+    if (!teamEmails.length) { showToast("Add at least one address", false); return }
+    notifications.save({ teamEmails })
+      .then(() => showToast("Notification recipients saved"))
+      .catch(e => showToast(errorText(e), false))
+  }
+
+  // ── c) Reminders (switches save straight away) ──
+  const toggleReminder = (field, next, label) => {
+    if (next && !window.confirm(`Turn on ${label.toLowerCase()}?\n\nFrom now on the booking contacts in the list below will receive this automatic email. Check the list first.`)) return
+    const value = { ...reminders.saved, [field]: next }
+    reminders.setDraft(value)
+    reminders.save(value)
+      .then(() => { showToast(`${label} ${next ? "turned on" : "turned off"}`); loadUpcoming() })
+      .catch(e => { reminders.setDraft(reminders.saved); showToast(errorText(e), false) })
+  }
+
+  const upcomingRows = useMemo(
+    () => [...upcoming.rows].sort((a, b) => str(a.sendOn).localeCompare(str(b.sendOn)) || str(a.bookingRef).localeCompare(str(b.bookingRef))),
+    [upcoming.rows],
+  )
+
+  // ── d) Reviews order ──
+  const saveReviews = () => {
+    reviews.save({ order: reviews.draft.order })
+      .then(v => showToast(v.order === "manual" ? "Reviews now follow your manual order" : "Reviews now show newest first"))
+      .catch(e => showToast(errorText(e), false))
+  }
+  const openReviewsManager = () => {
+    try { localStorage.setItem("artch.content_module", "trips") } catch { /* ignore */ }
+    navigate("/content/reviews")
+  }
+
+  const reminderRows = [
+    { field: "paymentEnabled", label: "Payment reminders", title: "Payment reminders (7 days before a payment is due)", help: "Emails the booking contact 7 days before each pending payment (deposit or instalment) is due." },
+    { field: "departureEnabled", label: "Pre-departure reminders", title: "Pre-departure reminders (7 days before departure)", help: "Emails the booking contact 7 days before the trip starts." },
+  ]
+
+  return (
+    <BrevoSidebarLayout activeId="site-settings">
+      <Toast {...toast} onClose={closeToast} />
+      <div style={{ maxWidth: 1000 }}>
+        <PageHeader
+          title="Company & email settings"
+          subtitle="Company details for the automatic emails, who receives website enquiries, automatic reminders and the order of the reviews on the trips website."
+          action={<button type="button" onClick={refreshAll} style={s.btnGhost}><RefreshCw size={14} /> Refresh</button>}
+        />
+
+        {serverMissing && (
+          <Notice tone="warn">
+            These settings are not available on the server yet. You can review the defaults below; saving will work once the backend update is deployed.
+          </Notice>
+        )}
+
+        {/* a) Company details */}
+        <SectionCard id="company" icon={Building2} title="Company details" subtitle="Used in the footer of every automatic email (booking confirmations, payment emails, PDF downloads…).">
+          <LoadState setting={company} label="company details" />
+          <div style={{ padding: "12px 14px", borderRadius: 6, background: "#FBF7EE", border: "1px solid #FAE6B8", color: "#875F10", fontSize: "0.78rem", lineHeight: 1.5, marginBottom: 18 }}>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>Two versions are in use today — choose one and save it here:</div>
+            {COMPANY_VERSIONS.map(v => (
+              <div key={v.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0", borderTop: "1px dashed #F3DDA6" }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong>{v.where}:</strong> {v.text}
+                </div>
+                <button type="button" onClick={() => applyVersion(v)} disabled={company.loading} style={{ ...s.btnGhost, height: 28, fontSize: "0.7rem", flexShrink: 0 }}>Use this version</button>
+              </div>
+            ))}
+            <div style={{ paddingTop: 6, borderTop: "1px dashed #F3DDA6" }}>
+              <strong>Licence number:</strong> the website footer and legal note show GC-002148; the booking conditions show GC-002939.
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", columnGap: 16 }}>
+            <FormRow label="Company name (brand)">
+              <input style={s.input} value={company.draft.name} onChange={e => setCompanyField("name", e.target.value)} placeholder="Artchitectours" />
+            </FormRow>
+            <FormRow label="Legal name">
+              <input style={s.input} value={company.draft.legalName} onChange={e => setCompanyField("legalName", e.target.value)} placeholder="e.g. Artchitectours S.L." />
+            </FormRow>
+            <FormRow label="Phone">
+              <input style={s.input} value={company.draft.phone} onChange={e => setCompanyField("phone", e.target.value)} placeholder="+34 …" />
+            </FormRow>
+            <FormRow label="Email" hint={companyErrors.email}>
+              <input type="email" style={{ ...s.input, borderColor: companyErrors.email ? C.red : C.border }} value={company.draft.email} onChange={e => setCompanyField("email", e.target.value)} placeholder={DEFAULT_TEAM_EMAIL} />
+            </FormRow>
+            <FormRow label="Address">
+              <input style={s.input} value={company.draft.address} onChange={e => setCompanyField("address", e.target.value)} placeholder="Street, postcode, city, country" />
+            </FormRow>
+            <FormRow label="Website" hint={companyErrors.website}>
+              <input style={{ ...s.input, borderColor: companyErrors.website ? C.red : C.border }} value={company.draft.website} onChange={e => setCompanyField("website", e.target.value)} placeholder="https://www.artchitectours.com" />
+            </FormRow>
+          </div>
+          <FormRow label="Licence text" hint="e.g. “Licensed travel agency · GC-002148”. Shown under the company details.">
+            <textarea style={{ ...s.textarea, minHeight: 64 }} value={company.draft.license} onChange={e => setCompanyField("license", e.target.value)} />
+          </FormRow>
+          <SaveBar setting={company} onSave={saveCompany} onDiscard={() => company.setDraft(company.saved)} />
+        </SectionCard>
+
+        {/* b) Team notification recipients */}
+        <SectionCard id="notifications" icon={Mail} title="Who receives contact-form enquiries" subtitle="Every enquiry sent from the trips website's contact form is emailed to these addresses.">
+          <LoadState setting={notifications} label="notification recipients" />
+          {teamEmails.length === 0 ? (
+            <Notice tone="warn">No address yet — add at least one, otherwise nobody is notified of new enquiries.</Notice>
+          ) : (
+            <ul style={{ listStyle: "none", margin: "0 0 14px", padding: 0, border: `1px solid ${C.border}`, borderRadius: 6 }}>
+              {teamEmails.map((email, i) => (
+                <li key={email} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderTop: i ? `1px solid ${C.bg}` : "none", fontSize: "0.82rem", color: C.dark }}>
+                  <Mail size={14} color={C.subtle} />
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{email}</span>
+                  <button type="button" onClick={() => removeEmail(email)} style={{ ...s.btnIcon, color: C.red }} title={`Remove ${email}`} aria-label={`Remove ${email}`}>
+                    <Trash2 size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+            <div style={{ flex: 1 }}>
+              <input
+                type="email"
+                value={newEmail}
+                onChange={e => { setNewEmail(e.target.value); if (emailError) setEmailError("") }}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addEmail() } }}
+                placeholder="name@artchitectours.com"
+                aria-label="Email address to add"
+                style={{ ...s.input, borderColor: emailError ? C.red : C.border }}
+              />
+              {emailError && <div style={{ fontSize: "0.72rem", color: C.redText, marginTop: 4 }}>{emailError}</div>}
+            </div>
+            <button type="button" onClick={addEmail} disabled={!newEmail.trim()} style={{ ...s.btnGhost, height: 40 }}><Plus size={14} /> Add</button>
+          </div>
+          <SaveBar setting={notifications} onSave={saveNotifications} onDiscard={() => { notifications.setDraft(notifications.saved); setEmailError("") }} disabled={!teamEmails.length} hint={`Default: ${DEFAULT_TEAM_EMAIL}`} />
+        </SectionCard>
+
+        {/* c) Automatic reminders */}
+        <SectionCard id="reminders" icon={BellRing} title="Automatic reminders" subtitle="Both are OFF by default. While a switch is off, nothing is sent. The reminder texts can be edited in Email templates.">
+          <LoadState setting={reminders} label="reminder settings" />
+          <div style={{ display: "grid", gap: 10, marginBottom: 20 }}>
+            {reminderRows.map(r => {
+              const on = reminders.draft[r.field]
+              return (
+                <div key={r.field} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 14px", border: `1px solid ${C.border}`, borderRadius: 8, background: on ? "#F0FDF4" : C.white }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: "0.84rem", fontWeight: 600, color: C.dark }}>{r.title}</div>
+                    <div style={{ fontSize: "0.74rem", color: C.muted, marginTop: 2, lineHeight: 1.45 }}>{r.help}</div>
+                  </div>
+                  <Badge color={on ? "green" : "gray"}>{on ? "On" : "Off — nothing is sent"}</Badge>
+                  <Switch
+                    checked={on}
+                    disabled={reminders.loading || reminders.saving || !!reminders.error}
+                    onChange={next => toggleReminder(r.field, next, r.label)}
+                    title={on ? `Turn off ${r.label.toLowerCase()}` : `Turn on ${r.label.toLowerCase()}`}
+                  />
+                </div>
+              )
+            })}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+            <div>
+              <div style={{ fontSize: "0.86rem", fontWeight: 700, color: C.dark }}>Who would receive a reminder in the next {UPCOMING_DAYS} days</div>
+              <div style={{ fontSize: "0.72rem", color: C.subtle }}>Shown whether the switches are on or off, so you can check who would be emailed before switching them on.</div>
+            </div>
+            <button type="button" onClick={loadUpcoming} disabled={upcoming.loading} style={{ ...s.btnGhost, height: 30 }}><RefreshCw size={13} /> Refresh list</button>
+          </div>
+          {upcoming.error && (
+            <Notice tone="error" action={<button type="button" onClick={loadUpcoming} style={s.btnGhost}>Retry</button>}>
+              Could not load the upcoming reminders: {upcoming.error}
+            </Notice>
+          )}
+          <div style={s.cardFlat}>
+            {upcoming.loading ? (
+              <div style={{ padding: 28, textAlign: "center", color: C.subtle, fontSize: "0.8rem" }}>Loading…</div>
+            ) : upcoming.missing ? (
+              <div style={{ padding: 28, textAlign: "center", color: C.subtle, fontSize: "0.8rem" }}>This list appears once the server update is deployed.</div>
+            ) : upcomingRows.length === 0 ? (
+              <div style={{ padding: 28, textAlign: "center", color: C.subtle, fontSize: "0.8rem" }}>
+                {upcoming.error ? "—" : `Nobody would receive a reminder in the next ${UPCOMING_DAYS} days.`}
+              </div>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>
+                      <th style={s.th}>Type</th>
+                      <th style={s.th}>Booking ref</th>
+                      <th style={s.th}>Trip</th>
+                      <th style={s.th}>Contact</th>
+                      <th style={s.th}>Send date</th>
+                      <th style={s.th}>Due / departure</th>
+                      <th style={{ ...s.th, textAlign: "right" }}>Amount</th>
+                      <th style={s.th}>Already sent?</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {upcomingRows.map((r, i) => {
+                      const isPayment = r.type === "payment"
+                      return (
+                        <tr key={`${r.type}-${r.bookingId || r.bookingRef || i}-${r.dueDate || i}`}>
+                          <td style={s.td}><Badge color={isPayment ? "blue" : "purple"}>{isPayment ? "Payment" : "Pre-departure"}</Badge></td>
+                          <td style={{ ...s.td, fontWeight: 600, color: C.dark, whiteSpace: "nowrap" }}>{r.bookingRef || "—"}</td>
+                          <td style={s.td}>{r.tripName || "—"}</td>
+                          <td style={s.td}>
+                            <div style={{ color: C.dark }}>{r.contactName || "—"}</div>
+                            {r.contactEmail && <div style={{ fontSize: "0.72rem", color: C.subtle }}>{r.contactEmail}</div>}
+                          </td>
+                          <td style={{ ...s.td, whiteSpace: "nowrap" }}>{fmtDay(r.sendOn)}</td>
+                          <td style={{ ...s.td, whiteSpace: "nowrap" }}>{fmtDay(r.dueDate)}</td>
+                          <td style={{ ...s.td, textAlign: "right", whiteSpace: "nowrap" }}>{isPayment ? fmtMoney(r.amount, r.currency) : "—"}</td>
+                          <td style={s.td}>{r.alreadySent ? <Badge color="green">Sent</Badge> : <Badge>Not yet</Badge>}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </SectionCard>
+
+        {/* d) Reviews order */}
+        <SectionCard id="reviews-order" icon={Star} title="Reviews order on the website" subtitle="Order of the reviews in the Reviews section of the trips website.">
+          <LoadState setting={reviews} label="reviews order" />
+          <div role="radiogroup" aria-label="Reviews order" style={{ display: "grid", gap: 8, marginBottom: 8 }}>
+            {[
+              { value: "newest", label: "Newest first (by review date)", help: "The most recent reviews (by month and year) are shown first. Default." },
+              { value: "manual", label: "Manual order (drag and drop in Content → Reviews)", help: "The website follows the order you set by dragging the reviews." },
+            ].map(opt => {
+              const checked = reviews.draft.order === opt.value
+              return (
+                <label key={opt.value} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", border: `1px solid ${checked ? C.primary : C.border}`, background: checked ? "#EEF6FF" : C.white, borderRadius: 8, cursor: "pointer" }}>
+                  <input type="radio" name="reviews-order" value={opt.value} checked={checked} onChange={() => reviews.setDraft({ order: opt.value })} style={{ marginTop: 3 }} />
+                  <span>
+                    <span style={{ display: "block", fontSize: "0.84rem", fontWeight: 600, color: C.dark }}>{opt.label}</span>
+                    <span style={{ display: "block", fontSize: "0.74rem", color: C.muted, marginTop: 2 }}>{opt.help}</span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+          <SaveBar
+            setting={reviews}
+            onSave={saveReviews}
+            onDiscard={() => reviews.setDraft(reviews.saved)}
+            hint={<button type="button" onClick={openReviewsManager} style={{ background: "none", border: "none", padding: 0, color: C.primary, fontWeight: 600, fontSize: "0.74rem", cursor: "pointer", fontFamily: "inherit" }}>Open Content → Reviews</button>}
+          />
+        </SectionCard>
+      </div>
+    </BrevoSidebarLayout>
+  )
+}

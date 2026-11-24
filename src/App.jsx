@@ -28,6 +28,9 @@ import NewsPage from "./pages/NewsPage"
 import ReviewsPage from "./pages/ReviewsPage"
 import BlogPostsPage from "./pages/BlogPostsPage"
 import SharedItineraryPage from "./pages/SharedItineraryPage"
+import LeadsPage from "./pages/LeadsPage"
+import EmailTemplatesPage from "./pages/EmailTemplatesPage"
+import SiteSettingsPage from "./pages/SiteSettingsPage"
 
 export default function App() {
   return (
@@ -66,6 +69,9 @@ export default function App() {
         <Route path="/newsletters" element={<Navigate to="/brevo/marketing/templates" replace />} />
         <Route path="/newsletter" element={<Navigate to="/brevo/marketing/templates" replace />} />
         <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute requireAdmin><BrevoPage /></ProtectedRoute>} />
+        <Route path="/leads" element={<ProtectedRoute><LeadsPage /></ProtectedRoute>} />
+        <Route path="/email-templates" element={<ProtectedRoute requireAdmin><EmailTemplatesPage /></ProtectedRoute>} />
+        <Route path="/site-settings" element={<ProtectedRoute requireAdmin><SiteSettingsPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
