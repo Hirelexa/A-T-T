@@ -2205,7 +2205,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                               const eff = getEffectiveTripStatus(t)
                               return (
                                 <Badge
-                                  label={eff === "archived" ? "deactivated" : eff}
+                                  label={eff === "archived" ? "deactivated" : eff === "upcoming" ? "catalogue" : eff}
                                   color={eff === "active" || eff === "upcoming" ? "green" : eff === "draft" ? "yellow" : (eff === "archived" || eff === "deactivated" || eff === "cancelled") ? "red" : eff === "past" ? "blue" : "gray"}
                                 />
                               )

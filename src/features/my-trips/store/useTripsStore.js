@@ -191,6 +191,14 @@ function formatDateTime(dateStr) {
   return null
 }
 
+// Dates the wizard should persist. Catalogue trips are kept in the inventory
+// without dates, so whatever date fields are lying around in wizardData
+// (e.g. parsed from legacy WordPress text) must never be written back.
+function wizardDates(wizardData = {}) {
+  if (wizardData.tripOffered === 'catalogue') return { startDate: '', endDate: '' }
+  return { startDate: wizardData.startDate, endDate: wizardData.endDate }
+}
+
 function buildTripPayload(wizardData, status = 'draft') {
   const metadata = {
     // See mapApiTrip's `source` comment — trips with no explicit source (i.e. every
@@ -233,15 +241,16 @@ function buildTripPayload(wizardData, status = 'draft') {
   const durationVal = wizardData.duration != null && wizardData.duration !== '' ? parseInt(wizardData.duration, 10) : null
   const minPax = wizardData.groupSize?.min != null && wizardData.groupSize?.min !== '' ? parseInt(wizardData.groupSize.min, 10) : null
   const maxPax = wizardData.groupSize?.max != null && wizardData.groupSize?.max !== '' ? parseInt(wizardData.groupSize.max, 10) : null
+  const dates = wizardDates(wizardData)
 
   return {
     title: wizardData.title || 'Untitled',
     destination: wizardData.destination || '',
     destination_id: wizardData.destinationId ? String(wizardData.destinationId) : null,
     description: wizardData.about || wizardData.description || '',
-    duration_days: Number.isInteger(durationVal) ? durationVal : null,
-    start_date: formatDateTime(wizardData.startDate),
-    end_date: formatDateTime(wizardData.endDate),
+    duration_days: Number.isInteger(durationVal) && durationVal > 0 ? durationVal : null,
+    start_date: formatDateTime(dates.startDate),
+    end_date: formatDateTime(dates.endDate),
     cover_image: fixImageUrl(wizardData.coverImage || (wizardData.gallery?.[0]) || null),
     min_pax: Number.isInteger(minPax) ? minPax : null,
     max_pax: Number.isInteger(maxPax) ? maxPax : null,
@@ -261,6 +270,21 @@ function mapApiTrip(t, tripTours = []) {
   const meta = typeof t.trip_metadata === 'string'
     ? (() => { try { return JSON.parse(t.trip_metadata) } catch { return {} } })()
     : (t.trip_metadata || {})
+
+  // Departures (Tour rows) that still exist for this trip — the trips site lists
+  // a trip with departures as an open trip even if it's marked Catalogue here.
+  const toursSource = Array.isArray(tripTours) && tripTours.length ? tripTours : (Array.isArray(t.tours) ? t.tours : [])
+  const scheduledDepartures = toursSource.filter(tour => tour && tour.departure_date && tour.status !== 'cancelled').length
+
+  // Trips saved before the Catalogue option existed have no tripOffered, or the
+  // wizard's default "oneTime" stored without any date (e.g. TRIP 000228). A
+  // published trip with no date and no departure *is* a catalogue trip (same
+  // rule as the trips site), so open it in Catalogue mode instead of demanding
+  // dates on save. Drafts keep "oneTime": they may simply not be finished yet.
+  const isDateless = !startDate && scheduledDepartures === 0
+  const isDraft = String(t.status || '').toLowerCase() === 'draft'
+  let tripOffered = meta.tripOffered || (isDateless ? 'catalogue' : 'oneTime')
+  if (tripOffered === 'oneTime' && isDateless && !isDraft) tripOffered = 'catalogue'
 
   const includedItems = meta.includedItems || []
   const notIncludedItems = meta.notIncludedItems || []
@@ -326,7 +350,8 @@ function mapApiTrip(t, tripTours = []) {
     source: meta.source || 'wordpress_import',
     about: meta.about || t.description || '',
     tripType: meta.tripType || '',
-    tripOffered: meta.tripOffered || 'oneTime',
+    tripOffered,
+    scheduledDepartures,
     visibility: meta.visibility || 'public',
     gallery,
     groupSize: meta.groupSize || { min: t.min_pax || 1, max: t.max_pax || 20 },
@@ -368,7 +393,13 @@ export function validateTripBasics(d = {}) {
   const errors = {}
   if (!d.title || !String(d.title).trim()) errors.title = 'Trip title is required.'
   if (!d.destination || !String(d.destination).trim()) errors.destination = 'Destination is required.'
-  if (d.tripOffered === 'recurring') {
+  if (d.tripOffered === 'catalogue') {
+    // Catalogue trips stay in the inventory without dates; duration is optional.
+    if (d.duration !== undefined && d.duration !== null && d.duration !== '' && Number(d.duration) !== 0) {
+      const dur = Number(d.duration)
+      if (!Number.isFinite(dur) || dur < 1) errors.duration = 'Duration must be at least 1 day.'
+    }
+  } else if (d.tripOffered === 'recurring') {
     const dur = Number(d.duration)
     if (!Number.isFinite(dur) || dur < 1) errors.duration = 'Duration (in days) is required.'
   } else {
@@ -546,7 +577,9 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      WIZARD
   ───────────────────────────────────────── */
-  openWizard: async (tripId = null) => {
+  // `preset` only applies to a new trip, e.g. { tripOffered: 'catalogue' } from
+  // the "Add Catalogue Trip" button.
+  openWizard: async (tripId = null, preset = null) => {
 
     const blankData = {
       title: '', slug: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
@@ -574,7 +607,7 @@ const useTripsStore = create((set, get) => ({
       isWizardOpen: true,
       editingTripId: tripId,
       wizardStep: 1,
-      wizardData: trip ? { ...trip } : blankData,
+      wizardData: trip ? { ...trip } : { ...blankData, ...(preset || {}) },
     })
   },
 
@@ -603,7 +636,7 @@ const useTripsStore = create((set, get) => ({
       try {
         await tripsApi.update(editingTripId, payload)
         await get().syncTripPackages(editingTripId, wizardData.packages)
-        await get().syncTripTours(editingTripId, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+        await get().syncTripTours(editingTripId, wizardDates(wizardData))
         get().addToast({ type: 'success', message: 'Draft saved successfully.' })
       } catch (err) {
         get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — changes were not saved to the server.' })
@@ -638,7 +671,7 @@ const useTripsStore = create((set, get) => ({
           set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
           if (created.trip_ref) get().updateWizardData({ tripRef: created.trip_ref })
           await get().syncTripPackages(created.id, wizardData.packages)
-          await get().syncTripTours(created.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+          await get().syncTripTours(created.id, wizardDates(wizardData))
         }
         get().addToast({ type: 'success', message: 'Trip saved as draft.' })
         return created?.id || newTrip.id
@@ -673,7 +706,7 @@ const useTripsStore = create((set, get) => ({
           console.warn('syncTripPackages failed:', e)
         }
         try {
-          await get().syncTripTours(trip.id, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+          await get().syncTripTours(trip.id, wizardDates(wizardData))
         } catch (e) {
           console.warn('syncTripTours failed:', e)
         }
@@ -725,7 +758,7 @@ const useTripsStore = create((set, get) => ({
       }
       if (tripId) {
         await get().syncTripPackages(tripId)
-        await get().syncTripTours(tripId, { startDate: wizardData.startDate, endDate: wizardData.endDate })
+        await get().syncTripTours(tripId, wizardDates(wizardData))
         await tripsApi.publish(tripId)
       }
       await get().fetchTripsFromAPI()

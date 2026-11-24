@@ -658,9 +658,12 @@ function DestinationsTab({ showToast }) {
 // ════════════════════════════════════════
 //  TAB 2 — TRIPS
 // ════════════════════════════════════════
+const STATUS_LABEL = { upcoming: "catalogue", archived: "deactivated" }
+
 const STATUS_TABS = [
   { key: "all", label: "All" },
-  { key: "upcoming", label: "Upcoming" },
+  // "upcoming" is the backend status of the client's Catalogue trips.
+  { key: "upcoming", label: "Catalogue" },
   { key: "draft", label: "Draft" },
   { key: "active", label: "Active" },
   { key: "past", label: "Past" },
@@ -1009,14 +1012,18 @@ function TripsTab({ showToast }) {
   }
 
   const activeTabLabel = STATUS_TABS.find(tab => tab.key === statusTab)?.label
-  const addButtonLabel = statusTab === "all" ? t("actions.create_trip", "Create Trip") : `Add ${activeTabLabel}`
+  const addButtonLabel = statusTab === "all" ? t("actions.create_trip", "Create Trip")
+    : statusTab === "upcoming" ? "Add Catalogue Trip"
+    : `Add ${activeTabLabel}`
+  // From the Catalogue tab, start the new trip in Catalogue mode (no dates required).
+  const createTripPath = statusTab === "upcoming" ? "/create-trip?offered=catalogue" : "/create-trip"
 
   return (
     <div>
       <PageHeader
         title={t("nav.trips", "Trips")}
         subtitle={t("trips.subtitle", "Manage website booking trips and itineraries.")}
-        action={<button onClick={() => navigate("/create-trip")} style={s.btnPrimary}><Plus size={15} /> {addButtonLabel}</button>}
+        action={<button onClick={() => navigate(createTripPath)} style={s.btnPrimary}><Plus size={15} /> {addButtonLabel}</button>}
       />
 
       <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
@@ -1093,7 +1100,7 @@ function TripsTab({ showToast }) {
               <div style={{ flex: 1.5, color: C.muted }}>{t.trip_ref || friendlyIds.get(t.id) || "—"}</div>
               <div style={{ flex: 1.5 }}>
                 <span style={s.badge(tripStatusBadgeColor(effectiveStatus))}>
-                  {effectiveStatus === "archived" ? "deactivated" : effectiveStatus}
+                  {STATUS_LABEL[effectiveStatus] || effectiveStatus}
                 </span>
               </div>
               <div style={{ flex: 2, color: C.mid }}>
