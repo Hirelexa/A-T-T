@@ -53,6 +53,8 @@ const NORMALIZE = {
   // table used for new trips / "Make your own trip" and on trip pages.
   booking: (v) => ({
     leadDays: Number.isFinite(Number(v?.leadDays)) && v?.leadDays !== "" && v?.leadDays != null ? Number(v.leadDays) : 90,
+    // Balance due = departure date minus this many days (client feedback 26/11).
+    balanceDueDays: Number.isFinite(Number(v?.balanceDueDays)) && v?.balanceDueDays !== "" && v?.balanceDueDays != null ? Number(v.balanceDueDays) : 30,
     cancellationTerms: Array.isArray(v?.cancellationTerms)
       ? v.cancellationTerms.map(r => ({ period: str(r?.period), charge: str(r?.charge) }))
       : DEFAULT_CANCELLATION_TERMS.map(r => ({ ...r })),
@@ -296,6 +298,8 @@ export default function SiteSettingsPage() {
     const errs = {}
     const lead = Number(d.leadDays)
     if (!Number.isFinite(lead) || lead < 0 || lead > 730 || !Number.isInteger(lead)) errs.leadDays = "Enter a whole number of days (0–730)."
+    const balanceDays = Number(d.balanceDueDays)
+    if (d.balanceDueDays === "" || !Number.isFinite(balanceDays) || balanceDays < 0 || balanceDays > 365 || !Number.isInteger(balanceDays)) errs.balanceDueDays = "Enter a whole number of days (0–365)."
     if (d.cancellationTerms.some(r => !r.period.trim() || !r.charge.trim())) errs.terms = "Fill in both columns of every row (or remove the empty row)."
     return errs
   }, [booking.draft])
@@ -304,6 +308,7 @@ export default function SiteSettingsPage() {
     const d = booking.draft
     booking.save({
       leadDays: Number(d.leadDays),
+      balanceDueDays: Number(d.balanceDueDays),
       cancellationTerms: d.cancellationTerms.map(r => ({ period: r.period.trim(), charge: r.charge.trim() })),
       cancellationNote: d.cancellationNote.trim(),
     })
@@ -513,6 +518,19 @@ export default function SiteSettingsPage() {
               style={{ ...s.input, width: 120 }}
             />
             {bookingErrors.leadDays && <div style={{ fontSize: "0.74rem", color: C.red, marginTop: 4 }}>{bookingErrors.leadDays}</div>}
+          </FormRow>
+          <FormRow label="Balance due (days before departure)" hint="The balance of a booking is due this many days before departure (never before the booking date). The deposit is due at booking. Default 30.">
+            <input
+              id="booking-balance-due-days"
+              type="number"
+              min={0}
+              max={365}
+              value={booking.draft.balanceDueDays}
+              onChange={e => booking.setDraft(d => ({ ...d, balanceDueDays: e.target.value === "" ? "" : Number(e.target.value) }))}
+              aria-label="Balance due (days before departure)"
+              style={{ ...s.input, width: 120 }}
+            />
+            {bookingErrors.balanceDueDays && <div style={{ fontSize: "0.74rem", color: C.red, marginTop: 4 }}>{bookingErrors.balanceDueDays}</div>}
           </FormRow>
           <div style={{ fontSize: "0.8rem", fontWeight: 600, color: C.dark, margin: "6px 0 8px" }}>Cancellation policy</div>
           <CancellationTermsEditor
