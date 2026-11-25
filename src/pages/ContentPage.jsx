@@ -4,6 +4,7 @@ import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteStatsApi, reviewsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
+import { brevoContactsApi } from "../lib/brevoApi"
 import NewsPage from "./NewsPage"
 import CalendarSection from "../components/CalendarSection"
 import TripMenuContent from "../components/TripMenuContent"
@@ -2758,6 +2759,92 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
 // ════════════════════════════════════════
 const FIELD_TYPES = ["text", "email", "tel", "number", "date", "textarea", "select", "checkbox"]
 
+// cf261126 contact-data (B7): form fields are linked to the contact field
+// dictionary (GET /contacts/attributes). The websites send every field by its
+// key and the backend maps it to the contact with the same normalisation as
+// contactFieldKey() below (brevo_services contact_fields.normalize_key +
+// KEY_ALIASES), so "firstName", "interestedIn" or "dateOfBirth" are linked.
+const CONTACT_KEY_ALIASES = {
+  firstname: "first_name", lastname: "last_name", surname: "last_name",
+  e_mail: "email", email_address: "email",
+  mobile: "phone", mobile_phone: "phone", phone_number: "phone", telephone: "phone",
+  landline: "landline_phone",
+  zip: "postal_code", zip_code: "postal_code", zipcode: "postal_code", postcode: "postal_code", post_code: "postal_code",
+  dob: "date_of_birth", birth_date: "date_of_birth", birthdate: "date_of_birth", birthday: "date_of_birth",
+  interested_in: "interests", favourite_destinations: "favorite_destinations", groupsize: "group_size",
+  company_name: "company", jobtitle: "job_title",
+  newsletter: "marketing_opt_in", subscribe_newsletter: "marketing_opt_in",
+  newsletter_opt_in: "marketing_opt_in", marketing_consent: "marketing_opt_in",
+}
+const CONTACT_FIELD_GROUPS = [
+  ["identity", "Identity & contact"],
+  ["preferences", "Preferences & trip interest"],
+  ["business", "Business & origin"],
+  ["consent", "Consent"],
+  ["custom", "Other fields"],
+]
+// Keys the website forms handle themselves (kept on the inquiry; the backend
+// maps them to the contact where it applies, e.g. destination → favourite destinations).
+const FORM_HANDLED_KEYS = new Set([
+  "message", "destination", "date", "preferred_date", "inquiry_type", "form_type",
+  "recaptcha_token", "privacy_consent", "consent", "terms",
+])
+const CONTACT_FIELD_KEY_RE = /^[a-z][a-z0-9_]{0,62}$/
+const CONTACT_FIELD_TYPES = [
+  ["text", "Text"],
+  ["number", "Number"],
+  ["date", "Date"],
+  ["boolean", "Yes / No"],
+  ["category", "List (one choice)"],
+  ["multi", "List (several choices)"],
+]
+
+function contactFieldKey(name) {
+  const key = String(name || "").trim()
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase()
+  return CONTACT_KEY_ALIASES[key] || key
+}
+
+// The key a website form uses for a dictionary field (camelCase, like the
+// fields the sites already know: firstName, groupSize, subscribeNewsletter).
+function formKeyForContactField(key) {
+  if (key === "marketing_opt_in") return "subscribeNewsletter"
+  return key.replace(/_([a-z])/g, (_, c) => c.toUpperCase())
+}
+
+function cmsTypeForContactField(attr) {
+  const key = attr.key || attr.name
+  if (key === "email") return "email"
+  if (key === "phone" || key === "landline_phone") return "tel"
+  switch (attr.type) {
+    case "number": return "number"
+    case "date": return "date"
+    case "boolean": return "checkbox"
+    case "category":
+    case "multi": return (attr.options || []).length ? "select" : "text"
+    default: return "text"
+  }
+}
+
+function contactTypeForCmsField(fieldType) {
+  return { number: "number", date: "date", checkbox: "boolean", select: "category" }[fieldType] || "text"
+}
+
+function snakeKeyFromLabel(label) {
+  return String(label || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .replace(/_+$/g, "")
+    .slice(0, 63)
+}
+
+const EMPTY_NEW_FIELD = { dbKey: "", name: "", label: "", field_type: "text", required: false, options: "" }
+
 function FormsContent({ module, defaultFormKey }) {
   const { t } = useLanguage()
   const admin = isAdmin()
@@ -2769,7 +2856,14 @@ function FormsContent({ module, defaultFormKey }) {
   const [fieldForms, setFieldForms] = useState({})
   const [savingFieldId, setSavingFieldId] = useState(null)
   const [addingField, setAddingField] = useState(false)
-  const [newField, setNewField] = useState({ name: "", label: "", field_type: "text", required: false })
+  const [newField, setNewField] = useState(EMPTY_NEW_FIELD)
+  // Contact field dictionary (B7): the "Database field" list and the
+  // inline "+ Add new field to database" form.
+  const [dbFields, setDbFields] = useState([])
+  const [dbFieldsLoaded, setDbFieldsLoaded] = useState(false)
+  const [dbFieldsError, setDbFieldsError] = useState(null)
+  const [newDbField, setNewDbField] = useState(null)
+  const [linkingFieldId, setLinkingFieldId] = useState(null)
   const [toast, showToast, closeToast] = useToast()
   const [selectedLang, setSelectedLang] = useState("ENG")
   const [formMeta, setFormMeta] = useState({
@@ -2881,20 +2975,160 @@ function FormsContent({ module, defaultFormKey }) {
       .catch(e => showToast(e.message, false))
   }
 
-  const handleAddField = () => {
-    if (!newField.name || !newField.label) {
-      showToast("Key and label are required", false)
+  const loadDbFields = useCallback(() => (
+    brevoContactsApi.listAttributes()
+      .then(res => {
+        const list = Array.isArray(res) ? res : res?.data || []
+        setDbFields(list)
+        setDbFieldsError(null)
+        return list
+      })
+      .catch(e => {
+        setDbFieldsError(e.message || "Request failed")
+        return []
+      })
+      .finally(() => setDbFieldsLoaded(true))
+  ), [])
+
+  useEffect(() => { loadDbFields() }, [loadDbFields])
+
+  const dbByKey = useMemo(() => Object.fromEntries(dbFields.map(a => [a.key || a.name, a])), [dbFields])
+  const dbFieldLabel = (a) => t(`contactFields.${a.key || a.name}`, a.label || a.key || a.name)
+  const usedFormKeys = useMemo(
+    () => new Set((openForm?.fields || []).map(f => contactFieldKey(f.name))),
+    [openForm],
+  )
+
+  // Choosing a database field fills in the form key, label, type and options.
+  const chooseDbField = (value, list = dbFields) => {
+    if (value === "" || value === "__form_only__") {
+      setNewField(p => ({ ...p, dbKey: value, name: value === "" ? "" : p.name }))
       return
     }
+    const attr = list.find(a => (a.key || a.name) === value)
+    if (!attr) return
+    setNewField(p => ({
+      ...p,
+      dbKey: value,
+      name: formKeyForContactField(value),
+      // The form being edited here is the English master form.
+      label: attr.label || value,
+      field_type: cmsTypeForContactField(attr),
+      options: (attr.options || []).join("\n"),
+    }))
+  }
+
+  const handleCreateDbField = () => {
+    const f = newDbField || {}
+    const label = (f.label || "").trim()
+    const key = (f.key || "").trim()
+    if (!label) {
+      setNewDbField(p => ({ ...p, error: t("content.db_field_label_required", "Enter a label for the new field.") }))
+      return
+    }
+    if (!CONTACT_FIELD_KEY_RE.test(key)) {
+      setNewDbField(p => ({ ...p, error: t("content.db_field_key_invalid", "The key must be snake_case: lowercase letters, digits and _, starting with a letter.") }))
+      return
+    }
+    if (dbByKey[key]) {
+      setNewDbField(p => ({ ...p, error: t("content.db_field_exists", "This field already exists in the database. Choose it from the list.") }))
+      return
+    }
+    const options = ["category", "multi"].includes(f.type)
+      ? (f.options || "").split("\n").map(o => o.trim()).filter(Boolean)
+      : []
+    setNewDbField(p => ({ ...p, saving: true, error: null }))
+    brevoContactsApi.createAttribute({ key, label, type: f.type || "text", field_group: "custom", options })
+      .then(created => loadDbFields().then(list => {
+        const createdKey = created?.key || created?.name || key
+        setNewDbField(null)
+        chooseDbField(createdKey, list.some(a => (a.key || a.name) === createdKey) ? list : [...list, created])
+        showToast(t("content.db_field_created", "Field added to the contact database"))
+      }))
+      .catch(e => setNewDbField(p => ({ ...p, saving: false, error: e.message })))
+  }
+
+  // One-click "Add to database" for an existing free-text form key.
+  const handleLinkField = (f) => {
+    const key = contactFieldKey(f.name)
+    if (!CONTACT_FIELD_KEY_RE.test(key)) {
+      showToast(t("content.db_field_key_unusable", "This key can't be used as a database field. Delete the field and add it again from the Database field list."), false)
+      return
+    }
+    const ff = fieldForms[f.id] || {}
+    const fieldType = ff.field_type || f.field_type
+    const options = fieldType === "select"
+      ? (ff.options || "").split("\n").map(o => o.trim()).filter(Boolean)
+      : []
+    const label = selectedLang === "ENG" && (ff.label || f.label)
+      ? (ff.label || f.label)
+      : key.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())
+    setLinkingFieldId(f.id)
+    brevoContactsApi.createAttribute({ key, label, type: contactTypeForCmsField(fieldType), field_group: "custom", options })
+      .then(() => showToast(t("content.db_field_linked", "Field added to the contact database. Its answers are now saved on the contact.")))
+      .catch(e => showToast(e.message, false))
+      .finally(() => {
+        setLinkingFieldId(null)
+        loadDbFields()
+      })
+  }
+
+  const handleAddField = () => {
+    if (!newField.name || !newField.label) {
+      showToast(newField.dbKey === "" && !newField.name
+        ? t("content.db_field_required", "Choose a database field (or \"Form-only field\") and enter a label")
+        : t("content.field_key_label_required", "Key and label are required"), false)
+      return
+    }
+    if (usedFormKeys.has(contactFieldKey(newField.name))) {
+      showToast(t("content.db_field_in_form_error", "This field is already in the form"), false)
+      return
+    }
+    const { dbKey: _dbKey, options, ...rest } = newField
+    const payload = { ...rest, sort_order: 999 }
+    if (rest.field_type === "select" || rest.field_type === "content") {
+      payload.options = (options || "").split("\n").map(o => o.trim()).filter(Boolean)
+    }
     setAddingField(true)
-    api.createField(openForm.form_key, { ...newField, sort_order: 999 }, selectedLang)
+    api.createField(openForm.form_key, payload, selectedLang)
       .then(() => {
         showToast("Field added")
-        setNewField({ name: "", label: "", field_type: "text", required: false })
+        setNewField(EMPTY_NEW_FIELD)
         refreshOpenForm()
       })
       .catch(e => showToast(e.message, false))
       .finally(() => setAddingField(false))
+  }
+
+  const renderDbLinkStatus = (f, fieldType) => {
+    if (fieldType === "content") return null
+    const key = contactFieldKey(f.name)
+    const attr = dbByKey[key]
+    const pill = { fontSize: "0.66rem", fontWeight: 700, padding: "2px 8px", borderRadius: 12, whiteSpace: "nowrap" }
+    if (attr) {
+      return (
+        <span title={key} style={{ ...pill, background: C.greenBg, color: C.greenText }}>
+          {t("content.db_linked", "Database")}: {dbFieldLabel(attr)}
+        </span>
+      )
+    }
+    if (FORM_HANDLED_KEYS.has(key)) {
+      return <span style={{ ...pill, background: C.bg, color: C.muted, border: `1px solid ${C.border}` }}>{t("content.db_form_handled", "Handled by the website form")}</span>
+    }
+    if (!dbFieldsLoaded || dbFieldsError) return null
+    return (
+      <span style={{ ...pill, background: C.yellowBg, color: C.yellowText, display: "inline-flex", alignItems: "center", gap: 6 }}>
+        {t("content.db_not_linked", "Not linked to database")}
+        <button
+          type="button"
+          onClick={() => handleLinkField(f)}
+          disabled={linkingFieldId === f.id}
+          style={{ background: "none", border: "none", padding: 0, color: C.primary, fontWeight: 700, fontSize: "0.66rem", cursor: "pointer", textDecoration: "underline" }}
+        >
+          {linkingFieldId === f.id ? t("actions.saving", "Saving…") : t("content.db_add_to_database", "Add to database")}
+        </button>
+      </span>
+    )
   }
 
   if (openForm) {
@@ -3030,9 +3264,10 @@ function FormsContent({ module, defaultFormKey }) {
             return (
               <div key={f.id} style={{ ...s.card, display: "flex", flexDirection: "column", gap: 12, borderLeft: `4px solid ${C.primary}` }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 800, fontSize: "0.82rem", color: C.dark }}>{f.name}</span>
                     <span style={{ fontSize: "0.68rem", color: C.muted }}>({f.field_type})</span>
+                    {renderDbLinkStatus(f, fForm.field_type)}
                   </div>
                   <div style={{ display: "flex", gap: 4 }}>
                     <button disabled={idx === 0} onClick={() => handleMoveField(openForm.fields, idx, -1)} style={{ background: "none", border: "none", padding: 4, cursor: "pointer", color: idx === 0 ? C.border : C.mid }}>&uarr;</button>
@@ -3052,6 +3287,7 @@ function FormsContent({ module, defaultFormKey }) {
                         <option value="email">Email</option>
                         <option value="tel">Telephone / Phone</option>
                         <option value="number">Number</option>
+                        <option value="date">Date</option>
                         <option value="select">Dropdown Select</option>
                         <option value="checkbox">Single Checkbox</option>
                         <option value="content">Text block (read-only)</option>
@@ -3097,15 +3333,128 @@ function FormsContent({ module, defaultFormKey }) {
 
         {selectedLang === "ENG" && (
           <div style={{ ...s.card, maxWidth: 680, background: "#f5f5f7", border: `1px dashed ${C.border}` }}>
-            <h3 style={{ fontSize: "0.85rem", fontWeight: 800, color: C.dark, marginTop: 0, marginBottom: 12 }}>Add New Field</h3>
+            <h3 style={{ fontSize: "0.85rem", fontWeight: 800, color: C.dark, marginTop: 0, marginBottom: 6 }}>Add New Field</h3>
+            <p style={{ fontSize: "0.72rem", color: C.muted, marginTop: 0, marginBottom: 12 }}>
+              {t("content.db_field_hint", "Choose which contact field this question fills in. Answers are saved on the contact in Contacts.")}
+            </p>
+            <Field label={t("content.db_field", "Database field")}>
+              <select style={s.input} value={newField.dbKey} onChange={e => chooseDbField(e.target.value)}>
+                <option value="">{t("content.db_field_choose", "— Choose a contact field —")}</option>
+                {CONTACT_FIELD_GROUPS.map(([group, groupLabel]) => {
+                  const knownGroups = CONTACT_FIELD_GROUPS.map(g => g[0])
+                  const list = dbFields.filter(a => (knownGroups.includes(a.field_group) ? a.field_group : "custom") === group)
+                  if (!list.length) return null
+                  return (
+                    <optgroup key={group} label={t(`contactFields.group.${group}`, groupLabel)}>
+                      {list.map(a => {
+                        const key = a.key || a.name
+                        const used = usedFormKeys.has(key)
+                        return (
+                          <option key={key} value={key} disabled={used}>
+                            {dbFieldLabel(a)}{used ? ` (${t("content.db_field_in_form", "already in this form")})` : ""}
+                          </option>
+                        )
+                      })}
+                    </optgroup>
+                  )
+                })}
+                <optgroup label={t("content.db_form_only_group", "Not saved on the contact")}>
+                  <option value="__form_only__">{t("content.db_form_only", "Form-only field or text block (type a key)")}</option>
+                </optgroup>
+              </select>
+            </Field>
+            {dbFieldsError && (
+              <div style={{ fontSize: "0.72rem", color: C.redText, marginTop: -12, marginBottom: 12 }}>
+                {t("content.db_fields_error", "The contact fields could not be loaded")}: {dbFieldsError}
+              </div>
+            )}
+
+            {!newDbField ? (
+              <button
+                type="button"
+                onClick={() => setNewDbField({ label: "", key: "", keyTouched: false, type: "text", options: "", saving: false, error: null })}
+                style={{ background: "none", border: "none", padding: 0, marginBottom: 16, color: C.primary, fontWeight: 700, fontSize: "0.75rem", cursor: "pointer" }}
+              >
+                + {t("content.db_add_new_field", "Add new field to database")}
+              </button>
+            ) : (
+              <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 14, marginBottom: 16 }}>
+                <div style={{ fontSize: "0.78rem", fontWeight: 800, color: C.dark, marginBottom: 4 }}>
+                  {t("content.db_new_field_title", "New field in the contact database")}
+                </div>
+                <p style={{ fontSize: "0.7rem", color: C.muted, marginTop: 0, marginBottom: 12 }}>
+                  {t("content.db_new_field_hint", "Use this only for a new concept. The field is added to every contact (Contacts → Columns) and can be used in any form.")}
+                </p>
+                <Field label={t("content.field_label", "Label")}>
+                  <input
+                    type="text"
+                    style={s.input}
+                    value={newDbField.label}
+                    placeholder="e.g. Dietary requirements"
+                    onChange={e => {
+                      const label = e.target.value
+                      setNewDbField(p => ({ ...p, label, key: p.keyTouched ? p.key : snakeKeyFromLabel(label), error: null }))
+                    }}
+                  />
+                </Field>
+                <Field label={t("content.db_field_key", "Key")}>
+                  <input
+                    type="text"
+                    style={{ ...s.input, fontFamily: "monospace" }}
+                    value={newDbField.key}
+                    placeholder="dietary_requirements"
+                    onChange={e => setNewDbField(p => ({ ...p, key: e.target.value.toLowerCase(), keyTouched: true, error: null }))}
+                  />
+                </Field>
+                <Field label={t("content.field_type", "Type")}>
+                  <select style={s.input} value={newDbField.type} onChange={e => setNewDbField(p => ({ ...p, type: e.target.value }))}>
+                    {CONTACT_FIELD_TYPES.map(([value, label]) => (
+                      <option key={value} value={value}>{t(`contactFields.type.${value}`, label)}</option>
+                    ))}
+                  </select>
+                </Field>
+                {["category", "multi"].includes(newDbField.type) && (
+                  <Field label={t("content.options_one_per_line", "Options (one per line)")}>
+                    <textarea
+                      style={{ ...s.textarea, minHeight: 60 }}
+                      value={newDbField.options}
+                      placeholder={"e.g. Vegetarian\nVegan"}
+                      onChange={e => setNewDbField(p => ({ ...p, options: e.target.value }))}
+                    />
+                  </Field>
+                )}
+                {newDbField.error && (
+                  <div style={{ fontSize: "0.72rem", color: C.redText, marginBottom: 10 }}>{newDbField.error}</div>
+                )}
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                  <button type="button" onClick={() => setNewDbField(null)} style={s.btnGhost}>{t("actions.cancel", "Cancel")}</button>
+                  <button type="button" onClick={handleCreateDbField} disabled={newDbField.saving} style={{ ...s.btnPrimary, height: 36, fontSize: "0.75rem" }}>
+                    {newDbField.saving ? t("actions.saving", "Saving…") : t("content.db_create_field", "Create field and use it")}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
-              <Field label="Key (e.g. 'firstName')">
-                <input type="text" style={s.input} value={newField.name} onChange={e => setNewField(p => ({ ...p, name: e.target.value }))} />
+              <Field label={t("content.form_field_key", "Form key")}>
+                <input
+                  type="text"
+                  style={newField.dbKey === "__form_only__" ? s.input : { ...s.input, background: "#f5f5f7", color: C.muted }}
+                  value={newField.name}
+                  disabled={newField.dbKey !== "__form_only__"}
+                  placeholder={newField.dbKey === "__form_only__" ? "e.g. privacyNote" : ""}
+                  onChange={e => setNewField(p => ({ ...p, name: e.target.value }))}
+                />
               </Field>
               <Field label="Label (e.g. 'First name')">
                 <input type="text" style={s.input} value={newField.label} onChange={e => setNewField(p => ({ ...p, label: e.target.value }))} />
               </Field>
             </div>
+            {newField.dbKey === "__form_only__" && newField.field_type !== "content" && (
+              <div style={{ fontSize: "0.72rem", color: C.yellowText, background: C.yellowBg, borderRadius: 6, padding: "8px 10px", marginBottom: 12 }}>
+                {t("content.db_form_only_hint", "Not linked to the contact database: the answer is kept on the inquiry (and as an extra contact attribute). Use \"Add new field to database\" to make it a real contact field.")}
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12, alignItems: "center" }}>
               <Field label="Type">
                 <select style={s.input} value={newField.field_type} onChange={e => setNewField(p => ({ ...p, field_type: e.target.value }))}>
@@ -3114,6 +3463,7 @@ function FormsContent({ module, defaultFormKey }) {
                   <option value="email">Email</option>
                   <option value="tel">Telephone / Phone</option>
                   <option value="number">Number</option>
+                  <option value="date">Date</option>
                   <option value="select">Dropdown Select</option>
                   <option value="checkbox">Single Checkbox</option>
                   <option value="content">Text block (read-only)</option>
@@ -3124,6 +3474,18 @@ function FormsContent({ module, defaultFormKey }) {
                 <label htmlFor="new-req" style={{ fontSize: "0.75rem", fontWeight: 600, color: C.mid }}>Required</label>
               </div>
             </div>
+            {["select", "content"].includes(newField.field_type) && (
+              <Field label={newField.field_type === "content"
+                ? t("content.text_block_lines", "Text lines (one per line — \"Term: text\" shows the term in bold, [Link text](url) makes a link)")
+                : t("content.options_one_per_line", "Options (one per line)")}>
+                <textarea
+                  style={{ ...s.textarea, minHeight: 60 }}
+                  value={newField.options}
+                  onChange={e => setNewField(p => ({ ...p, options: e.target.value }))}
+                  placeholder={"e.g. Tours\nWorkshops"}
+                />
+              </Field>
+            )}
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button onClick={handleAddField} disabled={addingField} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
                 {addingField ? "Adding…" : "Add Field"}
