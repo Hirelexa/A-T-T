@@ -551,6 +551,23 @@ export default function BrevoInquiriesPage() {
                 </div>
               )}
 
+              {/* Answers to the fields an admin added to the web form */}
+              {selectedInquiry.formFields && Object.keys(selectedInquiry.formFields).length > 0 && (
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">{t("inquiries.form_answers", "Form answers")}</span>
+                  <div className="bg-gray-50 border border-gray-150 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {Object.entries(selectedInquiry.formFields).map(([key, value]) => (
+                      <div key={key}>
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-0.5">{key.replace(/_/g, " ")}</span>
+                        <div className="font-semibold text-gray-800 break-words">
+                          {Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? t("form.yes", "Yes") : t("form.no", "No")) : String(value)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Message text block */}
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">{t("inquiries.customer_message", "Customer Message")}</span>

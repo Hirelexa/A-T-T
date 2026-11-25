@@ -827,6 +827,7 @@ function tripInquiryToInquiry(i) {
     source: "trip",
     createdAt: i.createdAt,
     brevoContactId: i.brevoContactId,
+    formFields: i.formFields || null,
   }
 }
 
