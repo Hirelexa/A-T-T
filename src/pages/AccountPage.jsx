@@ -19,19 +19,21 @@ const CATEGORIES = [
   { id: "widgets", label: "Website Widgets" },
 ]
 
+// Legacy "manager" users are migrated to "staff" (Staff User, client feedback
+// 26/11), so every category open to managers is open to staff too.
 const CATEGORY_ROLES = {
   "profile": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
-  "bookings": ["admin", "manager", "customer"],
-  "partner-hub": ["admin", "manager", "supplier"],
+  "bookings": ["admin", "manager", "staff", "customer"],
+  "partner-hub": ["admin", "manager", "staff", "supplier"],
   "trust": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "reviews": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "references": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "team": ["admin"],  // Master User: a pointer to the Users page
-  "payment-settings": ["admin", "manager"],
-  "discounts": ["admin", "manager"],
+  "payment-settings": ["admin", "manager", "staff"],
+  "discounts": ["admin", "manager", "staff"],
   "notifications": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "crm-email": ["admin", "manager", "staff"],
-  "widgets": ["admin", "manager"],
+  "widgets": ["admin", "manager", "staff"],
 }
 
 function AccessDeniedCard({ category }) {
