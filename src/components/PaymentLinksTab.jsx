@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { paymentsApi } from "../lib/api"
+import { paymentsApi, bookingsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { 
   Link2, Plus, Search, RefreshCw, Copy, Check, ExternalLink, 
@@ -46,11 +46,21 @@ export function PaymentLinksTab() {
     client_email: "",
     client_phone: "",
     tour_reference: "",
+    booking_id: "",
     description: "",
     amount: "",
     currency: "EUR",
     expires_in_hours: 72,
   })
+
+  // cf261126 payments: a link can be tied to a booking, so its payment updates
+  // that booking's paid total and balance when the customer pays.
+  const [bookings, setBookings] = useState([])
+  const loadBookings = () => {
+    bookingsApi.list(0, 200)
+      .then(data => { if (Array.isArray(data)) setBookings(data) })
+      .catch(() => {})
+  }
 
   const fetchLinks = async () => {
     try {
@@ -124,6 +134,7 @@ export function PaymentLinksTab() {
         client_email: form.client_email.trim(),
         client_phone: form.client_phone.trim() || undefined,
         tour_reference: form.tour_reference.trim() || undefined,
+        booking_id: form.booking_id || undefined,
         description: form.description.trim() || undefined,
         amount: numAmount,
         currency: form.currency,
@@ -145,6 +156,7 @@ export function PaymentLinksTab() {
       client_email: "",
       client_phone: "",
       tour_reference: "",
+      booking_id: "",
       description: "",
       amount: "",
       currency: "EUR",
@@ -222,6 +234,7 @@ export function PaymentLinksTab() {
           onClick={() => {
             setCreatedLink(null)
             setIsModalOpen(true)
+            loadBookings()
           }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium text-sm rounded-lg shadow-sm transition-colors duration-150"
         >
@@ -335,6 +348,11 @@ export function PaymentLinksTab() {
                       <div className="font-medium text-gray-800">
                         {link.tour_reference || "—"}
                       </div>
+                      {link.booking_id && (
+                        <div className="text-gray-400 text-[11px] mt-0.5">
+                          {t("payments.link_booking", "Booking")} #{String(link.booking_id).slice(0, 8).toUpperCase()}
+                        </div>
+                      )}
                       {link.description && (
                         <div className="text-gray-500 text-[11px] line-clamp-1 max-w-xs mt-0.5">
                           {link.description}
@@ -569,6 +587,41 @@ export function PaymentLinksTab() {
                         className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                       />
                     </div>
+                  </div>
+
+                  {/* Linked booking (optional) */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {t("payments.link_booking_label", "Linked booking (optional)")}
+                    </label>
+                    <select
+                      value={form.booking_id}
+                      onChange={(e) => {
+                        const bookingId = e.target.value
+                        const booking = bookings.find((b) => b.id === bookingId)
+                        const ref = bookingId ? `BK-${bookingId.slice(0, 8).toUpperCase()}` : ""
+                        setForm({
+                          ...form,
+                          booking_id: bookingId,
+                          tour_reference: form.tour_reference || ref,
+                          amount: form.amount || (booking && Number(booking.balance_due) > 0 ? String(booking.balance_due) : ""),
+                        })
+                      }}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
+                    >
+                      <option value="">{t("payments.link_no_booking", "No booking")}</option>
+                      {bookings.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          #{String(b.id).slice(0, 8).toUpperCase()}
+                          {b.customer?.full_name || b.customer?.email ? ` — ${b.customer.full_name || b.customer.email}` : ""}
+                          {` — total €${Number(b.total_price || 0).toFixed(2)}`}
+                          {Number(b.balance_due) > 0 ? ` · due €${Number(b.balance_due).toFixed(2)}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      {t("payments.link_booking_help", "When the link is paid, the payment is added to this booking and its balance is updated.")}
+                    </p>
                   </div>
 
                   {/* Description */}

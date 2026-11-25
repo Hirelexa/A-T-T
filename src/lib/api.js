@@ -273,12 +273,7 @@ export const paymentsApi = {
   // Admin Endpoints
   getBalance:           ()          => json("/payments/admin/balance"),
   listBusinessPayments: (skip = 0, limit = 200) => json(`/payments/admin/business-payments?skip=${skip}&limit=${limit}`),
-  listPayoutAccounts:   (skip = 0, limit = 100) => json(`/payments/admin/payout-accounts?skip=${skip}&limit=${limit}`),
-  createPayoutAccount:  (data)      => json("/payments/admin/payout-accounts", { method: "POST", body: JSON.stringify(data) }),
   listPayouts:          (skip = 0, limit = 100) => json(`/payments/admin/payouts`, { method: "GET" }),
-  createPayout:         (data)      => json("/payments/admin/payouts", { method: "POST", body: JSON.stringify(data) }),
-  listVirtualCards:     (skip = 0, limit = 100) => json(`/payments/admin/wetravel-cards?skip=${skip}&limit=${limit}`),
-  createVirtualCard:    (data)      => json("/payments/admin/wetravel-cards", { method: "POST", body: JSON.stringify(data) }),
   // Payment methods administration (Master user): switches + bank-transfer details.
   getPaymentMethods:    ()          => json("/payments/admin/payment-methods"),
   savePaymentMethods:   (data)      => json("/payments/admin/payment-methods", { method: "PUT", body: JSON.stringify(data) }),
