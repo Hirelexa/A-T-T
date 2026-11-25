@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Play, XCircle, Clock, CheckCircle2, AlertTriangle, RefreshCw, Filter } from "lucide-react"
 import { brevoAutomationsApi } from "../../lib/brevoApi"
+import { formatDateTime } from "../../utils/dates"
 
 const s = {
   panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
@@ -34,7 +35,7 @@ function StateBadge({ state }) {
   )
 }
 
-const fmt = (d) => { if (!d) return "—"; try { return new Date(d).toLocaleString() } catch { return d } }
+const fmt = (d) => { if (!d) return "—"; return formatDateTime(d, "—") }
 
 export default function BrevoAutomationLogsPage() {
   const [activeTab, setActiveTab] = useState("runs") // "runs" | "logs"

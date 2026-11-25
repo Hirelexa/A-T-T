@@ -12,6 +12,8 @@ import CataloguePdfsEditor from "../components/CataloguePdfsEditor"
 import TripsReviewsManager from "../components/TripsReviewsManager"
 import IconPicker, { IconGlyph } from "../components/IconPicker"
 import TripPhotoPicker from "../components/TripPhotoPicker"
+import { formatDate } from "../utils/dates"
+import DateInput from "../components/DateInput"
 
 // `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
 // The sidebar only shows tabs relevant to the module currently selected in
@@ -961,7 +963,7 @@ function Field({ label, children }) {
 
 function fmtDate(d) {
   if (!d) return "—"
-  try { return new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) } catch { return "—" }
+  return formatDate(d, "—")
 }
 
 function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVideo = false, module }) {
@@ -4841,11 +4843,11 @@ function DiscountCreateModal({ show, onClose, onSave }) {
           <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: "0.68rem", color: C.subtle, marginBottom: 4 }}>From</div>
-              <input type="date" style={s.input} value={validFrom} onChange={e => setValidFrom(e.target.value)} />
+              <DateInput style={s.input} value={validFrom} onChange={e => setValidFrom(e.target.value)} />
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: "0.68rem", color: C.subtle, marginBottom: 4 }}>Until</div>
-              <input type="date" style={s.input} value={expiresAt} onChange={e => setExpiresAt(e.target.value)} />
+              <DateInput style={s.input} value={expiresAt} onChange={e => setExpiresAt(e.target.value)} />
             </div>
           </div>
         )}

@@ -20,6 +20,7 @@ import {
   XCircle,
   FileText
 } from "lucide-react"
+import { formatDate } from "../utils/dates"
 
 const C = {
   primary: "#2563EB",
@@ -124,11 +125,7 @@ function fmtMoney(val) {
 function fmtDate(d) {
   if (!d) return "—"
   try {
-    return new Date(d).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
+    return formatDate(d, "—")
   } catch {
     return "—"
   }

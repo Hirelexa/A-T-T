@@ -1,8 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
 import * as XLSX from "xlsx"
-import { Search, RefreshCw, Copy, Send, ChevronDown, ChevronRight, Lock, LockOpen, ExternalLink, Check, X } from "lucide-react"
-import { taskResponsesApi } from "../lib/api"
-import { C, s, Badge, Notice, copyText, fmtDay, fmtDateTime } from "./adminUi"
+import { Search, RefreshCw, Copy, Send, ChevronDown, ChevronRight, Lock, LockOpen, ExternalLink, Check, X, AlertTriangle, Banknote } from "lucide-react"
+import { taskResponsesApi, paymentsApi } from "../lib/api"
+import { C, s, Badge, Notice, Modal, copyText } from "./adminUi"
+import { formatDate, formatDateTime } from "../utils/dates"
+
+const fmtDay = (d) => formatDate(d, "—")
+const fmtDateTime = (d) => formatDateTime(d, "—")
+const money = (v) => `€${Number(v || 0).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`
 
 // Participant tasks are answered from the private "My trip tasks" link that is
 // emailed per booking whenever a stage unlocks. This tab shows those answers.
@@ -27,10 +32,7 @@ function answerText(task, r) {
   const type = String(task?.task_type || "").toLowerCase()
   if (r.fileUrl) return r.fileUrl
   if (r.text != null && String(r.text).trim() !== "") {
-    if (type === "date") {
-      const d = new Date(r.text)
-      return Number.isNaN(d.getTime()) ? String(r.text) : d.toISOString().slice(0, 10)
-    }
+    if (type === "date") return formatDate(r.text, String(r.text))
     return String(r.text)
   }
   if (r.completed) return "Done"
@@ -72,7 +74,7 @@ function ProgressBar({ done = 0, total = 0 }) {
   )
 }
 
-function BookingCard({ booking, stages, tasksByStage, expanded, onToggle, onCopy, onResend, resending }) {
+function BookingCard({ booking, stages, tasksByStage, expanded, onToggle, onCopy, onResend, resending, onRecordPayment }) {
   const responsesByTask = useMemo(() => {
     const map = new Map()
     for (const r of booking.responses || []) {
@@ -112,13 +114,40 @@ function BookingCard({ booking, stages, tasksByStage, expanded, onToggle, onCopy
           <button type="button" onClick={onResend} disabled={resending} style={{ ...s.btnGhost, height: 32, opacity: resending ? 0.6 : 1 }} title={`Email the private link to ${booking.contactEmail || "the contact"} again`}>
             <Send size={13} /> {resending ? "Sending…" : "Resend email"}
           </button>
+          {booking.status !== "cancelled" && (
+            <button type="button" onClick={onRecordPayment} style={{ ...s.btnGhost, height: 32 }} title="Record a bank transfer / offline payment for this booking — it counts as the deposit and unlocks the next stages">
+              <Banknote size={13} /> Record payment
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Payment + where the booking is blocked (platform tests 25/11 §3.2) */}
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", padding: "0 18px 10px 48px", fontSize: "0.75rem", color: C.mid }}>
+        {booking.payment && (
+          <span>Paid <b>{money(booking.payment.paidCompleted || booking.payment.depositPaid)}</b> of {money(booking.payment.total)}</span>
+        )}
+        {booking.blocking ? (
+          <span data-testid="booking-blocked" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: booking.blocking.reason === "required_tasks" ? "#B45309" : C.muted, fontWeight: 600 }}>
+            <AlertTriangle size={13} /> Blocked — {booking.blocking.message}
+          </span>
+        ) : (
+          <span style={{ color: C.greenText, fontWeight: 600 }}>All stages with tasks are open</span>
+        )}
       </div>
 
       {/* Stage chips */}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", padding: "0 18px 12px 48px" }}>
         {stages.map(st => {
           const info = booking.stages?.[st.key] || {}
+          if (info.milestone && !info.openForAll && info.blockedBy) {
+            const by = stages.find(x => x.key === info.blockedBy)?.label || info.blockedBy
+            return (
+              <Badge key={st.key} color="yellow" title={`Milestone reached — waiting for the required ${by} tasks`}>
+                <Lock size={11} /> {st.label} · needs required {by} tasks{info.unlocked ? " (partly open)" : ""}
+              </Badge>
+            )
+          }
           return info.unlocked ? (
             <Badge key={st.key} color="green" title={info.unlockedAt ? `Unlocked ${fmtDateTime(info.unlockedAt)}` : "Unlocked"}>
               <LockOpen size={11} /> {st.label}{info.unlockedAt ? ` · ${fmtDay(info.unlockedAt)}` : ""}
@@ -201,6 +230,9 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
   const [search, setSearch] = useState("")
   const [expanded, setExpanded] = useState({})
   const [resendingId, setResendingId] = useState(null)
+  const [payFor, setPayFor] = useState(null)
+  const [payForm, setPayForm] = useState({ amount: "", method: "bank_transfer", reference: "" })
+  const [paying, setPaying] = useState(false)
 
   const notify = useCallback((msg, ok = true) => {
     if (showToast) showToast(msg, ok ? "success" : "error")
@@ -265,6 +297,31 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
       .finally(() => setResendingId(null))
   }
 
+  const openPayment = (b) => {
+    const due = Math.max(0, (b.payment?.total || 0) - (b.payment?.paidCompleted || 0))
+    setPayForm({ amount: due ? String(due) : "", method: "bank_transfer", reference: "" })
+    setPayFor(b)
+  }
+
+  const savePayment = async () => {
+    const amount = Number(payForm.amount)
+    if (!amount || amount <= 0) { notify("Enter the amount received", false); return }
+    setPaying(true)
+    try {
+      await paymentsApi.createManual({
+        booking_id: payFor.bookingId, amount, currency: "EUR", method: payForm.method,
+        status: "completed", provider_ref: payForm.reference.trim() || undefined,
+      })
+      notify(`Payment of ${money(amount)} recorded for ${payFor.contactName || payFor.bookingRef}`)
+      setPayFor(null)
+      load()
+    } catch (e) {
+      notify(e.message || "The payment could not be recorded", false)
+    } finally {
+      setPaying(false)
+    }
+  }
+
   const handleExport = () => {
     const orderedTasks = stages.flatMap(st => (tasksByStage[st.key] || []).map(task => ({ task, stage: st })))
     const headers = [
@@ -291,7 +348,7 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
         ...stages.map(st => {
           const info = b.stages?.[st.key]
           if (!info?.unlocked) return "Locked"
-          return info.unlockedAt ? `Unlocked ${String(info.unlockedAt).slice(0, 10)}` : "Unlocked"
+          return info.unlockedAt ? `Unlocked ${formatDate(info.unlockedAt)}` : "Unlocked"
         }),
         `${b.progress?.done || 0}/${b.progress?.total || 0}`,
         ...orderedTasks.map(({ task }) => (byTask.get(String(task.id)) || [])
@@ -314,8 +371,40 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
   return (
     <div>
       <Notice tone="info">
-        Participants answer these from the private “My trip tasks” link emailed when each stage unlocks.
+        Participants answer these from the private “My trip tasks” link emailed when each stage unlocks. Required (*) tasks must be completed before the next stage opens; a bank transfer recorded with “Record payment” counts as the deposit.
       </Notice>
+
+      <Modal
+        show={!!payFor}
+        onClose={() => setPayFor(null)}
+        title={payFor ? `Record payment — ${payFor.contactName || payFor.bookingRef}` : ""}
+        width={440}
+        footer={<>
+          <button type="button" onClick={() => setPayFor(null)} style={s.btnGhost}>Cancel</button>
+          <button type="button" onClick={savePayment} disabled={paying} style={{ ...s.btnPrimary, opacity: paying ? 0.6 : 1 }}>{paying ? "Saving…" : "Record payment"}</button>
+        </>}
+      >
+        {payFor && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: "0.82rem", color: C.mid }}>
+            <div>Booking {payFor.bookingRef} · total {money(payFor.payment?.total)} · already paid {money(payFor.payment?.paidCompleted)}</div>
+            <label style={s.label}>Amount received (EUR)
+              <input type="number" min="0" step="0.01" value={payForm.amount} onChange={e => setPayForm({ ...payForm, amount: e.target.value })} aria-label="Amount received" style={{ ...s.input, marginTop: 6 }} />
+            </label>
+            <label style={s.label}>Method
+              <select value={payForm.method} onChange={e => setPayForm({ ...payForm, method: e.target.value })} aria-label="Payment method" style={{ ...s.input, marginTop: 6 }}>
+                <option value="bank_transfer">Bank transfer</option>
+                <option value="cash">Cash</option>
+                <option value="card_offline">Card (offline terminal)</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label style={s.label}>Reference (optional)
+              <input value={payForm.reference} onChange={e => setPayForm({ ...payForm, reference: e.target.value })} placeholder="e.g. bank transfer reference" aria-label="Payment reference" style={{ ...s.input, marginTop: 6 }} />
+            </label>
+            <div style={{ fontSize: "0.75rem", color: C.subtle }}>The booking is confirmed, its deposit updated and the After-deposit / Health stages unlock (with their email). The CRM opportunity moves to “Booked”.</div>
+          </div>
+        )}
+      </Modal>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
         <div style={{ position: "relative", width: 320, maxWidth: "100%" }}>
@@ -361,6 +450,7 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
               onCopy={() => handleCopy(b)}
               onResend={() => handleResend(b)}
               resending={resendingId === b.bookingId}
+              onRecordPayment={() => openPayment(b)}
             />
           ))}
         </>

@@ -24,6 +24,12 @@ export default function SmartImportModal({ isOpen, onClose }) {
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', color: '#9CA3AF', cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
 
+        {/* Not built yet: no entry point opens this modal (client 2.6). Kept as a
+            clearly marked preview so it is never mistaken for a working import. */}
+        <div style={{ marginBottom: 20, padding: '10px 14px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: '0.85rem', fontWeight: 600 }}>
+          Coming soon: importing an itinerary from a PDF or a web page is not available yet.
+        </div>
+
         <div style={{ display: 'flex', gap: 16, marginBottom: 24 }}>
           <button 
             onClick={() => setImportType('pdf')}
@@ -42,7 +48,7 @@ export default function SmartImportModal({ isOpen, onClose }) {
         <div style={{ minHeight: 100, marginBottom: 24 }}>
           {importType === 'pdf' ? (
             <div>
-              <button style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <button disabled title="Coming soon" style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #CBD5E1', background: '#fff', color: '#94A3B8', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'not-allowed', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span>↑</span> {t("crm.upload_pdf", "Upload PDF file")}
               </button>
               <p style={{ margin: 0, fontSize: '0.8rem', color: '#6B7280', fontFamily: 'inherit' }}>{t("crm.pdf_limit_info", "PDF only. Up to 32MB.")}</p>
@@ -70,8 +76,8 @@ export default function SmartImportModal({ isOpen, onClose }) {
           <button onClick={onClose} style={{ height: 44, padding: '0 24px', borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#4B5563', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
             {t("actions.cancel", "Cancel")}
           </button>
-          <button style={{ height: 44, padding: '0 24px', borderRadius: 8, border: 'none', background: '#22C55E', color: '#fff', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
-            {t("crm.create_itinerary", "Create Itinerary")}
+          <button disabled title="Coming soon" style={{ height: 44, padding: '0 24px', borderRadius: 8, border: 'none', background: '#CBD5E1', color: '#fff', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'not-allowed' }}>
+            {t("crm.create_itinerary", "Create Itinerary")} (coming soon)
           </button>
         </div>
       </motion.div>

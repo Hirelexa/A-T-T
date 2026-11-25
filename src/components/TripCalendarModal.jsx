@@ -2,15 +2,11 @@ import { useState, useEffect, useCallback } from "react"
 import { X, Trash2 } from "lucide-react"
 import { toursApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
+import DateInput from "./DateInput"
+import { formatDate, isoDateToUtcMidnight } from "../utils/dates"
 
-const fmtDate = (dStr) => {
-  if (!dStr) return "—"
-  try {
-    return new Date(dStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-  } catch {
-    return String(dStr)
-  }
-}
+// DD/MM/YYYY (client request); departure dates are stored as UTC midnight.
+const fmtDate = (dStr) => formatDate(dStr, "—")
 
 // Manage the real bookable departure dates (we_travel_service Tour rows) for one
 // website trip — this is what powers the "Scheduled Open Travel Packages" calendar
@@ -48,12 +44,13 @@ export default function TripCalendarModal({ trip, onClose }) {
 
   const handleAdd = async () => {
     if (!departureDate || !returnDate) { alert("Departure and return dates are required"); return }
+    if (returnDate < departureDate) { alert("The return date must be on or after the departure date"); return }
     setSaving(true)
     try {
       await toursApi.create({
         trip_id: trip.id,
-        departure_date: new Date(departureDate).toISOString(),
-        return_date: new Date(returnDate).toISOString(),
+        departure_date: isoDateToUtcMidnight(departureDate),
+        return_date: isoDateToUtcMidnight(returnDate),
         available_slots: Number(slots) || 0,
         status: "scheduled",
       })
@@ -92,11 +89,11 @@ export default function TripCalendarModal({ trip, onClose }) {
         <div style={{ display: "flex", gap: 10, alignItems: "flex-end", padding: 14, background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, marginBottom: 16, flexWrap: "wrap" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Departure</label>
-            <input type="date" value={departureDate} onChange={e => setDepartureDate(e.target.value)} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
+            <DateInput aria-label="Departure date" value={departureDate} onChange={e => setDepartureDate(e.target.value)} style={{ height: 36, width: 150, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Return</label>
-            <input type="date" value={returnDate} onChange={e => setReturnDate(e.target.value)} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
+            <DateInput aria-label="Return date" value={returnDate} min={departureDate || undefined} onChange={e => setReturnDate(e.target.value)} style={{ height: 36, width: 150, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>Slots</label>
@@ -124,7 +121,14 @@ export default function TripCalendarModal({ trip, onClose }) {
                       {d.booked_slots || 0}/{d.available_slots ?? "—"} booked · {d.status || "scheduled"}
                     </div>
                   </div>
-                  <button onClick={() => handleDelete(d.id)} style={{ background: "none", border: "none", color: "#EF4444", cursor: "pointer", padding: 0 }}><Trash2 size={16} /></button>
+                  {/* A date with bookings is never deleted from here (platform tests 25/11 #1.2). */}
+                  <button
+                    onClick={() => handleDelete(d.id)}
+                    disabled={Number(d.booked_slots) > 0}
+                    title={Number(d.booked_slots) > 0 ? "This date has bookings and cannot be removed" : "Remove this date"}
+                    aria-label={Number(d.booked_slots) > 0 ? "This date has bookings and cannot be removed" : "Remove this date"}
+                    style={{ background: "none", border: "none", color: Number(d.booked_slots) > 0 ? "#D1D5DB" : "#EF4444", cursor: Number(d.booked_slots) > 0 ? "not-allowed" : "pointer", padding: 0 }}
+                  ><Trash2 size={16} /></button>
                 </div>
               ))}
             </div>

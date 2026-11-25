@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { X, Calendar as CalendarIcon } from 'lucide-react'
+import DateInput from '../../../../components/DateInput'
+import { addDaysISO, todayISO } from '../../../../utils/dates'
 
 export function PaymentPlanModal({
   isOpen,
@@ -45,8 +47,6 @@ export function PaymentPlanModal({
     const remaining = Math.max(0, total - Number(depositAmount || 0))
     const installmentPerPayment = count > 0 ? Math.round(remaining / count) : 0
 
-    // Today's date + offset for default dates
-    const now = new Date()
 
     const existingScheduleMap = new Map(
       (initialPlan?.schedule || []).map((s) => [s.name, s])
@@ -71,9 +71,8 @@ export function PaymentPlanModal({
       }
 
       // Default date: 30 days * i in future if no existing date
-      const defaultDate = new Date(now)
-      defaultDate.setDate(defaultDate.getDate() + 30 * i)
-      const defaultDateStr = defaultDate.toISOString().slice(0, 10)
+      // Local calendar date (never toISOString(), which is UTC — off by one day).
+      const defaultDateStr = addDaysISO(todayISO(), 30 * i)
 
       const existing = existingScheduleMap.get(name) || existingScheduleMap.get(i.toString())
 
@@ -269,8 +268,8 @@ export function PaymentPlanModal({
                   {item.name}
                 </span>
                 <div style={{ position: 'relative', flex: 1, maxWidth: 160 }}>
-                  <input
-                    type="date"
+                  <DateInput
+                    aria-label={`${item.name} due date`}
                     value={item.dueDate}
                     onChange={(e) => handleScheduleChange(idx, 'dueDate', e.target.value)}
                     style={{

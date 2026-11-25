@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion'
 import useTripsStore from '../features/my-trips/store/useTripsStore'
 import CreateTripWizard from '../features/my-trips/components/wizard/CreateTripWizard'
 import TripPreview from '../features/my-trips/components/TripPreview'
+import ToastProvider from '../features/my-trips/components/ToastProvider'
 import { DashboardShell } from '../components/DashboardShell'
 
 export default function CreateTripPage() {
@@ -32,6 +33,8 @@ export default function CreateTripPage() {
         <AnimatePresence>
           <TripPreview />
         </AnimatePresence>
+        {/* Save / publish results (e.g. "Draft saved", Trip ID already used). */}
+        <ToastProvider />
       </div>
     </DashboardShell>
   )

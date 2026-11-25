@@ -42,6 +42,7 @@ function StepIcon({ children, bg, border }) {
 }
 
 import { AnimatePresence } from "framer-motion"
+import DateInput from "../components/DateInput"
 
 export default function InventoryPage() {
   const [activeCategory, setActiveCategory] = useState("resource-list")
@@ -531,11 +532,11 @@ export default function InventoryPage() {
             <div style={{ display: "flex", gap: 16 }}>
               <div style={{ ...fieldWrap, flex: 1 }}>
                 <label style={labelStyle}>Departure date <span style={{ color: "#EF4444" }}>*</span></label>
-                <input type="date" value={tourForm.departure_date} onChange={e => setTourForm(f => ({ ...f, departure_date: e.target.value }))} style={inputStyle} />
+                <DateInput value={tourForm.departure_date} onChange={e => setTourForm(f => ({ ...f, departure_date: e.target.value }))} style={inputStyle} />
               </div>
               <div style={{ ...fieldWrap, flex: 1 }}>
                 <label style={labelStyle}>Return date <span style={{ color: "#EF4444" }}>*</span></label>
-                <input type="date" value={tourForm.return_date} onChange={e => setTourForm(f => ({ ...f, return_date: e.target.value }))} style={inputStyle} />
+                <DateInput value={tourForm.return_date} onChange={e => setTourForm(f => ({ ...f, return_date: e.target.value }))} style={inputStyle} />
               </div>
             </div>
 

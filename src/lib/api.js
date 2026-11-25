@@ -129,6 +129,10 @@ export const tripsApi = {
   addTask:         (id, data) => json(`/trips/${id}/tasks`,     { method: "POST", body: JSON.stringify(data) }),
   updateTask:      (id, taskId, data) => json(`/trips/${id}/tasks/${taskId}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteTask:      (id, taskId) => json(`/trips/${id}/tasks/${taskId}`, { method: "DELETE" }),
+  // Platform tests 25/11: task drag & drop order (#2.1) and signed draft preview link (#1.5).
+  listTasks:       (id) => json(`/trips/${id}/tasks`),
+  reorderTasks:    (id, ids, stage = null) => json(`/trips/${id}/tasks/reorder`, { method: "PUT", body: JSON.stringify({ ids, ...(stage ? { stage } : {}) }) }),
+  previewLink:     (id) => json(`/trips/${id}/preview-link`),
   listItinerary:   (id)                 => json(`/trips/${id}/itinerary`),
   addItineraryDay: (id, data)           => json(`/trips/${id}/itinerary`,            { method: "POST",   body: JSON.stringify(data) }),
   updateItineraryDay: (id, dayId, data) => json(`/trips/${id}/itinerary/${dayId}`,   { method: "PUT",    body: JSON.stringify(data) }),
@@ -187,7 +191,7 @@ export const crmApi = {
   deleteContact:       (id)      => json(`/contacts/${id}`,        { method: "DELETE" }),
   convertLead:         (id)      => json(`/contacts/${id}/convert`,{ method: "POST" }),
   listNotes:           (id)      => json(`/contacts/${id}/notes`),
-  addNote:             (id, body)=> json(`/contacts/${id}/notes`,  { method: "POST",   body: JSON.stringify({ body }) }),
+  addNote:             (id, body, opportunityId = null) => json(`/contacts/${id}/notes`, { method: "POST", body: JSON.stringify({ body, opportunity_id: opportunityId || undefined }) }),
   listTasks:           (id)      => json(`/contacts/${id}/tasks`),
   addTask:             (id, data)=> json(`/contacts/${id}/tasks`,  { method: "POST",   body: JSON.stringify(data) }),
   getTimeline:         (id)      => json(`/contacts/${id}/timeline`),
@@ -198,7 +202,24 @@ export const crmApi = {
   listPipelineStages:  ()        => json("/pipeline-stages"),
   createPipelineStage: (data)    => json("/pipeline-stages",         { method: "POST",   body: JSON.stringify(data) }),
   updatePipelineStage: (id, data)=> json(`/pipeline-stages/${id}`,   { method: "PUT",    body: JSON.stringify(data) }),
-  deletePipelineStage: (id)      => json(`/pipeline-stages/${id}`,   { method: "DELETE" }),
+  deletePipelineStage: (id, moveTo = null) => json(`/pipeline-stages/${id}${moveTo ? `?move_to=${encodeURIComponent(moveTo)}` : ""}`, { method: "DELETE" }),
+  reorderPipelineStages: (ids)   => json("/pipeline-stages/reorder", { method: "POST",   body: JSON.stringify({ ids }) }),
+  // CRM (platform tests 25/11 §3.1–3.4)
+  listStaffUsers:      ()        => json("/crm/staff-users"),
+  getOpportunity:      (id)      => json(`/opportunities/${id}`),
+  createOpportunityFromInquiry: (data) => json("/opportunities/from-inquiry", { method: "POST", body: JSON.stringify(data) }),
+  listAllTasks:        (params = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")).toString()
+    return json(`/crm/tasks${q ? `?${q}` : ""}`)
+  },
+  taskSummary:         (today)   => json(`/crm/tasks/summary${today ? `?today=${today}` : ""}`),
+  updateTask:          (id, data)=> json(`/crm/tasks/${id}`,        { method: "PATCH",  body: JSON.stringify(data) }),
+  deleteTask:          (id)      => json(`/crm/tasks/${id}`,        { method: "DELETE" }),
+  linkContactTrip:     (contactId, tripId, data = {}) => json(`/contacts/${contactId}/trips/${tripId}`, { method: "POST", body: JSON.stringify(data) }),
+  listContactEmails:   (id, sync = false) => json(`/contacts/${id}/emails${sync ? "?sync=true" : ""}`),
+  listOpportunityEmails: (id, sync = false) => json(`/opportunities/${id}/emails${sync ? "?sync=true" : ""}`),
+  sendContactEmail:    (id, data)=> json(`/contacts/${id}/emails`,      { method: "POST", body: JSON.stringify(data) }),
+  sendOpportunityEmail:(id, data)=> json(`/opportunities/${id}/emails`, { method: "POST", body: JSON.stringify(data) }),
   listOppTrips:        (opp_id)          => json(`/opportunities/${opp_id}/trips`),
   addOppTrip:          (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "POST" }),
   removeOppTrip:       (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "DELETE" }),
@@ -466,6 +487,7 @@ export const portalApi = {
   updateCRMEmail:          (data)        => json("/portal/crm-email",                      { method: "PUT",    body: JSON.stringify(data) }),
   disconnectCRMEmail:      ()            => json("/portal/crm-email/disconnect",           { method: "DELETE" }),
   getCRMOAuthUrl:          (provider)    => json(`/portal/crm-email/oauth/${provider}`),
+  syncCRMEmail:            ()            => json("/portal/crm-email/sync",                  { method: "POST" }),
 
   // User lookup (for references recipient)
   lookupUserByEmail:       (email)       => json(`/portal/users/search?email=${encodeURIComponent(email)}`),
@@ -592,6 +614,10 @@ export const itineraryDocsApi = {
     return json(`/itinerary-docs${qs ? `?${qs}` : ""}`)
   },
   get:       (id)          => json(`/itinerary-docs/${id}`),
+  // Stored (source-language) texts, never machine-translated: the builder loads
+  // and saves these whatever the admin UI language (lang=en also stops request()
+  // from appending the UI language for backends without the translate flag).
+  getSource: (id)          => json(`/itinerary-docs/${id}?translate=false&lang=en`),
   create:    (data)        => json("/itinerary-docs",            { method: "POST",   body: JSON.stringify(data) }),
   update:    (id, data)    => json(`/itinerary-docs/${id}`,      { method: "PUT",    body: JSON.stringify(data) }),
   delete:    (id)          => json(`/itinerary-docs/${id}`,      { method: "DELETE" }),
@@ -601,7 +627,11 @@ export const itineraryDocsApi = {
     const formData = new FormData()
     formData.append("file", file)
     const res = await request("/upload", { method: "POST", body: formData })
-    if (!res.ok) throw new Error("Upload failed")
+    if (!res.ok) {
+      const err = await res.json().catch(() => null)
+      const detail = err && (typeof err.detail === "string" ? err.detail : err.message)
+      throw new Error(detail || (res.status === 413 ? "The file is too large." : `Upload failed (HTTP ${res.status}).`))
+    }
     return res.json()
   },
   extractSite: (url) => json("/itinerary-docs/extract-site", { method: "POST", body: JSON.stringify({ url }) }),
@@ -614,10 +644,29 @@ export const libraryBlocksApi = {
     return json(`/library-blocks${qs ? `?${qs}` : ""}`)
   },
   get:       (id)          => json(`/library-blocks/${id}`),
+  // Untranslated block content (block editor, inserting a block into an itinerary).
+  getSource: (id)          => json(`/library-blocks/${id}?translate=false&lang=en`),
+  listSource: (params = {}) => {
+    const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== "")), translate: "false", lang: "en" }).toString()
+    return json(`/library-blocks?${qs}`)
+  },
   create:    (data)        => json("/library-blocks",           { method: "POST",   body: JSON.stringify(data) }),
   update:    (id, data)    => json(`/library-blocks/${id}`,     { method: "PUT",    body: JSON.stringify(data) }),
   delete:    (id)          => json(`/library-blocks/${id}`,     { method: "DELETE" }),
   duplicate: (id)          => json(`/library-blocks/${id}/duplicate`, { method: "POST" }),
+}
+
+// ── Media library (uploads index + website images) ─────
+export const mediaApi = {
+  limits:        ()            => json("/upload/limits"),
+  list:          (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""))).toString()
+    return json(`/upload/media${qs ? `?${qs}` : ""}`)
+  },
+  websiteImages: (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""))).toString()
+    return json(`/upload/website-images${qs ? `?${qs}` : ""}`)
+  },
 }
 
 // ── Users (admin) ───────────────────────────────────────

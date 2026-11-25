@@ -3,7 +3,10 @@ import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
 import ItineraryEditor, { getDefaultSections } from "../components/ItineraryEditor"
-import SmartImportModal from "../features/itineraries/components/SmartImportModal"
+import DateInput from "../components/DateInput"
+import MediaPicker, { uploadImageFile, useUploadLimits } from "../components/MediaPicker"
+import { formatDate, formatDateRange as formatDmyRange } from "../utils/dates"
+import { TRANSPORT_MODES, getTransportMode, normalizeExternalUrl, normalizeInlineLinks } from "../features/itineraries/itineraryUtils"
 import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser, BookOpen, Briefcase, Archive } from "lucide-react"
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
@@ -19,24 +22,16 @@ function formatUpdated(isoStr) {
     d.getFullYear() === today.getFullYear() &&
     d.getMonth() === today.getMonth() &&
     d.getDate() === today.getDate()
-  const hhmm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+  const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
   if (isToday) return `Today, ${hhmm}`
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, "0")
-  const dd = String(d.getDate()).padStart(2, "0")
-  return `${yyyy}/${mm}/${dd}, ${hhmm}`
+  // DD/MM/YYYY (client 2.4)
+  return `${formatDate(d)}, ${hhmm}`
 }
 
+// "DD/MM/YYYY – DD/MM/YYYY" without UTC off-by-one (client 2.4)
 function formatDateRange(startIso, endIso) {
   if (!startIso) return null
-  const start = new Date(startIso)
-  const end = endIso ? new Date(endIso) : null
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
-  if (!end) return `${months[start.getMonth()]} ${start.getDate()}, ${start.getFullYear()}`
-  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
-    return `${months[start.getMonth()]} ${start.getDate()} - ${end.getDate()}, ${start.getFullYear()}`
-  }
-  return `${months[start.getMonth()]} ${start.getDate()} - ${months[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}`
+  return formatDmyRange(startIso, endIso) || null
 }
 
 function getBlockImage(block) {
@@ -534,6 +529,8 @@ function blockTypeMeta(value) {
   if (value === "contact") return { value: "contact", label: "Contact", color: "#6B7280", bg: "#F9FAFB" }
   if (value === "location") return { value: "location", label: "Location", color: "#F97316", bg: "#FFF7ED" }
   if (value === "overview") return { value: "overview", label: "Overview", color: "#2563EB", bg: "#E0F2FE" }
+  if (value === "map") return { value: "map", label: "Map", color: "#0D9488", bg: "#F0FDFA" }
+  if (value === "whatsIncluded") return { value: "whatsIncluded", label: "What's included", color: "#16A34A", bg: "#F0FDF4" }
   return { value: "custom", label: "Custom", color: "#9CA3AF", bg: "#F3F4F6" }
 }
 
@@ -1572,71 +1569,177 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [isMoreIconsOpen, setIsMoreIconsOpen] = useState(false)
+  // Media picker (client 2.7): { target: "section" } | { target: "item", index, multiple }
+  const [mediaPicker, setMediaPicker] = useState(null)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+  const descriptionRef = useRef(null)
+  const uploadLimits = useUploadLimits()
+
+  // Latest form for async callbacks: an upload finishing after the admin typed
+  // something must not bring the old text back (client 2.3).
+  const formRef = useRef(form)
+  formRef.current = form
+
+  // History for undo/redo (one object so updates are atomic)
+  const [hist, setHist] = useState(() => ({ stack: [form], index: 0 }))
+  const histRef = useRef(hist)
+  histRef.current = hist
+  const history = hist.stack
+  const historyIndex = hist.index
+
+  const updateForm = (updates) => {
+    const base = formRef.current
+    const nextForm = { ...base, ...(typeof updates === "function" ? updates(base) : updates) }
+    formRef.current = nextForm
+    setForm(nextForm)
+    setHist(h => {
+      const stack = h.stack.slice(0, h.index + 1)
+      stack.push(nextForm)
+      const trimmed = stack.length > 150 ? stack.slice(stack.length - 150) : stack
+      return { stack: trimmed, index: trimmed.length - 1 }
+    })
+  }
+
+  // Update one item of the LATEST form (by id, index as fallback).
+  const updateItemAt = (index, itemId, updates) => {
+    updateForm(f => ({
+      items: (f.items || []).map((it, i) => {
+        const match = itemId ? it.id === itemId : i === index
+        if (!match) return it
+        return { ...it, ...(typeof updates === "function" ? updates(it) : updates) }
+      })
+    }))
+  }
 
   const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0]
+    const input = e.target
+    const file = input.files?.[0]
     if (!file) return
     setUploadingImage(true)
     try {
-      const res = await itineraryDocsApi.upload(file)
-      if (res && res.url) {
-        updateForm({ image: res.url })
-      }
+      const res = await uploadImageFile(file)
+      updateForm({ image: res.url })
     } catch (err) {
       console.error("Image upload failed:", err)
-      alert("Failed to upload image. Please try again.")
+      alert(err.message || "Failed to upload image. Please try again.")
     } finally {
       setUploadingImage(false)
+      if (input) input.value = ""
     }
   }
 
-  // History for undo/redo
-  const [history, setHistory] = useState([getInitialForm()])
-  const [historyIndex, setHistoryIndex] = useState(0)
-
-  const updateForm = (updates) => {
-    const nextForm = { ...form, ...updates }
-    setForm(nextForm)
-    
-    const nextHistory = history.slice(0, historyIndex + 1)
-    nextHistory.push(nextForm)
-    setHistory(nextHistory)
-    setHistoryIndex(nextHistory.length - 1)
+  const jumpTo = (idx) => {
+    const h = histRef.current
+    if (idx < 0 || idx >= h.stack.length) return
+    setHist({ ...h, index: idx })
+    formRef.current = h.stack[idx]
+    setForm(h.stack[idx])
   }
+  const undo = () => jumpTo(histRef.current.index - 1)
+  const redo = () => jumpTo(histRef.current.index + 1)
+  const undoRef = useRef(undo)
+  const redoRef = useRef(redo)
+  undoRef.current = undo
+  redoRef.current = redo
 
-  const undo = () => {
-    if (historyIndex > 0) {
-      const idx = historyIndex - 1
-      setHistoryIndex(idx)
-      setForm(history[idx])
-    }
-  }
-
-  const redo = () => {
-    if (historyIndex < history.length - 1) {
-      const idx = historyIndex + 1
-      setHistoryIndex(idx)
-      setForm(history[idx])
-    }
-  }
-
+  // Block-level undo, except while typing in a field (native undo of the field).
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey;
-      const isRedoShift = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey;
-      const isRedoY = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y";
+      if (!(e.ctrlKey || e.metaKey)) return
+      const key = (e.key || "").toLowerCase()
+      if (key !== "z" && key !== "y") return
+      const el = e.target
+      const tag = (el && el.tagName ? el.tagName : "").toLowerCase()
+      if (tag === "input" || tag === "textarea" || tag === "select" || (el && el.isContentEditable)) return
+      e.preventDefault()
+      if (key === "z" && !e.shiftKey) undoRef.current()
+      else redoRef.current()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
 
-      if (isUndo) {
-        e.preventDefault();
-        undo();
-      } else if (isRedoShift || isRedoY) {
-        e.preventDefault();
-        redo();
+  // Formatting toolbar of the description (same syntax as the itinerary builder).
+  const applyLibFormat = (formatType, updateItem) => {
+    const textarea = descriptionRef.current
+    if (!textarea) return
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const currentVal = textarea.value || ""
+    const selected = currentVal.substring(start, end)
+    let replacement = ""
+    switch (formatType) {
+      case "bold": replacement = selected ? `**${selected}**` : "**bold text**"; break
+      case "italic": replacement = selected ? `*${selected}*` : "*italic text*"; break
+      case "underline": replacement = selected ? `<u>${selected}</u>` : "<u>underlined text</u>"; break
+      case "strike": replacement = selected ? `~~${selected}~~` : "~~strikethrough~~"; break
+      case "bullet": replacement = selected ? selected.split("\n").map(l => `• ${l.replace(/^[•\-*]\s*/, "")}`).join("\n") : "\n• "; break
+      case "number": replacement = selected ? selected.split("\n").map((l, i) => `${i + 1}. ${l.replace(/^(\d+\.|•|-|\*)\s*/, "")}`).join("\n") : "\n1. "; break
+      case "link": {
+        const raw = window.prompt("Enter the web address (e.g. https://www.louvre.fr):", "https://")
+        if (!raw) return
+        const url = normalizeExternalUrl(raw)
+        if (!url) {
+          alert("That is not a valid web address. Use a full address such as https://www.louvre.fr")
+          return
+        }
+        replacement = selected ? `[${selected}](${url})` : `[Resource Link](${url})`
+        break
       }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [historyIndex, history])
+      default: return
+    }
+    const nextVal = currentVal.substring(0, start) + replacement + currentVal.substring(end)
+    updateItem({ description: nextVal, highlightText: nextVal })
+    const pos = start + replacement.length
+    setTimeout(() => {
+      textarea.focus()
+      textarea.setSelectionRange(pos, pos)
+    }, 30)
+  }
+
+  const insertLibEmoji = (em, updateItem) => {
+    const textarea = descriptionRef.current
+    if (!textarea) return
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const currentVal = textarea.value || ""
+    const nextVal = currentVal.substring(0, start) + em + currentVal.substring(end)
+    updateItem({ description: nextVal, highlightText: nextVal })
+    setTimeout(() => {
+      textarea.focus()
+      textarea.setSelectionRange(start + em.length, start + em.length)
+    }, 30)
+  }
+
+  const addImagesToItem = (index, itemId, urls) => {
+    const clean = (urls || []).filter(Boolean)
+    if (!clean.length) return
+    updateItemAt(index, itemId, it => {
+      const current = Array.isArray(it.images) && it.images.length ? it.images : (it.image ? [it.image] : [])
+      return { image: clean[0], images: [...clean, ...current.filter(u => u && !clean.includes(u))] }
+    })
+  }
+
+  const importImagesFromWebsite = async (index, itemId) => {
+    const raw = window.prompt("Enter an image address or a web page to import images from (https://…):", "")
+    if (!raw || !raw.trim()) return
+    const url = raw.trim()
+    if (/^https?:\/\/\S+\.(jpe?g|png|webp|gif|avif|svg)(\?|$)/i.test(url)) {
+      addImagesToItem(index, itemId, [url])
+      return
+    }
+    try {
+      const extracted = await itineraryDocsApi.extractSite(url)
+      const images = (extracted?.images || []).filter(Boolean)
+      if (images.length === 0) {
+        alert("No images found at this link. Enter a direct image address or upload a file.")
+        return
+      }
+      addImagesToItem(index, itemId, images)
+    } catch (err) {
+      alert("Could not import images from this link: " + (err.message || "please try again."))
+    }
+  }
 
   const ROW1_TYPES = [
     { type: "accommodation", label: "Accommodation", icon: "🏨" },
@@ -1864,7 +1967,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
   }
 
   const handleSave = () => {
-    onSave(form)
+    onSave(formRef.current)
   }
 
   const getIconEmoji = (name) => {
@@ -2174,7 +2277,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
@@ -2183,7 +2286,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={hideToggleStyle}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Check in time</label>
@@ -2193,7 +2296,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={hideToggleStyle}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Check out time</label>
@@ -2222,7 +2325,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
@@ -2231,7 +2334,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Time</label>
@@ -2260,7 +2363,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
@@ -2269,7 +2372,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Time</label>
@@ -2290,8 +2393,23 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               return (
                 <>
                   <div>
+                    <label style={fieldLabelStyle}>Transport mode</label>
+                    <select
+                      data-testid="transport-mode-select"
+                      value={(getTransportMode(item) || {}).value || ""}
+                      onChange={e => {
+                        const mode = TRANSPORT_MODES.find(m => m.value === e.target.value)
+                        updateItem(mode ? { transportMode: mode.value, icon: mode.icon } : { transportMode: "" })
+                      }}
+                      style={sidebarInputStyle}
+                    >
+                      <option value="">Choose a mode…</option>
+                      {TRANSPORT_MODES.map(m => <option key={m.value} value={m.value}>{m.emoji}  {m.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827" }}>Departure Point</div>
                   <div>
@@ -2301,7 +2419,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Departure Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Departure Time</label>
@@ -2317,7 +2435,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Arrival Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Arrival Time</label>
@@ -2334,7 +2452,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2361,7 +2479,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Dep Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Dep Time</label>
@@ -2383,7 +2501,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Arr Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Arr Time</label>
@@ -2398,12 +2516,13 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                       <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>Button label</label>
-                      <span style={{ fontSize: "0.78rem", color: "#94A3B8" }}>{62 - (item.buttonText || "Book Now").length}</span>
+                      <span style={{ fontSize: "0.78rem", color: "#94A3B8" }}>{62 - (item.buttonText ?? "").length}</span>
                     </div>
                     <input 
-                      value={item.buttonText || "Book Now"} 
+                      value={item.buttonText ?? ""} 
                       onChange={e => updateItem({ buttonText: e.target.value.slice(0, 62) })} 
                       style={sidebarInputStyle} 
+                      placeholder="Book Now"
                     />
                   </div>
 
@@ -2467,12 +2586,24 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             case "text":
             case "image":
             case "information":
-              return null
+              // These items have a title too (client 2.3).
+              return (
+                <div>
+                  <label style={fieldLabelStyle}>{item.type === "image" ? "Image title / caption" : "Title"}</label>
+                  <input
+                    value={item.title || ""}
+                    onChange={e => updateItem({ title: e.target.value })}
+                    style={sidebarInputStyle}
+                    placeholder={item.type === "text" ? "Title (optional)" : item.type === "image" ? "Image title or caption" : "e.g. Practical information"}
+                    data-testid="lib-item-title"
+                  />
+                </div>
+              )
             default:
               return (
                 <div>
                   <label style={fieldLabelStyle}>Title</label>
-                  <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                 </div>
               )
           }
@@ -2482,43 +2613,106 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
         {item.type !== "image" && item.type !== "bookingButton" && (
           <div>
             <label style={fieldLabelStyle}>{item.type === "text" ? "Text" : "Description"}</label>
-            {/* Format text simulated toolbar */}
+            {/* Formatting toolbar (same syntax as the itinerary builder) */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F1F5F9", border: "1px solid #E2E8F0", borderBottom: "none", borderTopLeftRadius: 8, borderTopRightRadius: 8, padding: "6px 12px" }}>
-              <div style={{ display: "flex", gap: 12, color: "#475569", fontSize: "0.9rem", fontWeight: 600 }}>
-                <span style={{ cursor: "pointer" }} title="Bold">B</span>
-                <span style={{ cursor: "pointer", fontStyle: "italic" }} title="Italic">I</span>
-                <span style={{ cursor: "pointer", textDecoration: "underline" }} title="Underline">U</span>
-                <span style={{ cursor: "pointer", textDecoration: "line-through" }} title="Strikethrough">S</span>
-                <span style={{ cursor: "pointer" }} title="Bulleted List">☷</span>
-                <span style={{ cursor: "pointer" }} title="Numbered List">🔢</span>
-                <span style={{ cursor: "pointer" }} title="Insert Link">🔗</span>
-                <span style={{ cursor: "pointer" }} title="Emoji">😊</span>
+              <div style={{ display: "flex", gap: 6, color: "#475569", fontSize: "0.9rem", fontWeight: 600 }} data-testid="lib-format-toolbar">
+                {[
+                  { k: "bold", label: "B", title: "Bold", style: {} },
+                  { k: "italic", label: "I", title: "Italic", style: { fontStyle: "italic" } },
+                  { k: "underline", label: "U", title: "Underline", style: { textDecoration: "underline" } },
+                  { k: "strike", label: "S", title: "Strikethrough", style: { textDecoration: "line-through" } },
+                  { k: "bullet", label: "☷", title: "Bulleted list", style: {} },
+                  { k: "number", label: "1.", title: "Numbered list", style: {} },
+                  { k: "link", label: "🔗", title: "Insert link", style: {} },
+                ].map(b => (
+                  <button
+                    key={b.k}
+                    type="button"
+                    title={b.title}
+                    aria-label={b.title}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => applyLibFormat(b.k, updateItem)}
+                    style={{ minWidth: 26, height: 26, border: "none", background: "transparent", borderRadius: 4, cursor: "pointer", color: "#475569", fontWeight: 700, fontFamily: "inherit", ...b.style }}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+                <button type="button" title="Emoji" aria-label="Emoji" onClick={() => setShowEmojiPicker(v => !v)} style={{ minWidth: 26, height: 26, border: "none", background: "transparent", borderRadius: 4, cursor: "pointer" }}>😊</button>
               </div>
-              <button style={{ height: 26, padding: "0 10px", background: "#8B5CF6", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
-                AI ✨
-              </button>
             </div>
-            <textarea 
-              value={item.description || item.highlightText || ""} 
-              onChange={e => updateItem({ description: e.target.value, highlightText: e.target.value })} 
+            {showEmojiPicker && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6, padding: 8, background: "#fff", border: "1px solid #E2E8F0", borderBottom: "none" }}>
+                {["📍", "🏛️", "⭐", "✨", "🏨", "🍽️", "✈️", "🚗", "🗺️", "🎒", "⏳", "📅", "😊", "🏷️", "📸", "💡"].map(em => (
+                  <button key={em} type="button" onClick={() => { insertLibEmoji(em, updateItem); setShowEmojiPicker(false) }} style={{ background: "transparent", border: "none", fontSize: "1.1rem", cursor: "pointer", padding: 4 }}>{em}</button>
+                ))}
+              </div>
+            )}
+            <textarea
+              ref={descriptionRef}
+              value={item.description || item.highlightText || ""}
+              onChange={e => updateItem({ description: e.target.value, highlightText: e.target.value })}
+              onBlur={e => {
+                const fixed = normalizeInlineLinks(e.target.value)
+                if (fixed !== e.target.value) updateItem({ description: fixed, highlightText: fixed })
+              }}
               style={{ ...sidebarInputStyle, height: 140, borderTopLeftRadius: 0, borderTopRightRadius: 0, resize: "vertical", padding: 10 }}
               placeholder={item.type === "highlight" ? "Callout highlight message..." : "Enter details..."}
             />
           </div>
         )}
 
-        {/* Image Upload box */}
-        {(item.type === "accommodation" || item.type === "transport" || item.type === "flight" || item.type === "image") && (
-          <div>
-            <label style={fieldLabelStyle}>Image(s)</label>
-            <div style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", background: "#FAFBFD" }}>
-              <span style={{ fontSize: "1.5rem", color: "#64748B" }}>+</span>
-              <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>Add image</span>
+        {/* Images: upload / media library / website images, or import from a web page */}
+        {(item.type === "accommodation" || item.type === "activity" || item.type === "meal" || item.type === "transport" || item.type === "flight" || item.type === "image") && (() => {
+          const imgs = (Array.isArray(item.images) && item.images.length ? item.images : (item.image ? [item.image] : [])).filter(Boolean)
+          const openPicker = () => setMediaPicker({ target: "item", index: activeItemIndex, itemId: item.id, multiple: true })
+          return (
+            <div>
+              <label style={fieldLabelStyle}>Image(s)</label>
+              {imgs.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8, marginBottom: 10 }}>
+                  {imgs.map((url, i) => (
+                    <div key={`${url}-${i}`} style={{ position: "relative", height: 80, borderRadius: 8, overflow: "hidden", border: i === 0 ? "2px solid #2563EB" : "1px solid #E2E8F0" }}>
+                      <img src={url} alt="" referrerPolicy="no-referrer" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <button
+                        type="button"
+                        aria-label="Remove image"
+                        onClick={() => updateItem(it => {
+                          const cur = (Array.isArray(it.images) && it.images.length ? it.images : (it.image ? [it.image] : [])).filter(Boolean)
+                          const next = cur.filter((_, j) => j !== i)
+                          return { images: next, image: next[0] || "" }
+                        })}
+                        style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, cursor: "pointer", fontSize: "0.75rem" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div
+                role="button"
+                tabIndex={0}
+                data-testid="lib-add-image"
+                onClick={openPicker}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker() } }}
+                style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: imgs.length ? "12px 16px" : "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer", background: "#FAFBFD" }}
+              >
+                <span style={{ fontSize: "1.3rem", color: "#64748B" }}>+</span>
+                <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>{imgs.length ? "Add more images" : "Add image"}</span>
+                <span style={{ fontSize: "0.7rem", color: "#64748B" }}>Upload · media library · website images (max {uploadLimits.max_image_mb} MB)</span>
+              </div>
+              <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
+              <button
+                type="button"
+                data-testid="lib-import-website"
+                onClick={() => importImagesFromWebsite(activeItemIndex, item.id)}
+                style={{ display: "block", margin: "0 auto", background: "transparent", border: "none", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontFamily: "inherit" }}
+              >
+                🔗 Import from website
+              </button>
             </div>
-            <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
-            <div style={{ textAlign: "center", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600 }}>🔗 Import from website</div>
-          </div>
-        )}
+          )
+        })()}
       </div>
     )
   }
@@ -2532,7 +2726,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
         <div>
           <label style={fieldLabelStyle}>Title</label>
           <input 
-            value={form.title} 
+            value={form.title || ""} 
             onChange={e => updateForm({ title: e.target.value })} 
             style={sidebarInputStyle}
           />
@@ -2542,7 +2736,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
         <div>
           <label style={fieldLabelStyle}>Subtitle</label>
           <input 
-            value={form.subtitle} 
+            value={form.subtitle || ""} 
             onChange={e => updateForm({ subtitle: e.target.value })} 
             style={sidebarInputStyle}
           />
@@ -2552,7 +2746,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
         <div>
           <label style={fieldLabelStyle}>Headline</label>
           <textarea 
-            value={form.headline} 
+            value={form.headline || ""} 
             onChange={e => updateForm({ headline: e.target.value })} 
             style={{ ...sidebarInputStyle, height: 80, resize: "vertical", padding: 10 }}
           />
@@ -2560,14 +2754,16 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
 
         {/* Image */}
         <div>
-          <label style={fieldLabelStyle}>Main Image URL</label>
+          <label style={fieldLabelStyle}>Main Image</label>
           <div style={{ display: "flex", gap: 8 }}>
-            <input 
-              value={form.image} 
-              onChange={e => updateForm({ image: e.target.value })} 
-              style={{ ...sidebarInputStyle, flex: 1, minWidth: 0 }}
-              placeholder="/heroes/hero-booking.jpg"
-            />
+            <button
+              type="button"
+              data-testid="lib-section-choose-image"
+              onClick={() => setMediaPicker({ target: "section", multiple: false })}
+              style={{ flex: 1, height: 42, border: "1.5px solid #2563EB", borderRadius: 8, background: "#EFF6FF", color: "#1D4ED8", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+            >
+              <Image size={15} /> Choose image
+            </button>
             <input 
               type="file" 
               accept="image/*" 
@@ -2589,9 +2785,16 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               📁 Upload
             </label>
           </div>
-          {uploadingImage && (
-            <div style={{ fontSize: "0.75rem", color: "#6B7280", marginTop: 4 }}>Uploading cover image...</div>
-          )}
+          <input 
+            value={form.image || ""} 
+            onChange={e => updateForm({ image: e.target.value })} 
+            style={{ ...sidebarInputStyle, marginTop: 8, fontSize: "0.78rem", height: 36 }}
+            placeholder="or paste an image URL"
+            aria-label="Main image URL"
+          />
+          <div style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4 }}>
+            {uploadingImage ? "Uploading cover image..." : `Upload, pick from the media library or website images · max ${uploadLimits.max_image_mb} MB`}
+          </div>
         </div>
 
         {/* Items list */}
@@ -2635,11 +2838,8 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
     const item = (form.items || [])[activeItemIndex]
     if (!item) return null
 
-    const updateItem = (updates) => {
-      const nextItems = [...(form.items || [])]
-      nextItems[activeItemIndex] = { ...item, ...updates }
-      updateForm({ items: nextItems })
-    }
+    // Merged into the LATEST copy of the item (safe after uploads / pickers).
+    const updateItem = (updates) => updateItemAt(activeItemIndex, item.id, updates)
 
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -3108,6 +3308,20 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
           </div>
         </div>
       )}
+
+      {/* Image picker: upload / media library / website images (client 2.7) */}
+      <MediaPicker
+        open={Boolean(mediaPicker)}
+        multiple={Boolean(mediaPicker?.multiple)}
+        title={mediaPicker?.target === "section" ? "Block image" : "Add images"}
+        onClose={() => setMediaPicker(null)}
+        onSelect={(urls) => {
+          const mp = mediaPicker
+          if (!mp || !urls || urls.length === 0) return
+          if (mp.target === "section") updateForm({ image: urls[0] })
+          else addImagesToItem(mp.index, mp.itemId, urls)
+        }}
+      />
     </div>
   )
 }
@@ -3143,7 +3357,6 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   }, [embed, embeddedTab, tab, navigate])
 
   const [view, setView] = useState("list")
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [editItinerary, setEditItinerary] = useState(null)
   const [viewItinerary, setViewItinerary] = useState(null)
@@ -3170,7 +3383,8 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       if (isLibraryEditor) {
         const fetchOneBlock = async () => {
           try {
-            const block = await libraryBlocksApi.get(id)
+            // Stored texts, not the machine translation of the admin UI language (client 2.3)
+            const block = await libraryBlocksApi.getSource(id)
             if (block) {
               setEditingBlock(block)
             }
@@ -3182,7 +3396,9 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       } else {
         const fetchOneItinerary = async () => {
           try {
-            const doc = await itineraryDocsApi.get(id)
+            // The builder edits the stored (source-language) document, never the
+            // machine translation of the admin UI language (client 2.3).
+            const doc = await itineraryDocsApi.getSource(id)
             if (doc) {
               setActiveItinerary(doc)
             }
@@ -3201,7 +3417,8 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const fetchDocs = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await itineraryDocsApi.list()
+      // Source texts: the list feeds the edit/duplicate forms, which save them back.
+      const data = await itineraryDocsApi.list({ translate: "false", lang: "en" })
       setDocs(data)
     } catch (e) {
       console.error("Failed to load itineraries", e)
@@ -3304,7 +3521,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   const fetchBlocks = useCallback(async () => {
     setBlocksLoading(true)
     try {
-      const data = await libraryBlocksApi.list()
+      const data = await libraryBlocksApi.listSource()
       setBlocks(data)
     } catch (e) { console.error("Failed to load library blocks", e) }
     finally { setBlocksLoading(false) }
@@ -3427,6 +3644,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
   if (activeItinerary) {
     return (
       <ItineraryEditor 
+        key={activeItinerary.id}
         itinerary={activeItinerary}
         onClose={() => {
           fetchDocs()
@@ -3753,7 +3971,6 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
       </main>
 
       <AnimatePresence>
-        {isImportModalOpen && <SmartImportModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />}
         {isCreateModalOpen && (
           <CreateItineraryModal
             currentUser={currentUser}

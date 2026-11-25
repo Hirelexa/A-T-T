@@ -18,6 +18,7 @@ import {
   Layers,
   ExternalLink
 } from "lucide-react"
+import { formatDate } from "../../utils/dates"
 
 // Simple helper to turn UUID/string IDs into clean 8-digit numeric display IDs
 const getShortNumericId = (id) => {
@@ -144,7 +145,7 @@ export default function BrevoDashboard() {
 
   const plannedHeader = isSelectedToday
     ? t("brevo.planned_for_today", "Planned for today")
-    : `${t("brevo.planned_for_today", "Planned for")} ${selectedDate.toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })}`
+    : `${t("brevo.planned_for_today", "Planned for")} ${formatDate(selectedDate)}`
 
   // Real data only (plan Step 16) — an empty API result now genuinely shows
   // an empty state, not fabricated demo trips/tours/participants. A viewer
@@ -157,7 +158,7 @@ export default function BrevoDashboard() {
     email: b.contact_email || b.email || "",
     tripTitle: b.trip_title || b.trip_name || "",
     status: b.status || "Confirmed",
-    date: b.created_at ? new Date(b.created_at).toLocaleDateString() : "Recent"
+    date: b.created_at ? formatDate(b.created_at) : "Recent"
   }))
 
   return (
@@ -258,7 +259,7 @@ export default function BrevoDashboard() {
                 ) : (
                   selectedCampaigns.map(c => {
                     const isWhatsapp = c.name.toLowerCase().includes("whatsapp")
-                    const formattedTime = new Date(c.sent_at || c.scheduled_at || c.created_at).toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })
+                    const formattedTime = formatDate(c.sent_at || c.scheduled_at || c.created_at)
                     const metricsSent = c.sent_count || 0
                     const metricsOpenRate = metricsSent > 0 ? ((c.open_count || 0) / metricsSent) * 100 : 0
                     const metricsClickRate = metricsSent > 0 ? ((c.click_count || 0) / metricsSent) * 100 : 0
@@ -463,7 +464,7 @@ export default function BrevoDashboard() {
                 ) : (
                   data.recent_campaigns.slice(0, 3).map(c => {
                     const isWhatsapp = c.name.toLowerCase().includes("whatsapp")
-                    const formattedTime = new Date(c.sent_at || c.scheduled_at || c.created_at).toLocaleDateString(language || "en", { month: "short", day: "numeric", year: "numeric" })
+                    const formattedTime = formatDate(c.sent_at || c.scheduled_at || c.created_at)
                     const metricsSent = c.sent_count || 0
                     const metricsOpenRate = metricsSent > 0 ? ((c.open_count || 0) / metricsSent) * 100 : 0
                     const metricsClickRate = metricsSent > 0 ? ((c.click_count || 0) / metricsSent) * 100 : 0

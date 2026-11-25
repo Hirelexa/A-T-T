@@ -1,3 +1,4 @@
+import { formatDate as formatDateDMY } from "../../utils/dates"
 export const s = {
   card: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, padding: "18px 20px" },
   sectionTitle: { fontSize: "1.15rem", fontWeight: 700, color: "#111", margin: "0 0 16px" },
@@ -48,6 +49,6 @@ export function Modal({ title, onClose, children }) {
 
 export function fmtDate(dStr) {
   if (!dStr) return "—"
-  try { return new Date(dStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) }
+  try { return formatDateDMY(dStr, "—") }
   catch { return String(dStr) }
 }

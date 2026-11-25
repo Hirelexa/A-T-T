@@ -7,14 +7,137 @@ import {
   Folder, FolderOpen, ChevronRight, Activity, CreditCard, UserCheck, Plane, CheckCircle, AlertCircle,
   ExternalLink, Info,
 } from 'lucide-react'
-import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs } from '../../store/useTripsStore'
+import {
+  DndContext, DragOverlay, PointerSensor, TouchSensor, KeyboardSensor,
+  useSensor, useSensors, closestCenter, closestCorners, pointerWithin, useDroppable,
+} from '@dnd-kit/core'
+import { SortableContext, useSortable, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs, DEFAULT_BOOKING_SETTINGS } from '../../store/useTripsStore'
 import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl, normalizeGalleryItems, isPastTrip } from '../../utils/tripUtils'
 import { plainTextToRichHtml, richHtmlToPlainText } from '../../utils/richText'
-import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi } from '../../../../lib/api'
+import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi, tripsApi, siteSettingsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
+import DateInput from '../../../../components/DateInput'
+import CancellationTermsEditor from '../../../../components/CancellationTermsEditor'
+import { formatDate, formatDateRange, addDaysISO, isoDateOnly, isoDateToUtcMidnight } from '../../../../utils/dates'
 import { PaymentPlanModal } from './PaymentPlanModal'
 import PhotoManager from './PhotoManager'
 import RichTextEditor from '../RichTextEditor'
+
+// ─── Drag & drop (platform tests 25/11 #2.1) ─────────────
+// @dnd-kit: mouse, touch (handle has touch-action: none) and keyboard
+// (focus the grip, Space to pick up, arrows to move, Space to drop).
+function useDndSensors() {
+  return useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+}
+
+// Several lists in one drag area: what is under the pointer wins (an item
+// before its list), so a drop lands exactly where the pointer is — also on an
+// empty list. Keyboard drags have no pointer: nearest corners then.
+function pointerFirstCollision(isContainer) {
+  return (args) => {
+    if (args.pointerCoordinates) {
+      const hits = pointerWithin(args)
+      if (hits.length) {
+        const items = hits.filter(h => !isContainer(h.id))
+        return items.length ? items : hits
+      }
+    }
+    return closestCorners(args)
+  }
+}
+
+function dragHandleStyle(isDragging, extra) {
+  return {
+    cursor: isDragging ? 'grabbing' : 'grab',
+    touchAction: 'none',
+    display: 'flex',
+    alignItems: 'center',
+    padding: '4px 2px',
+    color: isDragging ? '#2563EB' : '#9CA3AF',
+    background: 'none',
+    border: 'none',
+    borderRadius: 4,
+    outlineOffset: 2,
+    ...extra,
+  }
+}
+
+// One sortable row; `children({ handle, isDragging })` renders it and spreads
+// `handle` on the grip (only the grip starts a drag, inputs stay typeable).
+function SortableRow({ id, data, disabled, children, style }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, data, disabled })
+  const rowStyle = {
+    transform: CSS.Transform.toString(transform),
+    transition: transition || 'transform 200ms ease',
+    position: 'relative',
+    zIndex: isDragging ? 3 : undefined,
+    opacity: isDragging ? 0.45 : 1,
+    ...style,
+  }
+  const handle = { ref: setActivatorNodeRef, ...attributes, ...listeners }
+  return <div ref={setNodeRef} style={rowStyle} data-sortable-id={id}>{children({ handle, isDragging })}</div>
+}
+
+function DragHandle({ handle, isDragging, label = 'Drag to reorder', size = 16 }) {
+  return (
+    <button type="button" {...handle} aria-label={label} title={`${label} (or focus and press Space, then the arrow keys)`} style={dragHandleStyle(isDragging)}>
+      <GripVertical size={size} />
+    </button>
+  )
+}
+
+// Simple one-list sortable (checkout questions, post-booking task blocks, add-ons).
+function SortableList({ items, getId = (it) => it.id, onReorder, children }) {
+  const sensors = useDndSensors()
+  const [activeId, setActiveId] = useState(null)
+  const ids = items.map(getId)
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={({ active }) => setActiveId(active.id)}
+      onDragCancel={() => setActiveId(null)}
+      onDragEnd={({ active, over }) => {
+        setActiveId(null)
+        if (!over || active.id === over.id) return
+        const from = ids.indexOf(active.id)
+        const to = ids.indexOf(over.id)
+        if (from < 0 || to < 0) return
+        onReorder(arrayMove(items, from, to))
+      }}
+    >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        {items.map((item, index) => (
+          <SortableRow key={ids[index]} id={ids[index]}>
+            {(row) => children(item, index, { ...row, dragActive: activeId !== null })}
+          </SortableRow>
+        ))}
+      </SortableContext>
+    </DndContext>
+  )
+}
+
+// Gives every list item a stable, unique id (older trips may lack one).
+function ensureItemIds(list, prefix, taken = new Set()) {
+  let changed = false
+  const out = (list || []).map((it, i) => {
+    const item = it && typeof it === 'object' ? it : { label: String(it || ''), description: '' }
+    let id = item.id ? String(item.id) : ''
+    if (!id || taken.has(id)) {
+      id = `${prefix}-${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 6)}`
+      changed = true
+    }
+    taken.add(id)
+    return item.id === id && item === it ? it : { ...item, id }
+  })
+  return { list: out, changed }
+}
 
 // ─── Shared helpers ──────────────────────────────────────
 function RichToolbar({ btns = ['B', 'I', 'U', 'S', '≡', '🔗'] }) {
@@ -116,7 +239,7 @@ const PROGRAM_PDF_SLOTS = [
 // STEP 1 — TRIP BASICS
 // ═══════════════════════════════════════════════════
 function Step1Basics({ basicsErrors = {} }) {
-  const { wizardData, updateWizardData, editingTripId, tripItinerary, tripItineraryTripId, fetchTripItinerary } = useTripsStore()
+  const { wizardData, updateWizardData, editingTripId, tripItinerary, tripItineraryTripId, fetchTripItinerary, tripRefError, addToast } = useTripsStore()
   const d = wizardData
   const pdfRef = useRef(null)
   const pdfLangRef = useRef('en')
@@ -130,7 +253,10 @@ function Step1Basics({ basicsErrors = {} }) {
     if (editingTripId) fetchTripItinerary(editingTripId)
   }, [editingTripId, fetchTripItinerary])
 
-  // Departures decide the automatic "Past trip" badge (all dates passed).
+  // Departures decide the automatic "Past trip" badge (all dates passed) and
+  // the warning when the trip is switched to Catalogue (no dates).
+  const [departuresVersion, setDeparturesVersion] = useState(0)
+  const [cancellingDepartures, setCancellingDepartures] = useState(false)
   useEffect(() => {
     if (!editingTripId) { setDepartures([]); return }
     let cancelled = false
@@ -138,7 +264,31 @@ function Step1Basics({ basicsErrors = {} }) {
       .then(list => { if (!cancelled) setDepartures(Array.isArray(list) ? list : []) })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [editingTripId])
+  }, [editingTripId, departuresVersion])
+
+  // Platform tests 25/11 #1.2: a trip switched to "Catalogue — no dates" must
+  // not keep live departures (the site would still treat it as dated). Offer
+  // to cancel them — departures with bookings are never touched here.
+  const liveDepartures = departures.filter(dep => dep && dep.departure_date && String(dep.status || 'scheduled').toLowerCase() !== 'cancelled')
+  const cancellableDepartures = liveDepartures.filter(dep => !(Number(dep.booked_slots) > 0))
+  async function cancelDepartures() {
+    if (!cancellableDepartures.length) return
+    if (!window.confirm(`Cancel ${cancellableDepartures.length} departure${cancellableDepartures.length === 1 ? '' : 's'} of this trip? They stay in Manage dates as "cancelled" (nothing is deleted).`)) return
+    setCancellingDepartures(true)
+    let done = 0
+    for (const dep of cancellableDepartures) {
+      try {
+        await toursApi.update(dep.id, { status: 'cancelled' })
+        done++
+      } catch (err) {
+        console.error('cancel departure failed', dep.id, err)
+      }
+    }
+    setCancellingDepartures(false)
+    setDeparturesVersion(v => v + 1)
+    updateWizardData({ scheduledDepartures: Math.max(0, liveDepartures.length - done) })
+    addToast?.({ type: done === cancellableDepartures.length ? 'success' : 'error', message: `${done} of ${cancellableDepartures.length} departure${cancellableDepartures.length === 1 ? '' : 's'} cancelled.` })
+  }
 
   useEffect(() => {
     toursApi.listDestinations()
@@ -250,20 +400,27 @@ function Step1Basics({ basicsErrors = {} }) {
             <FieldError msg={basicsErrors.title} />
           </div>
         </div>
-        {/* Trip ID */}
-        <div style={rowStyle}>
-          <div style={labelStyle}>Trip ID</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 280 }}>
+        {/* Trip ID — free text, unique (platform tests 25/11 #1.4) */}
+        <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
+          <div style={{ ...labelStyle, paddingTop: 12 }}>Trip ID</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 420 }}>
               <input
-                style={{ ...baseInput, width: '100%', background: '#fff', color: '#111' }}
+                id="trip-ref-input"
+                aria-label="Trip ID"
+                aria-invalid={tripRefError ? true : undefined}
+                aria-describedby="trip-ref-help"
+                style={{ ...baseInput, width: '100%', background: '#fff', color: '#111', borderColor: tripRefError ? '#EF4444' : '#E5E7EB' }}
                 value={d.tripRef || ''}
                 onChange={e => set('tripRef', e.target.value)}
-                placeholder="e.g. TRIP 000123"
+                placeholder={editingTripId ? 'e.g. T2610_China Trip' : 'e.g. T2610_China Trip — or leave empty'}
               />
             </div>
-            <span style={{ fontSize: '0.7rem', color: '#9CA3AF', marginTop: 4, display: 'block' }}>
-              Modify this unique Trip ID / Reference anytime. Updates database references safely.
+            <FieldError msg={tripRefError} />
+            <span id="trip-ref-help" style={{ fontSize: '0.7rem', color: '#9CA3AF', marginTop: 4, display: 'block' }}>
+              {editingTripId
+                ? 'Your own reference for this trip — any text. It must not be used by another trip. It is not part of the web address, so changing it breaks no link.'
+                : 'Your own reference for this trip — any text, it must not be used by another trip. Leave it empty to get the next number automatically (e.g. TRIP 000402).'}
             </span>
           </div>
         </div>
@@ -359,31 +516,29 @@ function Step1Basics({ basicsErrors = {} }) {
               return
             }
             const nextData = { [key]: val }
+            // Whole days between two "YYYY-MM-DD" (UTC, no DST / timezone drift).
+            const dayNumber = (iso) => {
+              const [y, m, dd] = isoDateOnly(iso).split('-').map(Number)
+              return Date.UTC(y, m - 1, dd) / 86400000
+            }
             if (key === 'startDate') {
               const curEnd = d.endDate
               if (curEnd) {
-                const s = new Date(val)
-                const e = new Date(curEnd)
-                if (e >= s) {
-                  const diffDays = Math.ceil(Math.abs(e - s) / (1000 * 60 * 60 * 24)) + 1
-                  nextData.duration = diffDays
+                if (isoDateOnly(curEnd) >= isoDateOnly(val)) {
+                  nextData.duration = dayNumber(curEnd) - dayNumber(val) + 1
                 } else {
                   // Admin picked a new start date later than current end date:
                   // Automatically adjust end date forward preserving duration (or default to 1 day)
                   const dur = (d.duration && d.duration > 0) ? d.duration : 1
-                  const newEnd = new Date(s.getTime() + (dur - 1) * 24 * 60 * 60 * 1000)
-                  nextData.endDate = newEnd.toISOString().split('T')[0]
+                  nextData.endDate = addDaysISO(val, dur - 1)
                   nextData.duration = dur
                 }
               }
             } else if (key === 'endDate') {
               const curStart = d.startDate
               if (curStart) {
-                const s = new Date(curStart)
-                const e = new Date(val)
-                if (e >= s) {
-                  const diffDays = Math.ceil(Math.abs(e - s) / (1000 * 60 * 60 * 24)) + 1
-                  nextData.duration = diffDays
+                if (isoDateOnly(val) >= isoDateOnly(curStart)) {
+                  nextData.duration = dayNumber(val) - dayNumber(curStart) + 1
                 } else {
                   // Admin picked an end date earlier than start date:
                   // Move start date to match end date so duration is 1 day
@@ -411,10 +566,35 @@ function Step1Basics({ basicsErrors = {} }) {
                   <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>
                     Catalogue trip — kept in the inventory without dates. It is listed on the trips site as a Catalogue trip and never shows dates. Switch to "Open trip — one-time dates" when a departure is confirmed.
                   </p>
-                  {d.scheduledDepartures > 0 && (
-                    <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#B45309' }}>
-                      This trip still has {d.scheduledDepartures} scheduled departure{d.scheduledDepartures === 1 ? '' : 's'}. Remove {d.scheduledDepartures === 1 ? 'it' : 'them'} in "Manage dates" if the trip should appear on the website without dates.
-                    </p>
+                  {liveDepartures.length > 0 && (
+                    <div role="alert" data-testid="catalogue-departures-warning" style={{ marginTop: 10, padding: '10px 12px', border: '1px solid #FCD34D', background: '#FFFBEB', borderRadius: 8, fontSize: '0.72rem', color: '#92400E', lineHeight: 1.5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 6 }}>
+                        <AlertCircle size={14} /> This trip still has {liveDepartures.length} departure{liveDepartures.length === 1 ? '' : 's'} with dates
+                      </div>
+                      <p style={{ margin: '0 0 6px' }}>
+                        A Catalogue trip shows no dates and cannot be booked online, so these departures should be cancelled:
+                      </p>
+                      <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
+                        {liveDepartures.map(dep => (
+                          <li key={dep.id}>
+                            {formatDateRange(dep.departure_date, dep.return_date, '—')}
+                            {Number(dep.booked_slots) > 0
+                              ? <strong> — {dep.booked_slots} booked: kept (handle the bookings in Manage dates first)</strong>
+                              : ` — ${dep.status || 'scheduled'}, no bookings`}
+                          </li>
+                        ))}
+                      </ul>
+                      {cancellableDepartures.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={cancelDepartures}
+                          disabled={cancellingDepartures}
+                          style={{ height: 30, padding: '0 12px', borderRadius: 6, border: '1px solid #B45309', background: '#fff', color: '#92400E', fontFamily: 'inherit', fontSize: '0.72rem', fontWeight: 700, cursor: cancellingDepartures ? 'wait' : 'pointer' }}
+                        >
+                          {cancellingDepartures ? 'Cancelling…' : `Cancel ${cancellableDepartures.length} departure${cancellableDepartures.length === 1 ? '' : 's'} without bookings`}
+                        </button>
+                      )}
+                    </div>
                   )}
                   <FieldError msg={basicsErrors.duration} />
                 </div>
@@ -427,15 +607,15 @@ function Step1Basics({ basicsErrors = {} }) {
               <div style={labelStyle}>Dates <span style={{ color: '#EF4444' }}>*</span></div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <input
-                    type="date"
+                  <DateInput
+                    aria-label="Start date"
                     value={d.startDate || ''}
                     onChange={e => handleDateChange('startDate', e.target.value)}
                     style={{ ...baseInput, flex: 1, minWidth: 130 }}
                   />
                   <span style={{ color: '#9CA3AF' }}>→</span>
-                  <input
-                    type="date"
+                  <DateInput
+                    aria-label="End date"
                     value={d.endDate || ''}
                     min={d.startDate || undefined}
                     onChange={e => handleDateChange('endDate', e.target.value)}
@@ -592,274 +772,247 @@ function Step1Basics({ basicsErrors = {} }) {
 // ═══════════════════════════════════════════════════
 // STEP 2 — TRIP PAGE
 // ═══════════════════════════════════════════════════
-const ITEM_TITLE_MAX = 24
+// Items converted from itineraries are longer than the old 24 characters and
+// could not be edited (platform tests 25/11 #2.3) — the counter stays.
+const ITEM_TITLE_MAX = 120
 const ITEM_DESCRIPTION_MAX = 200
 
-let globalDragInfo = null
+const smallMoveBtn = (disabled) => ({
+  border: '1px solid #E5E7EB',
+  background: disabled ? '#F9FAFB' : '#fff',
+  color: disabled ? '#D1D5DB' : '#4B5563',
+  cursor: disabled ? 'not-allowed' : 'pointer',
+  borderRadius: 3,
+  padding: '2px 4px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  lineHeight: 1,
+})
 
-function ItemList({ items, setItems, addLabel, listId, onMoveItem, otherListName, onTransferItem }) {
-  const [dragOverIdx, setDragOverIdx] = useState(null)
-  const [isOverBox, setIsOverBox] = useState(false)
-  const [draggingIdx, setDraggingIdx] = useState(null)
-
-  const updateItem = (i, patch) => setItems(items.map((it, idx) => idx === i ? { ...it, ...patch } : it))
-  const deleteItem = i => setItems(items.filter((_, idx) => idx !== i))
-  const addItem = () => setItems([...items, { id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: '', description: '' }])
-
-  const handleDragStart = (e, i, item) => {
-    globalDragInfo = { listId, index: i, item }
-    setDraggingIdx(i)
-    e.dataTransfer.effectAllowed = 'move'
-    try {
-      e.dataTransfer.setData('text/plain', JSON.stringify({ listId, index: i }))
-    } catch {}
-  }
-
-  const handleDragEnd = () => {
-    globalDragInfo = null
-    setDraggingIdx(null)
-    setDragOverIdx(null)
-    setIsOverBox(false)
-  }
-
-  const handleItemDragOver = (e, i) => {
-    e.preventDefault()
-    e.stopPropagation()
-    e.dataTransfer.dropEffect = 'move'
-    if (dragOverIdx !== i) setDragOverIdx(i)
-  }
-
-  const handleItemDrop = (e, targetIdx) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setDragOverIdx(null)
-    setIsOverBox(false)
-    setDraggingIdx(null)
-    const info = globalDragInfo
-    if (!info) return
-    if (onMoveItem) {
-      onMoveItem(info.listId, info.index, listId, targetIdx)
-    } else if (info.listId === listId) {
-      const updated = [...items]
-      const [moved] = updated.splice(info.index, 1)
-      updated.splice(targetIdx, 0, moved)
-      setItems(updated)
-    }
-    globalDragInfo = null
-  }
-
-  const handleContainerDragOver = (e) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    if (!isOverBox) setIsOverBox(true)
-  }
-
-  const handleContainerDrop = (e) => {
-    e.preventDefault()
-    setIsOverBox(false)
-    setDragOverIdx(null)
-    setDraggingIdx(null)
-    const info = globalDragInfo
-    if (!info) return
-    if (onMoveItem) {
-      onMoveItem(info.listId, info.index, listId, items.length)
-    } else if (info.listId === listId) {
-      const updated = [...items]
-      const [moved] = updated.splice(info.index, 1)
-      updated.push(moved)
-      setItems(updated)
-    }
-    globalDragInfo = null
-  }
-
+function ItemRow({ item, index, count, handle, isDragging, onChange, onDelete, onMove, transferLabel, onTransfer, listLabel }) {
   return (
     <div
-      onDragOver={handleContainerDragOver}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setIsOverBox(false)
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: '10px 8px',
+        borderRadius: 6,
+        background: isDragging ? '#EFF6FF' : '#fff',
+        borderBottom: '1px solid #F3F4F6',
+        boxShadow: isDragging ? '0 4px 14px rgba(37,99,235,0.18)' : 'none',
       }}
-      onDrop={handleContainerDrop}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <DragHandle handle={handle} isDragging={isDragging} label={`Drag "${item.label || 'item'}" to reorder${transferLabel ? ' or move it to another list' : ''}`} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <button type="button" title="Move up" aria-label={`Move "${item.label || 'item'}" up in ${listLabel}`} disabled={index === 0} onClick={() => onMove(index, index - 1)} style={smallMoveBtn(index === 0)}>
+            <ChevronUp size={11} />
+          </button>
+          <button type="button" title="Move down" aria-label={`Move "${item.label || 'item'}" down in ${listLabel}`} disabled={index === count - 1} onClick={() => onMove(index, index + 1)} style={smallMoveBtn(index === count - 1)}>
+            <ChevronDown size={11} />
+          </button>
+        </div>
+      </div>
+      <div style={{ flex: 1, position: 'relative', minWidth: 0 }}>
+        <input
+          value={item.label || ''}
+          onChange={e => onChange({ label: e.target.value })}
+          placeholder="Item title"
+          aria-label={`${listLabel} item title`}
+          maxLength={ITEM_TITLE_MAX}
+          style={{ ...baseInput, width: '100%', paddingRight: 58 }}
+        />
+        <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>
+          {(item.label || '').length}/{ITEM_TITLE_MAX}
+        </span>
+      </div>
+      <div style={{ flex: 1.5, position: 'relative', minWidth: 0 }}>
+        <input
+          value={item.description || ''}
+          onChange={e => onChange({ description: e.target.value })}
+          placeholder="Item description"
+          aria-label={`${listLabel} item description`}
+          maxLength={ITEM_DESCRIPTION_MAX}
+          style={{ ...baseInput, width: '100%', paddingRight: 58 }}
+        />
+        <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>
+          {(item.description || '').length}/{ITEM_DESCRIPTION_MAX}
+        </span>
+      </div>
+      {onTransfer && transferLabel && (
+        <button
+          type="button"
+          onClick={onTransfer}
+          title={`Move to ${transferLabel}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F0FDFA', border: '1px solid #CCFBF1', color: '#0D9488', borderRadius: 6, padding: '5px 9px', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
+        >
+          <ArrowUpDown size={12} />
+          To {transferLabel}
+        </button>
+      )}
+      <button type="button" onClick={onDelete} title="Delete item" aria-label={`Delete "${item.label || 'item'}"`} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', display: 'flex', flexShrink: 0, padding: 4 }}>
+        <Trash2 size={16} />
+      </button>
+    </div>
+  )
+}
+
+function ItemContainer({ id, items, emptyText, children }) {
+  const { setNodeRef, isOver } = useDroppable({ id })
+  return (
+    <div
+      ref={setNodeRef}
+      data-item-list={id}
       style={{
         borderRadius: 8,
-        padding: isOverBox ? '10px 12px' : '4px 0',
-        background: isOverBox ? '#F0FDFA' : 'transparent',
-        border: isOverBox ? '1.5px dashed #2563EB' : '1.5px dashed transparent',
-        transition: 'all 0.15s ease',
-        minHeight: items.length === 0 ? 56 : undefined,
+        padding: isOver ? '8px 10px' : '2px 0',
+        background: isOver ? '#F0F7FF' : 'transparent',
+        border: isOver ? '1.5px dashed #2563EB' : '1.5px dashed transparent',
+        transition: 'background 0.15s, border-color 0.15s, padding 0.15s',
+        minHeight: 56,
       }}
     >
       {items.length === 0 && (
         <div style={{ padding: '16px 12px', textAlign: 'center', color: '#9CA3AF', fontSize: '0.78rem', background: '#F9FAFB', borderRadius: 6, border: '1px dashed #E5E7EB', marginBottom: 10 }}>
-          No items yet. Drag items here from the other section or click "{addLabel}".
+          {emptyText}
         </div>
       )}
-      {items.map((item, i) => {
-        const isDraggingThis = draggingIdx === i
-        const isHoveredDropTarget = dragOverIdx === i
+      <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
+        {children}
+      </SortableContext>
+    </div>
+  )
+}
+
+/**
+ * Several item lists sharing one drag & drop area: items can be reordered in
+ * a list and dragged between the lists of the same board (Included ⇄ Not
+ * included). Lists on another board (Highlights) can never receive them.
+ * `lists` = { [listId]: items }, `onChange(nextLists)` gets every list.
+ */
+function SortableItemBoard({ sections, lists, onChange }) {
+  const sensors = useDndSensors()
+  const [activeId, setActiveId] = useState(null)
+  const snapshot = useRef(null)
+  const listIds = sections.map(s => s.id)
+  const collision = pointerFirstCollision(id => listIds.includes(id))
+
+  const findList = (id) => {
+    if (listIds.includes(id)) return id
+    return listIds.find(key => (lists[key] || []).some(it => it.id === id))
+  }
+  const update = (key, items) => onChange({ ...lists, [key]: items })
+  const moveWithin = (key, from, to) => {
+    const items = lists[key] || []
+    if (to < 0 || to >= items.length) return
+    update(key, arrayMove(items, from, to))
+  }
+  const transfer = (fromKey, index, toKey) => {
+    const src = [...(lists[fromKey] || [])]
+    const [moved] = src.splice(index, 1)
+    if (!moved) return
+    onChange({ ...lists, [fromKey]: src, [toKey]: [...(lists[toKey] || []), moved] })
+  }
+
+  const handleDragOver = ({ active, over }) => {
+    if (!over) return
+    const fromKey = findList(active.id)
+    const toKey = findList(over.id)
+    if (!fromKey || !toKey || fromKey === toKey) return
+    const fromItems = lists[fromKey] || []
+    const toItems = lists[toKey] || []
+    const moving = fromItems.find(it => it.id === active.id)
+    if (!moving) return
+    let index = toItems.length
+    if (!listIds.includes(over.id)) {
+      const overIndex = toItems.findIndex(it => it.id === over.id)
+      const translated = active.rect.current.translated
+      const below = translated && over.rect ? translated.top > over.rect.top + over.rect.height / 2 : false
+      index = overIndex >= 0 ? overIndex + (below ? 1 : 0) : toItems.length
+    }
+    onChange({
+      ...lists,
+      [fromKey]: fromItems.filter(it => it.id !== active.id),
+      [toKey]: [...toItems.slice(0, index), moving, ...toItems.slice(index)],
+    })
+  }
+
+  const handleDragEnd = ({ active, over }) => {
+    setActiveId(null)
+    snapshot.current = null
+    if (!over) return
+    const fromKey = findList(active.id)
+    const toKey = findList(over.id)
+    if (!fromKey || fromKey !== toKey) return
+    const items = lists[fromKey] || []
+    const oldIndex = items.findIndex(it => it.id === active.id)
+    const newIndex = listIds.includes(over.id) ? items.length - 1 : items.findIndex(it => it.id === over.id)
+    if (oldIndex >= 0 && newIndex >= 0 && oldIndex !== newIndex) update(fromKey, arrayMove(items, oldIndex, newIndex))
+  }
+
+  const activeItem = activeId ? listIds.map(k => (lists[k] || []).find(it => it.id === activeId)).find(Boolean) : null
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collision}
+      onDragStart={({ active }) => { setActiveId(active.id); snapshot.current = lists }}
+      onDragOver={handleDragOver}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => { setActiveId(null); if (snapshot.current) onChange(snapshot.current); snapshot.current = null }}
+    >
+      {sections.map(section => {
+        const items = lists[section.id] || []
         return (
-          <div
-            key={item.id || i}
-            draggable
-            onDragStart={(e) => handleDragStart(e, i, item)}
-            onDragEnd={handleDragEnd}
-            onDragOver={(e) => handleItemDragOver(e, i)}
-            onDrop={(e) => handleItemDrop(e, i)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '10px 8px',
-              borderRadius: 6,
-              background: isDraggingThis ? '#F3F4F6' : '#fff',
-              opacity: isDraggingThis ? 0.35 : 1,
-              borderTop: isHoveredDropTarget ? '2.5px solid #2563EB' : '1px solid transparent',
-              borderBottom: '1px solid #F3F4F6',
-              transition: 'background 0.15s',
-              boxShadow: isHoveredDropTarget ? '0 -2px 6px rgba(37,99,235,0.15)' : 'none',
-              cursor: 'default',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <div
-                title="Drag to reorder or move between sections"
-                style={{ cursor: 'grab', display: 'flex', alignItems: 'center', padding: '4px 2px', color: '#9CA3AF', touchAction: 'none' }}
-              >
-                <GripVertical size={16} />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <button
-                  type="button"
-                  title="Move up"
-                  disabled={i === 0}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (i > 0) {
-                      if (onMoveItem) onMoveItem(listId, i, listId, i - 1)
-                      else {
-                        const copy = [...items]
-                        const [m] = copy.splice(i, 1)
-                        copy.splice(i - 1, 0, m)
-                        setItems(copy)
-                      }
-                    }
-                  }}
-                  style={{
-                    border: '1px solid #E5E7EB',
-                    background: i === 0 ? '#F9FAFB' : '#fff',
-                    color: i === 0 ? '#D1D5DB' : '#4B5563',
-                    cursor: i === 0 ? 'not-allowed' : 'pointer',
-                    borderRadius: 3,
-                    padding: '2px 4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    lineHeight: 1,
-                  }}
-                >
-                  <ChevronUp size={11} />
-                </button>
-                <button
-                  type="button"
-                  title="Move down"
-                  disabled={i === items.length - 1}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (i < items.length - 1) {
-                      if (onMoveItem) onMoveItem(listId, i, listId, i + 1)
-                      else {
-                        const copy = [...items]
-                        const [m] = copy.splice(i, 1)
-                        copy.splice(i + 1, 0, m)
-                        setItems(copy)
-                      }
-                    }
-                  }}
-                  style={{
-                    border: '1px solid #E5E7EB',
-                    background: i === items.length - 1 ? '#F9FAFB' : '#fff',
-                    color: i === items.length - 1 ? '#D1D5DB' : '#4B5563',
-                    cursor: i === items.length - 1 ? 'not-allowed' : 'pointer',
-                    borderRadius: 3,
-                    padding: '2px 4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    lineHeight: 1,
-                  }}
-                >
-                  <ChevronDown size={11} />
-                </button>
-              </div>
+          <div key={section.id} style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 12 }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', margin: 0 }}>{section.title}</label>
+              {section.hint && <span style={{ fontSize: '0.72rem', color: '#6B7280' }}>{section.hint}</span>}
             </div>
-            <div style={{ flex: 1, position: 'relative' }}>
-              <input
-                value={item.label || ''}
-                onChange={e => updateItem(i, { label: e.target.value })}
-                placeholder="Item title"
-                maxLength={ITEM_TITLE_MAX}
-                style={{ ...baseInput, width: '100%', paddingRight: 40 }}
-              />
-              <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>
-                {(item.label || '').length}/{ITEM_TITLE_MAX}
-              </span>
-            </div>
-            <div style={{ flex: 1.5, position: 'relative' }}>
-              <input
-                value={item.description || ''}
-                onChange={e => updateItem(i, { description: e.target.value })}
-                placeholder="Item description"
-                maxLength={ITEM_DESCRIPTION_MAX}
-                style={{ ...baseInput, width: '100%', paddingRight: 48 }}
-              />
-              <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>
-                {(item.description || '').length}/{ITEM_DESCRIPTION_MAX}
-              </span>
-            </div>
-            {onTransferItem && otherListName && (
-              <button
-                type="button"
-                onClick={() => onTransferItem(i)}
-                title={`Move to ${otherListName}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  background: '#F0FDFA',
-                  border: '1px solid #CCFBF1',
-                  color: '#0D9488',
-                  borderRadius: 6,
-                  padding: '5px 9px',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <ArrowUpDown size={12} />
-                To {otherListName}
-              </button>
-            )}
+            <ItemContainer id={section.id} items={items} emptyText={section.emptyText}>
+              {items.map((item, i) => (
+                <SortableRow key={item.id} id={item.id} data={{ list: section.id }}>
+                  {({ handle, isDragging }) => (
+                    <ItemRow
+                      item={item}
+                      index={i}
+                      count={items.length}
+                      handle={handle}
+                      isDragging={isDragging}
+                      listLabel={section.title}
+                      onChange={patch => update(section.id, items.map((it, idx) => idx === i ? { ...it, ...patch } : it))}
+                      onDelete={() => update(section.id, items.filter((_, idx) => idx !== i))}
+                      onMove={(from, to) => moveWithin(section.id, from, to)}
+                      transferLabel={section.transferLabel}
+                      onTransfer={section.transferTo ? () => transfer(section.id, i, section.transferTo) : undefined}
+                    />
+                  )}
+                </SortableRow>
+              ))}
+            </ItemContainer>
             <button
               type="button"
-              onClick={() => deleteItem(i)}
-              title="Delete item"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', display: 'flex', flexShrink: 0, padding: 4 }}
+              onClick={() => update(section.id, [...items, { id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: '', description: '' }])}
+              style={{ marginTop: 14, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}
             >
-              <Trash2 size={16} />
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
+              <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>{section.addLabel}</span>
             </button>
           </div>
         )
       })}
-      <button
-        type="button"
-        onClick={addItem}
-        style={{ marginTop: 14, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}
-      >
-        <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-        <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>{addLabel}</span>
-      </button>
-    </div>
+      <DragOverlay dropAnimation={{ duration: 180, easing: 'ease' }}>
+        {activeItem ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 6, background: '#fff', border: '1px solid #BFDBFE', boxShadow: '0 10px 24px rgba(15,23,42,0.18)', cursor: 'grabbing', fontSize: '0.8rem', color: '#111' }}>
+            <GripVertical size={16} color="#2563EB" />
+            <strong style={{ fontWeight: 600 }}>{activeItem.label || 'Item'}</strong>
+            {activeItem.description && <span style={{ color: '#6B7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeItem.description}</span>}
+          </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   )
 }
 
@@ -1018,61 +1171,17 @@ function Step2TripPage() {
   const transport = d.transport || []
   const customParagraphs = d.customParagraphs || []
 
-  const handleMoveBetweenOrWithin = (sourceListId, fromIndex, targetListId, toIndex) => {
-    if (sourceListId === targetListId) {
-      if (sourceListId === 'included') {
-        const copy = [...includedItems]
-        const [moved] = copy.splice(fromIndex, 1)
-        if (!moved) return
-        copy.splice(toIndex, 0, moved)
-        set('includedItems', copy)
-      } else if (sourceListId === 'notIncluded') {
-        const copy = [...notIncludedItems]
-        const [moved] = copy.splice(fromIndex, 1)
-        if (!moved) return
-        copy.splice(toIndex, 0, moved)
-        set('notIncludedItems', copy)
-      } else if (sourceListId === 'highlights') {
-        const copy = [...highlights]
-        const [moved] = copy.splice(fromIndex, 1)
-        if (!moved) return
-        copy.splice(toIndex, 0, moved)
-        set('highlights', copy)
-      }
-      return
+  // Every item needs a unique id for drag & drop (older trips may lack one).
+  useEffect(() => {
+    const taken = new Set()
+    const inc = ensureItemIds(includedItems, 'inc', taken)
+    const exc = ensureItemIds(notIncludedItems, 'exc', taken)
+    const hig = ensureItemIds(highlights, 'hl', new Set())
+    if (inc.changed || exc.changed || hig.changed) {
+      updateWizardData({ includedItems: inc.list, notIncludedItems: exc.list, highlights: hig.list })
     }
-
-    // Moving between Included and Not Included
-    const srcList = sourceListId === 'included' ? [...includedItems] : [...notIncludedItems]
-    const destList = targetListId === 'included' ? [...includedItems] : [...notIncludedItems]
-    const [moved] = srcList.splice(fromIndex, 1)
-    if (!moved) return
-    const insertIdx = toIndex != null ? Math.min(toIndex, destList.length) : destList.length
-    destList.splice(insertIdx, 0, moved)
-
-    updateWizardData({
-      includedItems: sourceListId === 'included' ? srcList : destList,
-      notIncludedItems: sourceListId === 'included' ? destList : srcList,
-    })
-  }
-
-  const handleTransferFromIncluded = (index) => {
-    const src = [...includedItems]
-    const dest = [...notIncludedItems]
-    const [moved] = src.splice(index, 1)
-    if (!moved) return
-    dest.push(moved)
-    updateWizardData({ includedItems: src, notIncludedItems: dest })
-  }
-
-  const handleTransferFromNotIncluded = (index) => {
-    const src = [...notIncludedItems]
-    const dest = [...includedItems]
-    const [moved] = src.splice(index, 1)
-    if (!moved) return
-    dest.push(moved)
-    updateWizardData({ includedItems: dest, notIncludedItems: src })
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Custom paragraphs — always edit the latest list in the store (the rich
   // text editors report changes from DOM events).
@@ -1133,49 +1242,24 @@ function Step2TripPage() {
           <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
           <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add custom paragraph</span>
         </button>
-        {/* What's Included */}
-        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', margin: 0 }}>What's Included?</label>
-            <span style={{ fontSize: '0.72rem', color: '#6B7280' }}>Drag & drop items between or within lists to reorder</span>
-          </div>
-          <ItemList
-            items={includedItems}
-            setItems={items => set('includedItems', items)}
-            addLabel="Add included item"
-            listId="included"
-            onMoveItem={handleMoveBetweenOrWithin}
-            otherListName="Not Included"
-            onTransferItem={handleTransferFromIncluded}
-          />
-        </div>
-        {/* What's Not Included */}
-        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', margin: 0 }}>What's not included?</label>
-            <span style={{ fontSize: '0.72rem', color: '#6B7280' }}>Drag & drop items between or within lists to reorder</span>
-          </div>
-          <ItemList
-            items={notIncludedItems}
-            setItems={items => set('notIncludedItems', items)}
-            addLabel="Add not included item"
-            listId="notIncluded"
-            onMoveItem={handleMoveBetweenOrWithin}
-            otherListName="Included"
-            onTransferItem={handleTransferFromNotIncluded}
-          />
-        </div>
-        {/* Highlights */}
-        <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
-          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Highlights</label>
-          <ItemList
-            items={highlights}
-            setItems={items => set('highlights', items)}
-            addLabel="Add highlight"
-            listId="highlights"
-            onMoveItem={handleMoveBetweenOrWithin}
-          />
-        </div>
+        {/* What's Included / Not included: one drag & drop board, items can
+            move between the two lists (platform tests 25/11 #2.1). */}
+        <SortableItemBoard
+          lists={{ included: includedItems, notIncluded: notIncludedItems }}
+          onChange={next => updateWizardData({ includedItems: next.included, notIncludedItems: next.notIncluded })}
+          sections={[
+            { id: 'included', title: "What's Included?", addLabel: 'Add included item', transferTo: 'notIncluded', transferLabel: 'Not Included', hint: 'Drag the grip to reorder or to move an item to "not included"', emptyText: 'No items yet. Drag items here from "not included" or click "Add included item".' },
+            { id: 'notIncluded', title: "What's not included?", addLabel: 'Add not included item', transferTo: 'included', transferLabel: 'Included', hint: 'Drag the grip to reorder or to move an item to "included"', emptyText: 'No items yet. Drag items here from "included" or click "Add not included item".' },
+          ]}
+        />
+        {/* Highlights: its own board — never mixes with Included / Not included. */}
+        <SortableItemBoard
+          lists={{ highlights }}
+          onChange={next => set('highlights', next.highlights)}
+          sections={[
+            { id: 'highlights', title: 'Highlights', addLabel: 'Add highlight', hint: 'Drag the grip to reorder', emptyText: 'No highlights yet. Click "Add highlight".' },
+          ]}
+        />
         {/* Hotels */}
         <div style={{ marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #E5E7EB' }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 14 }}>Hotels</label>
@@ -1445,15 +1529,15 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
             {pkg.hasBookingDeadline && (
               <div style={{ marginTop: 10 }}>
                 <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', marginBottom: 4 }}>Deadline date</label>
-                <input
-                  type="date"
+                <DateInput
+                  aria-label="Booking deadline"
                   value={pkg.bookingDeadlineDate || ''}
                   max={wizardData.startDate || undefined}
                   onChange={e => up('bookingDeadlineDate', e.target.value)}
                   style={{ ...baseInput, width: 200 }}
                 />
                 {wizardData.startDate && (
-                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>Must be on or before the trip start date ({wizardData.startDate}).</p>
+                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>Must be on or before the trip start date ({formatDate(wizardData.startDate)}).</p>
                 )}
               </div>
             )}
@@ -1464,7 +1548,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
   )
 }
 
-function AddonRow({ addon, onChange, onDelete }) {
+function AddonRow({ addon, onChange, onDelete, handle, isDragging }) {
   const { wizardData } = useTripsStore()
   const [expanded, setExpanded] = useState(true)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
@@ -1477,7 +1561,11 @@ function AddonRow({ addon, onChange, onDelete }) {
   return (
     <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', cursor: 'pointer', borderBottom: expanded ? '1px solid #E5E7EB' : 'none' }} onClick={() => setExpanded(v => !v)}>
-        <GripVertical size={15} color="#9CA3AF" />
+        {handle ? (
+          <span onClick={e => e.stopPropagation()} style={{ display: 'flex' }}>
+            <DragHandle handle={handle} isDragging={isDragging} size={15} label={`Drag the add-on "${addon.name || 'add-on'}" to reorder`} />
+          </span>
+        ) : <GripVertical size={15} color="#9CA3AF" />}
         <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#374151' }}>{addon.name || 'New Add-on'}</span>
         <span style={{ color: '#9CA3AF' }}>{expanded ? '▲' : '▼'}</span>
         <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Trash2 size={14} /></button>
@@ -1638,15 +1726,15 @@ function AddonRow({ addon, onChange, onDelete }) {
             <YesNo value={addon.hasDeadline || false} onChange={v => up('hasDeadline', v)} />
             {addon.hasDeadline && (
               <div style={{ marginTop: 10 }}>
-                <input
-                  type="date"
+                <DateInput
+                  aria-label="Add-on booking deadline"
                   value={addon.deadlineDate || ''}
                   max={wizardData.startDate || undefined}
                   onChange={e => up('deadlineDate', e.target.value)}
                   style={{ ...baseInput, width: 200 }}
                 />
                 {wizardData.startDate && (
-                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>Must be on or before the trip start date ({wizardData.startDate}).</p>
+                  <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#9CA3AF' }}>Must be on or before the trip start date ({formatDate(wizardData.startDate)}).</p>
                 )}
               </div>
             )}
@@ -1729,7 +1817,7 @@ function AddQuestionModal({ initialData, onSave, onClose }) {
   )
 }
 
-function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onMoveQ, onUpdateTask, onDeleteTask, onDeleteQ }) {
+function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onReorderQ, onUpdateTask, onDeleteTask, onDeleteQ, handle, isDragging }) {
   const [expanded, setExpanded] = useState(true)
   const title = isCheckout ? 'Checkout Info' : task?.title
   const subtitle = isCheckout ? 'Information collected at checkout' : (task?.subtitle || 'Information collected after checkout')
@@ -1737,8 +1825,13 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onMoveQ, onUp
 
   return (
     <div style={{ padding: 24, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, gap: 10 }}>
+        {handle && (
+          <div style={{ paddingTop: 2 }}>
+            <DragHandle handle={handle} isDragging={isDragging} label={`Drag the task "${title || 'task'}" to reorder`} />
+          </div>
+        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
           {isCheckout ? (
             <h4 style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>{title}</h4>
           ) : (
@@ -1772,19 +1865,20 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onMoveQ, onUp
       {expanded && (
         <>
           <div>
-            {(questions || []).map((q, i) => (
-              <div key={q.id || i} style={{ padding: '12px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none' }}>
+            {/* Questions: drag the grip to reorder (saved in the same list). */}
+            <SortableList items={questions || []} getId={(q) => q.id} onReorder={(next) => onReorderQ && onReorderQ(next)}>
+              {(q, i, { handle: qHandle, isDragging: qDragging }) => (
+              <div style={{ padding: '12px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none', background: qDragging ? '#EFF6FF' : '#fff' }}>
                 <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <GripVertical size={15} color="#9CA3AF" style={{ marginRight: 14, cursor: 'grab' }} />
+                  <div style={{ marginRight: 10 }}>
+                    <DragHandle handle={qHandle} isDragging={qDragging} size={15} label={`Drag the question "${q.label}" to reorder`} />
+                  </div>
                   <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#4B5563' }}>
                     {q.label} {q.required && <span style={{ color: '#F97316' }}>*</span>}
                   </span>
                   <div style={{ display: 'flex', gap: 14, alignItems: 'center', color: '#9CA3AF' }}>
-                    <span style={{ cursor: 'pointer', display: 'flex' }} title="Edit question" onClick={() => onEditQ && onEditQ(q)}><Pencil size={13} /></span>
-                    <span style={{ cursor: 'pointer', display: 'flex' }} title="Delete question" onClick={() => onDeleteQ && onDeleteQ(q.id)}><Trash2 size={13} /></span>
-                    {onMoveQ && (
-                      <span style={{ cursor: 'pointer', display: 'flex' }} title="Move question" onClick={() => onMoveQ(i)}><ArrowUpDown size={13} /></span>
-                    )}
+                    <button type="button" style={{ cursor: 'pointer', display: 'flex', background: 'none', border: 'none', padding: 0, color: 'inherit' }} title="Edit question" aria-label={`Edit the question "${q.label}"`} onClick={() => onEditQ && onEditQ(q)}><Pencil size={13} /></button>
+                    <button type="button" style={{ cursor: 'pointer', display: 'flex', background: 'none', border: 'none', padding: 0, color: 'inherit' }} title="Delete question" aria-label={`Delete the question "${q.label}"`} onClick={() => onDeleteQ && onDeleteQ(q.id)}><Trash2 size={13} /></button>
                   </div>
                 </div>
                 {Array.isArray(q.options) && q.options.length > 0 && (
@@ -1802,7 +1896,8 @@ function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onMoveQ, onUp
                   </div>
                 )}
               </div>
-            ))}
+              )}
+            </SortableList>
           </div>
           <button onClick={onAddQ} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0, marginTop: 20 }}>
             <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0284C7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
@@ -2004,7 +2099,7 @@ function canSaveTask(draft) {
 const EMPTY_TASK_DRAFT = { title: '', description: '', is_mandatory: false, stage: 'registration', task_type: 'text', optionsText: '' }
 
 function TripTasksSection({ tripId }) {
-  const { wizardData, addTripTask, addTripTasks, updateTripTask, deleteTripTask, updateWizardData } = useTripsStore()
+  const { wizardData, addTripTask, addTripTasks, updateTripTask, deleteTripTask, updateWizardData, reorderTripTasks } = useTripsStore()
   const items = wizardData.tasks || []
 
   const [openFolders, setOpenFolders] = useState({
@@ -2073,6 +2168,75 @@ function TripTasksSection({ tripId }) {
       })
     }
     setDeletingId(null)
+  }
+
+  // ── Drag & drop (platform tests 25/11 #2.1): within a stage and between
+  // stages; the new order is saved with PUT /trips/{id}/tasks/reorder.
+  const taskSensors = useDndSensors()
+  const taskCollision = pointerFirstCollision(id => typeof id === 'string' && id.startsWith('stage:'))
+  const [activeTaskId, setActiveTaskId] = useState(null)
+  const dragStart = useRef(null)
+  const activeTask = activeTaskId ? items.find(t => t.id === activeTaskId) : null
+  const stageOfTask = (t) => (t && t.stage) || 'registration'
+  const stageOfId = (id, list = items) => {
+    if (typeof id === 'string' && id.startsWith('stage:')) return id.slice(6)
+    const t = list.find(x => x.id === id)
+    return t ? stageOfTask(t) : null
+  }
+  const setTasksLocal = (list) => updateWizardData({ tasks: list })
+
+  const handleTaskDragStart = ({ active }) => {
+    setActiveTaskId(active.id)
+    dragStart.current = { tasks: items, stage: stageOfId(active.id) }
+  }
+  const handleTaskDragOver = ({ active, over }) => {
+    if (!over) return
+    const current = useTripsStore.getState().wizardData.tasks || []
+    const fromStage = stageOfId(active.id, current)
+    const toStage = stageOfId(over.id, current)
+    if (!fromStage || !toStage || fromStage === toStage) return
+    const moving = current.find(t => t.id === active.id)
+    if (!moving) return
+    const rest = current.filter(t => t.id !== active.id)
+    let insertAt
+    if (typeof over.id === 'string' && over.id.startsWith('stage:')) {
+      const lastOfStage = rest.map(stageOfTask).lastIndexOf(toStage)
+      insertAt = lastOfStage >= 0 ? lastOfStage + 1 : rest.length
+    } else {
+      const overIndex = rest.findIndex(t => t.id === over.id)
+      const translated = active.rect.current.translated
+      const below = translated && over.rect ? translated.top > over.rect.top + over.rect.height / 2 : false
+      insertAt = overIndex >= 0 ? overIndex + (below ? 1 : 0) : rest.length
+    }
+    setTasksLocal([...rest.slice(0, insertAt), { ...moving, stage: toStage }, ...rest.slice(insertAt)])
+  }
+  const handleTaskDragCancel = () => {
+    setActiveTaskId(null)
+    if (dragStart.current) setTasksLocal(dragStart.current.tasks)
+    dragStart.current = null
+  }
+  const handleTaskDragEnd = async ({ active, over }) => {
+    setActiveTaskId(null)
+    const start = dragStart.current
+    dragStart.current = null
+    if (!start) return
+    if (!over) { setTasksLocal(start.tasks); return }
+    let list = useTripsStore.getState().wizardData.tasks || []
+    const toStage = stageOfId(active.id, list)
+    const overStage = stageOfId(over.id, list)
+    if (toStage && overStage === toStage && over.id !== active.id && !(typeof over.id === 'string' && over.id.startsWith('stage:'))) {
+      const from = list.findIndex(t => t.id === active.id)
+      const to = list.findIndex(t => t.id === over.id)
+      if (from >= 0 && to >= 0) list = arrayMove(list, from, to)
+    }
+    if (list === start.tasks) return
+    setTasksLocal(list)
+    const idsOf = (stage) => list.filter(t => stageOfTask(t) === stage).map(t => t.id)
+    const saved = await reorderTripTasks(tripId, idsOf(toStage), toStage)
+    if (saved && start.stage && start.stage !== toStage) await reorderTripTasks(tripId, idsOf(start.stage))
+    if (!saved) { setTasksLocal(start.tasks); return }
+    const fresh = await tripsApi.listTasks(tripId).catch(() => null)
+    if (Array.isArray(fresh)) setTasksLocal(fresh)
   }
 
   const handleQuickMoveStage = async (task, newStage) => {
@@ -2164,6 +2328,14 @@ function TripTasksSection({ tripId }) {
         )}
       </div>
 
+      <DndContext
+        sensors={taskSensors}
+        collisionDetection={taskCollision}
+        onDragStart={handleTaskDragStart}
+        onDragOver={handleTaskDragOver}
+        onDragEnd={handleTaskDragEnd}
+        onDragCancel={handleTaskDragCancel}
+      >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {TASK_SUBFOLDERS.map(folder => {
           const isOpen = !!openFolders[folder.key]
@@ -2252,21 +2424,23 @@ function TripTasksSection({ tripId }) {
               {/* Folder Content */}
               {isOpen && (
                 <div style={{ padding: '14px 18px' }}>
+                  <TaskStageDrop id={`stage:${folder.key}`} color={folder.color}>
                   {folderTasks.length === 0 && !isAddingHere && (
                     <div style={{ padding: '14px', textAlign: 'center', color: '#9CA3AF', fontSize: '0.78rem', background: '#FAFAFA', borderRadius: 6, border: '1px dashed #E5E7EB' }}>
-                      No tasks in this subfolder yet. Click "+ Add Task" to create one for this stage.
+                      No tasks in this subfolder yet. Click "+ Add Task" to create one, or drag a task here from another stage.
                     </div>
                   )}
 
-                  {/* Tasks List */}
+                  {/* Tasks List — drag the grip to reorder, or into another stage (#2.1) */}
+                  <SortableContext items={folderTasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {folderTasks.map(task => {
                       const isEditingThis = editingTask?.id === task.id
 
                       if (isEditingThis) {
                         return (
+                          <SortableRow key={task.id} id={task.id} disabled>{() => (
                           <div
-                            key={task.id}
                             style={{
                               padding: 14,
                               background: '#F9FAFB',
@@ -2336,12 +2510,14 @@ function TripTasksSection({ tripId }) {
                               </div>
                             </div>
                           </div>
+                          )}</SortableRow>
                         )
                       }
 
                       return (
+                        <SortableRow key={task.id} id={task.id} data={{ stage: folder.key }}>{({ handle, isDragging }) => (
                         <div
-                          key={task.id}
+                          data-task-title={task.title}
                           style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -2354,7 +2530,7 @@ function TripTasksSection({ tripId }) {
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-                            <div style={{ color: '#9CA3AF' }}><GripVertical size={15} /></div>
+                            <DragHandle handle={handle} isDragging={isDragging} size={15} label={`Drag the task "${task.title}" to reorder or into another stage`} />
                             <div style={{ minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1F2937' }}>
@@ -2428,9 +2604,12 @@ function TripTasksSection({ tripId }) {
                             </button>
                           </div>
                         </div>
+                        )}</SortableRow>
                       )
                     })}
                   </div>
+                  </SortableContext>
+                  </TaskStageDrop>
 
                   {/* Inline Add Task Form under this folder */}
                   {isAddingHere && (
@@ -2513,6 +2692,28 @@ function TripTasksSection({ tripId }) {
           )
         })}
       </div>
+      <DragOverlay dropAnimation={{ duration: 180, easing: 'ease' }}>
+        {activeTask ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: '#fff', border: '1px solid #BFDBFE', borderRadius: 8, boxShadow: '0 10px 24px rgba(15,23,42,0.18)', cursor: 'grabbing', fontSize: '0.82rem', fontWeight: 600, color: '#1F2937' }}>
+            <GripVertical size={15} color="#2563EB" /> {activeTask.title}
+          </div>
+        ) : null}
+      </DragOverlay>
+      </DndContext>
+    </div>
+  )
+}
+
+// Drop area of one task stage (also accepts drops when the stage is empty).
+function TaskStageDrop({ id, color, children }) {
+  const { setNodeRef, isOver } = useDroppable({ id })
+  return (
+    <div
+      ref={setNodeRef}
+      data-task-stage={id}
+      style={{ borderRadius: 8, minHeight: 44, outline: isOver ? `2px dashed ${color || '#2563EB'}` : '2px dashed transparent', outlineOffset: 4, transition: 'outline-color 0.15s' }}
+    >
+      {children}
     </div>
   )
 }
@@ -2648,6 +2849,12 @@ function Step4AddonsContent() {
   const setAddons = a => set('addons', a)
   const offeringAddons = d.offeringAddons !== false
 
+  useEffect(() => {
+    const fixed = ensureItemIds(addons, 'addon')
+    if (fixed.changed) updateWizardData({ addons: fixed.list })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <div>
       {/* Add-ons section */}
@@ -2656,9 +2863,11 @@ function Step4AddonsContent() {
         <YesNo value={offeringAddons} onChange={v => set('offeringAddons', v)} />
         {offeringAddons && (
           <div style={{ marginTop: 20 }}>
-            {addons.map((addon, i) => (
-              <AddonRow key={addon.id || i} addon={addon} onChange={a => setAddons(addons.map((x, idx) => idx === i ? a : x))} onDelete={() => setAddons(addons.filter((_, idx) => idx !== i))} />
-            ))}
+            <SortableList items={addons} getId={(a) => a.id} onReorder={setAddons}>
+              {(addon, i, { handle, isDragging }) => (
+                <AddonRow addon={addon} handle={handle} isDragging={isDragging} onChange={a => setAddons(addons.map((x, idx) => idx === i ? a : x))} onDelete={() => setAddons(addons.filter((_, idx) => idx !== i))} />
+              )}
+            </SortableList>
             <button onClick={() => setAddons([...addons, { id: `addon-${Date.now()}`, name: '', price: '', enabled: true }])} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0 }}>
               <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
               <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add add-on</span>
@@ -2728,15 +2937,24 @@ function Step5ParticipantInfoContent() {
     setEditingQuestion(null)
   }
 
-  const handleMoveCheckoutQ = (index) => {
-    if (index < 0 || index >= checkoutQs.length) return
-    const nextIndex = (index + 1) % checkoutQs.length
-    const copy = [...checkoutQs]
-    const temp = copy[index]
-    copy[index] = copy[nextIndex]
-    copy[nextIndex] = temp
-    setCheckoutQs(copy)
-  }
+  // Questions (and question ids) need stable ids for drag & drop.
+  useEffect(() => {
+    const qs = ensureItemIds(checkoutQs, 'q')
+    let tasksChanged = false
+    const blocks = ensureItemIds(tasks, 'task')
+    const nextTasks = blocks.list.map(t => {
+      const inner = ensureItemIds(t.questions || [], 'q')
+      if (inner.changed) { tasksChanged = true; return { ...t, questions: inner.list } }
+      return t
+    })
+    if (qs.changed || blocks.changed || tasksChanged) {
+      updateWizardData({
+        ...(qs.changed ? { checkoutQuestions: qs.list } : {}),
+        ...(blocks.changed || tasksChanged ? { postBookingTasks: nextTasks } : {}),
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div>
@@ -2745,7 +2963,7 @@ function Step5ParticipantInfoContent() {
         questions={checkoutQs}
         onAddQ={() => setActiveTask('checkout')}
         onEditQ={handleEditQ}
-        onMoveQ={handleMoveCheckoutQ}
+        onReorderQ={setCheckoutQs}
         onDeleteQ={id => setCheckoutQs(checkoutQs.filter(q => q.id !== id))}
       />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 20 }}>
@@ -2753,18 +2971,23 @@ function Step5ParticipantInfoContent() {
         <span style={{ padding: '0 12px' }}>After booking is confirmed</span>
         <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
       </div>
-      {tasks.map(task => (
-        <TaskBlock
-          key={task.id}
-          task={task}
-          questions={task.questions || []}
-          onUpdateTask={t => setTasks(tasks.map(x => x.id === t.id ? t : x))}
-          onDeleteTask={() => setTasks(tasks.filter(t => t.id !== task.id))}
-          onEditQ={handleEditQ}
-          onDeleteQ={id => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: (t.questions || []).filter(q => q.id !== id) } : t))}
-          onAddQ={() => setActiveTask(task.id)}
-        />
-      ))}
+      {/* Post-booking task blocks: drag the grip to reorder (saved in postBookingTasks). */}
+      <SortableList items={tasks} getId={(t) => t.id} onReorder={setTasks}>
+        {(task, _i, { handle, isDragging }) => (
+          <TaskBlock
+            task={task}
+            handle={handle}
+            isDragging={isDragging}
+            questions={task.questions || []}
+            onUpdateTask={t => setTasks(tasks.map(x => x.id === t.id ? t : x))}
+            onDeleteTask={() => setTasks(tasks.filter(t => t.id !== task.id))}
+            onEditQ={handleEditQ}
+            onReorderQ={qs => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: qs } : t))}
+            onDeleteQ={id => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: (t.questions || []).filter(q => q.id !== id) } : t))}
+            onAddQ={() => setActiveTask(task.id)}
+          />
+        )}
+      </SortableList>
       <button onClick={() => setTasks([...tasks, { id: `task-${Date.now()}`, title: 'New Task', subtitle: 'Information collected after checkout', dueText: 'Specify date', remindersText: 'Auto-reminders inactive', questions: [] }])} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 20px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>
         <span style={{ width: 22, height: 22, borderRadius: 4, background: '#E0F2FE', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={13} /></span>
         <span style={{ fontSize: '0.85rem', color: '#2563EB', fontWeight: 600 }}>Add another task</span>
@@ -2867,8 +3090,8 @@ function DiscountModal({ onClose, onSave }) {
       value: Number(value),
       max_uses: maxUses === '' ? null : Number(maxUses),
       validity_type: validityType,
-      valid_from: validityType === 'dates' && validFrom ? new Date(validFrom).toISOString() : null,
-      expires_at: validityType === 'dates' && expiresAt ? new Date(expiresAt).toISOString() : null,
+      valid_from: validityType === 'dates' && validFrom ? isoDateToUtcMidnight(validFrom) : null,
+      expires_at: validityType === 'dates' && expiresAt ? isoDateToUtcMidnight(expiresAt) : null,
       valid_before_days_from_trip_start: validityType === 'trip_start' && daysBeforeStart !== '' ? Number(daysBeforeStart) : null,
     })
     setSaving(false)
@@ -2924,11 +3147,11 @@ function DiscountModal({ onClose, onSave }) {
             <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
               <div style={{ flex: 1 }}>
                 <span style={{ display: 'block', fontSize: '0.7rem', color: '#9CA3AF', marginBottom: 4 }}>From</span>
-                <input type="date" value={validFrom} onChange={e => setValidFrom(e.target.value)} style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} />
+                <DateInput aria-label="Valid from" value={validFrom} onChange={e => setValidFrom(e.target.value)} style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} />
               </div>
               <div style={{ flex: 1 }}>
                 <span style={{ display: 'block', fontSize: '0.7rem', color: '#9CA3AF', marginBottom: 4 }}>Until</span>
-                <input type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} />
+                <DateInput aria-label="Valid until" value={expiresAt} min={validFrom || undefined} onChange={e => setExpiresAt(e.target.value)} style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} />
               </div>
             </div>
           )}
@@ -2977,8 +3200,8 @@ function TripDiscountsSection({ tripId }) {
 
   const describeValidity = (d) => {
     if (d.validity_type === 'dates') {
-      const from = d.valid_from ? new Date(d.valid_from).toLocaleDateString() : '—'
-      const to = d.expires_at ? new Date(d.expires_at).toLocaleDateString() : '—'
+      const from = formatDate(d.valid_from, '—')
+      const to = formatDate(d.expires_at, '—')
       return `${from} – ${to}`
     }
     if (d.validity_type === 'trip_start') {
@@ -3101,6 +3324,67 @@ function Step3ItineraryTasks() {
   )
 }
 
+// Booking lead time + cancellation policy of this trip (platform tests 25/11
+// #2.15). Starts from Site settings → Booking defaults; editing any value makes
+// it this trip's own policy (trip_metadata.bookingPolicy), shown on the trip
+// page's Price / Terms tab. "Use the defaults" goes back to the central one.
+function BookingPolicySection() {
+  const { wizardData, updateWizardData } = useTripsStore()
+  const [defaults, setDefaults] = useState(DEFAULT_BOOKING_SETTINGS)
+  useEffect(() => {
+    let cancelled = false
+    siteSettingsApi.get('booking')
+      .then(res => { if (!cancelled && res?.value) setDefaults({ ...DEFAULT_BOOKING_SETTINGS, ...res.value }) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+  const own = wizardData.bookingPolicy
+  const policy = own || defaults
+  const setPolicy = (patch) => updateWizardData({ bookingPolicy: { ...policy, ...patch } })
+  return (
+    <div data-testid="trip-booking-policy">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+        <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Booking policy</h4>
+        <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: own ? '#FEF3C7' : '#EFF6FF', color: own ? '#92400E' : '#1D4ED8' }}>
+          {own ? 'Custom for this trip' : 'Site settings defaults'}
+        </span>
+      </div>
+      <HelpText style={{ margin: '0 0 16px' }}>
+        Shown on the trip page (Price / Terms). The defaults come from Settings → Site settings → Booking defaults; change any value to set a policy for this trip only.
+      </HelpText>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+        <label htmlFor="trip-lead-days" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#4B5563' }}>Booking lead time (days)</label>
+        <input
+          id="trip-lead-days"
+          type="number"
+          min={0}
+          max={730}
+          value={policy.leadDays ?? ''}
+          onChange={e => setPolicy({ leadDays: e.target.value === '' ? 0 : Number(e.target.value) })}
+          style={{ ...baseInput, width: 100 }}
+        />
+        <span style={{ fontSize: '0.72rem', color: '#6B7280' }}>Bookings close this many days before departure.</span>
+      </div>
+      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Cancellation policy</label>
+      <CancellationTermsEditor
+        idPrefix="trip-cancel"
+        terms={policy.cancellationTerms || []}
+        note={policy.cancellationNote || ''}
+        onChange={patch => setPolicy(patch)}
+      />
+      {own && (
+        <button
+          type="button"
+          onClick={() => updateWizardData({ bookingPolicy: null })}
+          style={{ marginTop: 10, background: 'none', border: 'none', padding: 0, color: '#2563EB', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.74rem' }}
+        >
+          Use the Site settings defaults again
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Step4PricingPackagesAddons() {
   const { wizardData, updateWizardData, editingTripId } = useTripsStore()
   const packages = wizardData.packages?.length ? wizardData.packages : [{ id: `pkg-${Date.now()}`, availability: 'Unlimited' }]
@@ -3126,6 +3410,8 @@ function Step4PricingPackagesAddons() {
         <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
         <h4 style={{ margin: '0 0 20px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Add-ons & Carbon Offsets</h4>
         <Step4AddonsContent />
+        <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
+        <BookingPolicySection />
       </div>
       <SideCard title="Pricing & Add-ons">
         <p style={{ marginBottom: 12 }}>Configure bookable packages, optional add-ons, and carbon offset contributions for participants.</p>
@@ -3198,7 +3484,47 @@ export default function CreateTripWizard({ onRouteBack }) {
     isWizardOpen, wizardStep, setWizardStep, closeWizard,
     saveDraft, autoSaveDraft, publishFromWizard, finishWizardPublish,
     editingTripId, wizardData, updateWizardData, openPreview, addToast,
+    isWizardDirty, wizardBaseline,
   } = useTripsStore()
+  // Re-render on every change so the unsaved-changes state is current.
+  const dirty = isWizardDirty()
+  const [openingPreview, setOpeningPreview] = useState(false)
+
+  // Platform tests 25/11 #2.13: warn before the tab/window is closed or
+  // reloaded while the wizard has unsaved changes.
+  useEffect(() => {
+    if (!dirty) return undefined
+    const onBeforeUnload = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+      return ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty, wizardBaseline])
+
+  // Public page of this trip: published → its page; not published (draft,
+  // deactivated, private) → a signed preview link (#1.5).
+  const rawStatus = String(wizardData?.rawStatus || '').toLowerCase()
+  const isLive = Boolean(editingTripId) && rawStatus && !['draft', 'daft', 'archived', 'cancelled', 'deactivated'].includes(rawStatus) && (wizardData?.visibility || 'public') !== 'private'
+  const openTripPreview = async () => {
+    const tab = window.open('about:blank', '_blank')
+    setOpeningPreview(true)
+    try {
+      let tripId = editingTripId
+      if (!tripId || dirty) tripId = await saveDraft(true)
+      if (!tripId) { tab?.close(); return }
+      const link = await tripsApi.previewLink(tripId)
+      const url = `${getTripOrigin()}${link.path}`
+      if (tab) tab.location.href = url
+      else window.open(url, '_blank', 'noopener')
+    } catch (err) {
+      tab?.close()
+      addToast?.({ type: 'error', message: err?.message || 'Could not create the preview link.' })
+    } finally {
+      setOpeningPreview(false)
+    }
+  }
 
   const [autoSaveMsg, setAutoSaveMsg] = useState('')
   const [saving, setSaving] = useState(false)
@@ -3256,15 +3582,23 @@ export default function CreateTripWizard({ onRouteBack }) {
     scrollToTop()
   }
 
+  // "← Back": ask first when there are unsaved changes (the modal existed but
+  // was never opened — platform tests 25/11 #2.13).
   const handleClose = () => {
+    if (isWizardDirty()) {
+      setConfirmClose(true)
+      return
+    }
     closeWizard()
     if (onRouteBack) onRouteBack()
   }
 
+  // "Save Draft" keeps the form filled and open (platform tests 25/11 #1.2).
   const handleSaveDraft = async () => {
     setSaving(true)
-    await saveDraft()
+    const id = await saveDraft(true)
     setSaving(false)
+    return id
   }
 
   const handleNextWithSave = async () => {
@@ -3372,6 +3706,29 @@ export default function CreateTripWizard({ onRouteBack }) {
               <button onClick={handlePreview} style={{ width: '100%', height: 42, borderRadius: 8, border: '1px solid #2563EB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#2563EB' }}>
                 Preview
               </button>
+              {/* The trip on the public trips site (VITE_TRIPS_SITE_URL, #1.5) */}
+              {isLive ? (
+                <a
+                  href={currentTripUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="wizard-open-page"
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', height: 36, borderRadius: 8, border: '1px dashed #93C5FD', background: '#F8FAFF', color: '#1D4ED8', textDecoration: 'none', fontSize: '0.72rem', fontWeight: 600, boxSizing: 'border-box' }}
+                >
+                  Open page ↗
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openTripPreview}
+                  disabled={openingPreview}
+                  data-testid="wizard-open-preview"
+                  title="Opens this unpublished trip on the trips site with a private link (valid 7 days). Search engines never index it."
+                  style={{ width: '100%', height: 36, borderRadius: 8, border: '1px dashed #93C5FD', background: '#F8FAFF', cursor: openingPreview ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.72rem', fontWeight: 600, color: '#1D4ED8' }}
+                >
+                  {openingPreview ? 'Opening…' : 'Open preview ↗'}
+                </button>
+              )}
               <button onClick={attemptPublish} style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#2563EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}>
                 Publish
               </button>
@@ -3424,7 +3781,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                 )}
               </div>
               <span style={{ fontSize: '0.7rem', color: '#9CA3AF' }}>
-                {autoSaveMsg || (editingTripId ? '● Draft saved' : 'Not yet saved')}
+                {autoSaveMsg || (dirty ? '● Unsaved changes' : editingTripId ? '● Draft saved' : 'Not yet saved')}
               </span>
             </div>
           </div>
@@ -3440,7 +3797,7 @@ export default function CreateTripWizard({ onRouteBack }) {
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setConfirmClose(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={async () => { await handleSaveDraft(); setConfirmClose(false); closeWizard(); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
+              <button onClick={async () => { const id = await handleSaveDraft(); if (!id) return; setConfirmClose(false); closeWizard(); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
               <button onClick={() => { closeWizard(); setConfirmClose(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Discard</button>
             </div>
           </ConfirmModal>
@@ -3506,8 +3863,8 @@ export default function CreateTripWizard({ onRouteBack }) {
                     ...(wizardData.tripOffered === 'catalogue'
                       ? [{ label: 'Dates', value: 'Catalogue — no fixed dates' }]
                       : [
-                          { label: 'Start', value: wizardData.startDate || '—' },
-                          { label: 'End', value: wizardData.endDate || '—' },
+                          { label: 'Start', value: formatDate(wizardData.startDate, '—') },
+                          { label: 'End', value: formatDate(wizardData.endDate, '—') },
                         ]),
                   ].map(r => (
                     <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 5 }}>

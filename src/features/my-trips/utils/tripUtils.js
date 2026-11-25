@@ -1,6 +1,8 @@
+import { isoDateOnly, todayISO, formatDate as formatDMY } from '../../../utils/dates'
+
 // The "upcoming" status key is the client's Catalogue: trips kept in the
-// inventory without (or before) fixed dates. The key stays "upcoming" because
-// that is what the backend stores; only the label says Catalogue.
+// inventory without fixed dates. The key stays "upcoming" for the existing
+// tabs/views; only the label says Catalogue. "active" = an Open (dated) trip.
 export const STATUS_CONFIG = {
   upcoming:    { label: 'Catalogue',   color: '#000', bg: '#EEF2FF', dot: '#000' },
   active:      { label: 'Active',      color: '#16A34A', bg: '#DCFCE7', dot: '#16A34A' },
@@ -10,10 +12,16 @@ export const STATUS_CONFIG = {
   archived:    { label: 'Deactivated', color: '#EF4444', bg: '#FEE2E2', dot: '#EF4444' },
 }
 
-const MONTH_NAMES = {
-  january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
-  may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
-  sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+// Badge words for one trip (Manage Trip header, lists): the client's trip
+// types (Catalogue / Open / Past) plus Draft and Deactivated — never the raw
+// stored status such as "UPCOMING" (platform tests 25/11 #1.1).
+export const TRIP_BADGE_LABEL = {
+  upcoming: 'Catalogue',
+  active: 'Open',
+  past: 'Past',
+  draft: 'Draft',
+  archived: 'Deactivated',
+  deactivated: 'Deactivated',
 }
 
 function parseTripMeta(trip) {
@@ -22,178 +30,101 @@ function parseTripMeta(trip) {
   try { return JSON.parse(trip.trip_metadata) || {} } catch { return {} }
 }
 
-/**
- * A catalogue trip is offered without fixed dates ("Trip is Offered" =
- * Catalogue in the wizard). It never has dates, so it can't turn "past" or
- * "active" because of stale/legacy date fields.
- */
-export function isCatalogueTrip(trip) {
-  if (!trip) return false
-  if (trip.tripOffered) return trip.tripOffered === 'catalogue'
-  return parseTripMeta(trip).tripOffered === 'catalogue'
+// Departures (Tour rows) the backend counts: bookable statuses only.
+const COUNTED_TOUR_STATUSES = new Set(['scheduled', 'confirmed'])
+
+function tripTours(trip, tours) {
+  if (Array.isArray(tours) && tours.length) return tours
+  return Array.isArray(trip?.tours) ? trip.tours : []
 }
 
 /**
- * Extracts and normalizes start and end dates from trip database fields,
- * associated scheduled tours, and trip_metadata fields.
+ * The client's trip type — a JavaScript port of the backend rule
+ * (we_travel crud.trip_type_of), used only when the API did not send
+ * `trip_type` (e.g. a trip just saved in this browser):
+ *  - "catalogue": "Catalogue — no dates" chosen, or no date and no departure;
+ *  - "past": stored status PAST/COMPLETED, or every date is before today;
+ *  - "open": at least one date today or later.
  */
-export function resolveTripDates(trip, tripTours = []) {
+export function computeTripType(trip, tours = []) {
+  if (!trip) return 'catalogue'
+  const meta = parseTripMeta(trip)
+  const offered = String(trip.tripOffered || meta.tripOffered || '').toLowerCase()
+  if (offered === 'catalogue') return 'catalogue'
+  const raw = String(trip.rawStatus || trip.status || '').toLowerCase()
+  if (raw === 'past' || raw === 'completed') return 'past'
+  const ends = []
+  for (const tour of tripTours(trip, tours)) {
+    if (!tour || !tour.departure_date) continue
+    if (!COUNTED_TOUR_STATUSES.has(String(tour.status || 'scheduled').toLowerCase())) continue
+    const end = isoDateOnly(tour.return_date || tour.departure_date)
+    if (end) ends.push(end)
+  }
+  for (const dep of Array.isArray(meta.departures) ? meta.departures : []) {
+    if (dep && dep.date) ends.push(String(dep.date).slice(0, 10))
+  }
+  const own = isoDateOnly(trip.end_date || trip.endDate || trip.start_date || trip.startDate)
+  if (own) ends.push(own)
+  if (!ends.length) return 'catalogue'
+  ends.sort()
+  return ends[ends.length - 1] >= todayISO() ? 'open' : 'past'
+}
+
+/** Backend trip type when the API sent one, else the ported rule. */
+export function tripTypeOf(trip, tours = []) {
+  const sent = String(trip?.trip_type || trip?.siteTripType || '').toLowerCase()
+  if (sent === 'catalogue' || sent === 'open' || sent === 'past') return sent
+  return computeTripType(trip, tours)
+}
+
+/**
+ * A catalogue trip is offered without fixed dates ("Trip type" = Catalogue in
+ * the wizard, or no date at all). It never shows dates.
+ */
+export function isCatalogueTrip(trip) {
+  if (!trip) return false
+  const offered = trip.tripOffered || parseTripMeta(trip).tripOffered
+  if (offered) return offered === 'catalogue'
+  return String(trip.trip_type || trip.siteTripType || '').toLowerCase() === 'catalogue'
+}
+
+/**
+ * Start / end date of a trip: its own start/end date, else its first
+ * non-cancelled departure (Tour row). Legacy WordPress text such as
+ * departure_text "23th July" or `months` is NOT a date and is never parsed
+ * (it used to turn dateless trips into 2026 "Past" trips).
+ */
+export function resolveTripDates(trip, tripToursArg = []) {
   if (!trip) return { startDate: null, endDate: null }
   if (isCatalogueTrip(trip)) return { startDate: null, endDate: null }
   let startDate = trip.start_date || trip.startDate || null
   let endDate = trip.end_date || trip.endDate || null
 
-  const toursSource = Array.isArray(tripTours) ? tripTours : (Array.isArray(trip.tours) ? trip.tours : [])
-  const scheduledTours = toursSource.filter(tour => tour && tour.departure_date && tour.status !== 'cancelled')
+  const scheduledTours = tripTours(trip, tripToursArg)
+    .filter(tour => tour && tour.departure_date && tour.status !== 'cancelled')
   if (!startDate && scheduledTours.length > 0) {
-    scheduledTours.sort((a,b) => new Date(a.departure_date) - new Date(b.departure_date))
-    startDate = scheduledTours[0].departure_date
-    endDate = scheduledTours[0].return_date || startDate
+    const sorted = [...scheduledTours].sort((a, b) => isoDateOnly(a.departure_date).localeCompare(isoDateOnly(b.departure_date)))
+    startDate = sorted[0].departure_date
+    endDate = sorted[0].return_date || startDate
   }
-
-  if ((!startDate || !endDate) && trip.trip_metadata) {
-    try {
-      const meta = typeof trip.trip_metadata === 'string' ? JSON.parse(trip.trip_metadata) : trip.trip_metadata
-      if (!startDate && meta.departure_date) startDate = meta.departure_date
-      if (!endDate && meta.return_date) endDate = meta.return_date
-
-      const depText = meta.departure_text || meta.departure_time_text
-      const retText = meta.return_time_text
-
-      if (!startDate && depText) {
-        const cleanDep = String(depText).replace(/(\d+)(st|nd|rd|th)/i, '$1').replace(/from\s+/i, '').trim()
-        const cleanRet = retText ? String(retText).replace(/(\d+)(st|nd|rd|th)/i, '$1').replace(/to\s+/i, '').trim() : null
-
-        const currentYear = new Date().getFullYear()
-        const hasDepYear = /\b(19|20)\d{2}\b/.test(cleanDep)
-        const depToParse = hasDepYear ? cleanDep : `${cleanDep} ${currentYear}`
-        let d = new Date(depToParse)
-        if (isNaN(d.getTime())) {
-          d = new Date(cleanDep + ' ' + currentYear)
-        }
-        if (!isNaN(d.getTime())) {
-          startDate = d.toISOString()
-        }
-
-        if (cleanRet) {
-          const hasRetYear = /\b(19|20)\d{2}\b/.test(cleanRet)
-          const retToParse = hasRetYear ? cleanRet : `${cleanRet} ${currentYear}`
-          let r = new Date(retToParse)
-          if (isNaN(r.getTime())) {
-            r = new Date(cleanRet + ' ' + currentYear)
-          }
-          if (!isNaN(r.getTime())) {
-            endDate = r.toISOString()
-          }
-        }
-      }
-
-      if (!startDate && Array.isArray(meta.months) && meta.months.length > 0) {
-        const firstMonth = String(meta.months[0]).toLowerCase()
-        if (MONTH_NAMES[firstMonth] !== undefined) {
-          const currentYear = new Date().getFullYear()
-          const monthIdx = MONTH_NAMES[firstMonth]
-          startDate = new Date(Date.UTC(currentYear, monthIdx, 1)).toISOString()
-          const lastMonth = String(meta.months[meta.months.length - 1]).toLowerCase()
-          const lastMonthIdx = MONTH_NAMES[lastMonth] !== undefined ? MONTH_NAMES[lastMonth] : monthIdx
-          endDate = new Date(Date.UTC(currentYear, lastMonthIdx + 1, 0, 23, 59, 59)).toISOString()
-        }
-      }
-    } catch(e){}
-  }
-
   return { startDate, endDate }
 }
 
-const TARGET_SLUGS = new Set([
-  'architecture-trip-to-japan-tradition-contemporary-copy',
-  'a-journey-through-moroccan-architecture-rabat-casablanca-marrakech',
-  'architecture-trip-to-argentinauruguay',
-  'architecture-trip-to-chicago',
-  'trip-architecture-south-of-france',
-  'architecture-trip-to-helsinki-alvar-aalto'
-])
-
-const TARGET_IDS = new Set([
-  '39efa6b5-2822-4457-ba36-eab5641dcb77',
-  '02ba8391-422e-4f81-ac9b-17603ce9524f',
-  'b1b249ac-ba02-4e6e-aeb6-13636cb610ab',
-  '60df8430-7c11-4bd4-8b7e-aa0608114b10',
-  '859c0792-a832-406a-befe-5613a0aae9cf',
-  '3698d4b0-b627-405c-9a3c-31c6921ab0a6'
-])
-
-export function isTargetActiveTrip(trip) {
-  if (!trip) return false
-  if (trip.id && TARGET_IDS.has(trip.id)) return true
-  if (trip.slug && TARGET_SLUGS.has(trip.slug)) return true
-  return false
-}
-
 /**
- * Resolves the real-time lifecycle status of a trip:
- * - 'active': If it's one of the 6 target active trips OR a newly created admin trip with date, destination, & price
- * - 'archived' (Deactivated): If manually deactivated / archived / cancelled
- * - 'past': If end date has passed (today > end_date)
- * - 'draft': If raw status is draft
- * - 'upcoming' (shown as "Catalogue"): trips without fixed dates and other imported catalogue trips
+ * Admin tab of a trip (platform tests 25/11 #1.1 — one rule everywhere):
+ *  - 'draft'     stored status DRAFT;
+ *  - 'archived'  archived / deactivated / cancelled (tab "Deactivated");
+ *  - otherwise the backend trip type: catalogue → 'upcoming' (tab
+ *    "Catalogue"), open → 'active', past → 'past'.
  */
-export function getEffectiveTripStatus(trip, tripTours = []) {
+export function getEffectiveTripStatus(trip, tours = []) {
   if (!trip) return 'draft'
-
-  // 1. Explicitly check if it is one of the 6 specified active trips
-  if (isTargetActiveTrip(trip)) {
-    return 'active'
-  }
-
-  const rawStatus = (trip.status || '').toLowerCase()
-
-  if (rawStatus === 'archived' || rawStatus === 'deactivated' || rawStatus === 'cancelled') {
-    return 'archived'
-  }
-
-  // Catalogue trips have no dates by definition: draft until published, then Catalogue.
-  if (isCatalogueTrip(trip)) {
-    return rawStatus === 'draft' ? 'draft' : 'upcoming'
-  }
-
-  const { startDate, endDate } = resolveTripDates(trip, tripTours)
-
-  const now = new Date()
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth()
-  const todayStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-
-  const startDateStr = startDate ? startDate.slice(0, 10) : null
-  const endDateStr = endDate ? endDate.slice(0, 10) : startDateStr
-
-  // Naturally completed: today > endDate
-  if (endDateStr && todayStr > endDateStr) {
-    return 'past'
-  }
-
-  // 2. Check if it's a newly created trip by admin (not an imported WP trip) with date, destination, & price
-  const meta = typeof trip.trip_metadata === 'string'
-    ? (() => { try { return JSON.parse(trip.trip_metadata) } catch { return {} } })()
-    : (trip.trip_metadata || {})
-
-  const isImportedWpTrip = !!meta.wp_id
-
-  const hasDestination = !!(trip.destination && String(trip.destination).trim() !== '' && String(trip.destination).trim().toLowerCase() !== 'untitled')
-  const hasDate = !!(startDate || meta.departure_text || meta.departure_time_text || meta.departure_date || (Array.isArray(meta.months) && meta.months.length > 0))
-  const hasPrice = !!(
-    (Array.isArray(trip.packages) && trip.packages.some(p => p && (Number(p.price) > 0 || p.price != null))) ||
-    meta.price
-  )
-
-  if (!isImportedWpTrip && hasDestination && hasDate && hasPrice) {
-    return 'active'
-  }
-
-  if (rawStatus === 'draft') {
-    return 'draft'
-  }
-
+  const rawStatus = String(trip.rawStatus || trip.status || '').toLowerCase()
+  if (rawStatus === 'draft' || rawStatus === 'daft') return 'draft'
+  if (rawStatus === 'archived' || rawStatus === 'deactivated' || rawStatus === 'cancelled') return 'archived'
+  const type = tripTypeOf(trip, tours)
+  if (type === 'open') return 'active'
+  if (type === 'past') return 'past'
   return 'upcoming'
 }
 
@@ -228,8 +159,8 @@ export function areAllTripDatesPast(trip, tours = []) {
  */
 export function isPastTrip(trip, tours = []) {
   if (!trip || isCatalogueTrip(trip)) return false
-  if (String(trip.status || '').toLowerCase() === 'past') return true
-  return areAllTripDatesPast(trip, tours)
+  // Same rule as the backend / admin tabs (computed live from the form).
+  return computeTripType(trip, tours) === 'past'
 }
 
 function toDayIndex(value) {
@@ -293,16 +224,14 @@ export const TAG_COLORS = {
   mountain:      '#57534E',
 }
 
+// Dates are shown as DD/MM/YYYY everywhere in the admin (client request).
 export function formatDate(dateStr) {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatDMY(dateStr, '—')
 }
 
 export function formatDateShort(dateStr) {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  const full = formatDMY(dateStr)
+  return full ? full.slice(0, 5) : '—'
 }
 
 export function formatPrice(price, currency = 'EUR') {
@@ -339,13 +268,11 @@ export function getAvailabilityColor(trip) {
 }
 
 export function getDaysUntilDeparture(startDate) {
-  if (!startDate) return null
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const departure = new Date(startDate)
-  departure.setHours(0, 0, 0, 0)
-  const diff = Math.ceil((departure - today) / (1000 * 60 * 60 * 24))
-  return diff
+  const iso = isoDateOnly(startDate)
+  if (!iso) return null
+  const [y, m, d] = iso.split('-').map(Number)
+  const [ty, tm, td] = todayISO().split('-').map(Number)
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000)
 }
 
 export function getCalendarDays(year, month) {
@@ -358,7 +285,7 @@ export function getCalendarDays(year, month) {
 }
 
 export function getMonthName(month) {
-  return new Date(2025, month, 1).toLocaleString('en-US', { month: 'long' })
+  return new Date(2025, month, 1).toLocaleString('en-GB', { month: 'long' })
 }
 
 export function tripWizardProgress(trip) {
@@ -393,10 +320,20 @@ export function extractSlug(urlOrSlug) {
   return slugify(str)
 }
 
+// Public trips site used by "Trip URL", the publish modal and "Open Page ↗"
+// (platform tests 25/11 #1.5): VITE_TRIPS_SITE_URL, never the old WordPress
+// domain. Without it: the local site on localhost, else the trips-site preview.
 export function getTripOrigin() {
+  const configured = String(import.meta.env?.VITE_TRIPS_SITE_URL || '').trim().replace(/\/+$/, '')
+  if (configured) return configured
   return (typeof window !== 'undefined' && window.location.hostname === 'localhost')
     ? 'http://localhost:8080'
-    : 'https://artchitectourstravel.com'
+    : 'https://artchitectours-grid-journey.vercel.app'
+}
+
+// Public tours site (architectural-canvas): /tour/<slug>.
+export function getToursOrigin() {
+  return String(import.meta.env?.VITE_TOURS_SITE_URL || 'https://architectural-canvas-three.vercel.app').trim().replace(/\/+$/, '')
 }
 
 export function getPublishedTripUrl(tripOrData) {

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { usersApi, authApi, isAdmin } from "../lib/api"
 import { useLanguage } from "../i18n"
+import { formatDate } from "../utils/dates"
 
 const C = {
   primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -227,7 +228,7 @@ export default function UsersAdminPage() {
                             {u.is_active ? t("users.active_status", "Active") : t("users.inactive_status", "Inactive")}
                           </span>
                         </td>
-                        <td style={td}>{u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}</td>
+                        <td style={td}>{u.created_at ? formatDate(u.created_at) : "—"}</td>
                         <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                           <button
                             onClick={() => openEdit(u)}

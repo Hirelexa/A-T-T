@@ -23,6 +23,7 @@ import { crmApi, inquiriesApi } from "../../lib/api"
 import { brevoContactsApi } from "../../lib/brevoApi"
 import { subscribeRealtime } from "../../lib/realtime"
 import PdfImportModal from "./PdfImportModal"
+import { formatDate, formatDateTime } from "../../utils/dates"
 
 function Badge({ label, color = "gray" }) {
   const colorClasses = {
@@ -45,11 +46,7 @@ function Badge({ label, color = "gray" }) {
 const fmtDate = (dStr) => {
   if (!dStr) return "—"
   try {
-    return new Date(dStr).toLocaleDateString(undefined, { 
-      month: "short", 
-      day: "numeric", 
-      year: "numeric" 
-    })
+    return formatDate(dStr, "—")
   } catch (e) {
     return String(dStr)
   }
@@ -558,7 +555,7 @@ export default function BrevoInquiriesPage() {
                         <div key={m.id} className={`rounded-lg p-2.5 text-xs border ${m.direction === "outbound" ? "bg-teal-50/50 border-teal-100 ml-6" : "bg-gray-50 border-gray-150 mr-6"}`}>
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-bold text-gray-700">{m.direction === "outbound" ? "You" : selectedInquiry.name}</span>
-                            <span className="text-[10px] text-gray-400">{m.created_at ? new Date(m.created_at).toLocaleString() : ""}</span>
+                            <span className="text-[10px] text-gray-400">{m.created_at ? formatDateTime(m.created_at) : ""}</span>
                           </div>
                           {m.subject && <div className="font-semibold text-gray-600 mb-0.5">{m.subject}</div>}
                           <div className="text-gray-700 whitespace-pre-wrap">{m.body}</div>

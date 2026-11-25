@@ -2,13 +2,15 @@ import { useState, useEffect } from "react"
 import { Trash2, ChevronLeft, ChevronRight, Plus, X } from "lucide-react"
 import { toursApi, tripsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
+import { formatDate } from "../utils/dates"
+import DateInput from "./DateInput"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 const fmtDate = (dStr) => {
   if (!dStr) return "—"
   try {
-    return new Date(dStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    return formatDate(dStr, "—")
   } catch {
     return String(dStr)
   }
@@ -314,11 +316,11 @@ export default function CalendarSection({ trips = [], tours = [], loading, onCha
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 150 }}>
                 <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>{t("crm.departure", "Departure")} *</label>
-                <input type="date" value={addForm.departure_date} onChange={e => setAddForm(p => ({ ...p, departure_date: e.target.value }))} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
+                <DateInput value={addForm.departure_date} onChange={e => setAddForm(p => ({ ...p, departure_date: e.target.value }))} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 150 }}>
                 <label style={{ fontSize: "0.72rem", fontWeight: 600, color: "#6B7280" }}>{t("crm.return", "Return")} *</label>
-                <input type="date" value={addForm.return_date} onChange={e => setAddForm(p => ({ ...p, return_date: e.target.value }))} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
+                <DateInput value={addForm.return_date} onChange={e => setAddForm(p => ({ ...p, return_date: e.target.value }))} style={{ height: 36, padding: "0 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontFamily: "inherit", fontSize: "0.82rem", color: "#4B5563" }} />
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, width: 120 }}>

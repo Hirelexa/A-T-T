@@ -4,14 +4,33 @@ import {
   X, Undo, Redo, Plus, Pencil, Trash2, ArrowUp, ArrowDown, Bookmark, 
   CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
   Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search,
-  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload, Download, Loader2, RefreshCw, AlertCircle, Info, ArrowRight, ArrowLeftRight, CheckCircle2
+  Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload, Download, Loader2, RefreshCw, AlertCircle, Info, ArrowRight, ArrowLeftRight, CheckCircle2,
+  Paperclip, Save, AlertTriangle
 } from "lucide-react"
 import { itineraryDocsApi, tripsApi, crmApi, flightApi, libraryBlocksApi } from "../lib/api"
 import { useLanguage } from "../i18n"
-import RouteMapVisualizer, { KNOWN_LOCATIONS } from "./RouteMapVisualizer"
+import RouteMapVisualizer from "./RouteMapVisualizer"
 import { generateAndDownloadBrochurePdf } from "../utils/itineraryPdfGenerator"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
 import { itineraryToTripDraft } from "../features/my-trips/utils/itineraryToTrip"
+import DateInput from "./DateInput"
+import MediaPicker, { uploadImageFile, useUploadLimits, validateDocumentFile } from "./MediaPicker"
+import { formatDate, formatDateTime, todayISO, addDaysISO } from "../utils/dates"
+import {
+  TRANSPORT_MODES,
+  getTransportMode,
+  normalizeExternalUrl as normalizeUrl,
+  normalizeInlineLinks,
+  getAttachmentSizeLabel,
+  formatFileSize,
+  resolveUploadUrl,
+  isDaySection,
+  renumberDaySections,
+} from "../features/itineraries/itineraryUtils"
+import { renderFormattedText as renderSharedFormattedText } from "../features/itineraries/FormattedText"
+import { numberLocations, searchPlaces } from "../features/itineraries/geocode"
+import InclusionsDnd from "../features/itineraries/InclusionsDnd"
+import LocationPointInput from "../features/itineraries/LocationPointInput"
 
 // Destination photo catalog mapping key architectural destinations & topics to authentic photos
 export const DESTINATION_PHOTOS = {
@@ -212,13 +231,21 @@ export const AIRPORTS_DATABASE = [
 ]
 
 // Normalize URLs to ensure safe external opening and prevent SPA route hijacking
+// ("" for empty, relative admin routes or anything that is not a web address).
 export function normalizeExternalUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return ""
-  const trimmed = rawUrl.trim()
-  if (!trimmed || trimmed === "#") return ""
-  if (/^https?:\/\//i.test(trimmed)) return trimmed
-  return `https://${trimmed}`
+  return normalizeUrl(rawUrl)
 }
+
+// Admin-chosen itinerary names that are only placeholders (client 2.10: default
+// texts must not freeze "Untitled Itinerary").
+export const isPlaceholderItineraryName = (name) => {
+  const n = String(name || "").trim().toLowerCase()
+  return !n || n === "untitled itinerary" || n === "custom architectural itinerary"
+}
+
+// Placeholder texts older versions saved into new sections.
+const PLACEHOLDER_TEXTS = new Set(["Enter subtitle", "Enter headline"])
+export const stripPlaceholderText = (value) => (PLACEHOLDER_TEXTS.has(String(value || "").trim()) ? "" : value)
 
 // Popular curated flight routes for quick 1-click addition
 export const POPULAR_FLIGHT_ROUTES = [
@@ -593,7 +620,7 @@ export const iconBtnStyle = {
 }
 
 // LocationSearchInput with Google Maps / OpenStreetMap Nominatim search, declared outside component to preserve DOM focus
-export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "🔍 Search Google Maps", style = {} }) {
+export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "🔍 Search Google Maps", style = {}, inputId }) {
   const [query, setQuery] = useState(value || "")
   const [results, setResults] = useState([])
   const [isOpen, setIsOpen] = useState(false)
@@ -629,43 +656,19 @@ export function LocationSearchInput({ value, onChange, onSelectPlace, placeholde
 
     debounceTimerRef.current = setTimeout(async () => {
       setLoading(true)
-      const q = text.trim().toLowerCase()
-      const localMatches = Object.keys(KNOWN_LOCATIONS || {})
-        .filter(k => k.includes(q))
-        .slice(0, 4)
-        .map(k => ({
-          display_name: k.split(',').map(s => s.trim().charAt(0).toUpperCase() + s.trim().slice(1)).join(', '),
-          lat: KNOWN_LOCATIONS[k][0],
-          lon: KNOWN_LOCATIONS[k][1],
-          type: "city"
-        }))
-
+      // Nominatim via the shared, queued + cached geocoder (no request per keystroke).
       try {
-        const resp = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}&addressdetails=1&limit=5`,
-          { headers: { "Accept-Language": "en" } }
-        )
-        if (resp.ok) {
-          const remoteData = await resp.json()
-          const combined = [...remoteData]
-          localMatches.forEach(lm => {
-            if (!combined.some(r => (r.display_name || "").toLowerCase().includes(lm.display_name.toLowerCase()))) {
-              combined.push(lm)
-            }
-          })
-          setResults(combined)
-          setIsOpen(combined.length > 0)
-        } else {
-          setResults(localMatches)
-          setIsOpen(localMatches.length > 0)
-        }
+        const found = await searchPlaces(text, { limit: 5 })
+        const combined = found.map(f => ({ display_name: f.displayName, name: f.name, lat: f.lat, lon: f.lng, type: f.type }))
+        setResults(combined)
+        setIsOpen(combined.length > 0)
       } catch {
-        setResults(localMatches)
-        setIsOpen(localMatches.length > 0)
+        setResults([])
+        setIsOpen(false)
       } finally {
         setLoading(false)
       }
-    }, 300)
+    }, 600)
   }
 
   const handleSelect = (item) => {
@@ -687,6 +690,7 @@ export function LocationSearchInput({ value, onChange, onSelectPlace, placeholde
     <div ref={wrapperRef} style={{ position: "relative", width: "100%" }}>
       <div style={{ display: "flex", alignItems: "center", position: "relative" }}>
         <input
+          id={inputId}
           value={query}
           onChange={e => handleSearch(e.target.value)}
           onFocus={() => { if (results.length > 0) setIsOpen(true) }}
@@ -783,17 +787,23 @@ export function LocationSearchInput({ value, onChange, onSelectPlace, placeholde
 
 // Helper to get default sections with dynamic title and matching architectural images
 export const getDefaultSections = (itineraryName = "", destination = "") => {
-  const cleanName = (itineraryName && itineraryName.trim()) ? itineraryName.trim() : "Custom Architectural Itinerary"
-  const coverPhoto = resolveDestinationPhoto(cleanName) || resolveDestinationPhoto(destination) || ARCHITECTURAL_IMAGE_PALETTE[0]
-  const destLabel = destination || (resolveDestinationPhoto(cleanName) ? cleanName : "")
+  const hasRealName = !isPlaceholderItineraryName(itineraryName)
+  const cleanName = hasRealName ? itineraryName.trim() : "Custom Architectural Itinerary"
+  const coverPhoto = resolveDestinationPhoto(hasRealName ? cleanName : "") || resolveDestinationPhoto(destination) || ARCHITECTURAL_IMAGE_PALETTE[0]
+  const destLabel = destination || (hasRealName && resolveDestinationPhoto(cleanName) ? cleanName : "")
+  // Texts only mention the trip when it has a real name or destination, so a new
+  // "Untitled Itinerary" never ends up with "…for Untitled Itinerary" frozen in.
+  const subject = destLabel || (hasRealName ? cleanName : "")
 
   return [
     {
       id: "sec-title",
       type: "title",
-      title: cleanName.toUpperCase(),
+      title: hasRealName ? cleanName.toUpperCase() : "UNTITLED ITINERARY",
       subtitle: destLabel ? `Architectural Journey · ${destLabel}` : "Itinerary Overview",
-      headline: `Welcome to your curated architectural journey for ${cleanName}. Featuring specialized architect guidance, landmark explorations, and exclusive access.`,
+      headline: subject
+        ? `Welcome to your curated architectural journey for ${subject}. Featuring specialized architect guidance, landmark explorations, and exclusive access.`
+        : "Welcome to your curated architectural journey. Featuring specialized architect guidance, landmark explorations, and exclusive access.",
       image: coverPhoto,
       items: []
     },
@@ -802,28 +812,27 @@ export const getDefaultSections = (itineraryName = "", destination = "") => {
       type: "overview",
       title: "AT A GLANCE",
       subtitle: "Overview & Highlights",
-      headline: `Explore the dynamic route and key highlights across ${cleanName}.`,
-      image: ARCHITECTURAL_IMAGE_PALETTE[1 % ARCHITECTURAL_IMAGE_PALETTE.length]
+      headline: subject ? `Explore the dynamic route and key highlights across ${subject}.` : "Explore the route and key highlights of this journey.",
+      // The itinerary's own cover (neutral architecture photo when it has none),
+      // not a fixed Tokyo stock photo.
+      image: coverPhoto
     },
     {
       id: "sec-map",
       type: "map",
       title: "ROUTE MAP",
       subtitle: "Geographical Route",
-      headline: `Explore the geographical itinerary and site visits planned for ${cleanName}.`,
+      headline: subject ? `Explore the geographical itinerary and site visits planned for ${subject}.` : "",
       image: ARCHITECTURAL_IMAGE_PALETTE[2 % ARCHITECTURAL_IMAGE_PALETTE.length],
-      locations: destLabel ? [
-        { id: "loc-1", text: destLabel }
-      ] : [
-        { id: "loc-1", text: cleanName }
-      ],
+      // Only a real destination becomes a route point (never the itinerary name).
+      locations: destLabel ? [{ id: "loc-1", text: destLabel }] : [],
       mapZoom: 12
     },
     {
       id: "sec-day1",
       type: "content",
       title: `DAY 1 - ARRIVAL & ${destLabel ? destLabel.toUpperCase() : "ORIENTATION"}`,
-      subtitle: `Welcome to ${cleanName}`,
+      subtitle: subject ? `Welcome to ${subject}` : "Arrival",
       headline: `Kickstart your architectural journey with hotel check-in, orientation briefing, and panoramic site visits.`,
       image: ARCHITECTURAL_IMAGE_PALETTE[3 % ARCHITECTURAL_IMAGE_PALETTE.length],
       items: [
@@ -970,20 +979,31 @@ const ALL_ICONS_BY_CATEGORY = {
 
 export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const { t } = useLanguage()
+  const LOCAL_KEY = `artch_itinerary_doc_${itinerary.id}`
+
+  // Which copy to open (client 2.3): the server copy, unless this browser holds
+  // changes whose save failed and the server has not changed since (same
+  // updated_at as when those changes were made). An older local copy never
+  // replaces a newer server copy.
+  const initialSourceRef = useRef(null)
+  if (!initialSourceRef.current) {
+    let source = { description: itinerary.description, name: itinerary.name, restored: false }
+    try {
+      const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null")
+      if (local && local.description && local.description !== itinerary.description && local.pending !== false) {
+        const base = local.pending === true ? local.base_updated_at : local.updated_at
+        if (!itinerary.updated_at || (base && base === itinerary.updated_at)) {
+          source = { description: local.description, name: local.name || itinerary.name, restored: true }
+        }
+      }
+    } catch {}
+    initialSourceRef.current = source
+  }
 
   // Parse initial sections
   const getInitialSections = useCallback(() => {
     try {
-      let rawData = itinerary.description
-      try {
-        const localCached = localStorage.getItem(`artch_itinerary_doc_${itinerary.id}`)
-        if (localCached) {
-          const parsedCache = JSON.parse(localCached)
-          if (parsedCache && parsedCache.description) {
-            rawData = parsedCache.description
-          }
-        }
-      } catch {}
+      const rawData = initialSourceRef.current.description
 
       if (rawData) {
         const parsed = typeof rawData === "string" ? JSON.parse(rawData) : rawData
@@ -995,10 +1015,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           return parsed.map((sec, idx) => {
             const isFirst = idx === 0 || sec.id === "sec-title" || sec.type === "title"
             let secTitle = sec.title
-            if (!secTitle || secTitle === "TITLE" || (isFirst && secTitle.toLowerCase() === "untitled itinerary")) {
+            if (!secTitle || secTitle === "TITLE" || (isFirst && secTitle.toLowerCase() === "untitled itinerary" && !isPlaceholderItineraryName(cleanName))) {
               secTitle = cleanName.toUpperCase()
             }
-            let secSubtitle = sec.subtitle
+            let secSubtitle = stripPlaceholderText(sec.subtitle)
             if (!secSubtitle || secSubtitle === "Itinerary Cover") {
               secSubtitle = isFirst ? (dest ? `Architectural Journey · ${dest}` : "Itinerary Overview") : secSubtitle
             }
@@ -1024,6 +1044,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               id: sec.id || `sec-${idx}-${Math.random().toString(36).substring(2, 9)}`,
               title: secTitle,
               subtitle: secSubtitle,
+              headline: stripPlaceholderText(sec.headline),
               image: secImg,
               locations: cleanLocations
             }
@@ -1036,10 +1057,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     return getDefaultSections(itinerary.name || "", itinerary.destination || "")
   }, [itinerary])
 
-  const [sections, setSections] = useState(getInitialSections)
-  const [title, setTitle] = useState(itinerary.name || "Untitled Itinerary")
+  const initialSectionsRef = useRef(null)
+  if (!initialSectionsRef.current) initialSectionsRef.current = getInitialSections()
+
+  const [sections, setSections] = useState(() => initialSectionsRef.current)
+  const [title, setTitle] = useState(initialSourceRef.current.name || itinerary.name || "Untitled Itinerary")
   const [activeTab, setActiveTab] = useState("itinerary") // "outline" or "itinerary"
-  const [saveStatus, setSaveStatus] = useState("Saved") // "Saving..." or "Saved"
+  const [saveStatus, setSaveStatus] = useState("Saved") // "Saving..." | "Saved" | "Unsaved" | "Error"
 
   // Interactive View Modes & Modals State
   const [viewMode, setViewMode] = useState("desktop") // "desktop" | "mobile"
@@ -1070,7 +1094,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       }
     } catch {}
     return [
-      { id: "f1", author: "Architect Guide", role: "Architect", text: "Verified Day 1 itinerary. Added private group architectural notes.", date: new Date().toLocaleDateString() }
+      { id: "f1", author: "Architect Guide", role: "Architect", text: "Verified Day 1 itinerary. Added private group architectural notes.", date: new Date().toISOString() }
     ]
   })
   const [newFeedbackText, setNewFeedbackText] = useState("")
@@ -1165,7 +1189,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       author: newFeedbackRole === "Admin" ? (currentUser?.full_name || "Admin") : newFeedbackRole === "Client" ? (customerName || "Client") : "Architect Guide",
       role: newFeedbackRole,
       text: newFeedbackText.trim(),
-      date: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ", " + new Date().toLocaleDateString()
+      // ISO timestamp, shown as DD/MM/YYYY HH:mm (older entries keep their text)
+      date: new Date().toISOString()
     }
     const nextList = [entry, ...feedbackList]
     setFeedbackList(nextList)
@@ -1228,12 +1253,17 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [activeMapLocations, setActiveMapLocations] = useState({})
   const [libraryBlocks, setLibraryBlocks] = useState([])
   const [librarySearch, setLibrarySearch] = useState("")
+  const [itemSearch, setItemSearch] = useState("")
   const [loadingLibrary, setLoadingLibrary] = useState(false)
+  // Media picker (client 2.7): { target: "section" | "item", secId, itemId, multiple }
+  const [mediaPicker, setMediaPicker] = useState(null)
+  const uploadLimits = useUploadLimits()
 
   const fetchLibraryBlocks = useCallback(async () => {
     setLoadingLibrary(true)
     try {
-      const data = await libraryBlocksApi.list()
+      // Untranslated content: a block is inserted in the itinerary's own language.
+      const data = await libraryBlocksApi.listSource()
       setLibraryBlocks(Array.isArray(data) ? data : [])
     } catch (e) {
       console.error("Failed to fetch library blocks:", e)
@@ -1248,20 +1278,23 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }
   }, [isAddSectionModalOpen, isAddItemModalOpen, fetchLibraryBlocks])
 
-  const insertLibraryBlock = (block) => {
-    let blockData = {}
+  const parseBlockContent = (block) => {
     try {
       if (block.content) {
         const parsed = typeof block.content === "string" ? JSON.parse(block.content) : block.content
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          blockData = parsed
-        } else {
-          blockData = { headline: block.content }
-        }
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed
+        return { headline: block.content }
       }
     } catch {
-      blockData = { headline: block.content }
+      return { headline: block.content }
     }
+    return {}
+  }
+
+  const SECTION_TYPES_FROM_LIBRARY = ["content", "map", "whatsIncluded", "overview", "pricing", "aboutUs"]
+
+  const insertLibraryBlock = (block) => {
+    const blockData = parseBlockContent(block)
 
     const clonedItems = (blockData.items || []).map(item => ({
       ...item,
@@ -1270,16 +1303,23 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
     const nextIdx = sections.length
     const fallbackImage = ARCHITECTURAL_IMAGE_PALETTE[nextIdx % ARCHITECTURAL_IMAGE_PALETTE.length]
+    const sectionType = SECTION_TYPES_FROM_LIBRARY.includes(blockData.type) ? blockData.type : "content"
 
     const newSection = {
       id: "sec-" + Math.random().toString(36).substring(2, 9),
-      type: "content",
+      type: sectionType,
       title: blockData.title || block.name || "Library Block",
-      subtitle: blockData.subtitle || "",
-      headline: blockData.headline || "",
+      subtitle: stripPlaceholderText(blockData.subtitle || ""),
+      headline: stripPlaceholderText(blockData.headline || ""),
       image: blockData.image || fallbackImage,
       items: clonedItems,
     }
+    // A map saved to the library keeps its route points (with their coordinates) and zoom (client 2.6).
+    if (Array.isArray(blockData.locations)) newSection.locations = cloneWithNewIds(blockData.locations, "loc")
+    else if (sectionType === "map") newSection.locations = []
+    if (blockData.mapZoom) newSection.mapZoom = blockData.mapZoom
+    if (Array.isArray(blockData.inclusions)) newSection.inclusions = cloneWithNewIds(blockData.inclusions, "inc")
+    if (Array.isArray(blockData.exclusions)) newSection.exclusions = cloneWithNewIds(blockData.exclusions, "exc")
 
     const nextSections = [...sections]
     if (insertAfterIndex !== null && insertAfterIndex !== undefined && insertAfterIndex >= 0 && insertAfterIndex < nextSections.length) {
@@ -1288,7 +1328,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       nextSections.push(newSection)
     }
 
-    updateState(nextSections)
+    updateState(renumberDaySections(nextSections))
     setIsAddSectionModalOpen(false)
     setInsertAfterIndex(null)
     setEditingSection(newSection)
@@ -1300,21 +1340,53 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }, 120)
   }
 
+  // Insert the items of a library block into the section being edited ("Add item" search).
+  const insertLibraryItems = (block, onlyItemId = null) => {
+    const secId = editingItemSectionId
+    if (!secId) return
+    const blockData = parseBlockContent(block)
+    const source = (blockData.items || []).filter(it => !onlyItemId || it.id === onlyItemId)
+    if (source.length === 0) {
+      showToast("This library block has no items to insert.")
+      return
+    }
+    const cloned = source.map(it => ({ ...it, id: "item-" + Math.random().toString(36).substring(2, 9) }))
+    let newIndex = 0
+    applyUpdate(latest => latest.map(sec => {
+      if (sec.id !== secId) return sec
+      const items = [...(sec.items || []), ...cloned]
+      newIndex = items.length - cloned.length
+      return { ...sec, items }
+    }))
+    setEditingSection(null)
+    setEditingItemIndex(newIndex)
+    setIsAddItemModalOpen(false)
+    setItemSearch("")
+    showToast(`${cloned.length} item${cloned.length === 1 ? "" : "s"} added from "${block.name}"`)
+  }
+
   const saveSectionToLibrary = async (sec) => {
     try {
+      // Save the whole section (type, map points with coordinates, zoom,
+      // inclusions…), not only title/texts/items, so it comes back identical.
+      // eslint-disable-next-line no-unused-vars
+      const { id, ...rest } = sec
       const payload = {
+        ...rest,
+        type: sec.type || "content",
         title: sec.title || "Untitled Block",
         subtitle: sec.subtitle || "",
         headline: sec.headline || "",
         image: sec.image || "",
         items: sec.items || [],
       }
+      const blockType = sec.type === "map" ? "map" : sec.type === "whatsIncluded" ? "whatsIncluded" : (sec.items?.[0]?.type || "custom")
       await libraryBlocksApi.create({
         name: sec.title || "New Library Block",
-        block_type: sec.items?.[0]?.type || "custom",
+        block_type: blockType,
         content: JSON.stringify(payload),
       })
-      alert(`"${sec.title || "Section"}" saved to your Library!`)
+      showToast(`"${sec.title || "Section"}" saved to your Library`)
     } catch (err) {
       console.error("Failed to save section to library:", err)
       alert("Failed to save section to Library: " + (err.message || "Unknown error"))
@@ -1345,94 +1417,113 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const [showConnectTripSelector, setShowConnectTripSelector] = useState(false)
   const [isAiGenerating, setIsAiGenerating] = useState(false)
 
+  // Latest sections/title for async callbacks (uploads, timers, unmount flush):
+  // an upload that finishes after the admin typed something must not bring the
+  // old text back (client 2.3).
+  const sectionsRef = useRef(sections)
+  const titleRef = useRef(title)
+  sectionsRef.current = sections
+  titleRef.current = title
+
+  const setSectionImage = (secId, url) => {
+    applyUpdate(latest => latest.map(s => (s.id === secId ? { ...s, image: url } : s)))
+    setEditingSection(prev => (prev && prev.id === secId ? { ...prev, image: url } : prev))
+  }
+
   const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0]
+    const input = e.target
+    const file = input.files?.[0]
     if (!file) return
+    const targetId = editingSection?.id
     setUploadingImage(true)
     try {
-      const res = await itineraryDocsApi.upload(file)
-      if (res && res.url) {
-        // Find which section is being edited and update it
-        const targetId = editingSection?.id
-        if (targetId) {
-          const nextSections = sections.map(s => s.id === targetId ? { ...s, image: res.url } : s)
-          updateState(nextSections)
-          setEditingSection(prev => ({ ...prev, image: res.url }))
-        }
-      }
+      const res = await uploadImageFile(file)
+      if (targetId) setSectionImage(targetId, res.url)
+      showToast("Image uploaded")
     } catch (err) {
       console.error("Image upload failed:", err)
-      alert("Failed to upload image. Please try again.")
+      alert(err.message || "Failed to upload image. Please try again.")
     } finally {
       setUploadingImage(false)
+      if (input) input.value = ""
     }
   }
 
-  // Undo/Redo history
-  const [history, setHistory] = useState([[getInitialSections(), itinerary.name || "Untitled Itinerary"]])
-  const [historyIndex, setHistoryIndex] = useState(0)
+  // Undo/Redo history (one object so updates are atomic; capped at 150 steps)
+  const [hist, setHist] = useState(() => ({ stack: [[initialSectionsRef.current, initialSourceRef.current.name || itinerary.name || "Untitled Itinerary"]], index: 0 }))
+  const histRef = useRef(hist)
+  histRef.current = hist
+  const history = hist.stack
+  const historyIndex = hist.index
 
-  const updateState = (nextSections, nextTitle = title) => {
+  const updateState = (nextSections, nextTitle = titleRef.current) => {
+    sectionsRef.current = nextSections
+    titleRef.current = nextTitle
     setSections(nextSections)
     setTitle(nextTitle)
-
-    const nextHistory = history.slice(0, historyIndex + 1)
-    nextHistory.push([nextSections, nextTitle])
-    setHistory(nextHistory)
-    setHistoryIndex(nextHistory.length - 1)
+    setHist(h => {
+      const stack = h.stack.slice(0, h.index + 1)
+      stack.push([nextSections, nextTitle])
+      const trimmed = stack.length > 150 ? stack.slice(stack.length - 150) : stack
+      return { stack: trimmed, index: trimmed.length - 1 }
+    })
 
     // Trigger auto-save
     autoSave(nextSections, nextTitle)
   }
 
-  const undo = () => {
-    if (historyIndex > 0) {
-      const idx = historyIndex - 1
-      setHistoryIndex(idx)
-      setSections(history[idx][0])
-      setTitle(history[idx][1])
-      autoSave(history[idx][0], history[idx][1])
-    }
+  // Apply a change to the LATEST sections (safe from async callbacks).
+  const applyUpdate = (fn, nextTitle) => {
+    const next = fn(sectionsRef.current)
+    if (!next || next === sectionsRef.current) return sectionsRef.current
+    updateState(next, nextTitle === undefined ? titleRef.current : nextTitle)
+    return next
   }
 
-  const redo = () => {
-    if (historyIndex < history.length - 1) {
-      const idx = historyIndex + 1
-      setHistoryIndex(idx)
-      setSections(history[idx][0])
-      setTitle(history[idx][1])
-      autoSave(history[idx][0], history[idx][1])
-    }
+  const jumpToHistory = (idx) => {
+    const h = histRef.current
+    if (idx < 0 || idx >= h.stack.length) return
+    const [s, ti] = h.stack[idx]
+    setHist({ ...h, index: idx })
+    sectionsRef.current = s
+    titleRef.current = ti
+    setSections(s)
+    setTitle(ti)
+    autoSave(s, ti)
   }
+  const undo = () => jumpToHistory(histRef.current.index - 1)
+  const redo = () => jumpToHistory(histRef.current.index + 1)
+  const undoRef = useRef(undo)
+  const redoRef = useRef(redo)
+  undoRef.current = undo
+  redoRef.current = redo
 
+  // Ctrl/Cmd+Z / Ctrl+Y / Ctrl+Shift+Z undo the whole itinerary, except while
+  // typing in a field, where the browser's own undo of that field applies
+  // (client 2.3 / 2.11: undo must not restore map points while typing).
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey;
-      const isRedoShift = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey;
-      const isRedoY = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y";
-
-      if (isUndo) {
-        e.preventDefault();
-        undo();
-      } else if (isRedoShift || isRedoY) {
-        e.preventDefault();
-        redo();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [historyIndex, history])
+      if (!(e.ctrlKey || e.metaKey)) return
+      const key = (e.key || "").toLowerCase()
+      if (key !== "z" && key !== "y") return
+      const el = e.target
+      const tag = (el && el.tagName ? el.tagName : "").toLowerCase()
+      if (tag === "input" || tag === "textarea" || tag === "select" || (el && el.isContentEditable)) return
+      e.preventDefault()
+      if (key === "z" && !e.shiftKey) undoRef.current()
+      else redoRef.current()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
 
   const [isFlightSearchModalOpen, setIsFlightSearchModalOpen] = useState(false)
   const [flightSearchQuery, setFlightSearchQuery] = useState("")
   // Servivuelo live flight search state
   const [flightOrigin, setFlightOrigin] = useState("MAD")
   const [flightDestination, setFlightDestination] = useState("BCN")
-  const [flightDate, setFlightDate] = useState(() => {
-    const d = new Date()
-    d.setDate(d.getDate() + 14)
-    return d.toISOString().split("T")[0]
-  })
+  // Local date 14 days ahead (toISOString() is UTC and can be a day off)
+  const [flightDate, setFlightDate] = useState(() => addDaysISO(todayISO(), 14))
   const [flightDirectOnly, setFlightDirectOnly] = useState(false)
   const [isSearchingServivuelo, setIsSearchingServivuelo] = useState(false)
   const [servivueloResults, setServivueloResults] = useState([])
@@ -1570,128 +1661,181 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
   const attachmentFileInputRef = useRef(null)
   const [isAttachmentUploading, setIsAttachmentUploading] = useState(false)
 
-  // Debounced auto-save & immediate save
+  // ── Saving (client 2.13) ──────────────────────────────────────────────────
+  // Auto-save 600 ms after the last change; saves are serialised so an older
+  // request can never land after a newer one. "Error" is shown when a save
+  // fails (the copy is kept in this browser and retried by the next change or
+  // the Save button). Leaving the page warns while anything is unsaved, and
+  // leaving the editor inside the app flushes the pending save.
   const timerRef = useRef(null)
+  const dirtyRef = useRef(Boolean(initialSourceRef.current.restored))
+  const inFlightRef = useRef(0)
+  const saveChainRef = useRef(Promise.resolve(true))
+  const knownUpdatedAtRef = useRef(itinerary.updated_at || null)
+  const connectedTripIdRef = useRef(connectedTripId)
+  const currencyRef = useRef(currency)
+  connectedTripIdRef.current = connectedTripId
+  currencyRef.current = currency
 
-  const saveNow = async (updatedSections = sections, updatedTitle = title) => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    setSaveStatus("Saving...")
+  const buildSavePayload = (secs = sectionsRef.current, ttl = titleRef.current) => ({
+    name: ttl,
+    description: JSON.stringify(secs),
+    trip_id: connectedTripIdRef.current || null,
+    currency: currencyRef.current || "EUR"
+  })
+
+  const writeLocalCopy = (payload, pending) => {
     try {
-      const payload = {
-        name: updatedTitle,
-        description: JSON.stringify(updatedSections),
-        trip_id: connectedTripId || null,
-        currency: currency || "EUR"
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({
+        ...itinerary,
+        ...payload,
+        updated_at: knownUpdatedAtRef.current,
+        base_updated_at: knownUpdatedAtRef.current,
+        pending,
+        local_saved_at: new Date().toISOString()
+      }))
+    } catch {}
+  }
+
+  const persist = (payload) => {
+    const run = saveChainRef.current.catch(() => {}).then(async () => {
+      inFlightRef.current += 1
+      try {
+        const res = await itineraryDocsApi.update(itinerary.id, payload)
+        if (res && res.updated_at) knownUpdatedAtRef.current = res.updated_at
+        writeLocalCopy(payload, false)
+        return true
+      } catch (e) {
+        console.error("Itinerary save failed:", e)
+        writeLocalCopy(payload, true)
+        return false
+      } finally {
+        inFlightRef.current -= 1
       }
-      await itineraryDocsApi.update(itinerary.id, payload)
-      try {
-        localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
-          ...itinerary,
-          name: updatedTitle,
-          description: JSON.stringify(updatedSections),
-          trip_id: connectedTripId || null,
-          currency: currency || "EUR"
-        }))
-      } catch {}
-      setSaveStatus("Saved")
-      return true
-    } catch (e) {
-      console.error("Immediate save failed:", e)
-      try {
-        localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
-          ...itinerary,
-          name: updatedTitle,
-          description: JSON.stringify(updatedSections),
-          trip_id: connectedTripId || null,
-          currency: currency || "EUR"
-        }))
-      } catch {}
-      setSaveStatus("Saved")
-      return false
+    })
+    saveChainRef.current = run
+    return run
+  }
+
+  const saveNow = async (updatedSections = sectionsRef.current, updatedTitle = titleRef.current) => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
     }
+    setSaveStatus("Saving...")
+    const ok = await persist(buildSavePayload(updatedSections, updatedTitle))
+    if (ok) {
+      if (!timerRef.current) {
+        dirtyRef.current = false
+        setSaveStatus("Saved")
+      }
+    } else {
+      dirtyRef.current = true
+      setSaveStatus("Error")
+    }
+    return ok
   }
 
   const autoSave = (updatedSections, updatedTitle) => {
+    dirtyRef.current = true
     setSaveStatus("Saving...")
     if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(async () => {
-      try {
-        const payload = {
-          name: updatedTitle,
-          description: JSON.stringify(updatedSections),
-          trip_id: connectedTripId || null,
-          currency: currency || "EUR"
-        }
-        await itineraryDocsApi.update(itinerary.id, payload)
-        try {
-          localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
-            ...itinerary,
-            name: updatedTitle,
-            description: JSON.stringify(updatedSections),
-            trip_id: connectedTripId || null,
-            currency: currency || "EUR"
-          }))
-        } catch {}
-        setSaveStatus("Saved")
-      } catch (e) {
-        console.error("Auto-save failed:", e)
-        try {
-          localStorage.setItem(`artch_itinerary_doc_${itinerary.id}`, JSON.stringify({
-            ...itinerary,
-            name: updatedTitle,
-            description: JSON.stringify(updatedSections),
-            trip_id: connectedTripId || null,
-            currency: currency || "EUR"
-          }))
-        } catch {}
-        setSaveStatus("Error")
-      }
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      saveNow(sectionsRef.current, titleRef.current)
     }, 600)
   }
 
-  const triggerAutoSave = (updatedSections = sections, updatedTitle = title) => autoSave(updatedSections, updatedTitle)
+  const triggerAutoSave = (updatedSections = sectionsRef.current, updatedTitle = titleRef.current) => autoSave(updatedSections, updatedTitle)
 
-  // Document attachment file upload handler
-  const handleAttachmentFileUpload = async (e, updateItemCallback) => {
-    const file = e.target.files?.[0]
+  const hasUnsavedChanges = () => Boolean(timerRef.current) || dirtyRef.current || inFlightRef.current > 0
+
+  // Browser reload / tab close / external link: warn while a save is pending.
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
+      if (!hasUnsavedChanges()) return undefined
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+        persist(buildSavePayload())
+      }
+      e.preventDefault()
+      e.returnValue = ""
+      return ""
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Leaving the editor inside the app (browser Back, menu): flush the pending save.
+  useEffect(() => () => {
+    if (timerRef.current || dirtyRef.current) {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      timerRef.current = null
+      persist(buildSavePayload())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // A copy restored from this browser (its earlier save failed) is saved right away.
+  useEffect(() => {
+    if (initialSourceRef.current.restored) {
+      showToast("Restored changes from this browser that had not been saved yet")
+      autoSave(sectionsRef.current, titleRef.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleLeaveEditor = async () => {
+    const ok = await saveNow(sectionsRef.current, titleRef.current)
+    if (!ok && !window.confirm("Your latest changes could not be saved to the server (a copy is kept in this browser). Leave the editor anyway?")) return
+    onClose()
+  }
+
+  // Update one item in the LATEST sections (async callbacks: uploads, pickers).
+  const updateItemById = (secId, itemId, updates, fallbackIndex = null) => {
+    applyUpdate(latest => latest.map(sec => {
+      if (sec.id !== secId) return sec
+      const items = (sec.items || []).map((it, idx) => {
+        const match = itemId ? it.id === itemId : idx === fallbackIndex
+        if (!match) return it
+        return { ...it, ...(typeof updates === "function" ? updates(it) : updates) }
+      })
+      return { ...sec, items }
+    }))
+  }
+
+  // Document attachment upload (client 2.8): the limit shown in the UI is the
+  // server's (GET /upload/limits); a failed upload shows an error and never
+  // embeds the file in the itinerary as a data: URL.
+  const handleAttachmentFileUpload = async (e, secId, itemId, itemIndex) => {
+    const input = e.target
+    const file = input.files?.[0]
     if (!file) return
+    const problem = validateDocumentFile(file, uploadLimits)
+    if (problem) {
+      alert(problem)
+      input.value = ""
+      return
+    }
     setIsAttachmentUploading(true)
     try {
-      let fileUrl = ""
-      try {
-        const res = await itineraryDocsApi.upload(file)
-        if (res && (res.url || res.fileUrl)) {
-          fileUrl = res.url || res.fileUrl
-        }
-      } catch (uploadErr) {
-        console.warn("Backend upload endpoint unavailable, reading file locally:", uploadErr)
-      }
-
-      if (!fileUrl) {
-        fileUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      }
-
-      const sizeStr = (file.size / (1024 * 1024) >= 1) 
-        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB` 
-        : `${Math.max(1, Math.round(file.size / 1024))} KB`
-
-      if (updateItemCallback) {
-        updateItemCallback({
-          attachmentUrl: fileUrl,
-          attachmentName: file.name,
-          title: file.name,
-          attachmentSize: sizeStr
-        })
-      }
-      showToast(`Document "${file.name}" attached successfully!`)
+      const res = await itineraryDocsApi.upload(file)
+      const fileUrl = res && (res.url || res.fileUrl)
+      if (!fileUrl) throw new Error("the server did not return a file address")
+      const bytes = Number(res.size) || file.size
+      updateItemById(secId, itemId, it => ({
+        attachmentUrl: fileUrl,
+        attachmentName: file.name,
+        attachmentSize: formatFileSize(bytes),
+        attachmentBytes: bytes,
+        title: (!it.title || it.title === "Document Attachment" || it.title === "Attachment" || it.title === it.attachmentName) ? file.name : it.title,
+      }), itemIndex)
+      showToast(`Document "${file.name}" attached`)
     } catch (err) {
       console.error("Attachment upload error:", err)
-      alert("Failed to read document file. Please try again.")
+      alert(`"${file.name}" could not be uploaded: ${err.message || "please try again."}`)
     } finally {
       setIsAttachmentUploading(false)
       if (attachmentFileInputRef.current) attachmentFileInputRef.current.value = ""
@@ -1712,19 +1856,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
     // Resolve relative backend uploads path
     let url = rawUrl
-    if (typeof url === "string") {
-      if (url.startsWith("/uploads/")) {
-        const apiOrigin = import.meta.env.VITE_API_BASE_URL 
-          ? new URL(import.meta.env.VITE_API_BASE_URL).origin 
-          : "http://localhost:8000"
-        url = `${apiOrigin}${url}`
-      } else if (url.startsWith("uploads/")) {
-        const apiOrigin = import.meta.env.VITE_API_BASE_URL 
-          ? new URL(import.meta.env.VITE_API_BASE_URL).origin 
-          : "http://localhost:8000"
-        url = `${apiOrigin}/${url}`
-      }
-    }
+    if (typeof url === "string" && !url.startsWith("data:")) url = resolveUploadUrl(url)
 
     // 1. DATA URL HANDLING (avoids browser "about:blank#blocked" security block)
     if (typeof url === "string" && url.startsWith("data:")) {
@@ -1811,124 +1943,78 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     )
   }, [flightSearchQuery])
 
-  // Helper to render date and time BEFORE item description in DD/MM/YYYY format
+  // Date and time shown BEFORE the item description, DD/MM/YYYY. A "Hide" flag
+  // hides the date only (time / duration stay), as on the traveller page and PDF.
   const renderItemDateTimeMeta = (item) => {
     if (!item) return null
+    const when = (date, time, hideDate) => [hideDate ? "" : formatDate(date), (time || "").trim()].filter(Boolean).join(" ")
+    const box = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }
+    const dot = <span style={{ color: "#CBD5E1" }}>•</span>
 
-    // Flight item takeoff/landing
-    if (item.type === "flight") {
-      const showDep = !item.depHideDate && (item.depDate || item.depTime)
-      const showArr = !item.arrHideDate && (item.arrDate || item.arrTime)
-      if (!showDep && !showArr) return null
+    if (item.type === "flight" || item.type === "transport") {
+      const dep = when(item.depDate, item.depTime, item.depHideDate)
+      const arr = when(item.arrDate, item.arrTime, item.arrHideDate)
+      if (!dep && !arr) return null
+      const isFlight = item.type === "flight"
       return (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
-          {showDep && (
-            <span>
-              🛫 <strong style={{ color: "#1E293B" }}>Takeoff:</strong> {formatDateDisplay(item.depDate)} {item.depTime ? ` ${item.depTime}` : ""}
-            </span>
-          )}
-          {showDep && showArr && <span style={{ color: "#CBD5E1" }}>•</span>}
-          {showArr && (
-            <span>
-              🛬 <strong style={{ color: "#1E293B" }}>Landing:</strong> {formatDateDisplay(item.arrDate)} {item.arrTime ? ` ${item.arrTime}` : ""}
-            </span>
-          )}
+        <div style={box} data-testid="item-when">
+          {dep && <span>{isFlight ? "🛫 " : ""}<strong style={{ color: "#1E293B" }}>{isFlight ? "Takeoff:" : "Departure:"}</strong> {dep}</span>}
+          {dep && arr && dot}
+          {arr && <span>{isFlight ? "🛬 " : ""}<strong style={{ color: "#1E293B" }}>{isFlight ? "Landing:" : "Arrival:"}</strong> {arr}</span>}
         </div>
       )
     }
 
-    // Transport item departure/arrival
-    if (item.type === "transport") {
-      const showDep = !item.depHideDate && (item.depDate || item.depTime)
-      const showArr = !item.arrHideDate && (item.arrDate || item.arrTime)
-      if (!showDep && !showArr) return null
-      return (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
-          {showDep && (
-            <span>
-              Depart: {formatDateDisplay(item.depDate)} {item.depTime ? ` ${item.depTime}` : ""}
-            </span>
-          )}
-          {showDep && showArr && <span style={{ color: "#CBD5E1" }}>•</span>}
-          {showArr && (
-            <span>
-              Arrive: {formatDateDisplay(item.arrDate)} {item.arrTime ? ` ${item.arrTime}` : ""}
-            </span>
-          )}
-        </div>
-      )
-    }
-
-    // Lodging / accommodation check-in and check-out
     if (item.type === "lodging" || item.type === "accommodation") {
-      const showIn = !item.checkInHideDate && (item.checkInDate || item.checkInTime)
-      const showOut = !item.checkOutHideDate && (item.checkOutDate || item.checkOutTime)
-      if (!showIn && !showOut) return null
+      const checkIn = when(item.checkInDate, item.checkInTime, item.checkInHideDate)
+      const checkOut = when(item.checkOutDate, item.checkOutTime, item.checkOutHideDate)
+      if (!checkIn && !checkOut) return null
       return (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
-          {showIn && (
-            <span>
-              ▶ Check in: {formatDateDisplay(item.checkInDate)} {item.checkInTime ? ` ${item.checkInTime}` : ""}
-            </span>
-          )}
-          {showIn && showOut && <span style={{ color: "#CBD5E1" }}>•</span>}
-          {showOut && (
-            <span>
-              ◀ Check out: {formatDateDisplay(item.checkOutDate)} {item.checkOutTime ? ` ${item.checkOutTime}` : ""}
-            </span>
-          )}
+        <div style={box} data-testid="item-when">
+          {checkIn && <span>▶ <strong style={{ color: "#1E293B" }}>Check in:</strong> {checkIn}</span>}
+          {checkIn && checkOut && dot}
+          {checkOut && <span>◀ <strong style={{ color: "#1E293B" }}>Check out:</strong> {checkOut}</span>}
         </div>
       )
     }
 
     // Activity, Meal, and standard items
-    if (!item.hideDate && (item.date || item.time || item.duration)) {
-      return (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: "0.80rem", color: "#4B5563", marginBottom: 10, background: "#F8FAFC", padding: "5px 12px", borderRadius: 6, border: "1px solid #E2E8F0" }}>
-          {item.date && (
-            <span>
-              📅 <strong style={{ color: "#1E293B" }}>{formatDateDisplay(item.date)}</strong>
-            </span>
-          )}
-          {item.time && (
-            <span>
-              ⏰ {item.time}
-            </span>
-          )}
-          {item.duration && (
-            <span>
-              ⏳ {item.duration}
-            </span>
-          )}
-        </div>
-      )
-    }
-
-    return null
+    const date = item.hideDate ? "" : formatDate(item.date)
+    if (!date && !item.time && !item.duration) return null
+    return (
+      <div style={box} data-testid="item-when">
+        {date && <span>📅 <strong style={{ color: "#1E293B" }}>{date}</strong></span>}
+        {item.time && <span>⏰ {item.time}</span>}
+        {item.duration && <span>⏳ {item.duration}</span>}
+      </div>
+    )
   }
 
   // Section Operations
   const addSection = (sectionType) => {
     const nextIdx = sections.length
     const cleanName = (title && title.trim()) ? title.trim() : (itinerary.name || "")
-    const matchedPhoto = resolveDestinationPhoto(cleanName) || resolveDestinationPhoto(itinerary.destination)
+    const hasRealName = !isPlaceholderItineraryName(cleanName)
+    const matchedPhoto = resolveDestinationPhoto(hasRealName ? cleanName : "") || resolveDestinationPhoto(itinerary.destination)
     const dynamicImg = (sectionType === "title" ? matchedPhoto : null) || ARCHITECTURAL_IMAGE_PALETTE[nextIdx % ARCHITECTURAL_IMAGE_PALETTE.length]
 
+    // No "Enter subtitle" / "Enter headline" placeholder texts are saved (client 2.10):
+    // empty fields show a placeholder in the editor only.
     const defaultSec = {
       id: "sec-" + Math.random().toString(36).substring(2, 9),
       type: sectionType,
       title: sectionType === "map" ? "MAP" : (sectionType === "overview" ? "AT A GLANCE" : "NEW SECTION"),
-      subtitle: "Enter subtitle",
-      headline: "Enter headline",
+      subtitle: "",
+      headline: "",
       image: dynamicImg,
       items: []
     }
     if (sectionType === "map") {
-      const initialDest = itinerary.destination || cleanName || "Amsterdam, Netherlands"
-      defaultSec.locations = [
-        { id: "loc-" + Math.random().toString(36).substring(2, 9), text: initialDest }
-      ]
-      defaultSec.mapZoom = 13
+      // Only a real destination becomes the first route point (never the itinerary name).
+      defaultSec.locations = itinerary.destination
+        ? [{ id: "loc-" + Math.random().toString(36).substring(2, 9), text: itinerary.destination }]
+        : []
+      defaultSec.mapZoom = 12
     }
 
     const nextSections = [...sections]
@@ -1940,7 +2026,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       nextSections.push(defaultSec)
     }
 
-    updateState(nextSections)
+    updateState(renumberDaySections(nextSections))
     setIsAddSectionModalOpen(false)
     setInsertAfterIndex(null)
     setEditingSection(defaultSec)
@@ -1953,6 +2039,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     }, 120)
   }
 
+  const cloneWithNewIds = (list, prefix) => (Array.isArray(list) ? list.map(x => (typeof x === "string" ? { id: `${prefix}-${Math.random().toString(36).substring(2, 9)}`, text: x } : { ...x, id: `${prefix}-${Math.random().toString(36).substring(2, 9)}` })) : list)
+
   const duplicateSection = (sec) => {
     const duplicated = {
       ...sec,
@@ -1961,29 +2049,56 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       items: (sec.items || []).map(item => ({
         ...item,
         id: "item-" + Math.random().toString(36).substring(2, 9)
-      }))
+      })),
+      ...(sec.locations ? { locations: cloneWithNewIds(sec.locations, "loc") } : {}),
+      ...(sec.inclusions ? { inclusions: cloneWithNewIds(sec.inclusions, "inc") } : {}),
+      ...(sec.exclusions ? { exclusions: cloneWithNewIds(sec.exclusions, "exc") } : {}),
     }
     const idx = sections.findIndex(s => s.id === sec.id)
     const nextSections = [...sections]
     nextSections.splice(idx + 1, 0, duplicated)
-    updateState(nextSections)
+    updateState(renumberDaySections(nextSections))
   }
 
   const deleteSection = (secId) => {
     if (confirm("Are you sure you want to delete this section?")) {
-      updateState(sections.filter(s => s.id !== secId))
+      updateState(renumberDaySections(sections.filter(s => s.id !== secId)))
       if (editingSection?.id === secId) setEditingSection(null)
     }
   }
 
+  // Day sections (client 2.2; see isDaySection in features/itineraries/itineraryUtils):
+  // a content section whose title starts with "DAY <n>" (or created as a day,
+  // id "sec-day…"). ↑/↓ on a day swaps it with the previous/next DAY only, so a day
+  // never jumps above the route map or below "What's included"; the first day
+  // cannot go up and the last day cannot go down. Other sections move one step.
+  // After every move / duplicate / delete the "DAY n" prefixes are renumbered
+  // (the rest of each title is kept); items, photos and texts move with the day.
+  const getMoveTarget = (list, idx, dir) => {
+    const sec = list[idx]
+    if (!sec) return -1
+    if (isDaySection(sec)) {
+      for (let j = idx + dir; j >= 0 && j < list.length; j += dir) {
+        if (isDaySection(list[j])) return j
+      }
+      return -1
+    }
+    const target = idx + dir
+    return target >= 0 && target < list.length ? target : -1
+  }
+  const canMoveSection = (idx, dir) => getMoveTarget(sections, idx, dir) !== -1
+
   const moveSection = (idx, dir) => {
+    const targetIdx = getMoveTarget(sections, idx, dir)
+    if (targetIdx === -1) return
     const nextSections = [...sections]
-    const targetIdx = idx + dir
-    if (targetIdx < 0 || targetIdx >= nextSections.length) return
     const temp = nextSections[idx]
     nextSections[idx] = nextSections[targetIdx]
     nextSections[targetIdx] = temp
-    updateState(nextSections)
+    updateState(renumberDaySections(nextSections))
+    setTimeout(() => {
+      document.getElementById(temp.id)?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }, 80)
   }
 
   const clearSection = (secId) => {
@@ -2080,8 +2195,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     const newItem = {
       id: "item-" + Math.random().toString(36).substring(2, 9),
       type: itemType,
-      title: itemType === "bookingButton" ? "Booking Button" : itemType.charAt(0).toUpperCase() + itemType.slice(1),
+      title: itemType === "bookingButton" ? "Booking Button" : itemType === "attachment" ? "Document Attachment" : itemType.charAt(0).toUpperCase() + itemType.slice(1),
       icon: getDefaultIconForType(itemType),
+      transportMode: "",
       description: "",
       image: "",
       images: [],
@@ -2122,7 +2238,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       linkUrl: "",
       videoUrl: "",
       attachmentName: "",
-      attachmentUrl: ""
+      attachmentUrl: "",
+      attachmentSize: "",
+      attachmentBytes: null
     }
 
     const nextSections = sections.map(sec => {
@@ -2133,6 +2251,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     })
     updateState(nextSections)
     const targetSec = nextSections.find(s => s.id === editingItemSectionId)
+    // Open the new item in the sidebar (a previously selected section must not keep it).
+    setEditingSection(null)
     setEditingItemIndex((targetSec.items || []).length - 1)
     setIsAddItemModalOpen(false)
   }
@@ -2238,6 +2358,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     { type: "highlight",     label: "Highlight",     icon: Megaphone },
     { type: "image",         label: "Image",         icon: Image },
     { type: "bookingButton", label: "Booking Button", icon: MousePointer },
+    { type: "attachment",    label: "Attachment",    icon: Paperclip },
+    { type: "link",          label: "Link",          icon: LinkIcon },
   ]
 
   const getSelectableIconsForType = (itemType) => {
@@ -2318,7 +2440,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       bed: "🛏️", home: "🏠", building: "🏢", tent: "⛺",
       camera: "📷", binoculars: "🔭", ticket: "🎫", bicycle: "🚲", group: "👥", ski: "🎿", attraction: "🏛️",
       utensils: "🍴", food: "🍔", coffee: "☕", wine: "🍷", glass: "🍸", beer: "🍺", pizza: "🍕",
-      car: "🚗", bus: "🚌", train: "🚆", boat: "🚢", taxi: "🚕", motorcycle: "🏍️",
+      car: "🚗", bus: "🚌", train: "🚆", boat: "⛴️", ship: "🚢", taxi: "🚕", motorcycle: "🏍️",
+      walking: "🚶", metro: "🚇", own: "🧳", other: "➡️", helicopter: "🚁", path: "〰️",
       airplane: "✈️", takeoff: "🛫", landing: "🬛", globe: "🌐",
       compass: "🧭", book: "📖", location: "📍", weather: "☁️", check: "✔️", x: "❌", info: "ℹ️",
       megaphone: "📢", lightbulb: "💡", warning: "⚠️",
@@ -2330,52 +2453,15 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
 
 
-  const renderFormattedText = (content) => {
-    if (!content) return null
-    const parts = []
-    const regex = /(\*\*.*?\*\*|\*.*?\*|~~.*?~~|<u>.*?<\/u>|\[.*?\]\(.*?\))/g
-    let lastIndex = 0
-    let match
-    while ((match = regex.exec(content)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push(content.substring(lastIndex, match.index))
-      }
-      const token = match[0]
-      if (token.startsWith("**") && token.endsWith("**")) {
-        parts.push(<strong key={match.index}>{token.slice(2, -2)}</strong>)
-      } else if (token.startsWith("*") && token.endsWith("*")) {
-        parts.push(<em key={match.index}>{token.slice(1, -1)}</em>)
-      } else if (token.startsWith("~~") && token.endsWith("~~")) {
-        parts.push(<del key={match.index}>{token.slice(2, -2)}</del>)
-      } else if (token.startsWith("<u>") && token.endsWith("</u>")) {
-        parts.push(<u key={match.index}>{token.slice(3, -4)}</u>)
-      } else if (token.startsWith("[") && token.includes("](") && token.endsWith(")")) {
-        const titleMatch = token.match(/\[(.*?)\]\((.*?)\)/)
-        if (titleMatch) {
-          parts.push(
-            <a key={match.index} href={titleMatch[2]} target="_blank" rel="noreferrer" style={{ color: "#2563EB", textDecoration: "underline" }}>
-              {titleMatch[1]}
-            </a>
-          )
-        } else {
-          parts.push(token)
-        }
-      } else {
-        parts.push(token)
-      }
-      lastIndex = regex.lastIndex
-    }
-    if (lastIndex < content.length) {
-      parts.push(content.substring(lastIndex))
-    }
-    return parts
-  }
+  // **bold**, *italic*, ~~strike~~, <u>underline</u> and links; [label](url) links
+  // are normalised (no relative admin routes) and open in a new tab (client 2.9).
+  const renderFormattedText = (content) => renderSharedFormattedText(content)
 
   const renderDescriptionContent = (text, title = "") => {
     if (!text) return null
     const lines = text.split("\n").map(l => l.trim()).filter(Boolean)
     const isBulleted = lines.some(l => l.startsWith("•") || l.startsWith("-") || l.startsWith("*") || /^\d+\./.test(l))
-    const isList = isBulleted || title.toLowerCase().includes("inclusion") || title.toLowerCase().includes("exclusion")
+    const isList = isBulleted || String(title || "").toLowerCase().includes("inclusion") || String(title || "").toLowerCase().includes("exclusion")
     
     if (isList) {
       return (
@@ -2405,14 +2491,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
             {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
             {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>🏨 Room type: {item.roomType}</div>}
-            <div style={twoColGridStyle}>
-              {!item.checkInHideDate && item.checkInDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {formatDateDisplay(item.checkInDate)} {item.checkInTime ? `${item.checkInTime}` : ""}</div>
-              )}
-              {!item.checkOutHideDate && item.checkOutDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {formatDateDisplay(item.checkOutDate)} {item.checkOutTime ? `${item.checkOutTime}` : ""}</div>
-              )}
-            </div>
+            {/* Check-in / check-out are shown above the description (renderItemDateTimeMeta). */}
             {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
             {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
@@ -2426,25 +2505,28 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
           </div>
         )
-      case "transport":
+      case "transport": {
+        const mode = getTransportMode(item)
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8, borderLeft: "2px solid #E5E7EB", paddingLeft: 12 }}>
+            {mode ? (
+              <span data-testid="transport-mode-pill" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, background: "#EEF2FF", color: "#3730A3", fontSize: "0.78rem", fontWeight: 700 }}>
+                <span>{mode.emoji}</span> {mode.label}
+              </span>
+            ) : (
+              <span style={{ alignSelf: "flex-start", fontSize: "0.75rem", color: "#B45309" }}>Choose a transport mode in the sidebar</span>
+            )}
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Departure</div>
               {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.depAddress}</div>}
-              {!item.depHideDate && item.depDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {formatDateDisplay(item.depDate)} {item.depTime ? `${item.depTime}` : ""}</div>
-              )}
             </div>
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Arrival</div>
               {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.arrAddress}</div>}
-              {!item.arrHideDate && item.arrDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {formatDateDisplay(item.arrDate)} {item.arrTime ? `${item.arrTime}` : ""}</div>
-              )}
             </div>
           </div>
         )
+      }
       case "flight":
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
@@ -2470,9 +2552,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           </div>
         )
       case "bookingButton": {
-        const btnBg = item.highlightColor || "#334155"
+        const btnBg = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(item.highlightColor || "") ? item.highlightColor : "#334155"
         const btnTextColor = (item.buttonTextTheme || "Light").toLowerCase() === "dark" ? "#1E293B" : "#FFFFFF"
-        const targetHref = item.buttonUrl || (item.connectedTripId ? `/manage-trip/${item.connectedTripId}` : (connectedTripId ? `/manage-trip/${connectedTripId}` : "#"))
+        const targetHref = normalizeUrl(item.buttonUrl) || (item.connectedTripId ? `/manage-trip/${item.connectedTripId}` : (connectedTripId ? `/manage-trip/${connectedTripId}` : "#"))
         return (
           <div style={{ marginTop: 12 }}>
             <a 
@@ -2554,8 +2636,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "#1E293B", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                     {item.attachmentName || item.title || "Attached Document"}
                   </div>
-                  <div style={{ fontSize: "0.75rem", color: "#64748B" }}>
-                    {item.attachmentSize ? `Document File • ${item.attachmentSize}` : "Document File (PDF / Office)"}
+                  <div style={{ fontSize: "0.75rem", color: item.attachmentUrl ? "#64748B" : "#B45309" }}>
+                    {!item.attachmentUrl
+                      ? "⚠️ No file yet: upload a document in the sidebar"
+                      : getAttachmentSizeLabel(item) ? `Document File • ${getAttachmentSizeLabel(item)}` : "Document File (PDF / Office)"}
                   </div>
                 </div>
               </div>
@@ -2624,6 +2708,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <span>{item.linkTitle || item.title || "External Resource Link"}</span>
               <ExternalLink size={14} />
             </button>
+            {!safeUrl && (
+              <div data-testid="link-missing-url" style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6, fontSize: "0.78rem", color: "#B45309", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 6, padding: "6px 10px" }}>
+                <AlertTriangle size={14} /> Add a destination URL: this button is hidden on the traveller page until it has a valid web address.
+              </div>
+            )}
           </div>
         )
       }
@@ -2739,8 +2828,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={() => moveSection(idx, -1)} disabled={idx === 0} style={{ ...iconBtnStyle, opacity: idx === 0 ? 0.4 : 1 }} title="Move Up"><ArrowUp size={16} /></button>
-            <button onClick={() => moveSection(idx, 1)} disabled={idx === sections.length - 1} style={{ ...iconBtnStyle, opacity: idx === sections.length - 1 ? 0.4 : 1 }} title="Move Down"><ArrowDown size={16} /></button>
+            <button onClick={() => moveSection(idx, -1)} disabled={!canMoveSection(idx, -1)} style={{ ...iconBtnStyle, opacity: canMoveSection(idx, -1) ? 1 : 0.4, cursor: canMoveSection(idx, -1) ? "pointer" : "not-allowed" }} title={isDaySection(sec) ? "Move day up" : "Move Up"} aria-label="Move up"><ArrowUp size={16} /></button>
+            <button onClick={() => moveSection(idx, 1)} disabled={!canMoveSection(idx, 1)} style={{ ...iconBtnStyle, opacity: canMoveSection(idx, 1) ? 1 : 0.4, cursor: canMoveSection(idx, 1) ? "pointer" : "not-allowed" }} title={isDaySection(sec) ? "Move day down" : "Move Down"} aria-label="Move down"><ArrowDown size={16} /></button>
             <button onClick={() => { setInsertAfterIndex(idx); setIsAddSectionModalOpen(true) }} style={{ ...iconBtnStyle, color: "#2563EB" }} title="Insert Section Below"><Plus size={16} /></button>
             <button onClick={() => { setEditingSection(sec); setActiveTab("itinerary") }} style={{ ...iconBtnStyle, color: "#2563EB" }} title="Edit Section"><Pencil size={16} /></button>
             <button onClick={() => saveSectionToLibrary(sec)} style={iconBtnStyle} title="Save to Library"><Bookmark size={16} /></button>
@@ -2751,6 +2840,26 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       ))}
     </div>
   )
+
+  // Remove a route point by id from the LATEST sections (the marker pop-up calls
+  // this after other edits may have happened: no stale closure, client 2.11).
+  const deleteMapPoint = (secId, index, locId) => {
+    let removed = false
+    const next = applyUpdate(latest => latest.map(s => {
+      if (s.id !== secId) return s
+      const locs = s.locations || []
+      const nextLocs = locId ? locs.filter(l => l.id !== locId) : locs.filter((_, i) => i !== index)
+      if (nextLocs.length === locs.length) return s
+      removed = true
+      return { ...s, locations: nextLocs }
+    }))
+    if (!removed) return
+    const nextLocs = (next.find(s => s.id === secId) || {}).locations || []
+    setEditingSection(prev => (prev && prev.id === secId ? { ...prev, locations: nextLocs } : prev))
+    setActiveMapLocations(prev => ({ ...prev, [secId]: null }))
+    saveNow(next, titleRef.current)
+    showToast("Location point removed")
+  }
 
   // Section Renderers
   const renderSectionVisual = (sec, idx) => {
@@ -2810,12 +2919,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           >
             <button 
               onClick={() => moveSection(idx, -1)} 
-              disabled={idx === 0} 
+              disabled={!canMoveSection(idx, -1)} 
+              aria-label="Move up"
               style={{
                 background: "transparent",
                 border: "none",
-                color: idx === 0 ? "#CBD5E1" : "#475569",
-                cursor: idx === 0 ? "not-allowed" : "pointer",
+                color: !canMoveSection(idx, -1) ? "#CBD5E1" : "#475569",
+                cursor: !canMoveSection(idx, -1) ? "not-allowed" : "pointer",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -2824,20 +2934,21 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              onMouseEnter={e => { if (idx !== 0) e.currentTarget.style.background = "#F1F5F9" }}
+              onMouseEnter={e => { if (canMoveSection(idx, -1)) e.currentTarget.style.background = "#F1F5F9" }}
               onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
-              title="Move Section Up"
+              title={isDaySection(sec) ? (canMoveSection(idx, -1) ? "Move day up" : "First day") : "Move Section Up"}
             >
               <ArrowUp size={16} strokeWidth={2.5} />
             </button>
             <button 
               onClick={() => moveSection(idx, 1)} 
-              disabled={idx === sections.length - 1} 
+              disabled={!canMoveSection(idx, 1)} 
+              aria-label="Move down"
               style={{
                 background: "transparent",
                 border: "none",
-                color: idx === sections.length - 1 ? "#CBD5E1" : "#475569",
-                cursor: idx === sections.length - 1 ? "not-allowed" : "pointer",
+                color: !canMoveSection(idx, 1) ? "#CBD5E1" : "#475569",
+                cursor: !canMoveSection(idx, 1) ? "not-allowed" : "pointer",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -2846,9 +2957,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 transition: "all 0.15s",
                 outline: "none"
               }}
-              onMouseEnter={e => { if (idx !== sections.length - 1) e.currentTarget.style.background = "#F1F5F9" }}
+              onMouseEnter={e => { if (canMoveSection(idx, 1)) e.currentTarget.style.background = "#F1F5F9" }}
               onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
-              title="Move Section Down"
+              title={isDaySection(sec) ? (canMoveSection(idx, 1) ? "Move day down" : "Last day") : "Move Section Down"}
             >
               <ArrowDown size={16} strokeWidth={2.5} />
             </button>
@@ -3056,18 +3167,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   }
                 }
               }}
-              onDeleteLocation={(index) => {
-                const nextLocs = (sec.locations || []).filter((_, idx) => idx !== index)
-                const nextSections = sections.map(s => s.id === sec.id ? { ...s, locations: nextLocs } : s)
-                updateState(nextSections)
-                if (editingSection?.id === sec.id) {
-                  setEditingSection(prev => prev ? { ...prev, locations: nextLocs } : null)
-                }
-                saveNow(nextSections, title)
-                showToast("Location point removed from map and saved")
-              }}
+              onDeleteLocation={(index, locId) => deleteMapPoint(sec.id, index, locId)}
               viewMode={viewMode}
               height={380}
+              zoom={sec.mapZoom || 12}
             />
           )}
 
@@ -3270,15 +3373,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
     const updateSection = (updates, shouldSaveNow = false) => {
       setEditingSection(prev => prev ? { ...prev, ...updates } : null)
-      const nextSections = sections.map(s => {
-        const matches = s.id && currentSection.id ? s.id === currentSection.id : (s.type === currentSection.type && s.title === currentSection.title)
-        return matches ? { ...s, ...updates } : s
-      })
-      let nextTitle = title
+      const secId = currentSection.id
+      let nextTitle = titleRef.current
       if ((currentSection.type === "title" || currentSection.id === "sec-title") && updates.title !== undefined) {
         nextTitle = updates.title
       }
-      updateState(nextSections, nextTitle)
+      // Always applied to the latest sections (never a stale copy).
+      const nextSections = applyUpdate(latest => latest.map(s => (s.id === secId ? { ...s, ...updates } : s)), nextTitle)
       if (shouldSaveNow) {
         saveNow(nextSections, nextTitle)
       }
@@ -3286,16 +3387,17 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
     const isWhatsIncluded = currentSection.type === "whatsIncluded"
     const isMap = currentSection.type === "map"
+    const pointNumbers = isMap ? numberLocations(currentSection.locations || []) : []
 
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid #F3F4F6", paddingBottom: 14, marginBottom: 4 }}>
-          <button 
+          <button
             type="button"
-            onClick={async () => { 
-              await saveNow(sections, title)
-              setEditingSection(null) 
-            }} 
+            onClick={async () => {
+              await saveNow()
+              setEditingSection(null)
+            }}
             style={{ background: "transparent", border: "none", cursor: "pointer", color: "#6B7280" }}
             title="Save and back"
           >
@@ -3305,8 +3407,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <button
             type="button"
             onClick={async () => {
-              await saveNow(sections, title)
-              showToast("Section saved!")
+              const ok = await saveNow()
+              showToast(ok ? "Section saved!" : "Could not save: check your connection and try again.")
             }}
             style={{ padding: "4px 12px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, color: "#2563EB", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
           >
@@ -3326,53 +3428,72 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           </div>
         )}
 
+        {isDaySection(currentSection) && (
+          <div style={{ padding: "8px 12px", background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 8, color: "#0369A1", fontSize: "0.76rem", lineHeight: 1.45 }}>
+            Day section: ↑/↓ move it among the days only, and the "DAY n" at the start of the title is renumbered automatically.
+          </div>
+        )}
+
         <div>
           <label style={fieldLabelStyle}>Title</label>
-          <input 
-            value={currentSection.title || ""} 
-            onChange={e => updateSection({ title: e.target.value })} 
+          <input
+            value={currentSection.title || ""}
+            onChange={e => updateSection({ title: e.target.value })}
             style={sidebarInputStyle}
             disabled={currentSection.type === "overview" || currentSection.type === "pricing"}
+            aria-label="Section title"
           />
         </div>
 
         <div>
           <label style={fieldLabelStyle}>Subtitle</label>
-          <input 
-            value={currentSection.subtitle || ""} 
-            onChange={e => updateSection({ subtitle: e.target.value })} 
+          <input
+            value={stripPlaceholderText(currentSection.subtitle) || ""}
+            onChange={e => updateSection({ subtitle: e.target.value })}
             style={sidebarInputStyle}
+            placeholder="Optional subtitle"
+            aria-label="Section subtitle"
           />
         </div>
 
         <div>
           <label style={fieldLabelStyle}>Headline</label>
-          <textarea 
-            value={currentSection.headline || ""} 
-            onChange={e => updateSection({ headline: e.target.value })} 
+          <textarea
+            value={stripPlaceholderText(currentSection.headline) || ""}
+            onChange={e => updateSection({ headline: e.target.value })}
+            onBlur={e => {
+              const fixed = normalizeInlineLinks(e.target.value)
+              if (fixed !== e.target.value) updateSection({ headline: fixed })
+            }}
             style={{ ...sidebarInputStyle, height: 80, resize: "vertical", padding: 10 }}
+            placeholder="Optional headline text"
+            aria-label="Section headline"
           />
         </div>
 
         {!isWhatsIncluded && !isMap && (
           <div>
-            <label style={fieldLabelStyle}>Main Image URL</label>
+            <label style={fieldLabelStyle}>Main Image</label>
+            {currentSection.image && (
+              <img src={currentSection.image} alt="" referrerPolicy="no-referrer" style={{ width: "100%", height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid #E2E8F0", marginBottom: 8 }} onError={e => { e.currentTarget.style.display = "none" }} />
+            )}
             <div style={{ display: "flex", gap: 8 }}>
-              <input 
-                value={currentSection.image || ""} 
-                onChange={e => updateSection({ image: e.target.value })} 
-                style={{ ...sidebarInputStyle, flex: 1, minWidth: 0 }}
-                placeholder="/heroes/hero-booking.jpg"
+              <button
+                type="button"
+                onClick={() => setMediaPicker({ target: "section", secId: currentSection.id, multiple: false })}
+                style={{ flex: 1, height: 42, border: "1.5px solid #2563EB", borderRadius: 8, background: "#EFF6FF", color: "#1D4ED8", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+              >
+                <Image size={15} /> Choose image
+              </button>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                style={{ display: "none" }}
+                id="section-image-upload"
               />
-              <input 
-                type="file" 
-                accept="image/*" 
-                onChange={handleImageUpload} 
-                style={{ display: "none" }} 
-                id="section-image-upload" 
-              />
-              <label 
-                htmlFor="section-image-upload" 
+              <label
+                htmlFor="section-image-upload"
                 style={{
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
                   height: 42, padding: "0 16px", border: "1.5px solid #E5E7EB", borderRadius: 8,
@@ -3385,90 +3506,27 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 📁 Upload
               </label>
             </div>
-            {uploadingImage && (
-              <div style={{ fontSize: "0.75rem", color: "#6B7280", marginTop: 4 }}>Uploading cover image...</div>
-            )}
+            <input
+              value={currentSection.image || ""}
+              onChange={e => updateSection({ image: e.target.value })}
+              style={{ ...sidebarInputStyle, marginTop: 8, fontSize: "0.78rem", height: 36 }}
+              placeholder="or paste an image URL"
+              aria-label="Main image URL"
+            />
+            <div style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4 }}>
+              {uploadingImage ? "Uploading image…" : `Upload, pick from the media library or website images · max ${uploadLimits.max_image_mb} MB`}
+            </div>
           </div>
         )}
 
         {isWhatsIncluded && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* Inclusions list */}
-            <div>
-              <label style={fieldLabelStyle}>What's Included List</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {(currentSection.inclusions || []).map((inc, i) => (
-                  <div key={inc.id} style={{ display: "flex", gap: 8 }}>
-                    <input 
-                      value={inc.text} 
-                      onChange={e => {
-                        const nextInclusions = [...currentSection.inclusions]
-                        nextInclusions[i].text = e.target.value
-                        updateSection({ inclusions: nextInclusions })
-                      }} 
-                      style={sidebarInputStyle}
-                    />
-                    <button 
-                      onClick={() => {
-                        const nextInclusions = currentSection.inclusions.filter((_, idx) => idx !== i)
-                        updateSection({ inclusions: nextInclusions })
-                      }} 
-                      style={{ ...iconBtnStyle, color: "#EF4444" }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ))}
-                <button 
-                  onClick={() => {
-                    const newItem = { id: "inc-" + Math.random().toString(36).substring(2, 9), text: "New inclusion item" }
-                    updateSection({ inclusions: [...(currentSection.inclusions || []), newItem] })
-                  }}
-                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
-                >
-                  + Add included item
-                </button>
-              </div>
-            </div>
-
-            {/* Exclusions list */}
-            <div>
-              <label style={fieldLabelStyle}>What's Not Included List</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {(currentSection.exclusions || []).map((exc, i) => (
-                  <div key={exc.id} style={{ display: "flex", gap: 8 }}>
-                    <input 
-                      value={exc.text} 
-                      onChange={e => {
-                        const nextExclusions = [...currentSection.exclusions]
-                        nextExclusions[i].text = e.target.value
-                        updateSection({ exclusions: nextExclusions })
-                      }} 
-                      style={sidebarInputStyle}
-                    />
-                    <button 
-                      onClick={() => {
-                        const nextExclusions = currentSection.exclusions.filter((_, idx) => idx !== i)
-                        updateSection({ exclusions: nextExclusions })
-                      }} 
-                      style={{ ...iconBtnStyle, color: "#EF4444" }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ))}
-                <button 
-                  onClick={() => {
-                    const newItem = { id: "exc-" + Math.random().toString(36).substring(2, 9), text: "New exclusion item" }
-                    updateSection({ exclusions: [...(currentSection.exclusions || []), newItem] })
-                  }}
-                  style={{ width: "100%", height: 38, border: "1px dashed #E5E7EB", borderRadius: 8, background: "#fff", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem" }}
-                >
-                  + Add not included item
-                </button>
-              </div>
-            </div>
-          </div>
+          <InclusionsDnd
+            inclusions={currentSection.inclusions || []}
+            exclusions={currentSection.exclusions || []}
+            onChange={({ inclusions, exclusions }) => updateSection({ inclusions, exclusions })}
+            inputStyle={sidebarInputStyle}
+            labelStyle={fieldLabelStyle}
+          />
         )}
 
         {isMap && (
@@ -3476,64 +3534,61 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div>
               <label style={fieldLabelStyle}>Map Zoom Level</label>
               <select
-                value={currentSection.mapZoom || 13}
-                onChange={e => updateSection({ mapZoom: parseInt(e.target.value) || 13 })}
+                value={currentSection.mapZoom || 12}
+                onChange={e => updateSection({ mapZoom: parseInt(e.target.value) || 12 })}
                 style={sidebarInputStyle}
               >
+                <option value={4}>4 - Continent</option>
+                <option value={6}>6 - Country</option>
                 <option value={10}>10 - Country / Region Level</option>
                 <option value={12}>12 - Metro Area Level</option>
                 <option value={13}>13 - Standard City View (Recommended)</option>
                 <option value={15}>15 - District / Neighborhood Level</option>
                 <option value={17}>17 - Street & Building Detail</option>
               </select>
-            </div>
-
-            <div>
-              <label style={fieldLabelStyle}>Default Map Query (Optional Override)</label>
-              <input 
-                placeholder="e.g. 636 5th Ave, New York"
-                value={currentSection.mapQuery || ""}
-                onChange={e => updateSection({ mapQuery: e.target.value })}
-                style={sidebarInputStyle}
-              />
               <span style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4, display: "block" }}>
-                Leave empty to automatically center on the first destination below.
+                Zoom used for a single point, and the closest zoom when the map fits several points.
               </span>
             </div>
 
             <div>
               <label style={fieldLabelStyle}>Destinations & Route Points</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {(currentSection.locations || []).map((loc, i) => (
-                  <div key={loc.id || `loc-row-${i}`} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", width: 20, textAlign: "center" }}>{i + 1}.</span>
-                    <input 
-                      id={`loc-input-${loc.id || i}`}
-                      key={`loc-input-key-${loc.id || i}`}
-                      value={loc.text || ""} 
-                      placeholder="e.g. Amsterdam, Netherlands"
-                      onChange={e => {
-                        const val = e.target.value
-                        const nextLocs = (currentSection.locations || []).map((l, idx) => idx === i ? { ...l, text: val } : l)
+                  <div key={loc.id || `loc-row-${i}`} data-testid="map-point-row" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                    <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748B", width: 20, textAlign: "center", paddingTop: 12 }}>{pointNumbers[i] ? `${pointNumbers[i]}.` : "·"}</span>
+                    <LocationPointInput
+                      loc={loc}
+                      inputId={`loc-input-${loc.id || i}`}
+                      inputStyle={sidebarInputStyle}
+                      onTextChange={(val) => {
+                        // New text: the stored coordinates belonged to the old text.
+                        const nextLocs = (currentSection.locations || []).map((l, idx) => {
+                          if (idx !== i) return l
+                          // eslint-disable-next-line no-unused-vars
+                          const { lat, lng, lon, displayName, country, countryCode, ...rest } = l
+                          return { ...rest, text: val }
+                        })
                         updateSection({ locations: nextLocs })
-                      }} 
-                      style={sidebarInputStyle}
-                    />
-                    <button 
-                      type="button"
-                      onClick={() => {
-                        const nextLocs = (currentSection.locations || []).filter((_, idx) => idx !== i)
+                      }}
+                      onPick={(fields) => {
+                        const nextLocs = (currentSection.locations || []).map((l, idx) => (idx === i ? { ...l, ...fields } : l))
                         updateSection({ locations: nextLocs }, true)
-                        showToast("Location point removed")
-                      }} 
-                      style={{ ...iconBtnStyle, color: "#EF4444" }}
+                        setActiveMapLocations(prev => ({ ...prev, [currentSection.id]: i }))
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => deleteMapPoint(currentSection.id, i, loc.id)}
+                      style={{ ...iconBtnStyle, color: "#EF4444", marginTop: 5 }}
                       title="Remove Location"
+                      aria-label="Remove location"
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
                 ))}
-                <button 
+                <button
                   type="button"
                   onClick={() => {
                     const newLocId = "loc-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7)
@@ -3548,22 +3603,25 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                         inputEl.scrollIntoView({ behavior: "smooth", block: "nearest" })
                       }
                     }, 60)
-                  }} 
+                  }}
                   style={{ width: "100%", height: 38, border: "1px dashed #2563EB", borderRadius: 8, background: "#EFF6FF", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
                 >
                   <Plus size={15} />
                   <span>+ Add destination point</span>
                 </button>
+                <span style={{ fontSize: "0.72rem", color: "#64748B" }}>
+                  Type a place and pick it from the suggestions (OpenStreetMap) so the pin lands on the right one, e.g. "London, Canada" or "Paris, Texas".
+                </span>
               </div>
             </div>
           </div>
         )}
 
-        <button 
+        <button
           type="button"
           onClick={async () => {
-            await saveNow(sections, title)
-            showToast("Section changes saved successfully!")
+            const ok = await saveNow()
+            showToast(ok ? "Section changes saved" : "Could not save: your changes are kept in this browser, try Save again")
             setEditingSection(null)
           }}
           style={{ width: "100%", marginTop: 12, height: 40, background: "#2563EB", color: "#fff", border: "none", borderRadius: 6, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
@@ -3580,17 +3638,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     const item = (targetSec.items || [])[editingItemIndex]
     if (!item) return null
 
-    const updateItem = (updates) => {
-      const nextSections = sections.map(sec => {
-        if (sec.id === editingItemSectionId) {
-          const nextItems = [...(sec.items || [])]
-          nextItems[editingItemIndex] = { ...item, ...updates }
-          return { ...sec, items: nextItems }
-        }
-        return sec
-      })
-      updateState(nextSections)
-    }
+    const secIdForItem = editingItemSectionId
+    const itemIdForItem = item.id
+    const itemIndexForItem = editingItemIndex
+    // Always merged into the LATEST copy of the item (safe after an upload/await).
+    const updateItem = (updates) => updateItemById(secIdForItem, itemIdForItem, updates, itemIndexForItem)
 
     const applyFormat = (formatType) => {
       const textarea = descriptionTextareaRef.current
@@ -3636,8 +3688,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           newCursorPos = start + replacement.length
           break
         case "link": {
-          const linkUrl = window.prompt("Enter link URL:", "https://")
-          if (!linkUrl) return
+          const rawLink = window.prompt("Enter the web address (e.g. https://www.louvre.fr):", "https://")
+          if (!rawLink) return
+          // Only real web addresses: no relative admin routes (client 2.9).
+          const linkUrl = normalizeUrl(rawLink)
+          if (!linkUrl) {
+            alert("That is not a valid web address. Use a full address such as https://www.louvre.fr")
+            return
+          }
           replacement = selected ? `[${selected}](${linkUrl})` : `[Resource Link](${linkUrl})`
           newCursorPos = start + replacement.length
           break
@@ -3717,61 +3775,56 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       return s.includes("architecture_trip.jpg") || s.includes("image.png")
     }
 
+    // Add image URLs (uploaded, media library, website images, imported) in
+    // front of the item's images, on the LATEST item (client 2.3 / 2.7).
+    const addItemImages = (urls, extra = {}) => {
+      const clean = (urls || []).filter(Boolean)
+      if (clean.length === 0) return
+      updateItem(it => {
+        const currentImages = Array.isArray(it.images) && it.images.length ? it.images : (it.image ? [it.image] : [])
+        const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && !clean.includes(img))
+        const extraFields = typeof extra === "function" ? extra(it) : extra
+        return { ...extraFields, image: clean[0], images: [...clean, ...cleanExisting] }
+      })
+    }
+
     const handleItemImageUpload = async (e) => {
-      const files = Array.from(e.target.files || [])
+      const input = e.target
+      const files = Array.from(input.files || [])
       if (files.length === 0) return
       setItemImageUploading(true)
+      const uploadedUrls = []
+      const problems = []
       try {
-        const uploadedUrls = []
         for (const file of files) {
           try {
-            const res = await itineraryDocsApi.upload(file)
-            if (res && res.url) {
-              uploadedUrls.push(res.url)
-              continue
-            }
-          } catch (apiErr) {
-            console.warn("API upload failed, using fallback data URL:", apiErr)
+            const res = await uploadImageFile(file)
+            uploadedUrls.push(res.url)
+          } catch (err) {
+            problems.push(err.message || `"${file.name}" could not be uploaded.`)
           }
-          const dataUrl = await new Promise((resolve) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(reader.result)
-            reader.onerror = () => resolve(null)
-            reader.readAsDataURL(file)
-          })
-          if (dataUrl) uploadedUrls.push(dataUrl)
         }
-
         if (uploadedUrls.length > 0) {
-          const currentImages = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : [])
-          const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && !uploadedUrls.includes(img))
-          const nextImages = [...uploadedUrls, ...cleanExisting]
-          updateItem({
-            image: uploadedUrls[0],
-            images: nextImages
-          })
-          showToast("Image uploaded successfully!")
+          addItemImages(uploadedUrls)
+          showToast(uploadedUrls.length === 1 ? "Image uploaded" : `${uploadedUrls.length} images uploaded`)
         }
-      } catch (err) {
-        console.error("Item image upload failed:", err)
-        alert("Failed to upload image. Please try again.")
+        if (problems.length > 0) alert(problems.join("\n"))
       } finally {
         setItemImageUploading(false)
-        if (e.target) e.target.value = ""
+        if (input) input.value = ""
       }
     }
 
     const handleRemoveItemImage = (removeIdx) => {
-      const currentImages = (item.images && item.images.length > 0) ? [...item.images] : (item.image ? [item.image] : [])
-      const nextImages = currentImages.filter((_, i) => i !== removeIdx)
-      updateItem({
-        image: nextImages[0] || "",
-        images: nextImages
+      updateItem(it => {
+        const currentImages = (it.images && it.images.length > 0) ? [...it.images] : (it.image ? [it.image] : [])
+        const nextImages = currentImages.filter((_, i) => i !== removeIdx)
+        return { image: nextImages[0] || "", images: nextImages }
       })
     }
 
     const handleImportFromWebsite = async () => {
-      const url = window.prompt("Enter image URL or website URL to import (e.g. https://...):", "")
+      const url = window.prompt("Enter an image address or a web page to import images from (https://…):", "")
       if (!url || !url.trim()) return
       const trimmed = url.trim()
 
@@ -3788,27 +3841,20 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         }
       } catch {}
 
-      // Direct image / data URL detection (including URLs with query params)
-      const isDirectImage = /\.(jpg|jpeg|png|webp|gif|svg|avif)($|\?)/i.test(candidateUrl) || 
-                            candidateUrl.startsWith("data:image/") ||
-                            candidateUrl.startsWith("blob:") ||
-                            candidateUrl.includes("images.unsplash.com") ||
-                            candidateUrl.includes("wikimedia.org") ||
-                            candidateUrl.includes("cloudinary.com") ||
-                            candidateUrl.includes("googleusercontent.com") ||
-                            candidateUrl.includes("pinimg.com") ||
-                            candidateUrl.includes("staticflickr.com") ||
-                            candidateUrl.includes("/uploads/") ||
-                            candidateUrl.includes("/destinations/")
+      // Direct image URL detection (including URLs with query params); no data:/blob: URLs.
+      const isDirectImage = /^https?:\/\//i.test(candidateUrl) && (
+        /\.(jpg|jpeg|png|webp|gif|svg|avif)($|\?)/i.test(candidateUrl) ||
+        candidateUrl.includes("images.unsplash.com") ||
+        candidateUrl.includes("wikimedia.org") ||
+        candidateUrl.includes("cloudinary.com") ||
+        candidateUrl.includes("googleusercontent.com") ||
+        candidateUrl.includes("pinimg.com") ||
+        candidateUrl.includes("staticflickr.com") ||
+        candidateUrl.includes("/uploads/") ||
+        candidateUrl.includes("/destinations/"))
 
       if (isDirectImage) {
-        const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-        const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && img !== candidateUrl)
-        const nextImages = [candidateUrl, ...cleanExisting]
-        updateItem({
-          image: candidateUrl,
-          images: nextImages
-        })
+        addItemImages([candidateUrl])
         showToast("Image imported successfully!")
         return
       }
@@ -3818,56 +3864,21 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         const extracted = await itineraryDocsApi.extractSite(candidateUrl)
         const extractedImages = (extracted?.images || []).filter(img => !isStockPlaceholder(img))
         if (extractedImages.length > 0) {
-          const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-          const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && !extractedImages.includes(img))
-          const nextImages = [...extractedImages, ...cleanExisting]
-          const updates = {
-            image: extractedImages[0],
-            images: nextImages
-          }
-          if (extracted.title && (!item.title || item.title === "Accommodation" || item.title === "Hotel Check-in" || item.title === "Activity" || item.title === "Image")) {
-            updates.title = extracted.title
-          }
-          if (extracted.description && !item.description) {
-            updates.description = extracted.description
-          }
-          if (extracted.website && !item.website) {
-            updates.website = extracted.website
-          }
-          if (extracted.phone && !item.phone) {
-            updates.phone = extracted.phone
-          }
-          updateItem(updates)
+          addItemImages(extractedImages, it => {
+            const updates = {}
+            if (extracted.title && (!it.title || ["Accommodation", "Hotel Check-in", "Activity", "Image"].includes(it.title))) updates.title = extracted.title
+            if (extracted.description && !it.description) updates.description = extracted.description
+            if (extracted.website && !it.website) updates.website = extracted.website
+            if (extracted.phone && !it.phone) updates.phone = extracted.phone
+            return updates
+          })
           showToast("Imported successfully from website!")
         } else {
-          // If website scraping returned no images, only set candidateUrl if it looks like an image URL
-          if (isDirectImage) {
-            const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-            const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && img !== candidateUrl)
-            const nextImages = [candidateUrl, ...cleanExisting]
-            updateItem({
-              image: candidateUrl,
-              images: nextImages
-            })
-            showToast("Image imported successfully!")
-          } else {
-            showToast("No images found at this link. Please enter a direct image address or upload a file.")
-          }
+          showToast("No images found at this link. Please enter a direct image address or upload a file.")
         }
       } catch (err) {
-        console.warn("Website extraction fallback to direct URL:", err)
-        if (isDirectImage) {
-          const currentImages = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : [])
-          const cleanExisting = currentImages.filter(img => !isStockPlaceholder(img) && img !== candidateUrl)
-          const nextImages = [candidateUrl, ...cleanExisting]
-          updateItem({
-            image: candidateUrl,
-            images: nextImages
-          })
-          showToast("Image imported successfully!")
-        } else {
-          showToast("Could not extract image from this link. Please enter a direct image URL or upload a file.")
-        }
+        console.warn("Website extraction failed:", err)
+        showToast("Could not extract images from this link. Please enter a direct image URL or upload a file.")
       }
     }
 
@@ -3880,23 +3891,20 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#1E293B" }}>Edit item</h3>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#64748B" }}>•••</span>
-              <span style={{ fontSize: "1.1rem", cursor: "pointer", color: "#64748B" }}>⭐</span>
-              <button onClick={() => { setEditingItemSectionId(null); setEditingItemIndex(null) }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748B", padding: 0 }}>
+              <button onClick={() => { setEditingItemSectionId(null); setEditingItemIndex(null) }} aria-label="Close item editor" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748B", padding: 0 }}>
                 <X size={20} />
               </button>
             </div>
           </div>
           {item.type !== "text" && item.type !== "highlight" && item.type !== "image" && item.type !== "bookingButton" && (
-            <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#475569", fontSize: "0.9rem", fontWeight: 500, cursor: "pointer" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#475569", fontSize: "0.9rem", fontWeight: 500 }}>
               <span>{item.type.charAt(0).toUpperCase() + item.type.slice(1)}</span>
-              <span>⋁</span>
             </div>
           )}
         </div>
 
-        {/* Icon selector if applicable */}
-        {selectableIcons.length > 0 && (
+        {/* Icon selector if applicable (a transport item's icon follows its mode) */}
+        {selectableIcons.length > 0 && !(item.type === "transport" && getTransportMode(item)) && (
           <div style={{ position: "relative" }}>
             <label style={fieldLabelStyle}>Icon</label>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -3975,6 +3983,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     <label style={fieldLabelStyle}>Accommodation</label>
                     <button 
                       type="button" 
+                      onClick={() => { const el = document.getElementById(`addr-search-${item.id}`); if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }) } }}
+                      title="Search the address field below"
                       style={{ 
                         width: "100%", height: 42, background: "#2C3E50", color: "#fff", 
                         fontWeight: 600, border: "none", borderRadius: 8, cursor: "pointer",
@@ -3986,11 +3996,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
                     <LocationSearchInput
+                      inputId={`addr-search-${item.id}`}
                       value={item.address || ""}
                       onChange={val => updateItem({ address: val })}
                       onSelectPlace={place => {
@@ -4007,7 +4018,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Check in time</label>
@@ -4017,7 +4028,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Check out time</label>
@@ -4043,6 +4054,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <>
                     <button 
                       type="button" 
+                      onClick={() => { const el = document.getElementById(`addr-search-${item.id}`); if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }) } }}
+                      title="Search the address field below"
                       style={{ 
                         width: "100%", height: 42, border: "1.5px solid #E2E8F0", borderRadius: 8,
                         background: "#F8FAFC", color: "#475569", fontWeight: 600, fontSize: "0.88rem",
@@ -4053,11 +4066,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     </button>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
                     <LocationSearchInput
+                      inputId={`addr-search-${item.id}`}
                       value={item.address || ""}
                       onChange={val => updateItem({ address: val })}
                       onSelectPlace={place => {
@@ -4074,7 +4088,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Time</label>
@@ -4102,6 +4116,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     <label style={fieldLabelStyle}>Restaurant</label>
                     <button 
                       type="button" 
+                      onClick={() => { const el = document.getElementById(`addr-search-${item.id}`); if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }) } }}
+                      title="Search the address field below"
                       style={{ 
                         width: "100%", height: 42, background: "#2C3E50", color: "#fff", 
                         fontWeight: 600, border: "none", borderRadius: 8, cursor: "pointer",
@@ -4113,11 +4129,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
                     <LocationSearchInput
+                      inputId={`addr-search-${item.id}`}
                       value={item.address || ""}
                       onChange={val => updateItem({ address: val })}
                       onSelectPlace={place => {
@@ -4134,7 +4151,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Time</label>
@@ -4151,12 +4168,32 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                 </>
               )
-            case "transport":
+            case "transport": {
+              const currentMode = getTransportMode(item)
               return (
                 <>
                   <div>
+                    <label style={fieldLabelStyle} htmlFor={`transport-mode-${item.id}`}>Transport mode</label>
+                    <select
+                      id={`transport-mode-${item.id}`}
+                      data-testid="transport-mode-select"
+                      value={currentMode ? currentMode.value : ""}
+                      onChange={e => {
+                        const mode = TRANSPORT_MODES.find(m => m.value === e.target.value)
+                        // The icon follows the mode (client 2.16).
+                        updateItem(mode ? { transportMode: mode.value, icon: mode.icon } : { transportMode: "" })
+                      }}
+                      style={sidebarInputStyle}
+                    >
+                      <option value="">Choose a mode…</option>
+                      {TRANSPORT_MODES.map(m => (
+                        <option key={m.value} value={m.value}>{m.emoji}  {m.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Departure address</label>
@@ -4176,7 +4213,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Departure time</label>
@@ -4202,7 +4239,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Arrival time</label>
@@ -4211,6 +4248,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                 </>
               )
+            }
             case "flight":
               return (
                 <>
@@ -4239,7 +4277,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
-                    <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                    <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -4275,7 +4313,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Departure time</label>
@@ -4307,7 +4345,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div style={twoColGridStyle}>
                     <div>
                       <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
-                      <input type="date" value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
+                      <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Arrival time</label>
@@ -4344,13 +4382,33 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                       <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>Button label</label>
-                      <span style={{ fontSize: "0.78rem", color: "#94A3B8" }}>{62 - (item.buttonText || "Book Now").length}</span>
+                      <span style={{ fontSize: "0.78rem", color: "#94A3B8" }}>{62 - (item.buttonText ?? "").length}</span>
                     </div>
+                    {/* Any text, including empty (client 2.3: no snap back to "Book Now"). */}
                     <input 
-                      value={item.buttonText || "Book Now"} 
+                      value={item.buttonText ?? ""} 
                       onChange={e => updateItem({ buttonText: e.target.value.slice(0, 62) })} 
                       style={sidebarInputStyle} 
+                      placeholder="Book Now"
+                      aria-label="Button label"
+                      data-testid="booking-label-input"
                     />
+                    {!(item.buttonText || "").trim() && (
+                      <span style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4, display: "block" }}>Empty: the button shows "Book Now".</span>
+                    )}
+                  </div>
+                  <div>
+                    <label style={fieldLabelStyle}>Button link (optional)</label>
+                    <input
+                      value={item.buttonUrl ?? ""}
+                      onChange={e => updateItem({ buttonUrl: e.target.value })}
+                      style={sidebarInputStyle}
+                      placeholder="https://… (empty: opens the booking request form)"
+                      aria-label="Button link"
+                    />
+                    {(item.buttonUrl || "").trim() && !normalizeUrl(item.buttonUrl) && (
+                      <span style={{ fontSize: "0.72rem", color: "#B45309", marginTop: 4, display: "block" }}>Not a valid web address: the traveller page will open the booking request form instead.</span>
+                    )}
                   </div>
 
                   <div>
@@ -4388,16 +4446,19 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <input 
                             type="color" 
-                            value={item.highlightColor || "#334155"} 
+                            value={/^#[0-9a-f]{6}$/i.test(item.highlightColor || "") ? item.highlightColor : "#334155"} 
                             onChange={e => updateItem({ highlightColor: e.target.value })}
                             style={{ width: 34, height: 34, border: "none", borderRadius: 6, cursor: "pointer", padding: 0 }}
                           />
+                          {/* Free typing ("#12…") without snapping back; invalid values fall back to the default colour for display only. */}
                           <input 
                             type="text" 
-                            value={item.highlightColor || "#334155"} 
+                            value={item.highlightColor ?? ""} 
                             onChange={e => updateItem({ highlightColor: e.target.value })}
                             placeholder="#334155"
-                            style={{ ...sidebarInputStyle, height: 34, padding: "0 8px", fontSize: "0.82rem", flex: 1 }}
+                            aria-label="Hex colour"
+                            data-testid="booking-hex-input"
+                            style={{ ...sidebarInputStyle, height: 34, padding: "0 8px", fontSize: "0.82rem", flex: 1, borderColor: (item.highlightColor && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(item.highlightColor)) ? "#F59E0B" : undefined }}
                           />
                         </div>
                       </div>
@@ -4484,7 +4545,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       type="file" 
                       ref={attachmentFileInputRef} 
                       accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/pdf"
-                      onChange={(e) => handleAttachmentFileUpload(e, updateItem)}
+                      data-testid="attachment-file-input"
+                      onChange={(e) => handleAttachmentFileUpload(e, secIdForItem, itemIdForItem, itemIndexForItem)}
                       style={{ display: "none" }}
                     />
                     {item.attachmentUrl ? (
@@ -4496,12 +4558,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                               <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#1E3A8A", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                                 {item.attachmentName || item.title || "Uploaded Document"}
                               </div>
-                              {item.attachmentSize && <div style={{ fontSize: "0.72rem", color: "#64748B" }}>{item.attachmentSize}</div>}
+                              {getAttachmentSizeLabel(item) && <div style={{ fontSize: "0.72rem", color: "#64748B" }}>{getAttachmentSizeLabel(item)}</div>}
                             </div>
                           </div>
                           <button
                             type="button"
-                            onClick={() => updateItem({ attachmentUrl: "", attachmentName: "", attachmentSize: "" })}
+                            onClick={() => updateItem({ attachmentUrl: "", attachmentName: "", attachmentSize: "", attachmentBytes: null })}
                             style={{ background: "transparent", border: "none", color: "#EF4444", cursor: "pointer", fontSize: "0.78rem", fontWeight: 600 }}
                           >
                             Remove
@@ -4549,7 +4611,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       >
                         <Upload size={20} color="#2563EB" />
                         <span>{isAttachmentUploading ? "Uploading document..." : "+ Upload Document (PDF, DOCX, etc.)"}</span>
-                        <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 400 }}>Supports PDF, DOC, DOCX, XLSX up to 50MB</span>
+                        <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 400 }} data-testid="attachment-limit">PDF, Word, Excel, PowerPoint, TXT or CSV · max {uploadLimits.max_upload_mb} MB</span>
                       </button>
                     )}
                   </div>
@@ -4584,12 +4646,18 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <div>
                     <label style={fieldLabelStyle}>Link Button Label</label>
                     <input 
-                      value={item.linkTitle || item.title || ""} 
+                      value={item.linkTitle ?? item.title ?? ""} 
                       onChange={e => updateItem({ linkTitle: e.target.value, title: e.target.value })} 
                       style={sidebarInputStyle} 
                       placeholder="e.g. Official Museum Tickets & Hours" 
                     />
                   </div>
+                  {!safeUrl && (
+                    <div data-testid="link-url-warning" style={{ display: "flex", gap: 8, alignItems: "flex-start", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 12px", fontSize: "0.8rem", color: "#92400E", lineHeight: 1.45 }}>
+                      <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span>{(item.linkUrl || "").trim() ? "This is not a valid web address." : "Add a destination URL."} The button is hidden on the traveller page until a full web address (e.g. https://www.louvre.fr) is entered.</span>
+                    </div>
+                  )}
                   <div>
                     <label style={fieldLabelStyle}>Destination URL (Web Address)</label>
                     <div style={{ display: "flex", gap: 6 }}>
@@ -4611,7 +4679,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       )}
                     </div>
                     <span style={{ fontSize: "0.72rem", color: "#64748B", marginTop: 4, display: "block" }}>
-                      Safe external navigation: Automatically prefixes with https:// if omitted.
+                      {safeUrl ? <>Opens <strong>{safeUrl}</strong> in a new tab.</> : "https:// is added automatically when omitted."}
                     </span>
                   </div>
                 </>
@@ -4668,7 +4736,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               return (
                 <div>
                   <label style={fieldLabelStyle}>Title</label>
-                  <input value={item.title} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
+                  <input value={item.title || ""} onChange={e => updateItem({ title: e.target.value })} style={sidebarInputStyle} />
                 </div>
               )
           }
@@ -4717,6 +4785,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               ref={descriptionTextareaRef}
               value={item.description || item.highlightText || ""} 
               onChange={e => updateItem({ description: e.target.value, highlightText: e.target.value })} 
+              onBlur={e => {
+                // [label](url) links get a full web address (no relative admin routes).
+                const fixed = normalizeInlineLinks(e.target.value)
+                if (fixed !== e.target.value) updateItem({ description: fixed, highlightText: fixed })
+              }}
               style={{ ...sidebarInputStyle, height: 140, borderTopLeftRadius: 0, borderTopRightRadius: 0, resize: "vertical", padding: 10 }}
               placeholder={item.type === "highlight" ? "Callout highlight message..." : "Enter details..."}
             />
@@ -4801,8 +4874,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <div style={{ display: "flex", gap: 8 }}>
                   <button 
                     type="button"
-                    onClick={() => itemFileInputRef.current?.click()}
+                    onClick={() => setMediaPicker({ target: "item", secId: secIdForItem, itemId: itemIdForItem, index: itemIndexForItem, multiple: true })}
                     disabled={itemImageUploading}
+                    data-testid="item-add-more-images"
                     style={{ flex: 1, height: 36, border: "1.5px dashed #CBD5E1", borderRadius: 8, background: "#FAFBFD", color: "#334155", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}
                   >
                     {itemImageUploading ? "Uploading..." : "+ Add more images"}
@@ -4819,7 +4893,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             ) : (
               <div>
                 <div 
-                  onClick={() => itemFileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  data-testid="item-add-image"
+                  onClick={() => setMediaPicker({ target: "item", secId: secIdForItem, itemId: itemIdForItem, index: itemIndexForItem, multiple: true })}
+                  onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMediaPicker({ target: "item", secId: secIdForItem, itemId: itemIdForItem, index: itemIndexForItem, multiple: true }) } }}
                   style={{ border: "1.5px dashed #E2E8F0", borderRadius: 12, padding: "24px 16px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", background: "#FAFBFD", transition: "border-color 0.15s" }}
                   onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
                   onMouseLeave={e => e.currentTarget.style.borderColor = "#E2E8F0"}
@@ -4828,6 +4906,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>
                     {itemImageUploading ? "Uploading image..." : "Add image"}
                   </span>
+                  <span style={{ fontSize: "0.7rem", color: "#64748B" }}>Upload · media library · website images (max {uploadLimits.max_image_mb} MB)</span>
                 </div>
                 <div style={{ textAlign: "center", margin: "10px 0", fontSize: "0.78rem", color: "#64748B" }}>or</div>
                 <div 
@@ -4884,8 +4963,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         <button 
           onClick={async () => { 
-            await saveNow(sections, title)
-            showToast("Item changes saved!")
+            const ok = await saveNow()
+            showToast(ok ? "Item changes saved" : "Could not save: your changes are kept in this browser, try Save again")
             setEditingItemSectionId(null); 
             setEditingItemIndex(null) 
           }}
@@ -4957,10 +5036,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <button 
             type="button"
-            onClick={async () => {
-              await saveNow(sections, title)
-              onClose()
-            }} 
+            onClick={handleLeaveEditor} 
             style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontFamily: "inherit", fontSize: "0.9rem" }}
           >
             <ChevronLeft size={20} /> Back
@@ -4982,7 +5058,21 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           />
           <button onClick={undo} disabled={historyIndex <= 0} style={{ opacity: historyIndex <= 0 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer" }}><Undo size={18} /></button>
           <button onClick={redo} disabled={historyIndex >= history.length - 1} style={{ opacity: historyIndex >= history.length - 1 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer" }}><Redo size={18} /></button>
-          <span style={{ fontSize: "0.78rem", color: "#9CA3AF", marginLeft: 8 }}>{saveStatus === "Saved" ? "☁️ Saved" : saveStatus}</span>
+          <span data-testid="save-status" role="status" style={{ fontSize: "0.78rem", color: saveStatus === "Error" ? "#FCA5A5" : "#9CA3AF", marginLeft: 8, display: "inline-flex", alignItems: "center", gap: 4 }}>
+            {saveStatus === "Saved" ? "☁️ Saved" : saveStatus === "Error" ? <><AlertTriangle size={14} /> Error: not saved</> : saveStatus}
+          </span>
+          <button
+            type="button"
+            data-testid="topbar-save"
+            onClick={async () => {
+              const ok = await saveNow()
+              showToast(ok ? "Itinerary saved" : "Save failed: your changes are kept in this browser. Try again.")
+            }}
+            title="Save now and keep editing"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 12px", borderRadius: 6, border: "1px solid #4B5563", background: saveStatus === "Error" ? "#B91C1C" : "transparent", color: "#fff", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600, fontFamily: "inherit" }}
+          >
+            <Save size={14} /> {saveStatus === "Error" ? "Retry save" : "Save"}
+          </button>
         </div>
 
         {/* Center tabs */}
@@ -5314,7 +5404,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         {/* Sidebar Editors (Right side) */}
         {(editingSection || (editingItemSectionId !== null && editingItemIndex !== null)) && activeTab === "itinerary" && (
           <div className="no-print" style={{ width: 420, borderLeft: "1px solid #E5E7EB", background: "#fff", display: "flex", flexDirection: "column", overflowY: "auto", padding: 24, flexShrink: 0 }}>
-            {editingSection ? renderSectionEditorContent() : renderItemEditorContent()}
+            {/* Keyed so switching between a section and an item (or two items) mounts fresh fields */}
+            {editingSection
+              ? <React.Fragment key={`sec-${editingSection.id}`}>{renderSectionEditorContent()}</React.Fragment>
+              : <React.Fragment key={`item-${editingItemSectionId}-${editingItemIndex}`}>{renderItemEditorContent()}</React.Fragment>}
           </div>
         )}
 
@@ -5631,7 +5724,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           {item.role}
                         </span>
                       </div>
-                      <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>{item.date}</span>
+                      <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>{/^\d{4}-\d{2}-\d{2}/.test(String(item.date || "")) ? formatDateTime(item.date) : item.date}</span>
                     </div>
                     <div style={{ fontSize: "0.85rem", color: "#374151", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
                       {item.text}
@@ -5999,81 +6092,127 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       )}
 
       {/* Add Item Modal Overlay */}
-      {isAddItemModalOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
-          <div style={{ background: "#fff", borderRadius: 12, width: 720, overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)" }}>
+      {isAddItemModalOpen && (() => {
+        // "Search library items" (client 2.3): filters the item types and lists
+        // matching items saved in the Library, which can be inserted directly.
+        const q = itemSearch.trim().toLowerCase()
+        const typeMatches = (rt) => !q || rt.label.toLowerCase().includes(q) || rt.type.toLowerCase().includes(q)
+        const row1 = ROW1_TYPES.filter(typeMatches)
+        const row2 = ROW2_TYPES.filter(typeMatches)
+        const libraryHits = []
+        if (q) {
+          for (const block of libraryBlocks) {
+            const data = parseBlockContent(block)
+            const items = Array.isArray(data.items) ? data.items : []
+            const blockHit = (block.name || "").toLowerCase().includes(q) || (block.block_type || "").toLowerCase().includes(q)
+            items.forEach(it => {
+              const hay = `${it.title || ""} ${it.description || ""} ${it.type || ""} ${it.address || ""}`.toLowerCase()
+              if (blockHit || hay.includes(q)) libraryHits.push({ block, item: it })
+            })
+          }
+        }
+        const renderTypeButton = (rt) => {
+          const Icon = rt.icon
+          return (
+            <button
+              key={rt.type}
+              onClick={() => { handleSelectItemType(rt.type); setItemSearch("") }}
+              style={{
+                height: 90, border: "none", borderRadius: 8, background: "transparent",
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                gap: 10, cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s"
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "#F1F5F9"}
+              onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+            >
+              {rt.type === "text" ? (
+                <span style={{ fontSize: "1.4rem", fontWeight: 500, color: "#475569", lineHeight: 1 }}>Aa</span>
+              ) : (
+                <Icon size={24} strokeWidth={1.5} style={{ color: "#475569" }} />
+              )}
+              <span style={{ fontSize: "0.8rem", fontWeight: 500, color: "#334155" }}>{rt.label}</span>
+            </button>
+          )
+        }
+        return (
+        <div onClick={() => { setIsAddItemModalOpen(false); setItemSearch("") }} style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17, 24, 39, 0.6)", backdropFilter: "blur(4px)" }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 12, width: 720, maxWidth: "95vw", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 10px", borderBottom: "none" }}>
               <span style={{ fontWeight: 600, color: "#1E293B", fontSize: "1.1rem" }}>Add item</span>
-              <button onClick={() => setIsAddItemModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748B" }}>
+              <button onClick={() => { setIsAddItemModalOpen(false); setItemSearch("") }} aria-label="Close" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748B" }}>
                 <X size={20} />
               </button>
             </div>
-            <div style={{ padding: "0 24px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ padding: "0 24px 24px", display: "flex", flexDirection: "column", gap: 16, overflowY: "auto" }}>
               {/* Search Bar */}
               <div style={{ position: "relative", marginBottom: 8 }}>
                 <Search size={18} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#64748B" }} />
-                <input 
-                  placeholder="Search library items" 
+                <input
+                  autoFocus
+                  value={itemSearch}
+                  onChange={e => setItemSearch(e.target.value)}
+                  placeholder="Search item types and library items"
+                  aria-label="Search library items"
+                  data-testid="add-item-search"
                   style={{
-                    width: "100%", height: 42, paddingLeft: 42, paddingRight: 14,
+                    width: "100%", height: 42, paddingLeft: 42, paddingRight: itemSearch ? 36 : 14,
                     border: "1px solid #E2E8F0", borderRadius: 8, fontFamily: "inherit",
                     fontSize: "0.9rem", outline: "none", boxSizing: "border-box", color: "#1E293B"
                   }}
                 />
+                {itemSearch && (
+                  <button onClick={() => setItemSearch("")} aria-label="Clear search" style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "#9CA3AF" }}>
+                    <X size={16} />
+                  </button>
+                )}
               </div>
 
               {/* Grid categories */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 12 }}>
-                {ROW1_TYPES.map(rt => {
-                  const Icon = rt.icon
-                  return (
-                    <button 
-                      key={rt.type} 
-                      onClick={() => handleSelectItemType(rt.type)}
-                      style={{
-                        height: 90, border: "none", borderRadius: 8, background: "transparent",
-                        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                        gap: 10, cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s"
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.background = "#F1F5F9"}
-                      onMouseLeave={e => e.currentTarget.style.background = "transparent"}
-                    >
-                      <Icon size={24} strokeWidth={1.5} style={{ color: "#475569" }} />
-                      <span style={{ fontSize: "0.8rem", fontWeight: 500, color: "#334155" }}>{rt.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              {row1.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 12 }}>
+                  {row1.map(renderTypeButton)}
+                </div>
+              )}
+              {row2.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 12 }}>
+                  {row2.map(renderTypeButton)}
+                </div>
+              )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 12 }}>
-                {ROW2_TYPES.map(rt => {
-                  const Icon = rt.icon
-                  return (
-                    <button 
-                      key={rt.type} 
-                      onClick={() => handleSelectItemType(rt.type)}
-                      style={{
-                        height: 90, border: "none", borderRadius: 8, background: "transparent",
-                        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                        gap: 10, cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s"
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.background = "#F1F5F9"}
-                      onMouseLeave={e => e.currentTarget.style.background = "transparent"}
-                    >
-                      {rt.type === "text" ? (
-                        <span style={{ fontSize: "1.4rem", fontWeight: 500, color: "#475569", lineHeight: 1 }}>Aa</span>
-                      ) : (
-                        <Icon size={24} strokeWidth={1.5} style={{ color: "#475569" }} />
-                      )}
-                      <span style={{ fontSize: "0.8rem", fontWeight: 500, color: "#334155" }}>{rt.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              {q && (
+                <div style={{ borderTop: "1px solid #E5E7EB", paddingTop: 14 }} data-testid="add-item-library-results">
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#374151", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 10 }}>
+                    📚 From your library {loadingLibrary ? "· loading…" : `(${libraryHits.length})`}
+                  </div>
+                  {!loadingLibrary && libraryHits.length === 0 && (
+                    <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>No library items match "{itemSearch}".</div>
+                  )}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {libraryHits.slice(0, 30).map(({ block, item: libItem }, i) => (
+                      <div key={`${block.id}-${libItem.id || i}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: "0.86rem", color: "#1E293B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {getIconEmoji(libItem.icon || libItem.type)} {libItem.title || libItem.type}
+                          </div>
+                          <div style={{ fontSize: "0.74rem", color: "#64748B" }}>{libItem.type} · in "{block.name}"</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => insertLibraryItems(block, libItem.id || null)}
+                          style={{ padding: "6px 12px", borderRadius: 6, background: "#EFF6FF", color: "#2563EB", border: "1px solid #BFDBFE", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", flexShrink: 0 }}
+                        >
+                          + Insert
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
-      )}
+        )
+      })()}
 
       {/* Flight Search and Add Modal (Servivuelo API Integration) */}
       {isFlightSearchModalOpen && (
@@ -6264,10 +6403,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                         <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.03em" }}>
                           Departure Date
                         </label>
-                        <input
-                          type="date"
+                        <DateInput
                           value={flightDate}
-                          min={new Date().toISOString().split("T")[0]}
+                          min={todayISO()}
                           onChange={e => setFlightDate(e.target.value)}
                           style={{
                             width: "100%",
@@ -6724,6 +6862,28 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           </div>
         </div>
       )}
+
+      {/* Image picker: upload / media library / website images (client 2.7) */}
+      <MediaPicker
+        open={Boolean(mediaPicker)}
+        multiple={Boolean(mediaPicker?.multiple)}
+        title={mediaPicker?.target === "section" ? "Section image" : "Add images"}
+        onClose={() => setMediaPicker(null)}
+        onSelect={(urls) => {
+          const mp = mediaPicker
+          if (!mp || !urls || urls.length === 0) return
+          if (mp.target === "section") {
+            setSectionImage(mp.secId, urls[0])
+          } else if (mp.target === "item") {
+            updateItemById(mp.secId, mp.itemId, it => {
+              const currentImages = Array.isArray(it.images) && it.images.length ? it.images : (it.image ? [it.image] : [])
+              const rest = currentImages.filter(img => img && !urls.includes(img))
+              return { image: urls[0], images: [...urls, ...rest] }
+            }, mp.index)
+          }
+          showToast(urls.length === 1 ? "Image added" : `${urls.length} images added`)
+        }}
+      />
     </div>
   )
 }

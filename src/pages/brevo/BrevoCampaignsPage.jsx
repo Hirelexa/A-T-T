@@ -23,6 +23,7 @@ import {
 import { useLanguage } from "../../i18n"
 import { brevoCampaignsApi, brevoContactsApi, brevoTemplatesApi, brevoSegmentsApi } from "../../lib/brevoApi"
 import NewsletterBuilder from "./newsletter/NewsletterBuilder"
+import { formatDateTime } from "../../utils/dates"
 
 const getShortNumericId = (id) => {
   if (!id) return "368"
@@ -249,7 +250,7 @@ export default function BrevoCampaignsPage() {
             // Format sent date
             const sentDateStr = c.sent_at || c.scheduled_at || c.created_at
             const formattedDate = sentDateStr
-              ? new Date(sentDateStr).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+              ? formatDateTime(sentDateStr)
               : "Not sent yet"
 
             // Real numbers only — no fabricated fallbacks. A campaign that

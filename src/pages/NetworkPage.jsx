@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { networkApi } from "../lib/api"
+import { formatDate } from "../utils/dates"
 
 const PAGE_SIZE = 10
 
@@ -702,7 +703,7 @@ export default function NetworkPage() {
                                 <span style={{ background: "#FEE2E2", color: "#DC2626", padding: "4px 14px", borderRadius: 6, fontSize: "0.83rem", fontWeight: 600 }}>{t("network.rejected", "Rejected")}</span>
                               )}
                               <span style={{ fontSize: "0.82rem", color: "#9CA3AF" }}>
-                                {new Date(conn.created_at).toLocaleDateString()}
+                                {formatDate(conn.created_at)}
                               </span>
                             </div>
                           </div>
@@ -753,7 +754,7 @@ export default function NetworkPage() {
                           {conn.status === "pending"  && <span style={{ background: "#FEF3C7", color: "#D97706", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>{t("network.pending", "Pending")}</span>}
                           {conn.status === "accepted" && <span style={{ background: "#DCFCE7", color: "#16A34A", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>{t("network.accepted", "Accepted")}</span>}
                           {conn.status === "rejected" && <span style={{ background: "#FEE2E2", color: "#DC2626", padding: "4px 14px", borderRadius: 6, fontSize: "0.82rem", fontWeight: 600 }}>{t("network.rejected", "Rejected")}</span>}
-                          <span style={{ fontSize: "0.8rem", color: "#9CA3AF" }}>{new Date(conn.created_at).toLocaleDateString()}</span>
+                          <span style={{ fontSize: "0.8rem", color: "#9CA3AF" }}>{formatDate(conn.created_at)}</span>
                         </div>
                       </div>
                     ))

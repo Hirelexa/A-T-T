@@ -4,6 +4,16 @@
 // correct page numbering ("Page X of Y"), day hero banners, item cards, add-ons, QR code, and About Us.
 
 import { ARCHITECTURAL_IMAGE_PALETTE, resolveDestinationPhoto } from "../components/ItineraryEditor"
+import { formatDate, formatDateRange, isoDateOnly, addDaysISO } from "./dates"
+import {
+  getTransportMode,
+  formatItemDateTime,
+  formattedTextToHtml,
+  normalizeExternalUrl,
+  getAttachmentSizeLabel,
+  resolveUploadUrl,
+} from "../features/itineraries/itineraryUtils"
+import { collectMapPoints, resolveMapSectionsPoints, buildStaticMapHtml, buildStopsListHtml } from "../features/itineraries/pdfMap"
 
 /**
  * Returns the exact inline SVG string for the Artchitectours logo.
@@ -64,39 +74,55 @@ export function getLogoBadgeHtml({ height = 24, padding = "6px 12px" } = {}) {
 }
 
 /**
- * Clean date formatter for brochure headers and metadata.
+ * Brochure dates are DD/MM/YYYY (client request), timezone-safe: date-only
+ * values are never parsed as UTC midnight (see utils/dates.js).
  */
 function formatBrochureDate(dateStr) {
   if (!dateStr) return ""
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return String(dateStr)
-  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`
+  return formatDate(dateStr, String(dateStr))
 }
 
 function formatBrochureShortDate(dateStr) {
   if (!dateStr) return ""
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return String(dateStr)
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+  return formatDate(dateStr, String(dateStr))
 }
 
 /**
- * Formats a date range e.g. "September 12-16, 2026"
+ * Formats a date range "12/09/2026 – 16/09/2026"
  */
 function formatBrochureDateRange(startStr, endStr) {
   if (!startStr && !endStr) return ""
-  if (startStr && !endStr) return formatBrochureDate(startStr)
-  const s = new Date(startStr)
-  const e = new Date(endStr)
-  if (isNaN(s.getTime())) return startStr
-  if (isNaN(e.getTime())) return formatBrochureDate(startStr)
-  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-  if (s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth()) {
-    return `${months[s.getMonth()]} ${s.getDate()}-${e.getDate()}, ${s.getFullYear()}`
+  return formatDateRange(startStr, endStr, String(startStr || endStr || ""))
+}
+
+/** Description text with the builder's inline formatting and clickable links. */
+function formatDescriptionHtml(text) {
+  if (!text) return ""
+  return formattedTextToHtml(text).replace(/\n/g, "<br/>")
+}
+
+/** "Label: 25/12/2026 • 10:00" line for item dates (empty when there is nothing to show). */
+function renderWhenLine(label, date, time, hidden, color = "#2563EB") {
+  const when = formatItemDateTime(hidden ? "" : date, time)
+  if (!when) return ""
+  return `<div class="pdf-item-when" style="font-size: 11.5px; font-weight: 600; color: ${color}; margin-top: 4px;">${label ? `${escapeHtml(label)}: ` : ""}${escapeHtml(when)}</div>`
+}
+
+/** Short "when" text of an item for the compact brochure. */
+function itemWhenText(item) {
+  if (!item) return ""
+  if (item.type === "transport" || item.type === "flight") {
+    const dep = formatItemDateTime(item.depHideDate ? "" : item.depDate, item.depTime)
+    const arr = formatItemDateTime(item.arrHideDate ? "" : item.arrDate, item.arrTime)
+    return [dep, arr].filter(Boolean).join(" → ")
   }
-  return `${months[s.getMonth()]} ${s.getDate()}, ${s.getFullYear()} - ${months[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`
+  if (item.type === "accommodation" || item.type === "lodging" || item.type === "hotel") {
+    const inn = formatItemDateTime(item.checkInHideDate ? "" : item.checkInDate, item.checkInTime)
+    const out = formatItemDateTime(item.checkOutHideDate ? "" : item.checkOutDate, item.checkOutTime)
+    return [inn && `In ${inn}`, out && `Out ${out}`].filter(Boolean).join(" · ")
+  }
+  const when = formatItemDateTime(item.hideDate ? "" : item.date, item.time)
+  return [when, item.duration].filter(Boolean).join(" · ")
 }
 
 /**
@@ -154,7 +180,8 @@ export function buildItineraryBrochureHtml({
   shareUrl = "",
   customerEmail = "",
   currentUser = null,
-  connectedTrip = null
+  connectedTrip = null,
+  mapPoints = null // { [mapSectionId]: points } from resolveMapSectionsPoints (geocoded); stored coords only when absent
 }) {
   const isCompact = version === "compact"
   const cleanTitle = (itinerary.name && itinerary.name.trim()) || "Custom Architectural Itinerary"
@@ -178,7 +205,8 @@ export function buildItineraryBrochureHtml({
 
   // Filter sections by type
   const daySections = sections.filter(s => s.type === "content" || (s.id && s.id.startsWith("sec-day")))
-  const introSection = sections.find(s => s.type === "overview" || (s.type !== "title" && s.id !== "sec-title" && !s.id?.startsWith("sec-day") && s.type !== "whatsIncluded" && s.type !== "pricing" && s.type !== "aboutUs"))
+  const introSection = sections.find(s => s.type === "overview" || (s.type !== "title" && s.id !== "sec-title" && !s.id?.startsWith("sec-day") && s.type !== "whatsIncluded" && s.type !== "pricing" && s.type !== "aboutUs" && s.type !== "map"))
+  const mapSections = sections.filter(s => s.type === "map")
   const whatsIncludedSection = sections.find(s => s.type === "whatsIncluded")
   const pricingSection = sections.find(s => s.type === "pricing")
   const aboutUsSection = sections.find(s => s.type === "aboutUs")
@@ -204,6 +232,17 @@ export function buildItineraryBrochureHtml({
       destination: destination
     })
   }
+
+  // ROUTE MAP PAGES (client 2.10): title, subtitle, headline, static map and stops
+  mapSections.forEach(mapSec => {
+    const points = (mapPoints && mapPoints[mapSec.id]) || collectMapPoints(mapSec.locations)
+    if (points.length === 0 && !mapSec.headline) return
+    pages.push({
+      type: "map",
+      section: mapSec,
+      points
+    })
+  })
 
   // DAY PAGES
   if (isCompact) {
@@ -346,7 +385,7 @@ export function buildItineraryBrochureHtml({
             </h2>
             ${sec.subtitle ? `<h3 style="font-size: 14px; font-weight: 600; color: #2563EB; margin: 0 0 14px;">${escapeHtml(sec.subtitle)}</h3>` : ""}
             <p style="font-size: 13px; line-height: 1.65; color: #374151; margin: 0 0 18px;">
-              ${escapeHtml(sec.headline || sec.description || "Welcome to an exclusive curated architectural seminar and cultural journey designed and guided by professional architects.")}
+              ${formatDescriptionHtml(sec.headline || sec.description || "Welcome to an exclusive curated architectural seminar and cultural journey designed and guided by professional architects.")}
             </p>
             ${sec.locations && sec.locations.length > 0 ? `
               <div style="margin-top: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px;">
@@ -362,6 +401,32 @@ export function buildItineraryBrochureHtml({
       `
     }
 
+    // ──────────────── ROUTE MAP PAGE ────────────────
+    if (page.type === "map") {
+      const sec = page.section
+      const mapHtml = buildStaticMapHtml(page.points, { width: 680, height: 360, maxZoom: sec.mapZoom || 13 })
+      return `
+        <div class="pdf-page pdf-map-page">
+          ${renderPageHeaderHtml(pageNum, totalPages)}
+          <div class="pdf-page-body" style="flex: 1; display: flex; flex-direction: column; width: 100%;">
+            ${sec.subtitle ? `<div style="font-size: 12px; font-weight: 700; color: #2563EB; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 6px;">${escapeHtml(sec.subtitle)}</div>` : ""}
+            <h2 style="font-size: 20px; font-weight: 800; color: #111827; margin: 0 0 8px;">
+              ${escapeHtml(sec.title || "Route Map")}
+            </h2>
+            ${sec.headline ? `<p style="font-size: 13px; line-height: 1.6; color: #374151; margin: 0 0 16px;">${formatDescriptionHtml(sec.headline)}</p>` : ""}
+            ${mapHtml ? `<div style="margin-bottom: 18px; display: flex; justify-content: center;">${mapHtml}</div>` : ""}
+            ${page.points.length > 0 ? `
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 16px;">
+                <div style="font-size: 12px; font-weight: 700; color: #0F172A; text-transform: uppercase; margin-bottom: 10px;">Route stops</div>
+                ${buildStopsListHtml(page.points)}
+              </div>
+            ` : ""}
+          </div>
+          ${renderPageFooterHtml(pageNum, totalPages)}
+        </div>
+      `
+    }
+
     // ──────────────── DAY PAGE (FULL VERSION) ────────────────
     if (page.type === "day") {
       const sec = page.section
@@ -369,15 +434,14 @@ export function buildItineraryBrochureHtml({
       const isContinuation = page.part > 1
       const dayImg = sec.image || resolveDestinationPhoto(sec.title) || ARCHITECTURAL_IMAGE_PALETTE[(page.dayIndex + 2) % ARCHITECTURAL_IMAGE_PALETTE.length]
 
-      // Format clean day date
-      let dayDateStr = ""
+      // Day date (ISO) = itinerary start + day index, without timezone drift
+      let dayDateIso = ""
       if (itinerary.start_date) {
-        const d = new Date(itinerary.start_date)
-        d.setDate(d.getDate() + page.dayIndex)
-        dayDateStr = formatBrochureDate(d)
+        dayDateIso = addDaysISO(isoDateOnly(itinerary.start_date), page.dayIndex)
       } else if (sec.date) {
-        dayDateStr = formatBrochureDate(sec.date)
+        dayDateIso = isoDateOnly(sec.date)
       }
+      const dayDateStr = dayDateIso ? formatBrochureDate(dayDateIso) : ""
 
       return `
         <div class="pdf-page">
@@ -416,7 +480,7 @@ export function buildItineraryBrochureHtml({
 
             <!-- Day Items Cards -->
             <div style="display: flex; flex-direction: column; gap: 14px; width: 100%;">
-              ${page.items.map(item => renderBrochureItemCard(item, dayDateStr)).join("")}
+              ${page.items.map(item => renderBrochureItemCard(item, dayDateIso)).join("")}
             </div>
 
           </div>
@@ -448,17 +512,21 @@ export function buildItineraryBrochureHtml({
                     ${daySec.subtitle ? `<span style="font-size: 12px; color: #64748B;">${escapeHtml(daySec.subtitle)}</span>` : ""}
                   </div>
                   <div style="display: flex; flex-direction: column; gap: 8px;">
-                    ${(daySec.items || []).map(item => `
+                    ${(daySec.items || []).filter(item => !(item.type === "link" && !normalizeExternalUrl(item.linkUrl || item.url) && !item.description)).map(item => {
+                      const when = itemWhenText(item)
+                      const mode = item.type === "transport" ? getTransportMode(item) : null
+                      return `
                       <div style="background: #fff; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
                         <div>
                           <div style="font-size: 13px; font-weight: 600; color: #1E293B;">
-                            ${getItemEmoji(item.type)} ${escapeHtml(item.title)}
+                            ${mode ? mode.emoji : getItemEmoji(item.type)} ${escapeHtml(item.title)}${mode ? ` <span style="font-size: 11px; font-weight: 600; color: #475569;">(${escapeHtml(mode.label)})</span>` : ""}
                           </div>
-                          ${item.description ? `<p style="margin: 3px 0 0; font-size: 11px; color: #64748B; line-height: 1.4;">${escapeHtml(item.description)}</p>` : ""}
+                          ${when ? `<div class="pdf-item-when" style="margin: 2px 0 0; font-size: 11px; font-weight: 600; color: #2563EB;">${escapeHtml(when)}</div>` : ""}
+                          ${item.description ? `<p style="margin: 3px 0 0; font-size: 11px; color: #64748B; line-height: 1.4;">${formatDescriptionHtml(item.description)}</p>` : ""}
+                          ${renderAttachmentOrLinkHtml(item)}
                         </div>
-                        ${(item.time || item.duration) ? `<span style="font-size: 11px; font-weight: 600; color: #2563EB; white-space: nowrap;">⏰ ${escapeHtml(item.time || item.duration)}</span>` : ""}
                       </div>
-                    `).join("")}
+                    `}).join("")}
                   </div>
                 </div>
               `
@@ -841,84 +909,141 @@ function getItemEmoji(type) {
     case "restaurant": return "🍴"
     case "attachment": return "📎"
     case "link": return "🔗"
+    case "highlight": return "📢"
+    case "information": return "ℹ️"
+    case "text": return "📝"
+    case "video": return "▶️"
+    case "map": return "🗺️"
     default: return "📍"
   }
 }
 
 /**
- * Render individual Item Card in Day section (matches screenshot 3 & 4)
+ * Attachment (name + size + clickable link) or resource link of an item, for the
+ * brochure (client 2.8 / 2.9). Nothing is printed for a link without a valid URL;
+ * an attachment without a reachable file shows its name only.
+ */
+function renderAttachmentOrLinkHtml(item) {
+  if (!item) return ""
+  if (item.type === "attachment") {
+    const url = resolveUploadUrl(item.attachmentUrl || item.fileUrl || item.url)
+    const name = item.attachmentName || item.fileName || item.title || "Document"
+    const size = getAttachmentSizeLabel(item)
+    return `
+      <div class="pdf-attachment" style="margin-top: 6px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #1E293B; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 10px;">
+        <span>📎</span>
+        ${url
+          ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color: #2563EB; font-weight: 600; text-decoration: underline; word-break: break-all;">${escapeHtml(name)}</a>`
+          : `<strong>${escapeHtml(name)}</strong>`}
+        ${size ? `<span style="color: #64748B;">(${escapeHtml(size)})</span>` : ""}
+      </div>
+    `
+  }
+  if (item.type === "link") {
+    const url = normalizeExternalUrl(item.linkUrl || item.url)
+    if (!url) return ""
+    const label = item.linkTitle || item.linkText || item.title || url
+    return `
+      <div class="pdf-link" style="margin-top: 6px; font-size: 11.5px;">
+        🔗 <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color: #2563EB; font-weight: 600; text-decoration: underline;">${escapeHtml(label)}</a>
+        <span style="color: #64748B; word-break: break-all;"> — ${escapeHtml(url)}</span>
+      </div>
+    `
+  }
+  return ""
+}
+
+function renderItemImageHtml(item, maxHeight = 140) {
+  const img = item.image || (item.images && item.images[0])
+  if (!img) return ""
+  return `
+    <div style="margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: ${maxHeight}px;">
+      <img src="${escapeHtml(img)}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+    </div>
+  `
+}
+
+/**
+ * Render individual Item Card in Day section (matches screenshot 3 & 4).
+ * Dates/times are printed BEFORE the description (client 2.5) and respect the
+ * builder's "Hide date" flags. `defaultDate` is the day's ISO date (or "").
  */
 function renderBrochureItemCard(item, defaultDate) {
   if (!item) return ""
+  const description = item.description || (item.type === "highlight" ? item.highlightText : "")
+  const descHtml = description ? `<p style="font-size: 11.5px; color: #374151; line-height: 1.5; margin: 6px 0 0;">${formatDescriptionHtml(description)}</p>` : ""
 
   // FLIGHT CARD
   if (item.type === "flight") {
-    const depDate = item.depDate ? formatBrochureShortDate(item.depDate) : (defaultDate ? formatBrochureShortDate(defaultDate) : "Departure")
-    const arrDate = item.arrDate ? formatBrochureShortDate(item.arrDate) : depDate
+    const depDate = item.depHideDate ? "" : (item.depDate || defaultDate || "")
+    const arrDate = item.arrHideDate ? "" : (item.arrDate || item.depDate || "")
+    const dep = formatItemDateTime(depDate, item.depTime) || "Departure"
+    const arr = formatItemDateTime(arrDate, item.arrTime)
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
           <span style="color: #2563EB;">✈</span> ${escapeHtml(item.title || "Flight from your city of origin")}
         </div>
         <!-- Pill card with airplane flight line -->
-        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 14px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #475569; font-weight: 500;">
-          <span>${escapeHtml(depDate)} ${item.depTime ? ` ${escapeHtml(item.depTime)}` : ""}</span>
+        <div class="pdf-item-when" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 14px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #475569; font-weight: 500;">
+          <span>${escapeHtml([item.depAirportCode, dep].filter(Boolean).join(" · "))}</span>
           <span style="display: flex; align-items: center; gap: 8px; color: #94A3B8;">
             <span style="width: 40px; height: 1px; background: #CBD5E1;"></span>
             <span style="color: #2563EB; font-size: 13px;">✈</span>
             <span style="width: 40px; height: 1px; background: #CBD5E1;"></span>
           </span>
-          <span>${escapeHtml(arrDate)} ${item.arrTime ? ` ${escapeHtml(item.arrTime)}` : ""}</span>
+          <span>${escapeHtml([item.arrAirportCode, arr].filter(Boolean).join(" · "))}</span>
         </div>
         ${(item.airline || item.flightNumber) ? `
           <div style="font-size: 11px; color: #64748B; margin-top: 6px;">
             Airline: <strong>${escapeHtml(item.airline || "")} ${escapeHtml(item.flightNumber || "")}</strong>
           </div>
         ` : ""}
+        ${descHtml}
       </div>
     `
   }
 
-  // TRANSPORT CARD
+  // TRANSPORT CARD (mode label + emoji, client 2.16)
   if (item.type === "transport" || item.type === "car" || item.type === "bus") {
+    const mode = getTransportMode(item)
+    const depPlace = item.depAddress || item.depLocation || item.depTitle || ""
+    const arrPlace = item.arrAddress || item.arrLocation || item.arrTitle || ""
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-          <span style="color: #2563EB;">🚌</span> ${escapeHtml(item.title || "Private Transfer")}
+          <span style="color: #2563EB;">${mode ? mode.emoji : "🚌"}</span> ${escapeHtml(item.title || "Private Transfer")}
         </div>
-        ${(item.depLocation || item.arrLocation) ? `
+        ${mode ? `<div class="pdf-transport-mode" style="display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700; color: #334155; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 999px; padding: 1px 8px;">${mode.emoji} ${escapeHtml(mode.label)}</div>` : ""}
+        ${(depPlace || arrPlace) ? `
           <div style="font-size: 11.5px; color: #475569; margin-top: 6px;">
-            ${item.depLocation ? `<strong>Departure:</strong> ${escapeHtml(item.depLocation)}` : ""}
-            ${item.arrLocation ? `&nbsp;•&nbsp;<strong>Destination:</strong> ${escapeHtml(item.arrLocation)}` : ""}
+            ${depPlace ? `<strong>Departure:</strong> ${escapeHtml(depPlace)}` : ""}
+            ${arrPlace ? `${depPlace ? "&nbsp;•&nbsp;" : ""}<strong>Arrival:</strong> ${escapeHtml(arrPlace)}` : ""}
           </div>
         ` : ""}
+        ${renderWhenLine("Departure", item.depDate, item.depTime, item.depHideDate)}
+        ${renderWhenLine("Arrival", item.arrDate, item.arrTime, item.arrHideDate)}
         <div style="font-size: 11px; color: #64748B; margin-top: 4px;">
           ${item.isIncluded ? `<span style="color: #16A34A; font-weight: 600;">Included in package</span>` : "Not Included, Upon request"}
         </div>
-        ${item.description ? `<p style="font-size: 11.5px; color: #4B5563; line-height: 1.45; margin: 6px 0 0;">${escapeHtml(item.description)}</p>` : ""}
-        ${(item.image || (item.images && item.images[0])) ? `
-          <div style="margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: 140px;">
-            <img src="${escapeHtml(item.image || item.images[0])}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-          </div>
-        ` : ""}
+        ${descHtml}
+        ${renderItemImageHtml(item)}
       </div>
     `
   }
 
   // ACCOMMODATION / HOTEL CARD
   if (item.type === "accommodation" || item.type === "lodging" || item.type === "hotel") {
-    const checkIn = item.checkInDate ? formatBrochureShortDate(item.checkInDate) : (defaultDate ? formatBrochureShortDate(defaultDate) : "")
+    const checkInDate = item.checkInDate || defaultDate || ""
+    const websiteUrl = normalizeExternalUrl(item.website || item.url)
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 800; color: #1E293B; display: flex; align-items: center; gap: 6px;">
           <span style="color: #2563EB;">🏢</span> ${escapeHtml(item.title || "Selected Hotel")}
         </div>
-        ${checkIn ? `
-          <div style="font-size: 11.5px; font-weight: 600; color: #2563EB; margin-top: 4px;">
-            Check In: ${escapeHtml(checkIn)} ${item.checkInTime ? ` ${escapeHtml(item.checkInTime)}` : ""}
-          </div>
-        ` : ""}
-        ${item.description ? `<p style="font-size: 11.5px; color: #4B5563; line-height: 1.45; margin: 6px 0 0;">${escapeHtml(item.description)}</p>` : ""}
+        ${renderWhenLine("Check in", checkInDate, item.checkInTime, item.checkInHideDate)}
+        ${renderWhenLine("Check out", item.checkOutDate, item.checkOutTime, item.checkOutHideDate)}
+        ${descHtml}
         ${item.address ? `
           <div style="font-size: 11px; color: #64748B; margin-top: 6px;">
             📍 ${escapeHtml(item.address)}
@@ -930,39 +1055,31 @@ function renderBrochureItemCard(item, defaultDate) {
             ${item.email ? ` • Email: ${escapeHtml(item.email)}` : ""}
           </div>
         ` : ""}
-        ${item.website || item.url ? `
+        ${websiteUrl ? `
           <div style="margin-top: 6px;">
-            <a href="${escapeHtml(item.website || item.url)}" style="font-size: 11px; color: #2563EB; font-weight: 600; text-decoration: underline;" target="_blank">Hotel Website</a>
+            <a href="${escapeHtml(websiteUrl)}" style="font-size: 11px; color: #2563EB; font-weight: 600; text-decoration: underline;" target="_blank">Hotel Website</a>
           </div>
         ` : ""}
-        ${(item.image || (item.images && item.images[0])) ? `
-          <div style="margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: 140px;">
-            <img src="${escapeHtml(item.image || item.images[0])}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-          </div>
-        ` : ""}
+        ${renderItemImageHtml(item)}
       </div>
     `
   }
 
   // ACTIVITY CARD
   if (item.type === "activity" || item.type === "tour") {
+    const when = formatItemDateTime(item.hideDate ? "" : item.date, item.time)
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
           <span style="color: #2563EB;">📷</span> ${escapeHtml(item.title || "Architectural Site Visit")}
         </div>
-        ${(item.time || item.duration) ? `
-          <div style="font-size: 11.5px; font-weight: 600; color: #64748B; margin-top: 4px;">
-            ${item.time ? `Time: ${escapeHtml(item.time)}` : ""}
-            ${item.duration ? ` (Duration: ${escapeHtml(item.duration)})` : ""}
+        ${(when || item.duration) ? `
+          <div class="pdf-item-when" style="font-size: 11.5px; font-weight: 600; color: #2563EB; margin-top: 4px;">
+            ${escapeHtml(when)}${item.duration ? `<span style="color: #64748B;">${when ? " · " : ""}Duration: ${escapeHtml(item.duration)}</span>` : ""}
           </div>
         ` : ""}
-        ${item.description ? `<p style="font-size: 11.5px; color: #374151; line-height: 1.55; margin: 6px 0 0;">${escapeHtml(item.description)}</p>` : ""}
-        ${(item.image || (item.images && item.images[0])) ? `
-          <div style="margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: 140px;">
-            <img src="${escapeHtml(item.image || item.images[0])}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-          </div>
-        ` : ""}
+        ${descHtml}
+        ${renderItemImageHtml(item)}
       </div>
     `
   }
@@ -974,12 +1091,9 @@ function renderBrochureItemCard(item, defaultDate) {
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
           <span style="color: #D97706;">🍴</span> ${escapeHtml(item.title || "Dining Suggestions")}
         </div>
-        ${item.description ? `<p style="font-size: 11.5px; color: #4B5563; line-height: 1.45; margin: 6px 0 0;">${escapeHtml(item.description)}</p>` : ""}
-        ${(item.image || (item.images && item.images[0])) ? `
-          <div style="margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: 140px;">
-            <img src="${escapeHtml(item.image || item.images[0])}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-          </div>
-        ` : ""}
+        ${renderWhenLine("", item.date, item.time, item.hideDate, "#B45309")}
+        ${descHtml}
+        ${renderItemImageHtml(item)}
       </div>
     `
   }
@@ -998,57 +1112,74 @@ function renderBrochureItemCard(item, defaultDate) {
     `
   }
 
-  // DEFAULT / OTHER ITEM
-  const otherImg = item.image || (item.images && item.images[0])
+  // RESOURCE LINK without a valid URL: only its text, never a dead link
+  if (item.type === "link" && !normalizeExternalUrl(item.linkUrl || item.url) && !description) return ""
+
+  // DEFAULT / OTHER ITEM (text, information, highlight, attachment, link, …)
+  const when = formatItemDateTime(item.hideDate ? "" : item.date, item.time)
   return `
     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
       <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-        <span style="color: #2563EB;">${getItemEmoji(item.type)}</span> ${escapeHtml(item.title || "Itinerary Highlight")}
+        <span style="color: #2563EB;">${getItemEmoji(item.type)}</span> ${escapeHtml(item.title || item.attachmentName || "Itinerary Highlight")}
       </div>
-      ${item.description ? `<p style="font-size: 11.5px; color: #4B5563; line-height: 1.45; margin: 6px 0 0;">${escapeHtml(item.description)}</p>` : ""}
-      ${otherImg ? `
-        <div style="margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: 140px;">
-          <img src="${escapeHtml(otherImg)}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-        </div>
-      ` : ""}
+      ${when ? `<div class="pdf-item-when" style="font-size: 11.5px; font-weight: 600; color: #2563EB; margin-top: 4px;">${escapeHtml(when)}</div>` : ""}
+      ${descHtml}
+      ${renderAttachmentOrLinkHtml(item)}
+      ${renderItemImageHtml(item)}
     </div>
   `
 }
 
+/** Resolve when every <img> of a document has loaded or failed, or after `timeoutMs`. */
+function waitForImages(doc, timeoutMs = 8000) {
+  return new Promise(resolve => {
+    const start = Date.now()
+    const check = () => {
+      let pending = 0
+      try {
+        Array.from(doc.images || []).forEach(img => { if (!img.complete) pending += 1 })
+      } catch {
+        pending = 0
+      }
+      if (pending === 0 || Date.now() - start > timeoutMs) resolve()
+      else setTimeout(check, 150)
+    }
+    check()
+  })
+}
+
+const PREPARING_HTML = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Preparing brochure…</title></head>
+<body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:#475569;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;">
+<div style="text-align:center;"><div style="font-size:16px;font-weight:700;">Preparing your brochure…</div>
+<div style="font-size:13px;opacity:0.8;margin-top:6px;">Locating the route map points</div></div></body></html>`
+
 /**
  * Triggers the PDF brochure generation & print dialog in a new printable window or iframe.
+ *
+ * The window is opened synchronously (inside the click, so pop-up blockers allow
+ * it), then the route-map points without stored coordinates are geocoded, the
+ * brochure is written, and printing starts once the images (map tiles included)
+ * have loaded. Returns the file name synchronously, as before.
  */
 export function generateAndDownloadBrochurePdf(options) {
-  const htmlContent = buildItineraryBrochureHtml(options)
   const cleanTitle = (options.itinerary?.name && options.itinerary.name.trim()) || "Itinerary_Brochure"
   const safeFilename = cleanTitle.replace(/[^a-zA-Z0-9_\-\.]/g, "_")
+  const autoPrint = options.autoPrint !== false
 
   // Open pop-up window or fallback iframe
   const printWindow = window.open("", "_blank", "width=1000,height=900,menubar=no,toolbar=no,status=no")
+  let iframe = null
   if (printWindow) {
-    printWindow.document.open()
-    printWindow.document.write(htmlContent)
-    printWindow.document.title = `${safeFilename}.pdf`
-    printWindow.document.close()
-
-    // Wait for images to load, then trigger print
-    const triggerPrint = () => {
-      try {
-        printWindow.focus()
-        printWindow.print()
-      } catch (e) {
-        console.warn("Auto-print triggered from popup:", e)
-      }
-    }
-
-    if (printWindow.document.readyState === "complete") {
-      setTimeout(triggerPrint, 350)
-    } else {
-      printWindow.onload = () => setTimeout(triggerPrint, 350)
+    try {
+      printWindow.document.open()
+      printWindow.document.write(PREPARING_HTML)
+      printWindow.document.close()
+    } catch {
+      // ignore: the brochure replaces it below
     }
   } else {
     // If popups blocked, use hidden iframe
-    const iframe = document.createElement("iframe")
+    iframe = document.createElement("iframe")
     iframe.style.position = "fixed"
     iframe.style.right = "0"
     iframe.style.bottom = "0"
@@ -1056,21 +1187,35 @@ export function generateAndDownloadBrochurePdf(options) {
     iframe.style.height = "0"
     iframe.style.border = "0"
     document.body.appendChild(iframe)
+  }
 
-    const doc = iframe.contentWindow.document
+  const hasMap = (options.sections || []).some(s => s && s.type === "map")
+  const pointsPromise = hasMap
+    ? resolveMapSectionsPoints(options.sections).catch(() => null)
+    : Promise.resolve(null)
+
+  pointsPromise.then(async (mapPoints) => {
+    const htmlContent = buildItineraryBrochureHtml({ ...options, mapPoints })
+    const targetWin = printWindow || iframe?.contentWindow
+    if (!targetWin) return
+    const doc = targetWin.document
     doc.open()
     doc.write(htmlContent)
     doc.title = `${safeFilename}.pdf`
     doc.close()
 
-    iframe.contentWindow.onload = () => {
-      setTimeout(() => {
-        iframe.contentWindow.focus()
-        iframe.contentWindow.print()
-        setTimeout(() => document.body.removeChild(iframe), 60000)
-      }, 500)
-    }
-  }
+    await waitForImages(doc, 8000)
+    if (!autoPrint) return
+    setTimeout(() => {
+      try {
+        targetWin.focus()
+        targetWin.print()
+      } catch (e) {
+        console.warn("Auto-print triggered from popup:", e)
+      }
+      if (iframe) setTimeout(() => iframe.remove(), 60000)
+    }, 300)
+  })
 
   return `${safeFilename}.pdf`
 }
