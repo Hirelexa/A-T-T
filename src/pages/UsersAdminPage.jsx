@@ -68,7 +68,7 @@ function RoleSelect({ value, onChange }) {
       <div style={hint}>
         {value === "admin"
           ? t("users.role_master_help", "Full access, including Users, Site Settings, Email Templates and Payment methods.")
-          : t("users.role_staff_help", "Access to the whole panel except Users, Site Settings, Email Templates and Payment methods.")}
+          : t("users.role_staff_help_full", "Access to the whole panel except Users, Site Settings, Email Templates, Payment methods, Content and Make Your Own Trip.")}
       </div>
     </div>
   )
