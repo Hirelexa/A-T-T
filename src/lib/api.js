@@ -429,6 +429,15 @@ export const analyticsApi = {
   bookings:  () => json("/analytics/bookings"),
 }
 
+// ── Reports (client feedback 26/11): server-paged, staff only ──
+// Each takes a filters object ({ skip, limit, sort, ... }); empty values are dropped.
+export const reportsApi = {
+  transactions: (filters = {}) => json(`/reports/transactions${leadsQuery(filters)}`),
+  bookings:     (filters = {}) => json(`/reports/bookings${leadsQuery(filters)}`),
+  travelers:    (filters = {}) => json(`/reports/travelers${leadsQuery(filters)}`),
+  packages:     (filters = {}) => json(`/reports/packages${leadsQuery(filters)}`),
+}
+
 // ── Portal / Profile ────────────────────────────────────
 export const portalApi = {
   // Profile

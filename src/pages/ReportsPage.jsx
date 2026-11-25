@@ -2,32 +2,37 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
-import { analyticsApi, tripsApi, bookingsApi, paymentsApi, toursApi } from "../lib/api"
+import { tripsApi, toursApi, reportsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import * as XLSX from "xlsx"
-import { formatDate } from "../utils/dates"
+import { formatDate, isoDateOnly } from "../utils/dates"
 import { getEffectiveTripStatus, TRIP_BADGE_LABEL } from "../features/my-trips/utils/tripUtils"
 
 // ─── Constants ───────────────────────────────────────────
 const PERF_CATEGORIES = [
-  { id: "trips",           label: "Trips",              badge: "BETA" },
-  { id: "bookings",        label: "Bookings",           badge: "BETA" },
-  { id: "travelers",       label: "Travelers",          badge: "BETA" },
-  { id: "packages-addons", label: "Packages & Add-Ons", badge: "BETA" },
+  { id: "trips",           label: "Trips" },
+  { id: "bookings",        label: "Bookings" },
+  { id: "travelers",       label: "Travelers" },
+  { id: "packages-addons", label: "Packages & Add-Ons" },
 ]
+// Client feedback 26/11: Payments, Transactions, Transfers, Top-ups, Cash Flow
+// and Upcoming Payments are ONE table now. The old tab URLs redirect to it.
 const PAY_CATEGORIES = [
-  { id: "payments",          label: "Payments" },
-  { id: "transactions",      label: "Transactions" },
-  { id: "transfers",         label: "Transfers" },
-  { id: "top-ups",           label: "Top-ups" },
-  { id: "cash-flow",         label: "Cash Flow" },
-  { id: "upcoming-payments", label: "Upcoming Payments" },
+  { id: "transactions", label: "Transactions" },
 ]
+const LEGACY_PAYMENT_TABS = ["payments", "transfers", "top-ups", "cash-flow", "upcoming-payments"]
+const PAGE_SIZE = 50
+const EXPORT_PAGE_SIZE = 500
 
 // ─── Helpers ─────────────────────────────────────────────
-function fmt(n, currency = "USD") {
-  if (n == null) return "—"
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n)
+// Always formatted in the row's own currency (never a hardcoded one).
+function fmt(n, currency = "EUR") {
+  if (n == null || Number.isNaN(Number(n))) return "—"
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "EUR" }).format(n)
+  } catch {
+    return `${Number(n).toFixed(2)} ${currency || ""}`.trim()
+  }
 }
 // DD/MM/YYYY (client request).
 function fmtDate(d) {
@@ -267,7 +272,7 @@ function Th({ children, style }) {
 function Td({ children, link, style }) {
   return <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: link ? "#2563EB" : "#4B5563", cursor: link ? "pointer" : "default", whiteSpace: "nowrap", ...style }}>{children ?? "—"}</td>
 }
-function StatusBadge({ status }) {
+function StatusBadge({ status, label }) {
   const map = {
     confirmed:  { bg: "#DCFCE7", c: "#166534" },
     active:     { bg: "#DCFCE7", c: "#166534" },
@@ -281,9 +286,16 @@ function StatusBadge({ status }) {
     draft:      { bg: "#F3F4F6", c: "#6B7280" },
     past:       { bg: "#E0E7FF", c: "#3730A3" },
     archived:   { bg: "#F3F4F6", c: "#9CA3AF" },
+    paid:       { bg: "#DCFCE7", c: "#166534" },
+    fully_paid: { bg: "#DCFCE7", c: "#166534" },
+    paid_deposit:{ bg: "#DBEAFE", c: "#1E40AF" },
+    reserved:   { bg: "#FEF9C3", c: "#854D0E" },
+    overdue:    { bg: "#FEE2E2", c: "#991B1B" },
+    failed:     { bg: "#F3F4F6", c: "#6B7280" },
+    refunded:   { bg: "#EDE9FE", c: "#5B21B6" },
   }
   const s = map[status?.toLowerCase()] || { bg: "#F3F4F6", c: "#6B7280" }
-  return <span style={{ background: s.bg, color: s.c, padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase" }}>{status || "—"}</span>
+  return <span style={{ background: s.bg, color: s.c, padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", whiteSpace: "nowrap" }}>{label || (status ? String(status).replace(/_/g, " ") : "—")}</span>
 }
 function SimpleBarChart({ data, color = "#2563EB", height = 200 }) {
   if (!data?.length) return <div style={{ height, display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF", fontSize: "0.8rem" }}>No data</div>
@@ -452,95 +464,472 @@ function TripsReport({ trips, tours, loading }) {
   )
 }
 
-// ─── BOOKINGS REPORT ──────────────────────────────────────
-function BookingsReport({ bookings, analytics, loading }) {
+// ─── Server-paged reports (client feedback 26/11) ─────────
+const inputStyle = { height: 38, padding: "0 12px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", background: "#fff", color: "#374151", outline: "none", fontFamily: "inherit" }
+const h1Style = { fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }
+const h3Style = { fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }
+const filterRow = { display: "flex", gap: 10, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }
+
+function todayIso() {
+  return isoDateOnly(new Date())
+}
+function monthRange() {
+  const now = new Date()
+  return {
+    from: isoDateOnly(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to: isoDateOnly(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  }
+}
+
+function useDebounced(value, ms = 350) {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return v
+}
+
+// Loads one page of a report; refetches when the filters, page or refreshKey change.
+function useReport(fetcher, filters, page, refreshKey) {
+  const [state, setState] = useState({ data: null, loading: true, error: null })
+  const key = JSON.stringify(filters)
+  useEffect(() => {
+    let alive = true
+    setState(s => ({ ...s, loading: true, error: null }))
+    fetcher({ ...filters, skip: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE })
+      .then(data => { if (alive) setState({ data, loading: false, error: null }) })
+      .catch(err => { if (alive) setState({ data: null, loading: false, error: err?.message || "Request failed" }) })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher, key, page, refreshKey])
+  return state
+}
+
+// Excel export of ALL filtered rows: fetched page by page from the server.
+async function exportAllPages(fetcher, filters, headers, toRow, filename) {
+  const rows = []
+  let skip = 0
+  for (;;) {
+    const data = await fetcher({ ...filters, skip, limit: EXPORT_PAGE_SIZE })
+    const items = data?.items || []
+    items.forEach(it => rows.push(toRow(it)))
+    skip += items.length
+    if (!items.length || skip >= (data?.total || 0)) break
+  }
+  downloadXLSX(rows, headers, filename)
+}
+
+function ExportAllBtn({ fetcher, filters, headers, toRow, filename, disabled }) {
   const { t } = useLanguage()
-  const [search, setSearch] = useState("")
-
-  const filtered = useMemo(() => {
-    if (!Array.isArray(bookings)) return []
-    if (!search.trim()) return bookings
-    const q = search.toLowerCase()
-    return bookings.filter(b => b.id?.toLowerCase().includes(q) || b.status?.toLowerCase().includes(q) || b.notes?.toLowerCase().includes(q))
-  }, [bookings, search])
-
-  const summary = useMemo(() => {
-    if (analytics) {
-      return {
-        total:     analytics.total_bookings ?? 0,
-        confirmed: analytics.confirmed_bookings ?? 0,
-        revenue:   analytics.total_revenue ?? 0,
-        paid:      analytics.total_paid ?? 0,
-        due:       analytics.total_due ?? 0,
-      }
-    }
-    if (!Array.isArray(bookings)) return { total: 0, confirmed: 0, revenue: 0, paid: 0, due: 0 }
-    let confirmed = 0, revenue = 0, paid = 0, due = 0
-    bookings.forEach(b => {
-      if (b.status?.toLowerCase() === "confirmed") confirmed++
-      revenue += b.total_price || 0
-      paid += b.deposit_paid || 0
-      due += b.balance_due || 0
-    })
-    return { total: bookings.length, confirmed, revenue, paid, due }
-  }, [bookings, analytics])
-
-  const csvRows = filtered.map(b => [b.id, b.status, fmt(b.total_price), fmt(b.deposit_paid), fmt(b.balance_due), fmtDate(b.created_at)])
-
-  const chartData = useMemo(() => {
-    const byMonth = {}
-    filtered.forEach(b => {
-      if (!b.created_at) return
-      const m = String(b.created_at).slice(0, 7)
-      byMonth[m] = (byMonth[m] || 0) + 1
-    })
-    return Object.entries(byMonth).sort().slice(-8).map(([m, v]) => ({ label: m.slice(5), value: v }))
-  }, [filtered])
-
-  if (loading) return <Loading />
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState("")
+  const run = async () => {
+    setBusy(true); setErr("")
+    try { await exportAllPages(fetcher, filters, headers, toRow, filename) }
+    catch (e) { setErr(e?.message || "Export failed") }
+    finally { setBusy(false) }
+  }
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.bookings_report", "Bookings Report")}</h1>
-        <ExportBtn onClick={() => downloadXLSX(csvRows, ["ID","Status","Total","Paid","Balance Due","Created At"], "bookings-report.xlsx")} />
+    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      {err && <span style={{ fontSize: "0.75rem", color: "#DC2626" }}>{err}</span>}
+      <button onClick={run} disabled={busy || disabled} style={{ height: 38, padding: "0 18px", borderRadius: 8, background: busy || disabled ? "#86EFAC" : "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: busy || disabled ? "default" : "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+        {busy ? t("reports.exporting", "Exporting…") : <>{t("actions.export", "Export")} ↗</>}
+      </button>
+    </div>
+  )
+}
+
+function SortTh({ label, sortKey, sort, onSort, style }) {
+  if (!sortKey) return <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", ...style }}>{label}</th>
+  const active = sort === sortKey || sort === `-${sortKey}`
+  const desc = sort === `-${sortKey}`
+  return (
+    <th onClick={() => onSort(active && !desc ? `-${sortKey}` : sortKey)} style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: active ? "#2563EB" : "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", cursor: "pointer", userSelect: "none", ...style }}>
+      {label} <span style={{ fontSize: "0.55rem" }}>{active ? (desc ? "▼" : "▲") : "↕"}</span>
+    </th>
+  )
+}
+
+function ServerTable({ headers, rows, total, page, onPage, loading, error, colCount }) {
+  const { t } = useLanguage()
+  const totalPages = Math.max(1, Math.ceil((total || 0) / PAGE_SIZE))
+  const from = total ? (page - 1) * PAGE_SIZE + 1 : 0
+  const to = Math.min(page * PAGE_SIZE, total || 0)
+  return (
+    <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden", opacity: loading ? 0.6 : 1 }}>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>{headers}</tr></thead>
+          <tbody>
+            {error
+              ? <EmptyRow cols={colCount} msg={`${t("reports.load_error", "Could not load this report:")} ${error}`} />
+              : (rows.length === 0
+                ? <EmptyRow cols={colCount} msg={loading ? t("common.loading", "Loading...") : undefined} />
+                : rows)}
+          </tbody>
+        </table>
       </div>
-      <InfoBanner />
-      <div style={{ marginBottom: 28 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_bookings_placeholder", "Search by ID or status…")} style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 320, outline: "none", fontFamily: "inherit" }} />
+      <div style={{ padding: "10px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid #F3F4F6", fontSize: "0.75rem", color: "#9CA3AF" }}>
+        <span>{t("reports.rows_range", "Rows")} {from}–{to} {t("reports.of", "of")} {total || 0}</span>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <button onClick={() => onPage(Math.max(1, page - 1))} disabled={page <= 1} style={{ background: "none", border: "none", cursor: page <= 1 ? "default" : "pointer", color: page <= 1 ? "#D1D5DB" : "#2563EB", fontSize: "1rem" }}>‹</button>
+          <span>{page} / {totalPages}</span>
+          <button onClick={() => onPage(Math.min(totalPages, page + 1))} disabled={page >= totalPages} style={{ background: "none", border: "none", cursor: page >= totalPages ? "default" : "pointer", color: page >= totalPages ? "#D1D5DB" : "#2563EB", fontSize: "1rem" }}>›</button>
+        </div>
       </div>
-      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label={t("reports.total_bookings", "Total Bookings")}   value={summary.total} />
-        <SummaryCard label={t("status.confirmed", "Confirmed")}        value={summary.confirmed} color="#22C55E" />
-        <SummaryCard label={t("dashboard.total_revenue", "Total Revenue")}    value={fmt(summary.revenue, "EUR")} />
-        <SummaryCard label={t("reports.paid_amount", "Paid Amount")}      value={fmt(summary.paid, "EUR")} color="#2563EB" />
-        <SummaryCard label={t("reports.balance_due", "Balance Due")}      value={fmt(summary.due, "EUR")} color="#F97316" />
+    </div>
+  )
+}
+
+// One row of cards per currency: amounts are never added across currencies.
+function CurrencyCards({ byCurrency, cards }) {
+  const { t } = useLanguage()
+  const currencies = Object.keys(byCurrency || {}).sort()
+  if (!currencies.length) {
+    return (
+      <div style={{ display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
+        {cards.map(c => <SummaryCard key={c.key} label={c.label} value="—" color={c.color} />)}
       </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
-      <PaginatedTable
+    )
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+      {currencies.map(cur => (
+        <div key={cur} style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+          {cards.map(c => (
+            <SummaryCard
+              key={c.key}
+              label={`${c.label} (${cur})`}
+              value={c.count ? (byCurrency[cur][c.key] ?? 0) : fmt(byCurrency[cur][c.key] ?? 0, cur)}
+              color={c.color}
+            />
+          ))}
+        </div>
+      ))}
+      {currencies.length > 1 && (
+        <div style={{ fontSize: "0.72rem", color: "#9CA3AF" }}>{t("reports.per_currency_note", "Totals are shown per currency; amounts in different currencies are never added together.")}</div>
+      )}
+    </div>
+  )
+}
+
+function Chip({ active, onClick, children }) {
+  return (
+    <button onClick={onClick} style={{ height: 32, padding: "0 14px", borderRadius: 999, border: `1px solid ${active ? "#2563EB" : "#E5E7EB"}`, background: active ? "#EFF6FF" : "#fff", color: active ? "#2563EB" : "#4B5563", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>
+      {children}
+    </button>
+  )
+}
+
+function ClearBtn({ onClick }) {
+  const { t } = useLanguage()
+  return <button onClick={onClick} style={{ height: 38, padding: "0 12px", borderRadius: 6, border: "none", background: "none", color: "#6B7280", fontFamily: "inherit", fontSize: "0.8rem", cursor: "pointer", textDecoration: "underline" }}>{t("reports.clear_filters", "Clear filters")}</button>
+}
+
+function CustomerCell({ name, email, note }) {
+  return (
+    <td style={{ padding: "10px 16px", fontSize: "0.78rem", color: "#374151", whiteSpace: "nowrap" }}>
+      <div style={{ fontWeight: 600 }}>{name || "—"}</div>
+      {email && <div style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{email}</div>}
+      {note && <div style={{ fontSize: "0.68rem", color: "#B45309" }}>{note}</div>}
+    </td>
+  )
+}
+
+function useMethodLabel() {
+  const { t } = useLanguage()
+  return useCallback((m) => {
+    if (!m) return "—"
+    const key = String(m).toLowerCase()
+    const known = {
+      stripe: t("reports.method_card_stripe", "Card (Stripe)"),
+      stripe_checkout: t("reports.method_card_stripe", "Card (Stripe)"),
+      card: t("reports.method_card", "Card"),
+      paypal: "PayPal",
+      openbank: t("reports.method_openbank", "Open Banking"),
+      bank: t("reports.method_bank", "Bank transfer"),
+    }
+    return known[key] || m
+  }, [t])
+}
+
+function useSourceLabel() {
+  const { t } = useLanguage()
+  return useCallback((s) => ({
+    booking: t("reports.source_booking", "Trip booking"),
+    mot: t("reports.source_mot", "Make Your Own Trip"),
+    payment_link: t("reports.source_payment_link", "Payment link"),
+  }[s] || s || "—"), [t])
+}
+
+// ─── TRANSACTIONS (the one payments table) ─────────────────
+const TX_EMPTY = { date_field: "due", date_from: "", date_to: "", status: "", method: "", trip_id: "", source: "all" }
+
+function TransactionsReport({ trips, refreshKey }) {
+  const { t } = useLanguage()
+  const methodLabel = useMethodLabel()
+  const sourceLabel = useSourceLabel()
+  const [filters, setFilters] = useState(TX_EMPTY)
+  const [search, setSearch] = useState("")
+  const [chip, setChip] = useState("")
+  const [sort, setSort] = useState("-date")
+  const [page, setPage] = useState(1)
+  const q = useDebounced(search)
+
+  const query = useMemo(() => ({ ...filters, q, sort }), [filters, q, sort])
+  useEffect(() => { setPage(1) }, [query])
+  const { data, loading, error } = useReport(reportsApi.transactions, query, page, refreshKey)
+
+  const statusLabel = (s) => ({
+    paid: t("reports.status_paid", "Paid"),
+    pending: t("reports.status_pending", "Pending"),
+    overdue: t("reports.status_overdue", "Overdue"),
+    failed: t("reports.status_failed", "Failed"),
+    refunded: t("reports.status_refunded", "Refunded"),
+  }[s] || s)
+
+  // A payment recorded by hand without a booking or payment link.
+  const txSource = (r) => (r.source === "booking" && !r.booking_id ? t("reports.source_manual", "Manual payment") : sourceLabel(r.source))
+  const set = (patch) => { setChip(""); setFilters(f => ({ ...f, ...patch })) }
+  const applyChip = (id) => {
+    if (chip === id) { setChip(""); setFilters(TX_EMPTY); setSort("-date"); return }
+    const month = monthRange()
+    const presets = {
+      upcoming: [{ ...TX_EMPTY, status: "pending", date_field: "due", date_from: todayIso() }, "due_date"],
+      overdue:  [{ ...TX_EMPTY, status: "overdue", date_field: "due" }, "due_date"],
+      paid_month: [{ ...TX_EMPTY, status: "paid", date_field: "paid", date_from: month.from, date_to: month.to }, "-paid_date"],
+      refunds:  [{ ...TX_EMPTY, status: "refunded" }, "-date"],
+    }
+    const [f, s] = presets[id]
+    setFilters(f); setSort(s); setChip(id)
+  }
+  const clearAll = () => { setFilters(TX_EMPTY); setSearch(""); setChip(""); setSort("-date") }
+
+  const headers = [
+    t("reports.customer", "Customer"), t("reports.email", "Email"), t("reports.product", "Product"), t("reports.package", "Package"),
+    t("reports.pax", "Pax"), t("reports.method", "Method"), t("reports.amount", "Amount"), t("reports.currency_header", "Currency"),
+    t("form.status", "Status"), t("reports.due_date", "Due date"), t("reports.payment_date", "Payment date"),
+    t("reports.booking_ref", "Booking ref"), t("reports.source", "Source"), t("reports.created", "Created"),
+  ]
+  const toRow = (r) => [
+    r.customer_name || "", r.customer_email || "", r.product || "", r.package || "", r.pax ?? "", methodLabel(r.method),
+    r.amount, r.currency, statusLabel(r.status), fmtDate(r.due_date), fmtDate(r.paid_date), r.booking_ref || "",
+    txSource(r), fmtDate(r.created_at),
+  ]
+  const items = data?.items || []
+  const colCount = 11
+  const sortProps = { sort, onSort: setSort }
+
+  return (
+    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <h1 style={h1Style}>{t("reports.transactions", "Transactions")}</h1>
+        <ExportAllBtn fetcher={reportsApi.transactions} filters={query} headers={headers} toRow={toRow} filename="transactions-report.xlsx" disabled={!data?.total} />
+      </div>
+      <p style={{ fontSize: "0.8rem", color: "#6B7280", margin: "0 0 20px" }}>
+        {t("reports.transactions_intro", "Every payment in one table: payments received, scheduled balances (upcoming and overdue), Make Your Own Trip installments, payment links and refunds.")}
+      </p>
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+        <Chip active={chip === "upcoming"} onClick={() => applyChip("upcoming")}>{t("reports.chip_upcoming", "Upcoming")}</Chip>
+        <Chip active={chip === "overdue"} onClick={() => applyChip("overdue")}>{t("reports.chip_overdue", "Overdue")}</Chip>
+        <Chip active={chip === "paid_month"} onClick={() => applyChip("paid_month")}>{t("reports.chip_paid_this_month", "Paid this month")}</Chip>
+        <Chip active={chip === "refunds"} onClick={() => applyChip("refunds")}>{t("reports.chip_refunds", "Refunds")}</Chip>
+      </div>
+
+      <div style={filterRow}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_transactions_placeholder", "Search customer, email, booking ref…")} style={{ ...inputStyle, width: 260 }} />
+        <select value={filters.date_field} onChange={e => set({ date_field: e.target.value })} style={inputStyle} title={t("reports.date_filter_on", "Date range applies to")}>
+          <option value="due">{t("reports.due_date", "Due date")}</option>
+          <option value="paid">{t("reports.payment_date", "Payment date")}</option>
+          <option value="created">{t("reports.created", "Created")}</option>
+        </select>
+        <input type="date" value={filters.date_from} onChange={e => set({ date_from: e.target.value })} style={inputStyle} aria-label={t("reports.from", "From")} />
+        <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>–</span>
+        <input type="date" value={filters.date_to} onChange={e => set({ date_to: e.target.value })} style={inputStyle} aria-label={t("reports.to", "To")} />
+        <select value={filters.status} onChange={e => set({ status: e.target.value })} style={inputStyle}>
+          <option value="">{t("reports.all_statuses", "All statuses")}</option>
+          {["paid", "pending", "overdue", "failed", "refunded"].map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
+        </select>
+        <select value={filters.method} onChange={e => set({ method: e.target.value })} style={inputStyle}>
+          <option value="">{t("reports.all_methods", "All methods")}</option>
+          {(data?.methods || []).map(m => <option key={m} value={m}>{methodLabel(m)}</option>)}
+        </select>
+        <select value={filters.source} onChange={e => set({ source: e.target.value })} style={inputStyle}>
+          <option value="all">{t("reports.all_sources", "All sources")}</option>
+          {["booking", "mot", "payment_link"].map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
+        </select>
+        <TripFilterDropdown trips={trips} selectedTripId={filters.trip_id} onSelectTrip={(id) => set({ trip_id: id })} />
+        <ClearBtn onClick={clearAll} />
+      </div>
+
+      <CurrencyCards
+        byCurrency={data?.totals?.by_currency}
+        cards={[
+          { key: "paid", label: t("reports.collected", "Collected"), color: "#22C55E" },
+          { key: "pending", label: t("reports.status_pending", "Pending"), color: "#2563EB" },
+          { key: "overdue", label: t("reports.status_overdue", "Overdue"), color: "#EF4444" },
+          { key: "refunded", label: t("reports.status_refunded", "Refunded"), color: "#7C3AED" },
+        ]}
+      />
+      <div style={{ fontSize: "0.72rem", color: "#9CA3AF", marginBottom: 20 }}>
+        {t("reports.collected_note", "Collected counts paid rows only (pending money is never included). Refunds are shown as separate negative rows.")}
+      </div>
+
+      <ServerTable
+        loading={loading} error={error} total={data?.total || 0} page={page} onPage={setPage} colCount={colCount}
         headers={<>
-          <Th>{t("reports.booking_id", "Booking ID")}</Th>
-          <Th>{t("form.status", "Status")}</Th>
-          <Th>{t("reports.total_price", "Total Price")}</Th>
-          <Th>{t("reports.deposit_paid", "Deposit Paid")}</Th>
-          <Th>{t("reports.balance_due", "Balance Due")}</Th>
-          <Th>{t("reports.notes", "Notes")}</Th>
-          <Th>{t("reports.created_at", "Created At")}</Th>
+          <SortTh label={t("reports.customer", "Customer")} sortKey="customer_name" {...sortProps} />
+          <SortTh label={t("reports.product", "Product")} sortKey="product" {...sortProps} />
+          <SortTh label={t("reports.package", "Package")} />
+          <SortTh label={t("reports.pax", "Pax")} />
+          <SortTh label={t("reports.method", "Method")} sortKey="method" {...sortProps} />
+          <SortTh label={t("reports.amount", "Amount")} sortKey="amount" {...sortProps} style={{ textAlign: "right" }} />
+          <SortTh label={t("form.status", "Status")} sortKey="status" {...sortProps} />
+          <SortTh label={t("reports.due_date", "Due date")} sortKey="due_date" {...sortProps} />
+          <SortTh label={t("reports.payment_date", "Payment date")} sortKey="paid_date" {...sortProps} />
+          <SortTh label={t("reports.booking_ref", "Booking ref")} />
+          <SortTh label={t("reports.source", "Source")} />
         </>}
-        rows={filtered.map((b, i) => (
-          <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td link>{(b.id || "").slice(0, 16)}</Td>
-            <td style={{ padding: "12px 16px" }}><StatusBadge status={b.status} /></td>
-            <Td>{fmt(b.total_price)}</Td>
-            <Td>{fmt(b.deposit_paid)}</Td>
-            <Td color={b.balance_due > 0 ? "#F97316" : undefined}>{fmt(b.balance_due)}</Td>
-            <Td>{b.notes || "—"}</Td>
-            <Td>{fmtDate(b.created_at)}</Td>
+        rows={items.map(r => (
+          <tr key={r.id} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <CustomerCell name={r.customer_name} email={r.customer_email} />
+            <Td>{r.product}</Td>
+            <Td>{r.package}</Td>
+            <Td>{r.pax}</Td>
+            <Td>{methodLabel(r.method)}</Td>
+            <Td style={{ textAlign: "right", fontWeight: 600, color: r.amount < 0 ? "#DC2626" : "#111827" }}>{fmt(r.amount, r.currency)}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={r.status} label={statusLabel(r.status)} /></td>
+            <Td>{fmtDate(r.due_date)}</Td>
+            <Td>{fmtDate(r.paid_date)}</Td>
+            <Td>{r.booking_ref}</Td>
+            <Td>{txSource(r)}</Td>
+          </tr>
+        ))}
+      />
+      <div style={{ fontSize: "0.72rem", color: "#9CA3AF", marginTop: 10 }}>
+        {t("reports.refund_date_note", "Refunds recorded before this report existed are dated with the original payment date.")}
+      </div>
+    </div>
+  )
+}
+
+// ─── BOOKINGS REPORT ──────────────────────────────────────
+const BOOKING_STATUSES = ["pending", "confirmed", "completed", "cancelled", "reserved", "paid_deposit", "fully_paid"]
+const BK_EMPTY = { date_field: "created", date_from: "", date_to: "", status: "", trip_id: "", source: "all" }
+
+function BookingsReport({ trips, refreshKey }) {
+  const { t } = useLanguage()
+  const sourceLabel = useSourceLabel()
+  const [filters, setFilters] = useState(BK_EMPTY)
+  const [search, setSearch] = useState("")
+  const [sort, setSort] = useState("-created_at")
+  const [page, setPage] = useState(1)
+  const q = useDebounced(search)
+  const query = useMemo(() => ({ ...filters, q, sort }), [filters, q, sort])
+  useEffect(() => { setPage(1) }, [query])
+  const { data, loading, error } = useReport(reportsApi.bookings, query, page, refreshKey)
+  const set = (patch) => setFilters(f => ({ ...f, ...patch }))
+  const items = data?.items || []
+  const totals = data?.totals || {}
+  const statusText = (s) => (s ? String(s).replace(/_/g, " ") : "")
+
+  const headers = [
+    t("reports.booking_ref", "Booking ref"), t("reports.customer", "Customer"), t("reports.email", "Email"), t("reports.trip", "Trip"),
+    t("reports.package", "Package"), t("reports.pax", "Pax"), t("reports.total_price", "Total Price"), t("reports.deposit", "Deposit"),
+    t("reports.paid_amount", "Paid Amount"), t("reports.balance_due", "Balance Due"), t("reports.balance_due_date", "Balance due date"),
+    t("reports.currency_header", "Currency"), t("form.status", "Status"), t("reports.departure", "Departure"), t("reports.created", "Created"),
+    t("reports.source", "Source"),
+  ]
+  const toRow = (r) => [
+    r.booking_ref || "", r.customer_name || "", r.customer_email || "", r.product || "", r.package || "", r.pax ?? "",
+    r.total, r.deposit ?? "", r.paid, r.balance, fmtDate(r.balance_due_date), r.currency, statusText(r.status),
+    fmtDate(r.departure_date), fmtDate(r.created_at), sourceLabel(r.source),
+  ]
+  const chartData = (data?.by_month || []).map(m => ({ label: m.month, value: m.count }))
+  const sortProps = { sort, onSort: setSort }
+
+  return (
+    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+        <h1 style={h1Style}>{t("reports.bookings_report", "Bookings Report")}</h1>
+        <ExportAllBtn fetcher={reportsApi.bookings} filters={query} headers={headers} toRow={toRow} filename="bookings-report.xlsx" disabled={!data?.total} />
+      </div>
+      <div style={filterRow}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_bookings_by_customer", "Search customer, email, booking ref, trip…")} style={{ ...inputStyle, width: 280 }} />
+        <select value={filters.status} onChange={e => set({ status: e.target.value })} style={inputStyle}>
+          <option value="">{t("reports.all_statuses", "All statuses")}</option>
+          {BOOKING_STATUSES.map(s => <option key={s} value={s}>{statusText(s)}</option>)}
+        </select>
+        <select value={filters.source} onChange={e => set({ source: e.target.value })} style={inputStyle}>
+          <option value="all">{t("reports.all_sources", "All sources")}</option>
+          {["booking", "mot"].map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
+        </select>
+        <select value={filters.date_field} onChange={e => set({ date_field: e.target.value })} style={inputStyle}>
+          <option value="created">{t("reports.booking_date", "Booking date")}</option>
+          <option value="departure">{t("reports.departure", "Departure")}</option>
+        </select>
+        <input type="date" value={filters.date_from} onChange={e => set({ date_from: e.target.value })} style={inputStyle} />
+        <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>–</span>
+        <input type="date" value={filters.date_to} onChange={e => set({ date_to: e.target.value })} style={inputStyle} />
+        <TripFilterDropdown trips={trips} selectedTripId={filters.trip_id} onSelectTrip={(id) => set({ trip_id: id })} />
+        <ClearBtn onClick={() => { setFilters(BK_EMPTY); setSearch(""); setSort("-created_at") }} />
+      </div>
+      <div style={{ display: "flex", gap: 14, marginBottom: 14, flexWrap: "wrap" }}>
+        <SummaryCard label={t("reports.total_bookings", "Total Bookings")} value={data ? data.total : "—"} />
+        <SummaryCard label={t("reports.active_bookings", "Active Bookings")} value={data ? (totals.active ?? 0) : "—"} color="#22C55E" />
+        <SummaryCard label={t("status.cancelled", "Cancelled")} value={data ? (totals.cancelled ?? 0) : "—"} color="#EF4444" />
+      </div>
+      <CurrencyCards
+        byCurrency={totals.by_currency}
+        cards={[
+          { key: "total", label: t("reports.booking_value", "Booking value"), color: "#111827" },
+          { key: "paid", label: t("reports.paid_amount", "Paid Amount"), color: "#2563EB" },
+          { key: "balance", label: t("reports.balance_due", "Balance Due"), color: "#F97316" },
+        ]}
+      />
+      <div style={{ fontSize: "0.72rem", color: "#9CA3AF", marginBottom: 20 }}>
+        {t("reports.bookings_totals_note", "Money totals leave out cancelled bookings. Deposit = the first payment requested at booking (Make Your Own Trip: the deposit of the plan).")}
+      </div>
+      <ServerTable
+        loading={loading} error={error} total={data?.total || 0} page={page} onPage={setPage} colCount={13}
+        headers={<>
+          <SortTh label={t("reports.booking_ref", "Booking ref")} sortKey="booking_ref" {...sortProps} />
+          <SortTh label={t("reports.customer", "Customer")} sortKey="customer_name" {...sortProps} />
+          <SortTh label={t("reports.trip", "Trip")} sortKey="product" {...sortProps} />
+          <SortTh label={t("reports.package", "Package")} />
+          <SortTh label={t("reports.pax", "Pax")} sortKey="pax" {...sortProps} />
+          <SortTh label={t("reports.total_price", "Total Price")} sortKey="total" {...sortProps} style={{ textAlign: "right" }} />
+          <SortTh label={t("reports.deposit", "Deposit")} style={{ textAlign: "right" }} />
+          <SortTh label={t("reports.paid_amount", "Paid Amount")} sortKey="paid" {...sortProps} style={{ textAlign: "right" }} />
+          <SortTh label={t("reports.balance_due", "Balance Due")} sortKey="balance" {...sortProps} style={{ textAlign: "right" }} />
+          <SortTh label={t("reports.balance_due_date", "Balance due date")} sortKey="balance_due_date" {...sortProps} />
+          <SortTh label={t("form.status", "Status")} sortKey="status" {...sortProps} />
+          <SortTh label={t("reports.departure", "Departure")} sortKey="departure_date" {...sortProps} />
+          <SortTh label={t("reports.created", "Created")} sortKey="created_at" {...sortProps} />
+        </>}
+        rows={items.map(r => (
+          <tr key={`${r.source}-${r.id}`} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <Td>{r.booking_ref}{r.source === "mot" && <span style={{ marginLeft: 6, fontSize: "0.62rem", color: "#6B7280" }}>MOT</span>}</Td>
+            <CustomerCell name={r.customer_name} email={r.customer_email} />
+            <Td>{r.product}</Td>
+            <Td>{r.package}</Td>
+            <Td>{r.pax}</Td>
+            <Td style={{ textAlign: "right" }}>{fmt(r.total, r.currency)}</Td>
+            <Td style={{ textAlign: "right" }}>{r.deposit == null ? "—" : fmt(r.deposit, r.currency)}</Td>
+            <Td style={{ textAlign: "right" }}>{fmt(r.paid, r.currency)}</Td>
+            <Td style={{ textAlign: "right", color: r.balance > 0 ? "#F97316" : undefined, fontWeight: r.balance > 0 ? 600 : 400 }}>{fmt(r.balance, r.currency)}</Td>
+            <Td>{fmtDate(r.balance_due_date)}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={r.status} /></td>
+            <Td>{fmtDate(r.departure_date)}</Td>
+            <Td>{fmtDate(r.created_at)}</Td>
           </tr>
         ))}
       />
       {chartData.length > 0 && (
         <div style={{ marginTop: 32 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.bookings_by_month", "Bookings by Month")}</h3>
+          <h3 style={h3Style}>{t("reports.bookings_by_month", "Bookings by Month")}</h3>
           <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "20px 20px 32px" }}>
             <SimpleBarChart data={chartData} color="#22C55E" height={220} />
           </div>
@@ -551,50 +940,86 @@ function BookingsReport({ bookings, analytics, loading }) {
 }
 
 // ─── TRAVELERS REPORT ─────────────────────────────────────
-function TravelersReport({ bookings, loading }) {
+function TravelersReport({ trips, refreshKey }) {
   const { t } = useLanguage()
-  const travelers = useMemo(() => {
-    if (!Array.isArray(bookings)) return []
-    return bookings.flatMap(b =>
-      Array.isArray(b.participants) && b.participants.length
-        ? b.participants.map(p => ({ ...p, booking_id: b.id, status: b.status, total_price: b.total_price, created_at: b.created_at }))
-        : [{ id: b.id + "-buyer", first_name: "—", last_name: "—", booking_id: b.id, status: b.status, total_price: b.total_price, created_at: b.created_at }]
-    )
-  }, [bookings])
+  const sourceLabel = useSourceLabel()
+  const [search, setSearch] = useState("")
+  const [tripId, setTripId] = useState("")
+  const [source, setSource] = useState("all")
+  const [includeCancelled, setIncludeCancelled] = useState(false)
+  const [sort, setSort] = useState("-departure_date")
+  const [page, setPage] = useState(1)
+  const q = useDebounced(search)
+  const query = useMemo(() => ({ q, trip_id: tripId, source, include_cancelled: includeCancelled ? "true" : "", sort }), [q, tripId, source, includeCancelled, sort])
+  useEffect(() => { setPage(1) }, [query])
+  const { data, loading, error } = useReport(reportsApi.travelers, query, page, refreshKey)
+  const items = data?.items || []
+  const totals = data?.totals || {}
+  const leadNote = t("reports.lead_booker_note", "Lead booker · traveller details not provided")
 
-  const csvRows = travelers.map(t => [t.first_name, t.last_name, t.passport_number || "—", t.booking_id, t.status, fmtDate(t.created_at)])
+  const headers = [
+    t("reports.first_name", "First Name"), t("reports.last_name", "Last Name"), t("reports.email", "Email"), t("reports.phone", "Phone"),
+    t("reports.date_of_birth", "Date of birth"), t("reports.nationality", "Nationality"), t("reports.passport_id", "Passport / ID"),
+    t("reports.trip", "Trip"), t("reports.departure", "Departure"), t("reports.booking_ref", "Booking ref"), t("form.status", "Status"),
+    t("reports.booking_customer", "Booking customer"), t("reports.source", "Source"), t("reports.note", "Note"),
+  ]
+  const toRow = (r) => [
+    r.first_name || "", r.last_name || "", r.email || "", r.phone || "", fmtDate(r.dob), r.nationality || "", r.passport_number || "",
+    r.trip || "", fmtDate(r.departure_date), r.booking_ref || "", r.booking_status || "", r.customer_name || "", sourceLabel(r.source),
+    r.details_missing ? leadNote : "",
+  ]
+  const sortProps = { sort, onSort: setSort }
 
-  if (loading) return <Loading />
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.travelers_report", "Travelers Report")}</h1>
-        <ExportBtn onClick={() => downloadXLSX(csvRows, ["First Name","Last Name","Passport","Booking ID","Status","Created At"], "travelers-report.xlsx")} />
+        <h1 style={h1Style}>{t("reports.travelers_report", "Travelers Report")}</h1>
+        <ExportAllBtn fetcher={reportsApi.travelers} filters={query} headers={headers} toRow={toRow} filename="travelers-report.xlsx" disabled={!data?.total} />
       </div>
-      <InfoBanner />
-      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label={t("reports.total_travelers", "Total Travelers")} value={travelers.length} />
-        <SummaryCard label={t("reports.active_bookings", "Active Bookings")} value={travelers.filter(t => t.status === "confirmed").length} color="#22C55E" />
-        <SummaryCard label={t("status.cancelled", "Cancelled")}       value={travelers.filter(t => t.status === "cancelled").length} color="#EF4444" />
+      <div style={filterRow}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_travelers_placeholder", "Search traveller, email, booking ref, trip…")} style={{ ...inputStyle, width: 280 }} />
+        <select value={source} onChange={e => setSource(e.target.value)} style={inputStyle}>
+          <option value="all">{t("reports.all_sources", "All sources")}</option>
+          {["booking", "mot"].map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
+        </select>
+        <TripFilterDropdown trips={trips} selectedTripId={tripId} onSelectTrip={setTripId} />
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.8rem", color: "#4B5563" }}>
+          <input type="checkbox" checked={includeCancelled} onChange={e => setIncludeCancelled(e.target.checked)} />
+          {t("reports.include_cancelled", "Include cancelled bookings")}
+        </label>
       </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.data_header", "Data")}</h3>
-      <PaginatedTable
+      <div style={{ display: "flex", gap: 14, marginBottom: 32, flexWrap: "wrap" }}>
+        <SummaryCard label={t("reports.total_travelers", "Total Travelers")} value={data ? (totals.travelers ?? 0) : "—"} />
+        <SummaryCard label={t("reports.bookings", "Bookings")} value={data ? (totals.bookings ?? 0) : "—"} color="#2563EB" />
+        <SummaryCard label={t("reports.nationalities", "Nationalities")} value={data ? (totals.nationalities ?? 0) : "—"} color="#22C55E" />
+        <SummaryCard label={t("reports.details_missing", "Without traveller details")} value={data ? (totals.details_missing ?? 0) : "—"} color="#F97316" />
+      </div>
+      <ServerTable
+        loading={loading} error={error} total={data?.total || 0} page={page} onPage={setPage} colCount={10}
         headers={<>
-          <Th>{t("reports.first_name", "First Name")}</Th>
-          <Th>{t("reports.last_name", "Last Name")}</Th>
-          <Th>{t("reports.passport_id", "Passport / ID")}</Th>
-          <Th>{t("reports.booking_id", "Booking ID")}</Th>
-          <Th>{t("form.status", "Status")}</Th>
-          <Th>{t("reports.created_at", "Created At")}</Th>
+          <SortTh label={t("reports.traveler", "Traveller")} sortKey="last_name" {...sortProps} />
+          <SortTh label={t("reports.date_of_birth", "Date of birth")} sortKey="dob" {...sortProps} />
+          <SortTh label={t("reports.nationality", "Nationality")} sortKey="nationality" {...sortProps} />
+          <SortTh label={t("reports.passport_id", "Passport / ID")} />
+          <SortTh label={t("reports.phone", "Phone")} />
+          <SortTh label={t("reports.trip", "Trip")} sortKey="trip" {...sortProps} />
+          <SortTh label={t("reports.departure", "Departure")} sortKey="departure_date" {...sortProps} />
+          <SortTh label={t("reports.booking_ref", "Booking ref")} sortKey="booking_ref" {...sortProps} />
+          <SortTh label={t("form.status", "Status")} />
+          <SortTh label={t("reports.source", "Source")} />
         </>}
-        rows={travelers.map((t, i) => (
-          <tr key={t.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td>{t.first_name}</Td>
-            <Td>{t.last_name}</Td>
-            <Td>{t.passport_number || "—"}</Td>
-            <Td link>{(t.booking_id || "").slice(0, 16)}</Td>
-            <td style={{ padding: "12px 16px" }}><StatusBadge status={t.status} /></td>
-            <Td>{fmtDate(t.created_at)}</Td>
+        rows={items.map(r => (
+          <tr key={r.id} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <CustomerCell name={[r.first_name, r.last_name].filter(Boolean).join(" ")} email={r.email} note={r.details_missing ? `${leadNote}${r.booking_pax ? ` (${r.booking_pax} pax)` : ""}` : ""} />
+            <Td>{fmtDate(r.dob)}</Td>
+            <Td>{r.nationality}</Td>
+            <Td>{r.passport_number}</Td>
+            <Td>{r.phone}</Td>
+            <Td>{r.trip}</Td>
+            <Td>{fmtDate(r.departure_date)}</Td>
+            <Td>{r.booking_ref}</Td>
+            <td style={{ padding: "12px 16px" }}><StatusBadge status={r.booking_status} /></td>
+            <Td>{sourceLabel(r.source)}</Td>
           </tr>
         ))}
       />
@@ -603,358 +1028,99 @@ function TravelersReport({ bookings, loading }) {
 }
 
 // ─── PACKAGES & ADD-ONS REPORT ────────────────────────────
-function PackagesAddonsReport({ trips, loading }) {
+const PK_EMPTY = { kind: "all", source: "all", trip_id: "", date_from: "", date_to: "" }
+
+function PackagesAddonsReport({ trips, refreshKey }) {
   const { t } = useLanguage()
-  const { packages, addons } = useMemo(() => {
-    const pkgMap = {}, addonMap = {}
-    if (!Array.isArray(trips)) return { packages: [], addons: [] }
-    trips.forEach(t => {
-      let meta = {}
-      try { if (t.trip_metadata) meta = JSON.parse(t.trip_metadata) } catch {}
-      const startDate = fmtDate(t.start_date)
-      ;(meta.packages || []).forEach(pkg => {
-        const key = pkg.name || "Unnamed Package"
-        if (!pkgMap[key]) pkgMap[key] = { title: key, trips: 0, booked: pkg.sold || 0, currency: pkg.currency || "USD", amount: 0 }
-        pkgMap[key].trips++
-        pkgMap[key].amount += (pkg.fullPrice || 0) * (pkg.sold || 0)
-      })
-      ;(meta.addons || []).forEach(addon => {
-        const key = addon.name || "Unnamed Add-on"
-        if (!addonMap[key]) addonMap[key] = { title: key, trips: 0, booked: addon.sold || 0, currency: "USD", amount: 0 }
-        addonMap[key].trips++
-        addonMap[key].amount += (addon.price || 0) * (addon.sold || 0)
-      })
-    })
-    return { packages: Object.values(pkgMap), addons: Object.values(addonMap) }
-  }, [trips])
-
-  const tripsWithMeta = useMemo(() => {
-    if (!Array.isArray(trips)) return []
-    return trips.filter(t => {
-      try { const m = JSON.parse(t.trip_metadata || "{}"); return (m.packages?.length || m.addons?.length) } catch { return false }
-    }).flatMap(t => {
-      let meta = {}; try { meta = JSON.parse(t.trip_metadata) } catch {}
-      const rows = []
-      ;(meta.packages || []).forEach(p => rows.push({ tripTitle: t.title, tripId: t.id, start: fmtDate(t.start_date), type: "Package", item: p.name, currency: p.currency || "USD", booked: p.sold || 0, max: p.availabilityCount || "—", amount: (p.fullPrice || 0) * (p.sold || 0) }))
-      ;(meta.addons || []).forEach(a => rows.push({ tripTitle: t.title, tripId: t.id, start: fmtDate(t.start_date), type: "Add-on", item: a.name, currency: "USD", booked: a.sold || 0, max: a.availabilityCount || "—", amount: (a.price || 0) * (a.sold || 0) }))
-      return rows
-    })
-  }, [trips])
-
-  if (loading) return <Loading />
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.packages_addons_report", "Packages & Add-Ons Report")}</h1>
-      </div>
-      <InfoBanner />
-      <div style={{ display: "flex", gap: 14, marginBottom: 32 }}>
-        <SummaryCard label={t("reports.trips_with_packages", "Trips with Packages/Add-ons")} value={new Set(tripsWithMeta.map(r => r.tripId)).size} />
-        <SummaryCard label={t("reports.total_packages", "Total Packages")} value={packages.length} color="#2563EB" />
-        <SummaryCard label={t("reports.total_addons", "Total Add-Ons")}  value={addons.length}   color="#22C55E" />
-        <div style={{ flex: 2 }} />
-      </div>
-      <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.packages_addons_by_trip", "Packages & Add-Ons by Trip")}</h3>
-      <PaginatedTable
-        headers={<>
-          <Th>{t("reports.trip_title", "Trip Title")}</Th><Th>{t("reports.trip_id", "Trip ID")}</Th><Th>{t("reports.departure", "Departure")}</Th><Th>{t("reports.type", "Type")}</Th><Th>{t("reports.item", "Item")}</Th>
-          <Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.booked_amount", "Booked Amount")}</Th><Th>{t("reports.max", "Max")}</Th><Th>{t("reports.booked", "Booked")}</Th>
-        </>}
-        rows={tripsWithMeta.map((r, i) => (
-          <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td link>{r.tripTitle}</Td><Td>{r.tripId?.slice(0, 16)}</Td><Td>{r.start}</Td>
-            <td style={{ padding: "12px 16px" }}><span style={{ background: r.type === "Package" ? "#DBEAFE" : "#DCFCE7", color: r.type === "Package" ? "#1E40AF" : "#166534", padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700 }}>{r.type === "Package" ? t("reports.type_package", "Package") : t("reports.type_addon", "Add-on")}</span></td>
-            <Td>{r.item}</Td><Td>{r.currency}</Td><Td>{fmt(r.amount, r.currency)}</Td><Td>{r.max}</Td><Td>{r.booked}</Td>
-          </tr>
-        ))}
-      />
-      {packages.length > 0 && (
-        <div style={{ marginTop: 32 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.packages_summary", "Packages Summary")}</h3>
-          <PaginatedTable
-            headers={<><Th>{t("reports.package_title", "Package Title")}</Th><Th>{t("reports.trips", "Trips")}</Th><Th>{t("reports.booked", "Booked")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.booked_amount", "Booked Amount")}</Th></>}
-            rows={packages.map((p, i) => (
-              <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-                <Td>{p.title}</Td><Td>{p.trips}</Td><Td>{p.booked}</Td><Td>{p.currency}</Td><Td>{fmt(p.amount, p.currency)}</Td>
-              </tr>
-            ))}
-          />
-        </div>
-      )}
-      {addons.length > 0 && (
-        <div style={{ marginTop: 32 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 14 }}>{t("reports.addons_summary", "Add-Ons Summary")}</h3>
-          <PaginatedTable
-            headers={<><Th>{t("reports.addon_title", "Add-On Title")}</Th><Th>{t("reports.trips", "Trips")}</Th><Th>{t("reports.booked", "Booked")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.booked_amount", "Booked Amount")}</Th></>}
-            rows={addons.map((a, i) => (
-              <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-                <Td>{a.title}</Td><Td>{a.trips}</Td><Td>{a.booked}</Td><Td>{a.currency}</Td><Td>{fmt(a.amount, a.currency)}</Td>
-              </tr>
-            ))}
-          />
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ─── PAYMENTS REPORT ──────────────────────────────────────
-function PaymentsReport({ payments, trips = [], bookings = [], loading }) {
-  const { t } = useLanguage()
+  const sourceLabel = useSourceLabel()
+  const [filters, setFilters] = useState(PK_EMPTY)
   const [search, setSearch] = useState("")
-  const [selectedTripId, setSelectedTripId] = useState("")
+  const [sort, setSort] = useState("-bookings")
+  const [page, setPage] = useState(1)
+  const q = useDebounced(search)
+  const query = useMemo(() => ({ ...filters, q, sort }), [filters, q, sort])
+  useEffect(() => { setPage(1) }, [query])
+  const { data, loading, error } = useReport(reportsApi.packages, query, page, refreshKey)
+  const set = (patch) => setFilters(f => ({ ...f, ...patch }))
+  const items = data?.items || []
+  const totals = data?.totals || {}
+  const kindLabel = (k) => (k === "package" ? t("reports.type_package", "Package") : t("reports.type_addon", "Add-on"))
+  const noPackage = t("reports.no_package", "No package")
+  const notRecorded = t("reports.amount_not_recorded", "Not recorded")
 
-  const bookingMap = useMemo(() => {
-    const map = {}
-    if (Array.isArray(bookings)) {
-      bookings.forEach(b => {
-        if (b.id) map[b.id] = b
-      })
-    }
-    return map
-  }, [bookings])
+  const headers = [
+    t("reports.type", "Type"), t("reports.item", "Item"), t("reports.trip", "Trip"), t("reports.source", "Source"),
+    t("reports.bookings", "Bookings"), t("reports.quantity", "Quantity"), t("reports.currency_header", "Currency"), t("reports.amount", "Amount"),
+  ]
+  const toRow = (r) => [
+    kindLabel(r.kind), r.item || (r.kind === "package" ? noPackage : ""), r.trip || "", sourceLabel(r.source),
+    r.bookings, r.quantity, r.currency, r.amount == null ? notRecorded : r.amount,
+  ]
+  const sortProps = { sort, onSort: setSort }
+  const merged = {}
+  Object.entries(totals.packages_by_currency || {}).forEach(([cur, v]) => { merged[cur] = { ...(merged[cur] || {}), packages: v.amount } })
+  Object.entries(totals.addons_by_currency || {}).forEach(([cur, v]) => { merged[cur] = { ...(merged[cur] || {}), addons: v.amount } })
 
-  const tripOptions = useMemo(() => {
-    if (!Array.isArray(trips)) return []
-    return [...trips].sort((a, b) => (a.title || a.destination || "").localeCompare(b.title || b.destination || ""))
-  }, [trips])
-
-  const filtered = useMemo(() => {
-    if (!Array.isArray(payments)) return []
-    return payments.filter(p => {
-      // Trip filter
-      if (selectedTripId) {
-        const b = p.booking_id ? bookingMap[p.booking_id] : null
-        const pTripId = p.trip_id || b?.trip_id
-        if (pTripId) {
-          if (pTripId !== selectedTripId) return false
-        } else if (p.trip_title) {
-          const tripObj = trips.find(t => t.id === selectedTripId)
-          if (tripObj && p.trip_title.toLowerCase() !== tripObj.title?.toLowerCase()) return false
-        } else {
-          return false
-        }
-      }
-
-      // Search filter
-      if (search.trim()) {
-        const q = search.toLowerCase()
-        const matchSearch = (
-          p.id?.toLowerCase().includes(q) ||
-          p.method?.toLowerCase().includes(q) ||
-          p.status?.toLowerCase().includes(q) ||
-          p.trip_title?.toLowerCase().includes(q)
-        )
-        if (!matchSearch) return false
-      }
-
-      return true
-    })
-  }, [payments, search, selectedTripId, bookingMap, trips])
-
-  const summary = useMemo(() => {
-    const total = filtered.reduce((s, p) => s + (p.amount || 0), 0)
-    const stripe = filtered.filter(p => p.method === "stripe").reduce((s, p) => s + (p.amount || 0), 0)
-    const paypal = filtered.filter(p => p.method === "paypal").reduce((s, p) => s + (p.amount || 0), 0)
-    return { total, stripe, paypal, count: filtered.length }
-  }, [filtered])
-
-  const xlsxRows = filtered.map(p => [p.id, p.amount, p.currency, p.method, p.status, fmtDate(p.created_at)])
-
-  if (loading) return <Loading />
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.payments", "Payments")}</h1>
-        <ExportBtn onClick={() => downloadXLSX(xlsxRows, ["ID","Amount","Currency","Method","Status","Date"], "payments-report.xlsx")} />
+        <h1 style={h1Style}>{t("reports.packages_addons_report", "Packages & Add-Ons Report")}</h1>
+        <ExportAllBtn fetcher={reportsApi.packages} filters={query} headers={headers} toRow={toRow} filename="packages-addons-report.xlsx" disabled={!data?.total} />
       </div>
-      <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
-        <SummaryCard label={t("reports.total_payments", "Total Payments")} value={summary.count} />
-        <SummaryCard label={t("reports.total_amount", "Total Amount")}   value={fmt(summary.total)} color="#2563EB" />
-        <SummaryCard label="Stripe"         value={fmt(summary.stripe)} />
-        <SummaryCard label="PayPal"         value={fmt(summary.paypal)} />
+      <div style={filterRow}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("reports.search_items_placeholder", "Search package, add-on or trip…")} style={{ ...inputStyle, width: 260 }} />
+        <select value={filters.kind} onChange={e => set({ kind: e.target.value })} style={inputStyle}>
+          <option value="all">{t("reports.packages_and_addons", "Packages and add-ons")}</option>
+          <option value="package">{t("reports.type_package", "Package")}</option>
+          <option value="addon">{t("reports.type_addon", "Add-on")}</option>
+        </select>
+        <select value={filters.source} onChange={e => set({ source: e.target.value })} style={inputStyle}>
+          <option value="all">{t("reports.all_sources", "All sources")}</option>
+          {["booking", "mot"].map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
+        </select>
+        <span style={{ fontSize: "0.78rem", color: "#6B7280" }}>{t("reports.booking_date", "Booking date")}</span>
+        <input type="date" value={filters.date_from} onChange={e => set({ date_from: e.target.value })} style={inputStyle} />
+        <span style={{ color: "#9CA3AF", fontSize: "0.8rem" }}>–</span>
+        <input type="date" value={filters.date_to} onChange={e => set({ date_to: e.target.value })} style={inputStyle} />
+        <TripFilterDropdown trips={trips} selectedTripId={filters.trip_id} onSelectTrip={(id) => set({ trip_id: id })} />
+        <ClearBtn onClick={() => { setFilters(PK_EMPTY); setSearch(""); setSort("-bookings") }} />
       </div>
-      <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder={t("reports.search_payments_placeholder", "Search by method, status…")}
-          style={{ height: 38, padding: "0 14px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: "0.82rem", width: 280, outline: "none", fontFamily: "inherit" }}
-        />
-        <TripFilterDropdown trips={trips} selectedTripId={selectedTripId} onSelectTrip={setSelectedTripId} />
+      <div style={{ display: "flex", gap: 14, marginBottom: 14, flexWrap: "wrap" }}>
+        <SummaryCard label={t("reports.total_packages", "Total Packages")} value={data ? (totals.packages ?? 0) : "—"} color="#2563EB" />
+        <SummaryCard label={t("reports.total_addons", "Total Add-Ons")} value={data ? (totals.addons ?? 0) : "—"} color="#22C55E" />
       </div>
-      <PaginatedTable
-        headers={<><Th>{t("reports.payment_id", "Payment ID")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.method", "Method")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.date", "Date")}</Th></>}
-        rows={filtered.map((p, i) => (
-          <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td link>{(p.id || "").slice(0, 16)}</Td>
-            <Td>{fmt(p.amount, p.currency || "USD")}</Td>
-            <Td>{p.currency || "USD"}</Td>
-            <Td>{p.method || "—"}</Td>
-            <td style={{ padding: "12px 16px" }}><StatusBadge status={p.status} /></td>
-            <Td>{fmtDate(p.created_at)}</Td>
-          </tr>
-        ))}
+      <CurrencyCards
+        byCurrency={merged}
+        cards={[
+          { key: "packages", label: t("reports.package_sales", "Package sales"), color: "#2563EB" },
+          { key: "addons", label: t("reports.addon_sales", "Add-on sales"), color: "#22C55E" },
+        ]}
       />
-    </div>
-  )
-}
-
-// ─── TRANSFERS REPORT ─────────────────────────────────────
-function TransfersReport({ payouts, loading }) {
-  const { t } = useLanguage()
-  const xlsxRows = (payouts || []).map(p => [p.id, p.amount, p.currency, p.stripe_payout_id || p.payout_account_id, p.transfer_status, fmtDate(p.created_at)])
-  if (loading) return <Loading />
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.transfers", "Transfers")}</h1>
-        <ExportBtn onClick={() => downloadXLSX(xlsxRows, ["ID","Amount","Currency","Recipient Account","Status","Date"], "transfers-report.xlsx")} />
+      <div style={{ fontSize: "0.72rem", color: "#9CA3AF", marginBottom: 20 }}>
+        {t("reports.packages_note", "Counted from real bookings (cancelled ones excluded). Package sales = the bookings' total price. Website add-on prices are not stored per booking, so their amount shows as not recorded.")}
       </div>
-      <PaginatedTable
-        headers={<><Th>{t("reports.transfer_id", "Payout ID")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.recipient", "Recipient Account")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.date", "Date")}</Th></>}
-        rows={(payouts || []).map((p, i) => (
-          <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td link>{(p.id || "").slice(0, 16)}</Td>
-            <Td color="#2563EB">{fmt(p.amount, p.currency || "EUR")}</Td>
-            <Td>{p.currency || "EUR"}</Td>
-            <Td>{p.stripe_payout_id || p.payout_account_id || "Account"}</Td>
-            <td style={{ padding: "12px 16px" }}><StatusBadge status={p.transfer_status || "completed"} /></td>
-            <Td>{fmtDate(p.created_at)}</Td>
-          </tr>
-        ))}
-      />
-    </div>
-  )
-}
-
-// ─── TRANSACTIONS REPORT ──────────────────────────────────
-function TransactionsReport({ payments, loading }) {
-  const { t } = useLanguage()
-  const xlsxRows = (payments || []).map(p => [p.id, p.amount, p.amount, "—", p.method, fmtDate(p.created_at)])
-  if (loading) return <Loading />
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", margin: 0 }}>{t("reports.transactions", "Transactions")}</h1>
-        <ExportBtn onClick={() => downloadXLSX(xlsxRows, ["ID","Amount","Net","Fee","Method","Date"], "transactions-report.xlsx")} />
-      </div>
-      <PaginatedTable
-        headers={<><Th>{t("reports.type", "Type")}</Th><Th>{t("reports.currency_header", "Currency")}</Th><Th>{t("reports.amount", "Amount")}</Th><Th>{t("reports.net", "Net")}</Th><Th>{t("reports.fee", "Fee")}</Th><Th>{t("reports.method", "Method")}</Th><Th>{t("reports.date", "Date")}</Th></>}
-        rows={(payments || []).map((p, i) => (
-          <tr key={p.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td>{t("reports.type_payment", "Payment")}</Td>
-            <Td>{p.currency || "USD"}</Td>
-            <Td color="#2563EB">{fmt(p.amount, p.currency || "USD")}</Td>
-            <Td>{fmt(p.amount, p.currency || "USD")}</Td>
-            <Td>—</Td>
-            <Td>{p.method || "—"}</Td>
-            <Td>{fmtDate(p.created_at)}</Td>
-          </tr>
-        ))}
-      />
-    </div>
-  )
-}
-
-// ─── SIMPLE "COMING SOON" PANEL ───────────────────────────
-function ComingSoon({ label }) {
-  const { t } = useLanguage()
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{label}</h1>
-      <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 32px", textAlign: "center" }}>
-        <div style={{ fontSize: "2rem", marginBottom: 16 }}>📊</div>
-        <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#374151", marginBottom: 8 }}>{t("reports.no_data_yet", "No data yet")}</h3>
-        <p style={{ color: "#9CA3AF", fontSize: "0.82rem" }}>{t("reports.coming_soon_desc", "This section will populate once payment processor data is available from Stripe or PayPal.")}</p>
-      </div>
-    </div>
-  )
-}
-
-// ─── CASH FLOW ────────────────────────────────────────────
-function CashFlowReport({ payments, bookings, loading }) {
-  const { t } = useLanguage()
-  const stats = useMemo(() => {
-    const collected = (payments || []).reduce((s, p) => s + (p.amount || 0), 0)
-    const paid = (bookings || []).reduce((s, b) => s + (b.deposit_paid || 0), 0)
-    const due = (bookings || []).reduce((s, b) => s + (b.balance_due || 0), 0)
-    const cancelled = (bookings || []).filter(b => b.status === "cancelled").length
-    return { collected, paid, due, cancelled, bookingsCount: (bookings || []).length }
-  }, [payments, bookings])
-
-  if (loading) return <Loading />
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{t("reports.cash_flow", "Cash Flow")}</h1>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 28 }}>
-        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.payments_collected_upper", "PAYMENTS COLLECTED")}</div>
-          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#2563EB" }}>{fmt(stats.collected)}</div>
-        </div>
-        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.total_paid_deposits_upper", "TOTAL PAID (DEPOSITS)")}</div>
-          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#22C55E" }}>{fmt(stats.paid)}</div>
-        </div>
-        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.balance_due_upper", "BALANCE DUE")}</div>
-          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#F97316" }}>{fmt(stats.due)}</div>
-        </div>
-        <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 24 }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", letterSpacing: 1, marginBottom: 12 }}>{t("reports.cancelled_bookings_upper", "CANCELLED BOOKINGS")}</div>
-          <div style={{ fontSize: "2rem", fontWeight: 700, color: "#EF4444" }}>{stats.cancelled}</div>
-        </div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14 }}>
-        {[
-          { label: t("reports.total_bookings", "Total Bookings"),   val: stats.bookingsCount },
-          { label: t("reports.payments_made", "Payments Made"),    val: (payments || []).length },
-          { label: t("reports.avg_booking_value", "Avg Booking Value"),val: stats.bookingsCount ? fmt(stats.collected / stats.bookingsCount) : "—" },
-          { label: t("reports.collection_rate", "Collection Rate"),  val: stats.due + stats.paid > 0 ? `${Math.round((stats.paid / (stats.due + stats.paid)) * 100)}%` : "—" },
-        ].map((s, i) => (
-          <div key={i} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16 }}>
-            <div style={{ fontSize: "0.72rem", color: "#6B7280", marginBottom: 6 }}>{s.label}</div>
-            <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#111827" }}>{s.val}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ─── UPCOMING PAYMENTS ────────────────────────────────────
-function UpcomingPaymentsReport({ bookings, loading }) {
-  const { t } = useLanguage()
-  const upcoming = useMemo(() => {
-    if (!Array.isArray(bookings)) return []
-    const today = new Date()
-    return bookings.filter(b => b.balance_due > 0 && b.status !== "cancelled").sort((a, b) => (a.balance_due || 0) - (b.balance_due || 0))
-  }, [bookings])
-
-  const totals = useMemo(() => ({
-    pastDue: upcoming.filter(b => b.status === "pending").reduce((s, b) => s + (b.balance_due || 0), 0),
-    total: upcoming.reduce((s, b) => s + (b.balance_due || 0), 0),
-  }), [upcoming])
-
-  if (loading) return <Loading />
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <h1 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#374151", marginBottom: 24 }}>{t("reports.upcoming_payments", "Upcoming Payments")}</h1>
-      <div style={{ display: "flex", gap: 14, marginBottom: 28 }}>
-        <SummaryCard label={t("reports.total_balance_due", "Total Balance Due")} value={fmt(totals.total)} color="#F97316" />
-        <SummaryCard label={t("reports.pending_bookings", "Pending Bookings")}  value={upcoming.filter(b => b.status === "pending").length} color="#EF4444" />
-        <SummaryCard label={t("reports.confirmed_with_balance", "Confirmed w/ Balance")} value={upcoming.filter(b => b.status === "confirmed").length} color="#2563EB" />
-      </div>
-      <PaginatedTable
-        headers={<><Th>{t("reports.booking_id", "Booking ID")}</Th><Th>{t("form.status", "Status")}</Th><Th>{t("reports.balance_due", "Balance Due")}</Th><Th>{t("reports.total_price", "Total Price")}</Th><Th>{t("reports.deposit_paid", "Deposit Paid")}</Th><Th>{t("reports.created", "Created")}</Th></>}
-        rows={upcoming.map((b, i) => (
-          <tr key={b.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
-            <Td link>{(b.id || "").slice(0, 16)}</Td>
-            <td style={{ padding: "12px 16px" }}><StatusBadge status={b.status} /></td>
-            <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: "#F9FAFB", fontWeight: 600 }}>{fmt(b.balance_due)}</td>
-            <Td>{fmt(b.total_price)}</Td>
-            <Td>{fmt(b.deposit_paid)}</Td>
-            <Td>{fmtDate(b.created_at)}</Td>
+      <ServerTable
+        loading={loading} error={error} total={data?.total || 0} page={page} onPage={setPage} colCount={8}
+        headers={<>
+          <SortTh label={t("reports.type", "Type")} sortKey="kind" {...sortProps} />
+          <SortTh label={t("reports.item", "Item")} sortKey="item" {...sortProps} />
+          <SortTh label={t("reports.trip", "Trip")} sortKey="trip" {...sortProps} />
+          <SortTh label={t("reports.source", "Source")} />
+          <SortTh label={t("reports.bookings", "Bookings")} sortKey="bookings" {...sortProps} />
+          <SortTh label={t("reports.quantity", "Quantity")} sortKey="quantity" {...sortProps} />
+          <SortTh label={t("reports.currency_header", "Currency")} sortKey="currency" {...sortProps} />
+          <SortTh label={t("reports.amount", "Amount")} sortKey="amount" {...sortProps} style={{ textAlign: "right" }} />
+        </>}
+        rows={items.map((r, i) => (
+          <tr key={`${r.kind}-${r.source}-${r.trip_id}-${r.item}-${r.currency}-${i}`} style={{ borderBottom: "1px solid #F3F4F6" }}>
+            <td style={{ padding: "12px 16px" }}><span style={{ background: r.kind === "package" ? "#DBEAFE" : "#DCFCE7", color: r.kind === "package" ? "#1E40AF" : "#166534", padding: "2px 8px", borderRadius: 4, fontSize: "0.65rem", fontWeight: 700 }}>{kindLabel(r.kind)}</span></td>
+            <Td>{r.item || (r.kind === "package" ? <span style={{ color: "#9CA3AF" }}>{noPackage}</span> : "—")}</Td>
+            <Td>{r.trip}</Td>
+            <Td>{sourceLabel(r.source)}</Td>
+            <Td>{r.bookings}</Td>
+            <Td>{r.quantity}</Td>
+            <Td>{r.currency}</Td>
+            <Td style={{ textAlign: "right" }}>{r.amount == null ? <span style={{ color: "#9CA3AF" }}>{notRecorded}</span> : fmt(r.amount, r.currency)}</Td>
           </tr>
         ))}
       />
@@ -963,35 +1129,36 @@ function UpcomingPaymentsReport({ bookings, loading }) {
 }
 
 // ─── MAIN PAGE ────────────────────────────────────────────
+const ALL_TABS = [...PERF_CATEGORIES, ...PAY_CATEGORIES].map(c => c.id)
+
 export default function ReportsPage() {
   const { t } = useLanguage()
   const { tab } = useParams()
   const navigate = useNavigate()
-  const activeCategory = tab || "trips"
+  const isLegacyTab = LEGACY_PAYMENT_TABS.includes(tab)
+  const activeCategory = isLegacyTab ? "transactions" : (ALL_TABS.includes(tab) ? tab : "trips")
   const setActiveCategory = (category) => navigate(`/reports/${category}`)
 
-  const [data, setData] = useState({ trips: [], tours: [], bookings: [], payments: [], payouts: [], analytics: null, revenue: null })
-  const [loading, setLoading] = useState(true)
+  // Old payment tab URLs (Payments, Transfers, Top-ups, Cash Flow, Upcoming Payments) → the one table.
+  useEffect(() => {
+    if (isLegacyTab) navigate("/reports/transactions", { replace: true })
+  }, [isLegacyTab, navigate])
 
+  const [data, setData] = useState({ trips: [], tours: [] })
+  const [loading, setLoading] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  // Only the trip list (Trips tab + the trip filters) is loaded up front; every
+  // other tab asks the server for one page at a time.
   const fetchReportData = useCallback(() => {
     setLoading(true)
     Promise.allSettled([
       tripsApi.list(),
       toursApi.list(),
-      bookingsApi.list(),
-      paymentsApi.list(),
-      analyticsApi.dashboard(),
-      analyticsApi.revenue(),
-      paymentsApi.listPayouts(),
-    ]).then(([trips, tours, bookings, payments, analytics, revenue, payouts]) => {
+    ]).then(([trips, tours]) => {
       setData({
-        trips:    trips.status    === "fulfilled" && Array.isArray(trips.value)    ? trips.value    : [],
-        tours:    tours.status    === "fulfilled" && Array.isArray(tours.value)    ? tours.value    : [],
-        bookings: bookings.status === "fulfilled" && Array.isArray(bookings.value) ? bookings.value : [],
-        payments: payments.status === "fulfilled" && Array.isArray(payments.value) ? payments.value : [],
-        payouts:  payouts.status  === "fulfilled" && Array.isArray(payouts.value)  ? payouts.value  : [],
-        analytics:analytics.status === "fulfilled" ? analytics.value : null,
-        revenue:  revenue.status   === "fulfilled" ? revenue.value   : null,
+        trips: trips.status === "fulfilled" && Array.isArray(trips.value) ? trips.value : [],
+        tours: tours.status === "fulfilled" && Array.isArray(tours.value) ? tours.value : [],
       })
       setLoading(false)
     })
@@ -1011,7 +1178,8 @@ export default function ReportsPage() {
   useEffect(() => {
     const unsubscribe = subscribeRealtime(({ event_type }) => {
       if (REPORT_RELATED_EVENTS.has(event_type)) {
-        fetchReportData()
+        if (event_type.startsWith("trip.") || event_type.startsWith("tour.")) fetchReportData()
+        setRefreshKey(k => k + 1)
       }
     })
     return unsubscribe
@@ -1022,41 +1190,18 @@ export default function ReportsPage() {
   })
 
   function renderContent() {
-    const p = { ...data, loading }
-    if (activeCategory === "trips")           return <TripsReport           trips={p.trips}    tours={p.tours}    loading={loading} />
-    if (activeCategory === "bookings")        return <BookingsReport        bookings={p.bookings} analytics={p.analytics} loading={loading} />
-    if (activeCategory === "travelers")       return <TravelersReport       bookings={p.bookings} loading={loading} />
-    if (activeCategory === "packages-addons") return <PackagesAddonsReport  trips={p.trips}    loading={loading} />
-    if (activeCategory === "payments")        return <PaymentsReport        payments={p.payments} trips={p.trips} bookings={p.bookings} loading={loading} />
-    if (activeCategory === "transactions")    return <TransactionsReport    payments={p.payments} loading={loading} />
-    if (activeCategory === "transfers")       return <TransfersReport       payouts={p.payouts}   loading={loading} />
-    if (activeCategory === "cash-flow")       return <CashFlowReport        payments={p.payments} bookings={p.bookings} loading={loading} />
-    if (activeCategory === "upcoming-payments") return <UpcomingPaymentsReport bookings={p.bookings} loading={loading} />
-    return <ComingSoon label={[...PERF_CATEGORIES, ...PAY_CATEGORIES].find(c => c.id === activeCategory)?.label} />
+    const common = { trips: data.trips, refreshKey }
+    if (activeCategory === "trips")           return <TripsReport          trips={data.trips} tours={data.tours} loading={loading} />
+    if (activeCategory === "bookings")        return <BookingsReport       {...common} />
+    if (activeCategory === "travelers")       return <TravelersReport      {...common} />
+    if (activeCategory === "packages-addons") return <PackagesAddonsReport {...common} />
+    return <TransactionsReport {...common} />
   }
 
   return (
     <DashboardShell>
       {/* Sidebar */}
       <aside style={{ width: 240, flexShrink: 0, background: "#fff", borderRight: "1px solid #E5E7EB", minHeight: "calc(100vh - 120px)", padding: "24px 16px" }}>
-        {/* Top-level analytics strip */}
-        {data.analytics && (
-          <div style={{ background: "#F0FDFA", borderRadius: 8, padding: "12px 14px", marginBottom: 20, fontSize: "0.72rem" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              {[
-                { label: t("nav.trips", "Trips"),    val: data.analytics.total_trips    ?? "—" },
-                { label: t("nav.bookings", "Bookings"), val: data.analytics.total_bookings ?? "—" },
-                { label: t("dashboard.revenue", "Revenue"),  val: data.analytics.total_revenue != null ? `€${Number(data.analytics.total_revenue).toLocaleString()}` : "—" },
-                { label: t("nav.contacts", "Contacts"), val: data.analytics.total_contacts ?? "—" },
-              ].map(s => (
-                <div key={s.label}>
-                  <div style={{ color: "#6B7280" }}>{s.label}</div>
-                  <div style={{ fontWeight: 700, color: "#111", fontSize: "0.85rem" }}>{s.val}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         <p style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9CA3AF", margin: "0 0 10px 4px" }}>{t("reports.performance_reports", "Performance Reports")}</p>
         <ul style={{ listStyle: "none", margin: "0 0 20px", padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
           {PERF_CATEGORIES.map(cat => {
@@ -1065,10 +1210,7 @@ export default function ReportsPage() {
               <li key={cat.id}>
                 <button onClick={() => setActiveCategory(cat.id)} style={sidebarBtn(active)}>
                   <span>{t(`reports.cat_${cat.id.replace("-", "_")}`, cat.label)}</span>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {cat.badge && <span style={{ color: "#2563EB", fontSize: "0.6rem", fontWeight: 700 }}>{cat.badge}</span>}
-                    {active && <span style={{ color: "#2563EB" }}>›</span>}
-                  </div>
+                  {active && <span style={{ color: "#2563EB" }}>›</span>}
                 </button>
               </li>
             )
