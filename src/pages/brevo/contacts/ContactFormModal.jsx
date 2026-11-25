@@ -39,6 +39,27 @@ export default function ContactFormModal({ contact, fields: fieldsProp, lists = 
   const [listIds, setListIds] = useState([])
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null)
+  // Marketing consent recorded by staff from this dialog (the contact as saved).
+  const [consentNote, setConsentNote] = useState(null) // null = closed
+  const [consentSaved, setConsentSaved] = useState(null)
+  const [consentSaving, setConsentSaving] = useState(false)
+  // Closing after recording consent reloads the table (the status changed).
+  const close = () => (consentSaved ? onSaved(consentSaved, false) : onClose())
+
+  const recordConsent = async () => {
+    setConsentSaving(true)
+    setMessage(null)
+    try {
+      const saved = await brevoContactsApi.recordConsent(contact.id, consentNote.trim())
+      setConsentSaved(saved)
+      setConsentNote(null)
+      setMessage({ type: "success", text: t("contacts.form.consent_recorded", "Marketing consent recorded. This contact can now receive campaigns.") })
+    } catch (err) {
+      setMessage({ type: "error", text: err.message })
+    } finally {
+      setConsentSaving(false)
+    }
+  }
 
   const setValue = (key, v) => setValues(prev => ({ ...prev, [key]: v }))
   const toggleList = (id) => setListIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
@@ -53,7 +74,7 @@ export default function ContactFormModal({ contact, fields: fieldsProp, lists = 
       return
     }
     if (isEdit && changed.length === 0) {
-      onClose()
+      close()
       return
     }
 
@@ -103,19 +124,57 @@ export default function ContactFormModal({ contact, fields: fieldsProp, lists = 
     if (key === "email") {
       return <div className="px-3 py-2 rounded-lg bg-gray-50 border border-gray-100 text-sm text-gray-800 break-all">{contact?.email || "—"}</div>
     }
-    // marketing_opt_in: consent is granted by the person on a website form,
-    // never ticked on their behalf here; subscription status is edited in the detail view.
-    const optIn = contact?.marketing_opt_in
+    // marketing_opt_in: granted by the person on a website form, or recorded
+    // by staff (with how and when the person agreed) when they agreed another
+    // way. Never a plain checkbox; subscription status is edited in the detail view.
+    const shown = consentSaved || contact
+    const optIn = shown?.marketing_opt_in
     return (
       <div className="text-xs text-gray-600 space-y-0.5">
         <div className="text-sm font-semibold text-gray-800">
           {optIn === true ? t("common.yes", "Yes") : optIn === false ? t("common.no", "No") : "—"}
-          {optIn && contact?.consent_at ? ` · ${formatDateTime(contact.consent_at)}` : ""}
-          {optIn && contact?.consent_source ? ` · ${contact.consent_source}` : ""}
+          {optIn && shown?.consent_at ? ` · ${formatDateTime(shown.consent_at)}` : ""}
+          {optIn && shown?.consent_source ? ` · ${shown.consent_source}` : ""}
         </div>
         <div className="text-[11px] text-gray-400">
           {t("contacts.form.consent_note", "Recorded when the person opts in on a website form. Use the subscription status to unsubscribe.")}
         </div>
+        {isEdit && !optIn && (consentNote === null ? (
+          <button
+            type="button"
+            onClick={() => setConsentNote("")}
+            className="mt-1 text-[11px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
+          >
+            {t("contacts.form.record_consent", "Record consent given another way")}
+          </button>
+        ) : (
+          <div className="mt-2 space-y-2 border border-amber-200 bg-amber-50/60 rounded-lg p-2.5">
+            <div className="text-[11px] text-amber-900">
+              {t("contacts.form.record_consent_help", "Only if this person really agreed to receive marketing emails. Say how and when (e.g. \"Phone call, 12/11/2026\").")}
+            </div>
+            <input
+              type="text"
+              value={consentNote}
+              onChange={e => setConsentNote(e.target.value)}
+              maxLength={300}
+              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-[#2563EB] bg-white"
+              placeholder={t("contacts.form.record_consent_placeholder", "How and when the person agreed")}
+            />
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setConsentNote(null)} className="px-2.5 py-1 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer">
+                {t("actions.cancel", "Cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={recordConsent}
+                disabled={consentSaving || consentNote.trim().length < 3}
+                className="px-2.5 py-1 rounded text-[11px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 cursor-pointer"
+              >
+                {consentSaving ? t("actions.saving", "Saving...") : t("contacts.form.record_consent_confirm", "Record consent")}
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
     )
   }
@@ -123,7 +182,7 @@ export default function ContactFormModal({ contact, fields: fieldsProp, lists = 
   const title = isEdit ? t("actions.edit_contact", "Edit Contact") : t("actions.create_contact", "Create Contact")
 
   return (
-    <Modal title={title} onClose={onClose} wide>
+    <Modal title={title} onClose={close} wide>
       <form onSubmit={submit} className="space-y-5">
         {!isEdit && (
           <div>
@@ -196,7 +255,7 @@ export default function ContactFormModal({ contact, fields: fieldsProp, lists = 
         <div className="flex gap-3 justify-end pt-3 border-t border-gray-100">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className="px-4 py-2 border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
           >
             {t("actions.cancel", "Cancel")}

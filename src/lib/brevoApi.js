@@ -92,6 +92,8 @@ export const brevoContactsApi = {
   create: (data) => json("/contacts", { method: "POST", body: JSON.stringify(data) }),
   update: (id, data) => json(`/contacts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   remove: (id) => json(`/contacts/${id}`, { method: "DELETE" }),
+  // Staff record that the person agreed to marketing emails; `note` = how and when.
+  recordConsent: (id, note) => json(`/contacts/${id}/consent`, { method: "POST", body: JSON.stringify({ note }) }),
 
   listFolders:  () => json("/contacts/folders"),
   createFolder: (data) => json("/contacts/folders", { method: "POST", body: JSON.stringify(data) }),

@@ -748,7 +748,8 @@ function FilterAddContactsModal({ list, onClose, onDone, onError }) {
         first_name: manualForm.firstName.trim() || null,
         last_name: manualForm.lastName.trim() || null,
         phone: manualForm.phone.trim() || null,
-        status: "subscribed",
+        // No status: a contact added by staff starts unsubscribed until its
+        // marketing consent is recorded (Edit contact -> Record consent).
         attributes: {
           idioma: manualForm.language
         },
