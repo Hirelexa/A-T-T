@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { 
   ArrowLeft, 
   Eye, 
@@ -15,7 +15,7 @@ import {
   ExternalLink
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
-import { brevoTemplatesApi } from "../../lib/brevoApi"
+import { brevoTemplatesApi, brevoCampaignsApi } from "../../lib/brevoApi"
 import NewsletterBuilder from "./newsletter/NewsletterBuilder"
 import TemplateGalleryModal from "./newsletter/TemplateGalleryModal"
 import { generateEmailHtml } from "./newsletter/emailHtmlGenerator"
@@ -28,8 +28,10 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
   const [templateName, setTemplateName] = useState(template?.name || "New Newsletter Template")
   const [editingName, setEditingName] = useState(false)
 
-  const [senderEmail, setSenderEmail] = useState(template?.sender_email || "info@artchitectours.com")
-  const [senderName, setSenderName] = useState(template?.sender_name || "Artchitectours")
+  // Empty = use the server's default sender (shown as the placeholder).
+  const [senderEmail, setSenderEmail] = useState(template?.sender_email || "")
+  const [senderName, setSenderName] = useState(template?.sender_name || "")
+  const [defaults, setDefaults] = useState(null)
   const [subjectLine, setSubjectLine] = useState(template?.subject || "")
   const [previewText, setPreviewText] = useState(template?.preview_text || "")
 
@@ -40,7 +42,15 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
   const [showGalleryModal, setShowGalleryModal] = useState(false)
   const [showCodeView, setShowCodeView] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
-  const [replyTo, setReplyTo] = useState(template?.reply_to || "info@artchitectours.com")
+  const [replyTo, setReplyTo] = useState(template?.reply_to_email || "")
+
+  useEffect(() => {
+    let cancelled = false
+    brevoCampaignsApi.settings()
+      .then(d => { if (!cancelled) setDefaults(d) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
   
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState(null)
@@ -57,13 +67,15 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
     }
     setSaving(true)
     try {
+      // Saved with the template and used as the defaults of campaigns that
+      // use it (empty = the server's default sender).
       const payload = {
         name: templateName,
         subject: subjectLine || templateName,
-        sender_name: senderName,
-        sender_email: senderEmail,
-        preview_text: previewText,
-        reply_to: replyTo,
+        sender_name: senderName.trim() || null,
+        sender_email: senderEmail.trim() || null,
+        preview_text: previewText.trim() || null,
+        reply_to_email: replyTo.trim() || null,
         content: emailHtml
       }
 
@@ -104,7 +116,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
     showToast(`Loaded template "${selectedTmpl.name}"`)
   }
 
-  // If in visual builder mode, render the full Brevo-like Newsletter Builder
+  // If in visual builder mode, render the full visual newsletter builder
   if (viewMode === "builder") {
     return (
       <NewsletterBuilder
@@ -259,14 +271,16 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
           {/* Sender email */}
           <div>
             <label className="flex items-center gap-1 text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-              <span>Sender email *</span>
-              <HelpCircle size={13} className="text-gray-400" />
+              <span>{t("templates.sender_email", "Sender email")}</span>
+              <span title={t("templates.sender_email_help", "Must be an address your email account is allowed to send from. Leave empty to use the default sender.")}>
+                <HelpCircle size={13} className="text-gray-400" />
+              </span>
             </label>
             <input
               type="email"
               value={senderEmail}
               onChange={e => setSenderEmail(e.target.value)}
-              placeholder="e.g. info@artchitectours.com"
+              placeholder={defaults?.default_sender_email ? `${t("templates.default_prefix", "Default:")} ${defaults.default_sender_email}` : "e.g. info@artchitectours.com"}
               className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-colors"
             />
           </div>
@@ -274,14 +288,14 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
           {/* Sender name */}
           <div>
             <label className="flex items-center gap-1 text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-              <span>Sender name *</span>
+              <span>{t("templates.sender_name", "Sender name")}</span>
               <HelpCircle size={13} className="text-gray-400" />
             </label>
             <input
               type="text"
               value={senderName}
               onChange={e => setSenderName(e.target.value)}
-              placeholder="e.g. Artchitectours Travel"
+              placeholder={defaults?.default_sender_name ? `${t("templates.default_prefix", "Default:")} ${defaults.default_sender_name}` : "e.g. Artchitectours Travel"}
               className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-800 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-colors"
             />
           </div>
@@ -375,6 +389,7 @@ export default function BrevoTemplateEditor({ template, onBack, onSaved }) {
                     type="email"
                     value={replyTo}
                     onChange={e => setReplyTo(e.target.value)}
+                    placeholder={t("templates.reply_to_placeholder", "Replies go to the sender email if empty")}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs font-medium outline-none focus:border-[#2563EB] bg-white"
                   />
                 </div>

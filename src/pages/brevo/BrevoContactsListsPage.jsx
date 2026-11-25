@@ -16,7 +16,9 @@ import {
   FolderOpen,
   UserPlus,
   Filter,
-  Search
+  Search,
+  HelpCircle,
+  ChevronDown
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
@@ -78,6 +80,17 @@ export default function BrevoContactsListsPage() {
 
   // Filter & bulk-add contacts to a list
   const [filterAddList, setFilterAddList] = useState(null)
+
+  // "What are Lists?" help box (open by default until the user closes it)
+  const [showHelp, setShowHelp] = useState(() => {
+    try { return localStorage.getItem("lists.help_collapsed") !== "1" } catch { return true }
+  })
+  const toggleHelp = () => {
+    setShowHelp(prev => {
+      try { localStorage.setItem("lists.help_collapsed", prev ? "1" : "0") } catch { /* ignore */ }
+      return !prev
+    })
+  }
 
   const showToast = (message, type = "success") => { 
     setToast({ message, type })
@@ -141,8 +154,52 @@ export default function BrevoContactsListsPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("contacts_lists.title", "Contacts & Lists")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          {t("contacts_lists.subtitle", "Organize subscribers into Lists and group related lists under Folders.")}
+          {t("contacts_lists.lists_subtitle", "A List is a group of contacts that you control. Use it as the audience of an email campaign or to start an automation. Folders only help you organise lists.")}
         </p>
+      </div>
+
+      {/* What are Lists? */}
+      <div className="bg-blue-50/60 border border-blue-100 rounded-xl overflow-hidden">
+        <button
+          type="button"
+          onClick={toggleHelp}
+          className="w-full flex items-center justify-between px-5 py-3 text-left cursor-pointer"
+          aria-expanded={showHelp}
+        >
+          <span className="inline-flex items-center gap-2 text-sm font-bold text-blue-900">
+            <HelpCircle size={16} className="text-blue-600" />
+            {t("contacts_lists.help_title", "What are Lists?")}
+          </span>
+          <ChevronDown size={16} className={`text-blue-700 transition-transform ${showHelp ? "rotate-180" : ""}`} />
+        </button>
+        {showHelp && (
+          <div className="px-5 pb-4 text-sm text-blue-950/80 space-y-2">
+            <p>
+              <strong>{t("contacts_lists.help_list_label", "A List")}</strong>{" "}
+              {t("contacts_lists.help_list", "is a fixed group of contacts that you control. A contact stays in a list until it is removed.")}
+            </p>
+            <div>
+              <strong>{t("contacts_lists.help_join_label", "How contacts join a list:")}</strong>
+              <ul className="list-disc pl-5 mt-1 space-y-0.5">
+                <li>{t("contacts_lists.help_join_manual", "Manually: from the list (\"Filter & Add Contacts\") or from a contact's page.")}</li>
+                <li>{t("contacts_lists.help_join_inquiry", "Automatically, by inquiry type: new website inquiries of the types mapped to the list are added to it.")}</li>
+                <li>{t("contacts_lists.help_join_forms", "From public sign-up forms that add people to the list.")}</li>
+                <li>{t("contacts_lists.help_join_automation", "By automations, with an \"Add to list\" step.")}</li>
+              </ul>
+            </div>
+            <div>
+              <strong>{t("contacts_lists.help_use_label", "What lists are used for:")}</strong>
+              <ul className="list-disc pl-5 mt-1 space-y-0.5">
+                <li>{t("contacts_lists.help_use_campaign", "As the audience of an email campaign (only contacts who agreed to receive marketing get it).")}</li>
+                <li>{t("contacts_lists.help_use_automation", "As an automation trigger: \"contact added to list\" can start a workflow.")}</li>
+              </ul>
+            </div>
+            <p>
+              <strong>{t("contacts_lists.help_segment_label", "A Segment")}</strong>{" "}
+              {t("contacts_lists.help_segment", "is different: it is a rule (for example \"speaks French\"). Nobody is added by hand; the matching contacts are recalculated every time a campaign is sent.")}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Lists Table Card */}
@@ -236,7 +293,7 @@ export default function BrevoContactsListsPage() {
               {lists.length === 0 && (
                 <tr>
                   <td colSpan={4} className="py-12 text-center text-gray-400 text-xs">
-                    {t("contacts_lists.no_lists", "No list segments created yet.")}
+                    {t("contacts_lists.no_lists_yet", "No lists yet")}
                   </td>
                 </tr>
               )}
@@ -562,6 +619,9 @@ function ListModal({ folders, editingList, onClose, onCreated, onError }) {
             <Info size={14} className="text-gray-400" />
             <span>{t("contacts_lists.map_inquiry_types", "Map to Inquiry Types")}</span>
           </label>
+          <p className="text-xs text-gray-500 mb-2">
+            {t("contacts_lists.map_inquiry_types_help", "New website inquiries of these types are added to this list automatically. When you save, existing inquiries of these types are added too.")}
+          </p>
           <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto border border-gray-200 p-3 rounded-lg bg-gray-50/50">
             <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
               <input 

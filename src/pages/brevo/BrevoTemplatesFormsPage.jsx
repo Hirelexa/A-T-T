@@ -116,8 +116,7 @@ export default function BrevoTemplatesFormsPage() {
       subject: selectedTmpl.subject,
       preview_text: selectedTmpl.previewText,
       content: html,
-      sender_name: "Artchitectours",
-      sender_email: "info@artchitectours.com"
+      // Sender left empty: the server's default sender is used unless set.
     })
     setShowGalleryModal(false)
     setShowFullEditor(true)
@@ -148,7 +147,7 @@ export default function BrevoTemplatesFormsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t("nav.newsletters", "Newsletters & Templates")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {t("templates.subtitle", "Create and customize Brevo-like visual newsletters and email templates for your campaigns.")}
+            {t("templates.subtitle", "Create global email layout templates sent to multiple members across lists.")}
           </p>
         </div>
         
@@ -182,7 +181,7 @@ export default function BrevoTemplatesFormsPage() {
         <div className="bg-white rounded-2xl border border-gray-200/80 p-12 text-center text-gray-400 shadow-sm max-w-xl mx-auto">
           <Inbox size={36} className="mx-auto text-gray-300 mb-3" />
           <h3 className="font-bold text-gray-950 text-base">{t("templates.no_templates", "No templates yet")}</h3>
-          <p className="text-xs text-gray-500 mt-1 mb-5">{t("templates.no_templates_desc", "Click \"Design Newsletter\" above to launch the Brevo visual builder.")}</p>
+          <p className="text-xs text-gray-500 mt-1 mb-5">{t("templates.no_templates_desc", "Click \"Design Newsletter\" above to open the visual email builder.")}</p>
           <button
             type="button"
             onClick={() => setShowGalleryModal(true)}
