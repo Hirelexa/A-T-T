@@ -94,8 +94,9 @@ export default function BrevoInquiriesPage() {
 
   const handleOpenInquiry = (inquiry) => {
     setSelectedInquiry(inquiry)
-    setReplySubject(`Re: [We Travel] Inquiry Confirmation regarding ${inquiry.formType || "your request"}`)
-    setReplyBody(`Dear ${inquiry.name},\n\nThank you for reaching out to We Travel regarding your request. \n\n`)
+    const draft = inquiriesApi.replyDraft(inquiry)
+    setReplySubject(draft.subject)
+    setReplyBody(draft.body)
     setReplySending(false)
     setReplySuccess(false)
     setReplyError(null)
@@ -213,12 +214,13 @@ export default function BrevoInquiriesPage() {
   const filteredInquiries = inquiries.filter(i => {
     const s = inquirySearch.toLowerCase()
     const matchSearch =
-      i.name.toLowerCase().includes(s) ||
-      i.email.toLowerCase().includes(s) ||
+      (i.name || "").toLowerCase().includes(s) ||
+      (i.email || "").toLowerCase().includes(s) ||
       (i.city || "").toLowerCase().includes(s) ||
       (i.phone || "").toLowerCase().includes(s) ||
       (i.language || "").toLowerCase().includes(s) ||
-      i.message.toLowerCase().includes(s)
+      (i.origin || "").toLowerCase().includes(s) ||
+      (i.message || "").toLowerCase().includes(s)
     const matchStatus = !inquiryStatusFilter || i.status === inquiryStatusFilter
     return matchSearch && matchStatus
   })
@@ -293,6 +295,7 @@ export default function BrevoInquiriesPage() {
                 <th className="py-4 px-4">{t("table.type", "Type")}</th>
                 <th className="py-4 px-4">{t("form.first_name", "First Name")}</th>
                 <th className="py-4 px-4">{t("form.last_name", "Last Name")}</th>
+                <th className="py-4 px-4">{t("form.message", "Message")}</th>
                 <th className="py-4 px-4">{t("form.email", "Email")}</th>
                 <th className="py-4 px-4">{t("form.phone", "Phone")}</th>
                 <th className="py-4 px-4">{t("form.city", "City")}</th>
@@ -307,7 +310,7 @@ export default function BrevoInquiriesPage() {
             <tbody className="divide-y divide-gray-100 text-sm whitespace-nowrap">
               {inquiriesLoading ? (
                 <tr>
-                  <td colSpan={12} className="py-16 text-center text-gray-400">
+                  <td colSpan={13} className="py-16 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin"></div>
                       <span>{t("actions.loading", "Loading inquiries...")}</span>
@@ -316,7 +319,7 @@ export default function BrevoInquiriesPage() {
                 </tr>
               ) : filteredInquiries.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-16 text-center">
+                  <td colSpan={13} className="py-16 text-center">
                     <div className="max-w-md mx-auto flex flex-col items-center">
                       <Inbox size={28} className="text-gray-300 mb-2" />
                       <h4 className="font-semibold text-gray-900">{t("inquiries.no_found", "No inquiries found")}</h4>
@@ -333,16 +336,34 @@ export default function BrevoInquiriesPage() {
                 else if (i.formType === "tour-package") badgeColor = "green"
                 else if (i.formType === "tailor-made") badgeColor = "orange"
 
-                const firstNameVal = i.firstName || i.name.split(" ")[0] || "—";
-                const lastNameVal = i.lastName || i.name.split(" ").slice(1).join(" ") || "—";
+                const firstNameVal = i.firstName || (i.name || "").split(" ")[0] || "—";
+                const lastNameVal = i.lastName || (i.name || "").split(" ").slice(1).join(" ") || "—";
+                const messagePreview = inquiriesApi.messagePreview(i.message)
 
                 return (
                   <tr key={i.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="py-3.5 px-4">
                       <Badge label={i.formType} color={badgeColor} />
+                      {i.origin && (
+                        <div className="text-[11px] text-gray-400 mt-1 max-w-[160px] truncate" title={`${t("inquiries.origin", "Website / form")}: ${i.origin}`}>
+                          {i.origin}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-gray-900">{firstNameVal}</td>
                     <td className="py-3.5 px-4 font-semibold text-gray-900">{lastNameVal}</td>
+                    <td className="py-3.5 px-4 text-gray-600">
+                      {messagePreview ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInquiry(i)}
+                          title={i.message}
+                          className="block max-w-[280px] truncate text-left text-xs text-gray-600 hover:text-[#2563EB] cursor-pointer"
+                        >
+                          {messagePreview}
+                        </button>
+                      ) : "—"}
+                    </td>
                     <td className="py-3.5 px-4">
                       <a href={`mailto:${i.email}`} className="text-[#2563EB] hover:underline font-medium">{i.email}</a>
                     </td>

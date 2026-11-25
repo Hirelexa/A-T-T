@@ -813,7 +813,9 @@ export const inquiriesApi = {
       tripServiceJson("/inquiries").then(rows => rows.map(tripInquiryToInquiry)).catch(() => []),
     ])
     const tripFiltered = status ? tripRes.filter(i => i.status === status) : tripRes
-    const merged = [...(toursRes?.data || []), ...tripFiltered]
+    // tours_service rows carry the website/form in `source`; expose it as `origin` like trip rows.
+    const toursRows = (toursRes?.data || []).map(r => ({ ...r, origin: r.origin ?? r.source ?? null }))
+    const merged = [...toursRows, ...tripFiltered]
     merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     return { data: merged }
   },
@@ -833,6 +835,34 @@ export const inquiriesApi = {
   delete: (id) => isTripServiceId(id)
     ? tripServiceJson(`/inquiries/${id}`, { method: "DELETE" })
     : toursJson(`/inquiries/${id}`, { method: "DELETE" }),
+  // Client feedback 26/11 B3: short one-line preview of the web-form message for
+  // the Inquiries list (legacy "--- Inquiry Details ---" blocks are left out).
+  messagePreview: (message, max = 80) => {
+    const full = String(message || "").trim()
+    const own = full.split("--- Inquiry Details ---")[0].trim() || full
+    const flat = own.replace(/\s+/g, " ")
+    return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat
+  },
+  // Client feedback 26/11 B2: prefilled reply, branded Artchitectours (never "We Travel").
+  // Sent to the customer, so it stays in English rather than the admin's UI language.
+  replyDraft: (inquiry) => {
+    const type = inquiry?.formType ? (INQUIRY_TYPE_LABELS[inquiry.formType] || inquiry.formType) : ""
+    const name = inquiry?.name?.trim() || inquiry?.firstName || ""
+    return {
+      subject: `Re: Your inquiry to Artchitectours${type ? ` – ${type}` : ""}`,
+      body: `Dear ${name || "traveller"},\n\nThank you for contacting Artchitectours about your request. \n\n`,
+    }
+  },
+}
+
+// Human labels for the tours_service form types (trip-service sends readable types already).
+const INQUIRY_TYPE_LABELS = {
+  "contact": "Contact",
+  "tour-package": "Tour package",
+  "tailor-made": "Tailor-made tour",
+  "talk": "Architecture talk",
+  "workshop": "Architecture workshop",
+  "workshops": "Architecture workshop",
 }
 
 // Trips shown on the public trips site (artchitectours-grid-journey). These are
