@@ -324,7 +324,7 @@ export default function PaymentsPage() {
     paymentsApi.stripeCreateIntent({ booking_id: requestBookingId, amount: Number(requestAmount), currency: requestCurrency.toLowerCase() })
       .then(data => {
         setRequestResult({ type: "stripe", ...data })
-        showToast("Stripe payment intent created successfully")
+        showToast(t("payments.toast_stripe_intent_created", "Stripe payment intent created successfully"))
         fetchPayments()
       })
       .catch(err => showToast(err.message || "Failed to create Stripe payment intent", "error"))
@@ -340,7 +340,7 @@ export default function PaymentsPage() {
     paymentsApi.paypalCreateOrder({ booking_id: requestBookingId, amount: Number(requestAmount), currency: requestCurrency })
       .then(data => {
         setRequestResult({ type: "paypal", ...data })
-        showToast("PayPal order created successfully")
+        showToast(t("payments.toast_paypal_order_created", "PayPal order created successfully"))
         fetchPayments()
       })
       .catch(err => showToast(err.message || "Failed to create PayPal order", "error"))
@@ -353,7 +353,7 @@ export default function PaymentsPage() {
     paymentsApi.paypalCapture({ order_id: requestResult.order_id })
       .then(data => {
         setRequestResult(prev => ({ ...prev, ...data, captured: true }))
-        showToast("PayPal order captured")
+        showToast(t("payments.toast_paypal_order_captured", "PayPal order captured"))
         fetchPayments()
       })
       .catch(err => showToast(err.message || "Failed to capture PayPal order", "error"))
@@ -412,7 +412,7 @@ export default function PaymentsPage() {
     refundCall({ payment_id: refundPaymentId, amount: Number(refundAmount), reason: refundReason || undefined })
       .then(data => {
         setRefundResult(data)
-        showToast("Refund processed")
+        showToast(t("payments.toast_refund_processed", "Refund processed"))
         fetchPayments()
       })
       .catch(err => showToast(err.message || "Failed to process refund", "error"))
@@ -961,7 +961,7 @@ export default function PaymentsPage() {
                 <div style={s.modalHeader}>
                   <div>
                     <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>{t("payments.refund_payment", "Refund payment")}</div>
-                    <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginTop: 2, wordBreak: "break-all" }}>Payment ID: {refundPaymentId}</div>
+                    <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginTop: 2, wordBreak: "break-all" }}>{t("payments.payment_id", "Payment ID")}: {refundPaymentId}</div>
                   </div>
                   <button onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
                 </div>
