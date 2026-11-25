@@ -54,7 +54,7 @@ export const FALLBACK_FIELDS = [
   ["nationality", "Nationality", "text", "identity", null],
   ["date_of_birth", "Date of birth", "date", "identity", null],
   ["interests", "Interests", "multi", "preferences", null],
-  ["favorite_destinations", "Favorite destinations", "text", "preferences", null],
+  ["favorite_destinations", "Favourite destinations", "text", "preferences", null],
   ["group_size", "Group size", "number", "preferences", null],
   ["preferred_dates", "Preferred dates", "text", "preferences", null],
   ["company", "Company", "text", "business", null],
