@@ -377,11 +377,13 @@ export default function NewsletterBuilder({
       if (res.url) {
         handleUpdateBlock({ ...block, imageUrl: res.url })
         showToast("Image uploaded")
+      } else {
+        showToast("Image upload failed: the server returned no URL", "error")
       }
     } catch (err) {
-      const localUrl = URL.createObjectURL(file)
-      handleUpdateBlock({ ...block, imageUrl: localUrl })
-      showToast("Loaded image preview")
+      // Never insert a blob: URL — it only exists in this browser tab and
+      // would be a broken image for every recipient.
+      showToast(`Image upload failed: ${err?.message || "unknown error"}. The image was not added.`, "error")
     } finally {
       setUploadingImage(false)
       e.target.value = ""
@@ -400,7 +402,7 @@ export default function NewsletterBuilder({
   return (
     <div className="fixed inset-0 z-50 bg-[#F1F5F9] text-slate-800 flex flex-col h-screen max-h-screen w-screen overflow-hidden font-sans">
       
-      {/* ── TOP STUDIO NAVBAR (Brevo Header) ────────────────────────── */}
+      {/* ── TOP STUDIO NAVBAR ────────────────────────── */}
       <header className="h-16 bg-white border-b border-slate-200/90 px-5 flex items-center justify-between z-30 shrink-0 shadow-xs">
         
         {/* Left: Exit Studio + Title */}
@@ -424,7 +426,7 @@ export default function NewsletterBuilder({
                 {title}
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100">
-                Brevo Editor
+                Email editor
               </span>
             </div>
             <p className="text-[11px] text-slate-400 font-medium -mt-0.5">

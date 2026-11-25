@@ -128,7 +128,7 @@ export default function BrevoWorkflowsPage() {
         <div>
           <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#111", margin: 0 }}>Workflows</h1>
           <p style={{ fontFamily: "inherit", fontSize: "0.82rem", color: "#6B7280", margin: "4px 0 0" }}>
-            Native Brevo-like Automation Engine — Trigger → Rule → Action → Branch
+            Automation workflows — Trigger → Rule → Action → Branch
           </p>
         </div>
         <button style={s.btn} onClick={() => setShowCreateModal(true)}><Plus size={14} /> New Workflow</button>
