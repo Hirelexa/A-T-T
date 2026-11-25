@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
+import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
+import { useLanguage } from "../i18n"
 import { portalApi, authApi, bookingsApi, paymentsApi } from "../lib/api"
 
 const CATEGORIES = [
@@ -17,19 +19,21 @@ const CATEGORIES = [
   { id: "widgets", label: "Website Widgets" },
 ]
 
+// Legacy "manager" users are migrated to "staff" (Staff User, client feedback
+// 26/11), so every category open to managers is open to staff too.
 const CATEGORY_ROLES = {
   "profile": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
-  "bookings": ["admin", "manager", "customer"],
-  "partner-hub": ["admin", "manager", "supplier"],
+  "bookings": ["admin", "manager", "staff", "customer"],
+  "partner-hub": ["admin", "manager", "staff", "supplier"],
   "trust": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "reviews": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "references": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
-  "team": ["admin", "manager"],
-  "payment-settings": ["admin", "manager"],
-  "discounts": ["admin", "manager"],
+  "team": ["admin"],  // Master User: a pointer to the Users page
+  "payment-settings": ["admin", "manager", "staff"],
+  "discounts": ["admin", "manager", "staff"],
   "notifications": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "crm-email": ["admin", "manager", "staff"],
-  "widgets": ["admin", "manager"],
+  "widgets": ["admin", "manager", "staff"],
 }
 
 function AccessDeniedCard({ category }) {
@@ -803,129 +807,28 @@ function ReferencesContent() {
 // ════════════════════════════════════════
 //  TEAM MEMBERS
 // ════════════════════════════════════════
+// Client feedback 26/11 (Users & access): Admin Portal access is managed in
+// one place, the Users page (Master User only), with invitations by email.
+// The old team-member list (/portal/team-members, TeamMember model) was a
+// second, unconnected copy of it: it gave nobody access. Its table stays in
+// the database; this screen only points to the Users page now.
 function TeamMembersContent() {
-  const [members, setMembers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [showModal, setShowModal] = useState(false)
-  const [editMember, setEditMember] = useState(null)
-  const [form, setForm] = useState({ email: "", full_name: "", role: "viewer", permissions: "" })
-  const [saving, setSaving] = useState(false)
-  const [menuId, setMenuId] = useState(null)
-  const [expandedId, setExpandedId] = useState(null)
-  const [toast, showToast, closeToast] = useToast()
-
-  const load = useCallback(() => {
-    setLoading(true)
-    portalApi.getTeamMembers().then(setMembers).catch(() => setMembers([])).finally(() => setLoading(false))
-  }, [])
-  useEffect(() => { load() }, [load])
-
-  const openAdd = () => { setForm({ email: "", full_name: "", role: "viewer", permissions: "" }); setEditMember(null); setShowModal(true) }
-  const openEdit = (m) => { setForm({ email: m.email, full_name: m.full_name, role: m.role, permissions: m.permissions || "" }); setEditMember(m); setShowModal(true); setMenuId(null) }
-
-  const handleSave = () => {
-    setSaving(true)
-    const p = editMember
-      ? portalApi.updateTeamMember(editMember.id, { full_name: form.full_name, role: form.role, permissions: form.permissions })
-      : portalApi.addTeamMember(form)
-    p.then(() => { load(); setShowModal(false); showToast(editMember ? "Member updated" : "Member added") })
-      .catch(e => showToast(e.message, false))
-      .finally(() => setSaving(false))
-  }
-
-  const handleRemove = (id) => {
-    if (!window.confirm("Remove this team member?")) return
-    portalApi.removeTeamMember(id)
-      .then(() => { setMembers(ms => ms.filter(m => m.id !== id)); showToast("Member removed"); setMenuId(null) })
-      .catch(e => showToast(e.message, false))
-  }
-
-  const roleColor = { admin: "red", manager: "yellow", staff: "blue", viewer: "gray" }
-  const filtered = members.filter(m => (m.full_name + m.email).toLowerCase().includes(search.toLowerCase()))
-
+  const navigate = useNavigate()
+  const { t } = useLanguage()
   return (
     <div style={{ maxWidth: 900 }}>
-      <Toast {...toast} onClose={closeToast} />
-      <PageHeader title="Team Members" subtitle="Manage who has access to your Artchitectours account." />
-
-      <div style={s.cardFlat}>
-        {/* Toolbar */}
-        <div style={{ padding: "16px 20px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <input type="text" placeholder="Search members…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...s.input, width: 240 }} />
-          <button onClick={openAdd} style={{ ...s.btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>{Ico.plus()} Add Team Member</button>
-        </div>
-
-        {/* Header row */}
-        <div style={{ display: "flex", padding: "10px 20px", background: C.bg, borderBottom: `1px solid ${C.border}`, fontSize: "0.76rem", fontWeight: 700, color: C.muted, letterSpacing: "0.05em", fontFamily: "inherit" }}>
-          <div style={{ flex: 2.5 }}>MEMBER</div>
-          <div style={{ flex: 2 }}>EMAIL</div>
-          <div style={{ flex: 1 }}>ROLE</div>
-          <div style={{ flex: 1 }}>STATUS</div>
-          <div style={{ width: 44 }}></div>
-        </div>
-
-        {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
-        ) : filtered.length === 0 ? (
-          <EmptyState emoji="👥" title="No team members found" />
-        ) : filtered.map(m => (
-          <div key={m.id}>
-            <div style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: `1px solid ${C.bg}`, position: "relative" }}>
-              <div style={{ flex: 2.5, display: "flex", alignItems: "center", gap: 12 }}>
-                <Avatar name={m.full_name} size={34} />
-                <span style={{ fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{m.full_name}</span>
-              </div>
-              <div style={{ flex: 2, fontSize: "0.85rem", color: C.muted, fontFamily: "inherit" }}>{m.email}</div>
-              <div style={{ flex: 1 }}><Badge label={m.role} color={roleColor[m.role] || "gray"} /></div>
-              <div style={{ flex: 1 }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.83rem", fontFamily: "inherit", color: m.is_active ? C.green : C.subtle }}>
-                  <div style={{ width: 7, height: 7, borderRadius: "50%", background: m.is_active ? C.green : C.subtle }} />
-                  {m.is_active ? "Active" : "Inactive"}
-                </span>
-              </div>
-              <button onClick={() => setExpandedId(expandedId === m.id ? null : m.id)} style={{ ...s.btnIcon, width: 32, height: 32 }} title="View details">
-                {expandedId === m.id ? Ico.chevUp() : Ico.chevDown()}
-              </button>
-              <div style={{ width: 44, position: "relative" }}>
-                <button onClick={() => setMenuId(menuId === m.id ? null : m.id)} style={{ ...s.btnIcon, width: 32, height: 32 }}>⋮</button>
-                {menuId === m.id && (
-                  <div style={{ position: "absolute", right: 0, top: 34, background: "#fff", border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 10, minWidth: 160, overflow: "hidden" }}>
-                    <div onClick={() => openEdit(m)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.mid, cursor: "pointer", fontFamily: "inherit" }}>Edit permissions</div>
-                    <div onClick={() => handleRemove(m.id)} style={{ padding: "10px 16px", fontSize: "0.85rem", color: C.red, cursor: "pointer", fontFamily: "inherit" }}>Remove member</div>
-                  </div>
-                )}
-              </div>
-            </div>
-            {expandedId === m.id && (
-              <div style={{ padding: "4px 20px 14px", background: C.bg, borderBottom: `1px solid ${C.border}` }}>
-                <InfoRow label="Member ID" value={m.id} />
-                <InfoRow label="Permissions" value={m.permissions || "Default for role"} />
-                <InfoRow label="Invited On" value={m.invited_at ? new Date(m.invited_at).toLocaleDateString() : "—"} />
-                <InfoRow label="Member Since" value={m.created_at ? new Date(m.created_at).toLocaleDateString() : "—"} />
-              </div>
-            )}
-          </div>
-        ))}
+      <PageHeader
+        title={t("account.team_title", "Team Members")}
+        subtitle={t("account.team_moved_subtitle", "Team access is now managed on the Users page.")}
+      />
+      <div style={s.card}>
+        <p style={{ fontSize: "0.88rem", color: C.mid, lineHeight: 1.6, margin: "0 0 20px", fontFamily: "inherit" }}>
+          {t("account.team_moved_body", "Invite Artchitectours staff and choose their permission level (Master User or Staff User) on the Users page. Invited people receive an email to set their own password.")}
+        </p>
+        <button onClick={() => navigate("/users")} style={s.btnPrimary}>
+          {t("account.team_go_users", "Go to Users")}
+        </button>
       </div>
-
-      <Modal show={showModal} onClose={() => setShowModal(false)} title={editMember ? "Edit Team Member" : "Add Team Member"}
-        footer={<><button onClick={() => setShowModal(false)} style={s.btnGhost}>Cancel</button><button onClick={handleSave} disabled={saving} style={s.btnPrimary}>{saving ? "Saving…" : editMember ? "Update" : "Add Member"}</button></>}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-          <Field label="Full Name">
-            <input type="text" style={s.input} value={form.full_name} onChange={e => setForm(p => ({ ...p, full_name: e.target.value }))} placeholder="Team member's full name" />
-          </Field>
-          <Field label="Email Address">
-            <input type="email" style={{ ...s.input, background: editMember ? C.bg : C.white }} disabled={!!editMember} value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} placeholder="email@company.com" />
-          </Field>
-          <Field label="Role">
-            <select style={{ ...s.input, cursor: "pointer" }} value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}>
-              {["admin", "manager", "staff", "viewer"].map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
-            </select>
-          </Field>
-        </div>
-      </Modal>
     </div>
   )
 }
