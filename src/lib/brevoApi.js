@@ -115,6 +115,8 @@ export const brevoContactsApi = {
   getExternalData:    (contactId) => json(`/contacts/${contactId}/external-data`),
   updateExternalData: (contactId, data) => json(`/contacts/${contactId}/external-data`, { method: "PUT", body: JSON.stringify(data) }),
 
+  timeline: (contactId) => json(`/contacts/${contactId}/timeline`),
+
   listMessages: (contactId) => json(`/contacts/${contactId}/messages`),
   sendMessage:  (contactId, data) => json(`/contacts/${contactId}/messages`, { method: "POST", body: JSON.stringify(data) }),
 }
