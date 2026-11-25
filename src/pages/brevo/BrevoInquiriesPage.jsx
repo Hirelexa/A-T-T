@@ -560,7 +560,7 @@ export default function BrevoInquiriesPage() {
                       <div key={key}>
                         <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-0.5">{key.replace(/_/g, " ")}</span>
                         <div className="font-semibold text-gray-800 break-words">
-                          {Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? t("form.yes", "Yes") : t("form.no", "No")) : String(value)}
+                          {Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? t("common.yes", "Yes") : t("common.no", "No")) : String(value)}
                         </div>
                       </div>
                     ))}
