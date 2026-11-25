@@ -24,7 +24,8 @@ import {
   RotateCcw,
   RefreshCw
 } from "lucide-react"
-import { analyticsApi, authApi, crmApi, inquiriesApi, itineraryDocsApi, libraryBlocksApi, usersApi } from "../lib/api"
+import { analyticsApi, authApi, inquiriesApi, itineraryDocsApi, libraryBlocksApi, usersApi } from "../lib/api"
+import { brevoContactsApi } from "../lib/brevoApi"
 import { TRIP_BADGE_LABEL } from "../features/my-trips/utils/tripUtils"
 import { formatDate } from "../utils/dates"
 
@@ -93,7 +94,8 @@ export default function DashboardPage() {
     const settle = (promise) => promise.then(value => ({ ok: true, value }), error => ({ ok: false, error }))
     const [statsRes, contactsRes, inquiriesRes, itDocsRes, libBlocksRes] = await Promise.all([
       settle(analyticsApi.dashboard()),
-      settle(crmApi.listContacts()),
+      // Database -> Contacts (newest first), the same contacts the "View all" link opens.
+      settle(brevoContactsApi.list({ limit: 3 }).then(res => res?.items)),
       settle(inquiriesApi.list()),
       settle(itineraryDocsApi.list()),
       settle(libraryBlocksApi.list()),
@@ -500,7 +502,7 @@ export default function DashboardPage() {
     recent_transactions: () => (
       <div
         key="recent_transactions"
-        onClick={() => navigate("/payments")}
+        onClick={() => navigate("/reports/transactions")}
         style={{ ...cardStyle, cursor: "pointer" }}
       >
         <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151", marginBottom: 4 }}>{t("dashboard.recent_transactions", "Recent Transactions")}</h3>
@@ -570,7 +572,7 @@ export default function DashboardPage() {
       <div key="recent_contacts" style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.recent_contacts", "Recent Contacts")}</h3>
-          <span onClick={() => navigate("/crm/contacts")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+          <span onClick={() => navigate("/brevo/contacts")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
             {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
           </span>
         </div>
@@ -602,7 +604,7 @@ export default function DashboardPage() {
       <div key="recent_inquiries" style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#374151" }}>{t("dashboard.recent_inquiries", "Recent Inquiries")}</h3>
-          <span onClick={() => navigate("/crm/inquiries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+          <span onClick={() => navigate("/brevo/inquiries")} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
             {t("dashboard.view_all", "View All")} <ArrowUpRight size={12} />
           </span>
         </div>
