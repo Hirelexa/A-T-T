@@ -9,14 +9,12 @@ import {
   Filter,
   CheckCircle,
   XCircle,
-  Upload,
   SlidersHorizontal
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
 import { usersApi } from "../../lib/api"
 import { subscribeRealtime } from "../../lib/realtime"
-import PdfImportModal from "./PdfImportModal"
 import { formatDate } from "../../utils/dates"
 import ContactDetailView from "./contacts/ContactDetailView"
 import ContactFormModal from "./contacts/ContactFormModal"
@@ -88,7 +86,6 @@ export default function BrevoContactsPage({ contactId }) {
 
   const [formContact, setFormContact] = useState(undefined) // undefined = closed, null = new, object = edit
   const [viewingContact, setViewingContact] = useState(null)
-  const [showImportModal, setShowImportModal] = useState(false)
   const [showManageFields, setShowManageFields] = useState(false)
 
   // Field dictionary (GET /contacts/attributes); falls back to the standard fields.
@@ -303,14 +300,9 @@ export default function BrevoContactsPage({ contactId }) {
           </p>
         </div>
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setShowImportModal(true)}
-            className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 border border-gray-250 text-gray-700 px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-all cursor-pointer"
-          >
-            <Upload size={16} className="text-[#2563EB]" />
-            <span>{t("actions.import_contacts", "Import (PDF)")}</span>
-          </button>
+          {/* cf261126 phase 5: the "Import (PDF)" button was removed. Its modal
+              only simulated an import (a timer, then "Contacts successfully
+              imported"), so no contact was ever saved. */}
           <button
             type="button"
             onClick={() => setFormContact(null)}
@@ -540,18 +532,6 @@ export default function BrevoContactsPage({ contactId }) {
           onChanged={list => setFields(normalizeFields(list))}
         />
       )}
-
-      <PdfImportModal
-        isOpen={showImportModal}
-        onClose={() => setShowImportModal(false)}
-        title={t("contacts.import_title", "Import Contacts from PDF")}
-        subtitle={t("contacts.import_subtitle", "Select or drag and drop a PDF document to import contacts into your database.")}
-        targetType="contacts"
-        onImportSuccess={() => {
-          loadContacts()
-          showToast(t("contacts.import_success", "Contacts successfully imported from PDF!"))
-        }}
-      />
 
       <Toast toast={toast} />
     </div>
