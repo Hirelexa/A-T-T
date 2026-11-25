@@ -2,7 +2,11 @@ import { useState, useEffect, useCallback, useMemo } from "react"
 import { Download, RefreshCw, Search, X, FileText, BookOpen, Users } from "lucide-react"
 import BrevoSidebarLayout from "../components/BrevoSidebarLayout"
 import { leadsApi } from "../lib/api"
-import { C, s, Toast, useToast, Badge, PageHeader, Notice, fmtDateTime, downloadBlob } from "../components/adminUi"
+import { C, s, Toast, useToast, Badge, PageHeader, Notice, downloadBlob } from "../components/adminUi"
+import DateInput from "../components/DateInput"
+import { formatDateTime, todayISO } from "../utils/dates"
+
+const fmtDateTime = (d) => formatDateTime(d, "—")
 
 const PAGE_SIZE = 50
 const EMPTY_FILTERS = { kind: "", trip: "", q: "", date_from: "", date_to: "" }
@@ -96,7 +100,7 @@ export default function LeadsPage() {
     setExporting(true)
     leadsApi.exportCsv(filters)
       .then(blob => {
-        const stamp = new Date().toISOString().slice(0, 10)
+        const stamp = todayISO()
         downloadBlob(blob, `leads-${filters.kind || "all"}${filters.trip ? `-${filters.trip}` : ""}-${stamp}.csv`)
         showToast("CSV downloaded")
       })
@@ -223,11 +227,11 @@ export default function LeadsPage() {
         </div>
         <div style={{ flex: "0 1 150px" }}>
           <label style={s.label}>From</label>
-          <input type="date" value={filters.date_from} max={filters.date_to || undefined} onChange={e => setFilter("date_from", e.target.value)} style={s.input} />
+          <DateInput value={filters.date_from} max={filters.date_to || undefined} onChange={e => setFilter("date_from", e.target.value)} aria-label="From date" style={s.input} />
         </div>
         <div style={{ flex: "0 1 150px" }}>
           <label style={s.label}>To</label>
-          <input type="date" value={filters.date_to} min={filters.date_from || undefined} onChange={e => setFilter("date_to", e.target.value)} style={s.input} />
+          <DateInput value={filters.date_to} min={filters.date_from || undefined} onChange={e => setFilter("date_to", e.target.value)} aria-label="To date" style={s.input} />
         </div>
         {hasFilters && (
           <button type="button" onClick={resetFilters} style={{ ...s.btnGhost, height: 40 }}>

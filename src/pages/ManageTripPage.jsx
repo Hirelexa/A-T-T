@@ -5,7 +5,8 @@ import { useLanguage } from "../i18n"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import TripTaskResponsesTab from "../components/TripTaskResponsesTab"
-import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
+import { getEffectiveTripStatus, TRIP_BADGE_LABEL, isCatalogueTrip, getPublishedTripUrl } from "../features/my-trips/utils/tripUtils"
+import { formatDate, formatDateTime } from "../utils/dates"
 import * as XLSX from "xlsx"
 import {
   ArrowLeft,
@@ -51,6 +52,7 @@ const s = {
       red: { bg: "#FDE8E8", text: "#9B1C1C" },
       blue: { bg: "#E1EFFE", text: "#1E429F" },
       gray: { bg: "#F3F4F6", text: "#374151" },
+      purple: { bg: "#EEF2FF", text: "#3730A3" },
     }
     const c = map[color] || map.gray
     return { display: "inline-block", padding: "2px 8px", borderRadius: 10, fontSize: "0.7rem", fontWeight: 600, background: c.bg, color: c.text }
@@ -75,9 +77,9 @@ function fmtMoney(n) {
   return `€${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+// DD/MM/YYYY everywhere (client request), timezone-safe for date-only values.
 function fmtDate(d) {
-  if (!d) return "—"
-  try { return new Date(d).toLocaleDateString() } catch { return "—" }
+  return formatDate(d, "—")
 }
 
 function Modal({ show, onClose, title, children, width = 640 }) {
@@ -98,9 +100,16 @@ function Modal({ show, onClose, title, children, width = 640 }) {
 // ════════════════════════════════════════
 //  SUMMARY PANEL
 // ════════════════════════════════════════
-function TripSummaryPanel({ summary }) {
+function TripSummaryPanel({ summary, trip }) {
   const { t } = useLanguage()
   if (!summary) return null
+  // Header badge = the client's trip type (Catalogue / Open / Past) or
+  // Draft / Deactivated — never the raw stored status "upcoming" (#1.1).
+  const full = { ...summary, ...(trip || {}) }
+  const effective = getEffectiveTripStatus(full)
+  const badgeColor = effective === "active" ? "green" : effective === "upcoming" ? "purple" : effective === "archived" ? "red" : effective === "draft" ? "gray" : "blue"
+  const catalogue = effective === "upcoming" || isCatalogueTrip(full)
+  const isPublic = trip && !["draft", "daft", "archived", "cancelled", "deactivated"].includes(String(trip.status || "").toLowerCase())
   const tiles = [
     { label: t("manage.tab_participants", "Participants"), value: summary.participant_count ?? 0, icon: Users },
     { label: t("manage.tab_bookings", "Bookings"), value: summary.booking_count ?? 0, icon: Briefcase },
@@ -116,12 +125,18 @@ function TripSummaryPanel({ summary }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <h1 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 700, color: C.dark }}>{summary.title}</h1>
-          <span style={s.badge(getEffectiveTripStatus(summary) === "active" || getEffectiveTripStatus(summary) === "upcoming" ? "green" : getEffectiveTripStatus(summary) === "archived" || getEffectiveTripStatus(summary) === "cancelled" ? "red" : "blue")}>
-            {getEffectiveTripStatus(summary) === "archived" ? "deactivated" : getEffectiveTripStatus(summary)}
+          <span data-testid="manage-trip-status" style={s.badge(badgeColor)}>
+            {TRIP_BADGE_LABEL[effective] || effective}
           </span>
+          {isPublic && trip?.slug && (
+            <a href={getPublishedTripUrl(trip)} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: C.primary, textDecoration: "none" }}>
+              Open page ↗
+            </a>
+          )}
         </div>
         <div style={{ color: C.muted, fontSize: "0.82rem", marginBottom: 16 }}>
-          Trip ID: {summary.id} · {summary.destination || "—"} · {fmtDate(summary.start_date)} – {fmtDate(summary.end_date)}
+          <span data-testid="manage-trip-ref">Trip ID: {trip?.trip_ref || "—"}</span> · {summary.destination || "—"}
+          {catalogue ? " · Catalogue — no dates" : ` · ${fmtDate(summary.start_date)} – ${fmtDate(summary.end_date)}`}
         </div>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
           {tiles.map(({ label, value, icon: Icon }) => (
@@ -626,7 +641,7 @@ function TripMessagesTab({ tripId, showToast }) {
         scheduled_at: scheduledIso,
       })
       const msg = sendMode === "schedule"
-        ? `Email scheduled for ${new Date(scheduleAt).toLocaleString()} to ${to_emails.length} recipient(s)`
+        ? `Email scheduled for ${formatDateTime(new Date(scheduleAt))} to ${to_emails.length} recipient(s)`
         : `Email sent to ${to_emails.length} recipient(s)`
       showToast(msg)
       setSubject(""); setBody(""); setFiles([]); setScheduleAt("")
@@ -729,7 +744,7 @@ function TripMessagesTab({ tripId, showToast }) {
                 <input
                   type="datetime-local"
                   value={scheduleAt}
-                  min={new Date().toISOString().slice(0, 16)}
+                  min={(() => { const n = new Date(); n.setMinutes(n.getMinutes() - n.getTimezoneOffset()); return n.toISOString().slice(0, 16) })()}
                   onChange={e => setScheduleAt(e.target.value)}
                   style={{ ...s.input, width: "auto", minWidth: 260 }}
                 />
@@ -755,221 +770,184 @@ function TripMessagesTab({ tripId, showToast }) {
   )
 }
 
-// Local storage helpers for opportunities fallback
-const getStorageKey = (id) => `artch_trip_opps_${id}`
-
-function getLocalOpportunities(id) {
-  try {
-    const raw = localStorage.getItem(getStorageKey(id))
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
-}
-
-function saveLocalOpportunities(id, opps) {
-  try {
-    localStorage.setItem(getStorageKey(id), JSON.stringify(opps))
-  } catch {}
-}
-
 // ════════════════════════════════════════
-//  OPPORTUNITIES TAB
+//  OPPORTUNITIES TAB (platform tests 25/11 §3.4)
+//  Everything is saved in the CRM — no browser-only copies. A new lead /
+//  waitlist entry needs a real contact (existing, or new with an email); the
+//  "Notes / Details" are stored as a CRM note on the opportunity.
 // ════════════════════════════════════════
+const OPP_EMPTY_CONTACT = { first_name: "", last_name: "", email: "", phone: "" }
+
 function TripOpportunitiesTab({ tripId, showToast }) {
+  const navigate = useNavigate()
   const [opportunities, setOpportunities] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [filterType, setFilterType] = useState("all") // "all" | "lead" | "waitlist"
-  
+  const [tripTitle, setTripTitle] = useState("")
+
   // Modal state
   const [showAddModal, setShowAddModal] = useState(false)
   const [modalTab, setModalTab] = useState("create") // "create" | "link"
-  
+
   // Create New Opp form
   const [oppType, setOppType] = useState("Lead") // "Lead" | "Waitlist"
+  const [contactMode, setContactMode] = useState("new") // "new" | "existing"
+  const [contacts, setContacts] = useState([])
+  const [contactSearch, setContactSearch] = useState("")
+  const [contactId, setContactId] = useState("")
+  const [newContact, setNewContact] = useState(OPP_EMPTY_CONTACT)
   const [newTitle, setNewTitle] = useState("")
-  const [newEmail, setNewEmail] = useState("")
-  const [newPhone, setNewPhone] = useState("")
   const [newNotes, setNewNotes] = useState("")
+  const [formErrors, setFormErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-  
+
   // Link Existing Opp list
   const [allOpportunities, setAllOpportunities] = useState([])
   const [linkSearch, setLinkSearch] = useState("")
+  const [linkingId, setLinkingId] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     crmApi.listTripOpportunities(tripId)
-      .then(serverOpps => {
-        const local = getLocalOpportunities(tripId)
-        const combined = Array.isArray(serverOpps) ? [...serverOpps] : []
-        local.forEach(l => {
-          if (!combined.some(c => c.id === l.id || (c.title === l.title && c.email === l.email))) {
-            combined.push(l)
-          }
-        })
-        setOpportunities(combined)
-      })
-      .catch(() => {
-        setOpportunities(getLocalOpportunities(tripId))
-      })
+      .then(rows => setOpportunities(Array.isArray(rows) ? rows : []))
+      .catch(e => { setOpportunities([]); setLoadError(e.message || "Could not load the opportunities") })
       .finally(() => setLoading(false))
   }, [tripId])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    tripsApi.get(tripId).then(t => setTripTitle(t?.title || "")).catch(() => {})
+  }, [tripId])
 
   const openAddModal = () => {
     setNewTitle("")
-    setNewEmail("")
-    setNewPhone("")
     setNewNotes("")
+    setNewContact(OPP_EMPTY_CONTACT)
+    setContactId("")
+    setContactSearch("")
+    setContactMode("new")
+    setFormErrors({})
     setOppType("Lead")
     setModalTab("create")
-    crmApi.listOpportunities().then(setAllOpportunities).catch(() => setAllOpportunities([]))
+    setLinkSearch("")
+    crmApi.listOpportunities().then(rows => setAllOpportunities(Array.isArray(rows) ? rows : [])).catch(e => showToast(e.message || "Could not load the CRM opportunities", "error"))
+    crmApi.listContacts().then(rows => setContacts(Array.isArray(rows) ? rows : [])).catch(() => setContacts([]))
     setShowAddModal(true)
   }
 
+  const personName = () => {
+    if (contactMode === "existing") {
+      const c = contacts.find(x => x.id === contactId)
+      return c ? `${c.first_name || ""} ${c.last_name || ""}`.trim() || c.email : ""
+    }
+    return `${newContact.first_name} ${newContact.last_name}`.trim()
+  }
+
   const handleCreateAndLink = async () => {
-    if (!newTitle.trim()) {
-      showToast("Opportunity Title / Contact Name is required", "error")
-      return
+    const errors = {}
+    if (contactMode === "existing" && !contactId) errors.contact = "Choose a contact"
+    if (contactMode === "new") {
+      if (!newContact.first_name.trim()) errors.first_name = "Required"
+      if (!newContact.last_name.trim()) errors.last_name = "Required"
+      if (!/^\S+@\S+\.\S+$/.test(newContact.email.trim())) errors.email = "Enter a valid email — it is how the CRM finds this person again"
     }
+    setFormErrors(errors)
+    if (Object.keys(errors).length) return
     setSubmitting(true)
-
-    const trimmedTitle = newTitle.trim()
-    const trimmedEmail = newEmail.trim().toLowerCase()
-    const trimmedPhone = newPhone.trim()
-    const trimmedNotes = newNotes.trim()
-
-    const oppTitle = trimmedTitle + (oppType === "Waitlist" && !trimmedTitle.toLowerCase().includes("waitlist") ? " (Waitlist)" : "")
-
-    const newOppObj = {
-      id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `opp_${Date.now()}`,
-      title: oppTitle,
-      email: trimmedEmail || undefined,
-      phone: trimmedPhone || undefined,
-      notes: trimmedNotes || undefined,
-      type: oppType,
-      stage: { name: oppType === "Waitlist" ? "Waitlist" : "New Lead" },
-      created_at: new Date().toISOString()
-    }
-
     try {
-      let contactId = null
-      try {
-        const contacts = await crmApi.listContacts().catch(() => [])
-        if (Array.isArray(contacts)) {
-          if (trimmedEmail) {
-            const existingByEmail = contacts.find(c => c.email?.toLowerCase() === trimmedEmail)
-            if (existingByEmail) contactId = existingByEmail.id
-          }
-          if (!contactId && trimmedTitle) {
-            const existingByName = contacts.find(c => `${c.first_name || ""} ${c.last_name || ""}`.trim().toLowerCase() === trimmedTitle)
-            if (existingByName) contactId = existingByName.id
-          }
-        }
-      } catch {}
-
-      if (!contactId) {
-        try {
-          const names = trimmedTitle.split(" ")
-          const firstName = names[0] || "Prospect"
-          const lastName = names.slice(1).join(" ") || "Lead"
-          const emailToUse = trimmedEmail || `prospect.${firstName.toLowerCase()}.${Date.now()}@artchitectours.com`
-
-          const newContact = await crmApi.createContact({
-            first_name: firstName,
-            last_name: lastName,
-            email: emailToUse,
-            phone: trimmedPhone || undefined,
-            status: "Lead"
+      let cid = contactId
+      if (contactMode === "new") {
+        const email = newContact.email.trim().toLowerCase()
+        const existing = contacts.find(c => (c.email || "").toLowerCase() === email)
+        if (existing) {
+          cid = existing.id
+        } else {
+          const created = await crmApi.createContact({
+            first_name: newContact.first_name.trim(),
+            last_name: newContact.last_name.trim(),
+            email,
+            phone: newContact.phone.trim() || undefined,
+            status: "Lead",
+            source: oppType === "Waitlist" ? "Trip waitlist" : "Trip enquiry",
           })
-          if (newContact?.id) contactId = newContact.id
-        } catch {}
+          cid = created.id
+        }
       }
-
-      if (!contactId) {
-        contactId = newOppObj.id
-      }
-
-      const stages = await crmApi.listPipelineStages().catch(() => [])
-      let stageId = Array.isArray(stages) && stages.length > 0 ? stages[0].id : null
-      if (Array.isArray(stages) && stages.length > 0) {
-        const matched = stages.find(s => s.name?.toLowerCase().includes(oppType.toLowerCase()))
-        if (matched) stageId = matched.id
-      }
-
-      const oppData = {
-        title: oppTitle,
-        contact_id: String(contactId)
-      }
-      if (stageId) oppData.stage_id = String(stageId)
-      if (trimmedNotes) oppData.notes = trimmedNotes
-      if (trimmedEmail) oppData.email = trimmedEmail
-
-      const opp = await crmApi.createOpportunity(oppData)
-      const finalOppId = opp?.id || newOppObj.id
-      await crmApi.addOppTrip(finalOppId, tripId)
-
-      const currentLocal = getLocalOpportunities(tripId)
-      saveLocalOpportunities(tripId, [newOppObj, ...currentLocal])
-
-      showToast(`Opportunity created & linked as ${oppType}`)
+      const stages = await crmApi.listPipelineStages()
+      const waitlistStage = oppType === "Waitlist" ? (stages || []).find(st => (st.name || "").toLowerCase().includes("waitlist")) : null
+      const name = personName()
+      const base = newTitle.trim() || `${tripTitle || "Trip"} – ${name}`
+      const title = oppType === "Waitlist" && !base.toLowerCase().includes("waitlist") ? `${base} (Waitlist)` : base
+      await crmApi.createOpportunity({
+        title,
+        contact_id: cid,
+        stage_id: waitlistStage?.id || undefined,
+        source: oppType === "Waitlist" ? "Trip waitlist" : "Trip enquiry",
+        trip_id: tripId,
+        note: newNotes.trim() || undefined,
+      })
+      showToast(`${oppType === "Waitlist" ? "Waitlist entry" : "Lead"} “${title}” created and linked to this trip`)
       setShowAddModal(false)
       load()
     } catch (err) {
-      console.warn("Backend API returned error, persisting opportunity locally:", err)
-      const currentLocal = getLocalOpportunities(tripId)
-      saveLocalOpportunities(tripId, [newOppObj, ...currentLocal.filter(o => o.id !== newOppObj.id)])
-      setOpportunities(prev => [newOppObj, ...prev.filter(p => p.id !== newOppObj.id)])
-
-      showToast(`Opportunity created & linked as ${oppType}`)
-      setShowAddModal(false)
+      showToast(err.message || "Could not create the opportunity", "error")
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleLinkExisting = (oppId) => {
-    const found = allOpportunities.find(o => o.id === oppId)
-    if (found) {
-      const currentLocal = getLocalOpportunities(tripId)
-      saveLocalOpportunities(tripId, [found, ...currentLocal])
-      setOpportunities(prev => [found, ...prev])
+  const handleLinkExisting = async (opp) => {
+    setLinkingId(opp.id)
+    try {
+      await crmApi.addOppTrip(opp.id, tripId)
+      showToast(`“${opp.title}” linked to this trip`)
+      setShowAddModal(false)
+      load()
+    } catch (err) {
+      showToast(err.message || "Could not link the opportunity", "error")
+    } finally {
+      setLinkingId(null)
     }
-    crmApi.addOppTrip(oppId, tripId).catch(() => {})
-    showToast("Opportunity linked successfully")
-    setShowAddModal(false)
   }
 
-  const handleRemove = (oppId) => {
-    if (!window.confirm("Remove this opportunity from this trip?")) return
-    const currentLocal = getLocalOpportunities(tripId)
-    saveLocalOpportunities(tripId, currentLocal.filter(o => o.id !== oppId))
-    setOpportunities(prev => prev.filter(o => o.id !== oppId))
-
-    crmApi.removeOppTrip(oppId, tripId).catch(() => {})
-    showToast("Opportunity unlinked")
+  const handleRemove = async (opp) => {
+    if (!window.confirm(`Remove “${opp.title}” from this trip? The opportunity stays in the CRM.`)) return
+    try {
+      await crmApi.removeOppTrip(opp.id, tripId)
+      setOpportunities(prev => prev.filter(o => o.id !== opp.id))
+      showToast("Opportunity unlinked from this trip")
+    } catch (err) {
+      showToast(err.message || "Could not unlink the opportunity", "error")
+    }
   }
 
   const getOppCategory = (opp) => {
     const title = (opp.title || "").toLowerCase()
     const stage = (opp.stage?.name || "").toLowerCase()
-    if (title.includes("waitlist") || stage.includes("waitlist")) return "Waitlist"
+    const source = (opp.source || "").toLowerCase()
+    if (title.includes("waitlist") || stage.includes("waitlist") || source.includes("waitlist")) return "Waitlist"
     return "Lead"
   }
 
   const filteredOpportunities = opportunities.filter(o => {
     if (filterType === "all") return true
-    const cat = getOppCategory(o).toLowerCase()
-    return cat === filterType
+    return getOppCategory(o).toLowerCase() === filterType
   })
 
   const leadsCount = opportunities.filter(o => getOppCategory(o) === "Lead").length
   const waitlistCount = opportunities.filter(o => getOppCategory(o) === "Waitlist").length
 
   const linkedIds = new Set(opportunities.map(o => o.id))
-  const filteredUnlinked = allOpportunities.filter(o => !linkedIds.has(o.id) && o.title.toLowerCase().includes(linkSearch.toLowerCase()))
+  const q = linkSearch.trim().toLowerCase()
+  const filteredUnlinked = allOpportunities.filter(o => !linkedIds.has(o.id) && (!q || `${o.title} ${o.email || ""} ${o.contact_name || ""}`.toLowerCase().includes(q)))
+  const contactChoices = contacts.filter(c => {
+    const cq = contactSearch.trim().toLowerCase()
+    return !cq || `${c.first_name || ""} ${c.last_name || ""} ${c.email || ""}`.toLowerCase().includes(cq)
+  }).slice(0, 200)
+  const lbl = { display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }
+  const errBorder = (k) => (formErrors[k] ? { borderColor: C.red } : null)
 
   return (
     <div>
@@ -1007,6 +985,13 @@ function TripOpportunitiesTab({ tripId, showToast }) {
         </button>
       </div>
 
+      {loadError && (
+        <div style={{ ...s.cardFlat, padding: 14, marginBottom: 12, color: C.red, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <span>Could not load the opportunities: {loadError}</span>
+          <button type="button" onClick={load} style={s.btnSecondary}>Retry</button>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading opportunities…</div>
       ) : filteredOpportunities.length === 0 ? (
@@ -1019,30 +1004,30 @@ function TripOpportunitiesTab({ tripId, showToast }) {
             const category = getOppCategory(opp)
             const isWaitlist = category === "Waitlist"
             return (
-              <div key={opp.id} style={{ ...s.cardFlat, padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+              <div key={opp.id} data-testid={`trip-opp-${opp.id}`} style={{ ...s.cardFlat, padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4, flexWrap: "wrap" }}>
                     <span style={{ fontSize: "0.9rem", fontWeight: 600, color: C.dark }}>{opp.title}</span>
-                    <span style={s.badge(isWaitlist ? "red" : "blue")}>
-                      {category}
-                    </span>
+                    <span style={s.badge(isWaitlist ? "red" : "blue")}>{category}</span>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 600, padding: "2px 8px", borderRadius: 4, background: opp.stage?.color_code || "#E0F2FE", color: "#1F2937" }}>{opp.stage?.name || "—"}</span>
                   </div>
                   <div style={{ fontSize: "0.78rem", color: C.muted }}>
-                    {opp.email || "No email"} · Stage: {opp.stage?.name || "New"}
+                    {opp.contact_name || "—"} · {opp.email || "No email"}{opp.assigned_to_name ? ` · Owner: ${opp.assigned_to_name}` : ""}{opp.created_at ? ` · Created ${formatDate(opp.created_at)}` : ""}
                   </div>
-                  {opp.notes && (
-                    <div style={{ fontSize: "0.75rem", color: C.mid, marginTop: 4, fontStyle: "italic" }}>
-                      Note: {opp.notes}
-                    </div>
-                  )}
                 </div>
-                <button
-                  onClick={() => handleRemove(opp.id)}
-                  title="Remove from trip"
-                  style={{ background: "none", border: "none", color: C.red, cursor: "pointer", padding: 6 }}
-                >
-                  <X size={18} />
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                  <button type="button" onClick={() => navigate(`/itineraries/opportunities?opp=${opp.id}`)} style={s.btnSecondary} title="Open the opportunity in the CRM">
+                    Open in CRM
+                  </button>
+                  <button
+                    onClick={() => handleRemove(opp)}
+                    title="Remove from trip"
+                    aria-label={`Remove ${opp.title} from this trip`}
+                    style={{ background: "none", border: "none", color: C.red, cursor: "pointer", padding: 6 }}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
               </div>
             )
           })}
@@ -1050,20 +1035,12 @@ function TripOpportunitiesTab({ tripId, showToast }) {
       )}
 
       {/* Add Opportunity Modal */}
-      <Modal show={showAddModal} onClose={() => setShowAddModal(false)} title="Add Opportunity to Trip" width={580}>
+      <Modal show={showAddModal} onClose={() => setShowAddModal(false)} title="Add Opportunity to Trip" width={600}>
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20 }}>
-          <button
-            type="button"
-            onClick={() => setModalTab("create")}
-            style={s.tab(modalTab === "create")}
-          >
+          <button type="button" onClick={() => setModalTab("create")} style={s.tab(modalTab === "create")}>
             Create New Lead / Waitlist
           </button>
-          <button
-            type="button"
-            onClick={() => setModalTab("link")}
-            style={s.tab(modalTab === "link")}
-          >
+          <button type="button" onClick={() => setModalTab("link")} style={s.tab(modalTab === "link")}>
             Link Existing CRM Opportunity
           </button>
         </div>
@@ -1071,152 +1048,80 @@ function TripOpportunitiesTab({ tripId, showToast }) {
         {modalTab === "create" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
-              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
-                Opportunity Type
-              </label>
+              <label style={lbl}>Opportunity Type</label>
               <div style={{ display: "flex", gap: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => setOppType("Lead")}
-                  style={{
-                    flex: 1,
-                    height: 38,
-                    borderRadius: 6,
-                    border: `2px solid ${oppType === "Lead" ? C.primary : C.border}`,
-                    background: oppType === "Lead" ? "#EFF6FF" : "#fff",
-                    color: oppType === "Lead" ? C.primary : C.mid,
-                    fontWeight: 700,
-                    fontSize: "0.82rem",
-                    cursor: "pointer",
-                    fontFamily: "inherit"
-                  }}
-                >
-                  🎯 Lead (Inquiry)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOppType("Waitlist")}
-                  style={{
-                    flex: 1,
-                    height: 38,
-                    borderRadius: 6,
-                    border: `2px solid ${oppType === "Waitlist" ? "#F59E0B" : C.border}`,
-                    background: oppType === "Waitlist" ? "#FEF3C7" : "#fff",
-                    color: oppType === "Waitlist" ? "#B45309" : C.mid,
-                    fontWeight: 700,
-                    fontSize: "0.82rem",
-                    cursor: "pointer",
-                    fontFamily: "inherit"
-                  }}
-                >
-                  ⏳ Waitlist
-                </button>
+                {[["Lead", "🎯 Lead (Inquiry)", C.primary, "#EFF6FF"], ["Waitlist", "⏳ Waitlist", "#F59E0B", "#FEF3C7"]].map(([key, label, col, bg]) => (
+                  <button key={key} type="button" onClick={() => setOppType(key)} style={{ flex: 1, height: 38, borderRadius: 6, border: `2px solid ${oppType === key ? col : C.border}`, background: oppType === key ? bg : "#fff", color: oppType === key ? (key === "Waitlist" ? "#B45309" : C.primary) : C.mid, fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit" }}>
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
-                Contact / Prospect Name <span style={{ color: C.red }}>*</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Jane Doe"
-                value={newTitle}
-                onChange={e => setNewTitle(e.target.value)}
-                style={s.input}
-              />
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <div>
-                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
-                  Email
-                </label>
-                <input
-                  type="email"
-                  placeholder="e.g. jane@example.com"
-                  value={newEmail}
-                  onChange={e => setNewEmail(e.target.value)}
-                  style={s.input}
-                />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <label style={lbl}>Contact <span style={{ color: C.red }}>*</span></label>
+                <button type="button" onClick={() => { setContactMode(m => (m === "new" ? "existing" : "new")); setFormErrors({}) }} style={{ background: "none", border: "none", color: C.primary, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", marginBottom: 6 }}>
+                  {contactMode === "new" ? "Choose an existing contact" : "+ New contact"}
+                </button>
               </div>
-              <div>
-                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
-                  Phone
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. +1 555-0199"
-                  value={newPhone}
-                  onChange={e => setNewPhone(e.target.value)}
-                  style={s.input}
-                />
-              </div>
+              {contactMode === "existing" ? (
+                <>
+                  <input placeholder="Search contacts…" value={contactSearch} onChange={e => setContactSearch(e.target.value)} style={{ ...s.input, marginBottom: 6 }} aria-label="Search contacts" />
+                  <select value={contactId} onChange={e => setContactId(e.target.value)} size={5} aria-label="Contact" style={{ ...s.input, height: "auto", padding: 4, ...errBorder("contact") }}>
+                    {contactChoices.map(c => <option key={c.id} value={c.id}>{`${c.first_name || ""} ${c.last_name || ""}`.trim()} ({c.email})</option>)}
+                  </select>
+                  {formErrors.contact && <div style={{ color: C.red, fontSize: "0.75rem", marginTop: 4 }}>{formErrors.contact}</div>}
+                </>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <input placeholder="First name *" value={newContact.first_name} onChange={e => setNewContact({ ...newContact, first_name: e.target.value })} aria-label="First name" style={{ ...s.input, ...errBorder("first_name") }} />
+                  <input placeholder="Last name *" value={newContact.last_name} onChange={e => setNewContact({ ...newContact, last_name: e.target.value })} aria-label="Last name" style={{ ...s.input, ...errBorder("last_name") }} />
+                  <input type="email" placeholder="Email *" value={newContact.email} onChange={e => setNewContact({ ...newContact, email: e.target.value })} aria-label="Email" style={{ ...s.input, ...errBorder("email") }} />
+                  <input placeholder="Phone" value={newContact.phone} onChange={e => setNewContact({ ...newContact, phone: e.target.value })} aria-label="Phone" style={s.input} />
+                  {formErrors.email && <div style={{ gridColumn: "1 / -1", color: C.red, fontSize: "0.75rem" }}>{formErrors.email}</div>}
+                </div>
+              )}
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 6 }}>
-                Notes / Details
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Additional details or waitlist notes…"
-                value={newNotes}
-                onChange={e => setNewNotes(e.target.value)}
-                style={{ ...s.input, height: "auto", padding: "10px 12px" }}
-              />
+              <label style={lbl}>Opportunity title</label>
+              <input type="text" placeholder={`${tripTitle || "Trip"} – ${personName() || "contact name"}`} value={newTitle} onChange={e => setNewTitle(e.target.value)} style={s.input} />
+            </div>
+
+            <div>
+              <label style={lbl}>Notes / Details</label>
+              <textarea rows={3} placeholder="Additional details or waitlist notes… (saved as a CRM note)" value={newNotes} onChange={e => setNewNotes(e.target.value)} style={{ ...s.input, height: "auto", padding: "10px 12px" }} />
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 10 }}>
-              <button type="button" onClick={() => setShowAddModal(false)} style={s.btnSecondary}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateAndLink}
-                disabled={submitting}
-                style={{ ...s.btnPrimary, opacity: submitting ? 0.6 : 1 }}
-              >
+              <button type="button" onClick={() => setShowAddModal(false)} style={s.btnSecondary}>Cancel</button>
+              <button type="button" onClick={handleCreateAndLink} disabled={submitting} style={{ ...s.btnPrimary, opacity: submitting ? 0.6 : 1 }}>
                 {submitting ? "Creating…" : `Create & Link ${oppType}`}
               </button>
             </div>
           </div>
         ) : (
           <div>
-            <input
-              placeholder="Search existing CRM opportunities…"
-              value={linkSearch}
-              onChange={e => setLinkSearch(e.target.value)}
-              style={{ ...s.input, marginBottom: 12 }}
-            />
+            <input placeholder="Search existing CRM opportunities…" value={linkSearch} onChange={e => setLinkSearch(e.target.value)} style={{ ...s.input, marginBottom: 12 }} />
             <div style={{ maxHeight: 320, overflowY: "auto" }}>
               {filteredUnlinked.length === 0 ? (
-                <div style={{ padding: 20, textAlign: "center", color: C.subtle }}>
-                  No matching unlinked opportunities found.
-                </div>
+                <div style={{ padding: 20, textAlign: "center", color: C.subtle }}>No matching unlinked opportunities found.</div>
               ) : (
                 filteredUnlinked.map(opp => (
-                  <div
+                  <button
                     key={opp.id}
-                    onClick={() => handleLinkExisting(opp.id)}
-                    style={{
-                      padding: "10px 12px",
-                      borderBottom: `1px solid ${C.border}`,
-                      cursor: "pointer",
-                      fontSize: "0.85rem",
-                      display: "flex",
-                      alignItems: "center",
-                      justify: "space-between"
-                    }}
+                    type="button"
+                    disabled={linkingId === opp.id}
+                    onClick={() => handleLinkExisting(opp)}
+                    style={{ width: "100%", padding: "10px 12px", border: "none", borderBottom: `1px solid ${C.border}`, background: "#fff", cursor: "pointer", fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "space-between", textAlign: "left", fontFamily: "inherit" }}
                   >
                     <div>
                       <div style={{ fontWeight: 600, color: C.dark }}>{opp.title}</div>
-                      <div style={{ color: C.muted, fontSize: "0.76rem" }}>{opp.email || "No email"}</div>
+                      <div style={{ color: C.muted, fontSize: "0.76rem" }}>{opp.contact_name || ""} · {opp.email || "No email"} · {opp.stage?.name || ""}</div>
                     </div>
-                    <span style={{ fontSize: "0.78rem", color: C.primary, fontWeight: 600 }}>
-                      + Link
-                    </span>
-                  </div>
+                    <span style={{ fontSize: "0.78rem", color: C.primary, fontWeight: 600 }}>{linkingId === opp.id ? "Linking…" : "+ Link"}</span>
+                  </button>
                 ))
               )}
             </div>
@@ -1245,6 +1150,8 @@ export default function ManageTripPage() {
   const navigate = useNavigate()
   const activeTab = tab || "summary"
   const [summary, setSummary] = useState(null)
+  // The trip itself: Trip ID (trip_ref) and trip type for the header (#1.1, #1.4).
+  const [tripRow, setTripRow] = useState(null)
   const [toast, setToast] = useState(null)
 
   const showToast = useCallback((message, type = "success") => {
@@ -1254,6 +1161,7 @@ export default function ManageTripPage() {
 
   const loadSummary = useCallback(() => {
     tripsApi.getSummary(id).then(setSummary).catch(() => setSummary(null))
+    tripsApi.get(id).then(setTripRow).catch(() => setTripRow(null))
   }, [id])
 
   useEffect(() => { loadSummary() }, [loadSummary])
@@ -1265,7 +1173,7 @@ export default function ManageTripPage() {
       case "tasks": return <TripTaskResponsesTab tripId={id} tripTitle={summary?.title || summary?.destination} showToast={showToast} />
       case "messages": return <TripMessagesTab tripId={id} showToast={showToast} />
       case "opportunities": return <TripOpportunitiesTab tripId={id} showToast={showToast} />
-      default: return <TripSummaryPanel summary={summary} />
+      default: return <TripSummaryPanel summary={summary} trip={tripRow} />
     }
   }
 
@@ -1282,7 +1190,7 @@ export default function ManageTripPage() {
           <ArrowLeft size={15} /> {t("manage.back_to_trips", "Back to Trips")}
         </button>
 
-        {activeTab !== "summary" && <TripSummaryPanel summary={summary} />}
+        {activeTab !== "summary" && <TripSummaryPanel summary={summary} trip={tripRow} />}
 
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20 }}>
           {TABS.map(({ key, labelKey, label }) => (

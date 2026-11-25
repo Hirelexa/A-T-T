@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, Fragment } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { useLanguage } from "../i18n"
 import { guidesApi, usersApi, isAdmin } from "../lib/api"
+import { formatDateTime } from "../utils/dates"
 
 const C = {
   primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -206,7 +207,7 @@ export default function GuidesPage() {
                                       <tr key={a.id} style={{ borderTop: `1px solid ${C.border}` }}>
                                         <td style={{ ...td, fontFamily: "monospace", fontSize: "0.78rem", color: C.muted }}>{a.tour_id}</td>
                                         <td style={td}><StatusBadge status={a.status} /></td>
-                                        <td style={td}>{a.confirmed_at ? new Date(a.confirmed_at).toLocaleString() : "—"}</td>
+                                        <td style={td}>{a.confirmed_at ? formatDateTime(a.confirmed_at) : "—"}</td>
                                         {admin && (
                                           <td style={td}>
                                             <select

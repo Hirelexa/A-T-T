@@ -1,318 +1,131 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Navigation, Compass, Layers, Globe } from 'lucide-react'
+import {
+  KNOWN_LOCATIONS,
+  normalizeLocationKey,
+  resolveStoredCoords,
+  isBlankLocation,
+  numberLocations,
+  geocodeFirst,
+} from '../features/itineraries/geocode'
 
-// Rich built-in dictionary for instantaneous offline resolution of worldwide cities & regions
-export const KNOWN_LOCATIONS = {
-  // Western Europe
-  'amsterdam, netherlands': [52.3676, 4.9041],
-  'amsterdam': [52.3676, 4.9041],
-  'rotterdam': [51.9244, 4.4777],
-  'the hague': [52.0705, 4.3007],
-  'utrecht': [52.0907, 5.1214],
-  'netherlands': [52.1326, 5.2913],
-  'paris, france': [48.8566, 2.3522],
-  'paris': [48.8566, 2.3522],
-  'france': [46.2276, 2.2137],
-  'francia': [46.2276, 2.2137],
-  'london, uk': [51.5074, -0.1278],
-  'london': [51.5074, -0.1278],
-  'united kingdom': [55.3781, -3.4360],
-  'berlin': [52.5200, 13.4050],
-  'germany': [51.1657, 10.4515],
-  'alemania': [51.1657, 10.4515],
-  'munich': [48.1351, 11.5820],
-  'frankfurt': [50.1109, 8.6821],
-  'hamburg': [53.5511, 9.9937],
-  'cologne': [50.9375, 6.9603],
-  'brussels': [50.8503, 4.3517],
-  'belgium': [50.5039, 4.4699],
-  'belgica': [50.5039, 4.4699],
-  'antwerp': [51.2194, 4.4025],
-  'zurich': [47.3769, 8.5417],
-  'geneva': [46.2044, 6.1432],
-  'basel': [47.5596, 7.5886],
-  'vals': [46.6173, 9.1812],
-  'switzerland': [46.8182, 8.2275],
-  'suiza': [46.8182, 8.2275],
-  'vienna': [48.2082, 16.3738],
-  'austria': [47.5162, 14.5501],
+// Kept for older imports; the dictionary now lives in features/itineraries/geocode.js
+// and is used for EXACT matches only (client 2.12).
+export { KNOWN_LOCATIONS }
 
-  // Southern Europe
-  'barcelona, spain': [41.3879, 2.1699],
-  'barcelona': [41.3879, 2.1699],
-  'madrid, spain': [40.4168, -3.7038],
-  'madrid': [40.4168, -3.7038],
-  'spain': [40.4637, -3.7492],
-  'espana': [40.4637, -3.7492],
-  'seville': [37.3891, -5.9845],
-  'valencia': [39.4699, -0.3763],
-  'bilbao': [43.2630, -2.9350],
-  'granada': [37.1773, -3.5986],
-  'rome, italy': [41.9028, 12.4964],
-  'rome': [41.9028, 12.4964],
-  'roma': [41.9028, 12.4964],
-  'milan, italy': [45.4642, 9.1900],
-  'milan': [45.4642, 9.1900],
-  'milano': [45.4642, 9.1900],
-  'venice, italy': [45.4408, 12.3155],
-  'venice': [45.4408, 12.3155],
-  'venezia': [45.4408, 12.3155],
-  'florence': [43.7696, 11.2558],
-  'firenze': [43.7696, 11.2558],
-  'naples': [40.8518, 14.2681],
-  'italy': [41.8719, 12.5674],
-  'italia': [41.8719, 12.5674],
-  'lisbon, portugal': [38.7223, -9.1393],
-  'lisbon': [38.7223, -9.1393],
-  'lisboa': [38.7223, -9.1393],
-  'porto': [41.1579, -8.6291],
-  'portugal': [39.3999, -8.2245],
-  'athens, greece': [37.9838, 23.7275],
-  'athens': [37.9838, 23.7275],
-  'atenas': [37.9838, 23.7275],
-  'greece': [39.0742, 21.8243],
-  'grecia': [39.0742, 21.8243],
+const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-  // Northern Europe
-  'helsinki, finland': [60.1699, 24.9384],
-  'helsinki': [60.1699, 24.9384],
-  'finland': [61.9241, 25.7482],
-  'finlandia': [61.9241, 25.7482],
-  'stockholm': [59.3293, 18.0686],
-  'sweden': [60.1282, 18.6435],
-  'suecia': [60.1282, 18.6435],
-  'oslo': [59.9139, 10.7522],
-  'norway': [60.4720, 8.4689],
-  'noruega': [60.4720, 8.4689],
-  'copenhagen': [55.6761, 12.5683],
-  'denmark': [56.2639, 9.5018],
-  'dinamarca': [56.2639, 9.5018],
-  'reykjavik': [64.1466, -21.9426],
-  'iceland': [64.9631, -19.0208],
-  'dublin': [53.3498, -6.2603],
-  'ireland': [53.1424, -7.6921],
+// Resolution results are keyed by point id AND its normalised text, so a result
+// computed for an older text of the same point can never be shown again.
+const pointKey = (loc, index) => `${loc?.id || `idx-${index}`}|${normalizeLocationKey(loc?.text || '')}`
 
-  // Americas
-  '636 5th ave, new york': [40.7587, -73.9787],
-  'new york, usa': [40.7128, -74.0060],
-  'new york city': [40.7128, -74.0060],
-  'new york': [40.7128, -74.0060],
-  'nyc': [40.7128, -74.0060],
-  'chicago': [41.8781, -87.6298],
-  'san francisco': [37.7749, -122.4194],
-  'los angeles': [34.0522, -118.2437],
-  'miami': [25.7617, -80.1918],
-  'boston': [42.3601, -71.0589],
-  'washington': [38.9072, -77.0369],
-  'washington dc': [38.9072, -77.0369],
-  'united states': [37.0902, -95.7129],
-  'usa': [37.0902, -95.7129],
-  'toronto': [43.6532, -79.3832],
-  'vancouver': [49.2827, -123.1207],
-  'montreal': [45.5017, -73.5673],
-  'canada': [56.1304, -106.3468],
-  'mexico city': [19.4326, -99.1332],
-  'mexico': [23.6345, -102.5528],
-  'buenos aires, argentina': [-34.6037, -58.3816],
-  'buenos aires': [-34.6037, -58.3816],
-  'argentina': [-38.4161, -63.6167],
-  'montevideo, uruguay': [-34.9011, -56.1645],
-  'montevideo': [-34.9011, -56.1645],
-  'uruguay': [-32.5228, -55.7658],
-  'lima': [-12.0464, -77.0428],
-  'cusco': [-13.5319, -71.9675],
-  'machu picchu': [-13.1631, -72.5450],
-  'peru': [-9.1900, -75.0152],
-  'rio de janeiro': [-22.9068, -43.1729],
-  'sao paulo': [-23.5505, -46.6333],
-  'brasil': [-14.2350, -51.9253],
-  'brazil': [-14.2350, -51.9253],
-  'santiago': [-33.4489, -70.6693],
-  'chile': [-35.6751, -71.5430],
-  'bogota': [4.7110, -74.0721],
-  'colombia': [4.5709, -74.2973],
-
-  // Asia & Oceania
-  'tokyo, japan': [35.6762, 139.6503],
-  'tokyo': [35.6762, 139.6503],
-  'kyoto': [35.0116, 135.7681],
-  'osaka': [34.6937, 135.5023],
-  'japan': [35.6762, 139.6503],
-  'japon': [35.6762, 139.6503],
-  'seoul': [37.5665, 126.9780],
-  'south korea': [35.9078, 127.7669],
-  'beijing': [39.9042, 116.4074],
-  'shanghai': [31.2304, 121.4737],
-  'hong kong': [22.3193, 114.1694],
-  'china': [35.8617, 104.1954],
-  'singapore': [1.3521, 103.8198],
-  'bangkok': [13.7563, 100.5018],
-  'thailand': [15.8700, 100.9925],
-  'delhi': [28.6139, 77.2090],
-  'new delhi': [28.6139, 77.2090],
-  'mumbai': [19.0760, 72.8777],
-  'india': [20.5937, 78.9629],
-  'dubai': [25.2048, 55.2708],
-  'abu dhabi': [24.4539, 54.3773],
-  'uae': [23.4241, 53.8478],
-  'sydney': [-33.8688, 151.2093],
-  'melbourne': [-37.8136, 144.9631],
-  'australia': [-25.2744, 133.7751],
-  'auckland': [-36.8485, 174.7633],
-  'new zealand': [-40.9006, 174.8860],
-
-  // Africa & Middle East
-  'cairo': [30.0444, 31.2357],
-  'egypt': [26.8206, 30.8025],
-  'cape town': [-33.9249, 18.4241],
-  'south africa': [-30.5595, 22.9375],
-  'marrakech': [31.6295, -7.9811],
-  'morocco': [31.7917, -7.0926],
-  'marruecos': [31.7917, -7.0926],
-  'istanbul': [41.0082, 28.9784],
-  'turkey': [38.9637, 35.2433]
+function buildPinHtml(number, isActive) {
+  const pinColor = isActive ? '#EA580C' : '#2563EB'
+  const pinSize = isActive ? 32 : 28
+  return `
+    <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);cursor:pointer;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+      <div style="width:${pinSize}px;height:${pinSize}px;border-radius:50%;background:${pinColor};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${isActive ? '14px' : '12px'};font-family:inherit;border:2px solid #fff;box-shadow:0 0 ${isActive ? '10px rgba(234,88,12,0.7)' : 'none'};">${number}</div>
+      <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${pinColor};margin-top:-1px;"></div>
+    </div>`
 }
 
-// In-memory cache for dynamic geocoding responses
-const geoCache = new Map()
+const pinIcon = (number, isActive) => L.divIcon({ className: 'custom-route-pin', html: buildPinHtml(number, isActive), iconSize: [0, 0], iconAnchor: [0, 0] })
 
-// Helper: Normalize lookup string
-function normalizeKey(str) {
-  if (!str) return ''
-  return str
-    .toLowerCase()
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '') // remove diacritics
-    .replace(/[^\w\s,]/g, '')
-}
-
-// Helper: Find coordinate from dictionary (sorted by key length descending to avoid partial mis-matches)
-const SORTED_KNOWN_KEYS = Object.keys(KNOWN_LOCATIONS).sort((a, b) => b.length - a.length)
-
-function lookupDictionary(query) {
-  const clean = normalizeKey(query)
-  if (!clean) return null
-  if (KNOWN_LOCATIONS[clean]) return KNOWN_LOCATIONS[clean]
-
-  for (const key of SORTED_KNOWN_KEYS) {
-    if (clean === key || clean.includes(key) || key.includes(clean)) {
-      return KNOWN_LOCATIONS[key]
-    }
-  }
-  return null
-}
-
+/**
+ * Interactive route map (Leaflet + OSM tiles).
+ *
+ * - Coordinates: point.lat/lng when stored (picked from the geocoder dropdown),
+ *   else an EXACT dictionary match, else the first Nominatim result, fetched
+ *   600 ms after the text stops changing (never per keystroke) and cached.
+ * - Blank points are not drawn and not numbered; numbers are 1..n over the
+ *   non-blank points, the same numbers the builder's point list shows.
+ * - Callbacks are read through refs, so the marker pop-up "Remove stop" always
+ *   calls the latest handler (no stale closure reverting recent edits), and
+ *   onDeleteLocation receives the point id as second argument.
+ * - `zoom` (section.mapZoom) is the zoom for a single point and the maximum
+ *   zoom when fitting several points.
+ */
 export default function RouteMapVisualizer({
   locations = [],
   activeLocationIndex = null,
   onSelectLocation = () => {},
   onDeleteLocation = null,
   viewMode = 'desktop',
-  height = 420
+  height = 420,
+  zoom = 13
 }) {
   const mapContainerRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const tileLayerRef = useRef(null)
   const markersGroupRef = useRef(null)
+  const markersByIndexRef = useRef(new Map())
   const polylineRef = useRef(null)
-  const [resolvedCoords, setResolvedCoords] = useState({})
+  const [geocoded, setGeocoded] = useState({}) // pointKey → [lat, lng] | null
   const [isMapReady, setIsMapReady] = useState(false)
   const [mapStyle, setMapStyle] = useState('streets') // 'streets' | 'satellite'
 
-  // 1. Resolve coordinates for all locations
+  const onSelectRef = useRef(onSelectLocation)
+  const onDeleteRef = useRef(onDeleteLocation)
+  onSelectRef.current = onSelectLocation
+  onDeleteRef.current = onDeleteLocation
+  const activeIndexRef = useRef(activeLocationIndex)
+  activeIndexRef.current = activeLocationIndex
+
+  const safeZoom = Math.min(18, Math.max(2, Number(zoom) || 13))
+  const numbers = useMemo(() => numberLocations(locations), [locations])
+  const visibleCount = numbers.filter(n => n !== null).length
+
+  // Coordinates of every point that can be resolved without the network.
+  const coordsByIndex = useMemo(() => locations.map((loc, i) => {
+    if (isBlankLocation(loc)) return null
+    return resolveStoredCoords(loc) || geocoded[pointKey(loc, i)] || null
+  }), [locations, geocoded])
+
+  // 1. Geocode points that have neither stored coordinates nor an exact dictionary
+  //    match — debounced so typing in the builder does not fire a request per key.
   useEffect(() => {
-    let isCancelled = false
-
-    async function resolveAll() {
-      const updates = {}
-
-      for (const loc of locations) {
-        if (!loc || !loc.text) continue
-        const query = loc.text.trim()
-        if (!query || query.toLowerCase() === "new location") continue
-        const normKey = normalizeKey(query)
-
-        // If coordinates were already provided in the item
-        if (loc.lat != null && loc.lng != null) {
-          updates[loc.id || query] = [Number(loc.lat), Number(loc.lng)]
-          continue
-        }
-
-        // Check in-memory cache
-        if (geoCache.has(normKey)) {
-          updates[loc.id || query] = geoCache.get(normKey)
-          continue
-        }
-
-        // Check local dictionary
-        const dictMatch = lookupDictionary(query)
-        if (dictMatch) {
-          geoCache.set(normKey, dictMatch)
-          updates[loc.id || query] = dictMatch
-          continue
-        }
-
-        // Online geocoding fallback via OpenStreetMap Nominatim
-        try {
-          const resp = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`,
-            { headers: { 'Accept-Language': 'en' } }
-          )
-          if (resp.ok) {
-            const data = await resp.json()
-            if (data && data.length > 0) {
-              const coords = [parseFloat(data[0].lat), parseFloat(data[0].lon)]
-              geoCache.set(normKey, coords)
-              updates[loc.id || query] = coords
-            }
-          }
-        } catch {
-          // Ignore network errors, proceed with whatever resolved
-        }
+    const pending = []
+    locations.forEach((loc, i) => {
+      if (isBlankLocation(loc) || resolveStoredCoords(loc)) return
+      const key = pointKey(loc, i)
+      if (Object.prototype.hasOwnProperty.call(geocoded, key)) return
+      pending.push({ key, text: loc.text.trim() })
+    })
+    if (pending.length === 0) return undefined
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      for (const p of pending) {
+        if (cancelled) return
+        const hit = await geocodeFirst(p.text)
+        if (cancelled) return
+        setGeocoded(prev => ({ ...prev, [p.key]: hit ? [hit.lat, hit.lng] : null }))
       }
+    }, 600)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [locations, geocoded])
 
-      if (!isCancelled) {
-        setResolvedCoords(prev => ({ ...prev, ...updates }))
-      }
-    }
-
-    resolveAll()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [locations])
-
-  // 2. Initialize Leaflet Map with OpenStreetMap Standard tiles (100% Free, NO API Key Required, Zero Watermarks)
+  // 2. Initialise the Leaflet map once.
   useEffect(() => {
-    if (!mapContainerRef.current) return
-
+    if (!mapContainerRef.current) return undefined
     if (!mapInstanceRef.current) {
       const map = L.map(mapContainerRef.current, {
         zoomControl: false,
         scrollWheelZoom: true,
         attributionControl: false
       }).setView([25, 0], 2)
-
-      // OpenStreetMap standard tile layer - no API key required, worldwide coverage
-      const streetsLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      tileLayerRef.current = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map)
-
-      tileLayerRef.current = streetsLayer
-
-      // Zoom control at top right
       L.control.zoom({ position: 'topright' }).addTo(map)
-
       markersGroupRef.current = L.layerGroup().addTo(map)
       mapInstanceRef.current = map
+      // Read-only handle for automated checks (marker coordinates / zoom).
+      Object.defineProperty(mapContainerRef.current, '__routeMap', { value: map, configurable: true })
       setIsMapReady(true)
     }
-
     return () => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove()
@@ -322,182 +135,90 @@ export default function RouteMapVisualizer({
     }
   }, [])
 
-  // 3. Switch Tile Layer (Streets vs Satellite) without requiring any API key
+  // 3. Streets / satellite tiles.
   useEffect(() => {
     if (!mapInstanceRef.current || !tileLayerRef.current) return
     const map = mapInstanceRef.current
-
     tileLayerRef.current.remove()
-
-    if (mapStyle === 'satellite') {
-      // Esri World Imagery (satellite) - completely free public layer, no key required
-      tileLayerRef.current = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Tiles &copy; Esri'
-      }).addTo(map)
-    } else {
-      // OpenStreetMap standard - completely free, no key required
-      tileLayerRef.current = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map)
-    }
+    tileLayerRef.current = mapStyle === 'satellite'
+      ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' }).addTo(map)
+      : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map)
   }, [mapStyle])
 
-  // 4. Update Markers, Polyline, and Fit Bounds
+  const fitAll = (points) => {
+    const map = mapInstanceRef.current
+    if (!map || points.length === 0) return
+    if (points.length === 1) {
+      map.setView(points[0], safeZoom)
+      return
+    }
+    map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: safeZoom })
+  }
+
+  // 4. Markers + route line. Rebuilt only when the points or their coordinates
+  //    change — NOT when the focused point changes — so a click on a pin opens its
+  //    pop-up at the first click (rebuilding would destroy the pop-up just opened).
   useEffect(() => {
     if (!mapInstanceRef.current || !markersGroupRef.current || !isMapReady) return
-
     const map = mapInstanceRef.current
     const markersGroup = markersGroupRef.current
-
-    // Clear previous elements
     markersGroup.clearLayers()
+    markersByIndexRef.current = new Map()
     if (polylineRef.current) {
       polylineRef.current.remove()
       polylineRef.current = null
     }
 
-    const validPoints = []
-
+    const routePoints = []
     locations.forEach((loc, index) => {
-      if (!loc || !loc.text) return
-      const trimmed = loc.text.trim()
-      if (!trimmed || trimmed.toLowerCase() === "new location") return
-      const key = loc.id || trimmed
-      const coords = resolvedCoords[key] || lookupDictionary(trimmed)
+      const coords = coordsByIndex[index]
+      const number = numbers[index]
+      if (!coords || number === null) return
+      routePoints.push(coords)
+      const isActive = activeIndexRef.current === index
+      const marker = L.marker(coords, { icon: pinIcon(number, isActive), zIndexOffset: isActive ? 1000 : 100 })
+      marker.bindTooltip(`<b>${number}.</b> ${escapeHtml(loc.text)}`, {
+        permanent: isActive,
+        direction: 'top',
+        offset: [0, -32],
+        className: 'route-pill-tooltip'
+      })
 
-      if (coords && Array.isArray(coords) && coords.length === 2 && !isNaN(coords[0]) && !isNaN(coords[1])) {
-        const isLocActive = activeLocationIndex === index
-        validPoints.push({
-          latLng: coords,
-          index,
-          title: loc.text,
-          id: loc.id
+      // Pop-up content is a real DOM node, so its button handler is attached once
+      // and always calls the latest onDeleteLocation through the ref.
+      const popup = document.createElement('div')
+      popup.style.cssText = 'padding:4px;font-family:inherit;min-width:130px;'
+      popup.innerHTML = `
+        <div style="font-size:11px;text-transform:uppercase;font-weight:700;color:#EA580C;margin-bottom:2px;">Stop ${number}</div>
+        <div style="font-size:13px;font-weight:700;color:#0F172A;line-height:1.3;">${escapeHtml(loc.text)}</div>
+        ${loc.displayName && loc.displayName !== loc.text ? `<div style="font-size:11px;color:#64748B;margin-top:2px;">${escapeHtml(loc.displayName)}</div>` : ''}`
+      if (onDeleteRef.current) {
+        const row = document.createElement('div')
+        row.style.cssText = 'margin-top:6px;padding-top:6px;border-top:1px solid #E2E8F0;text-align:right;'
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'rmv-remove-stop'
+        btn.textContent = '🗑️ Remove stop'
+        btn.style.cssText = 'background:#FEE2E2;border:1px solid #FCA5A5;color:#DC2626;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;'
+        L.DomEvent.disableClickPropagation(btn)
+        L.DomEvent.on(btn, 'click', (e) => {
+          L.DomEvent.stop(e)
+          marker.closePopup()
+          if (onDeleteRef.current) onDeleteRef.current(index, loc.id)
         })
-
-        // Sleek, compact circular pin with white number badge
-        const pinColor = isLocActive ? '#EA580C' : '#2563EB'
-        const pinSize = isLocActive ? 32 : 28
-
-        const markerHtml = `
-          <div style="
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            transform: translate(-50%, -100%);
-            cursor: pointer;
-            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));
-            transition: transform 0.2s ease;
-          ">
-            <div style="
-              width: ${pinSize}px;
-              height: ${pinSize}px;
-              border-radius: 50%;
-              background: ${pinColor};
-              color: #ffffff;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-weight: 800;
-              font-size: ${isLocActive ? '14px' : '12px'};
-              font-family: inherit;
-              border: 2px solid #ffffff;
-              box-shadow: 0 0 ${isLocActive ? '10px rgba(234, 88, 12, 0.7)' : 'none'};
-            ">
-              ${index + 1}
-            </div>
-            <div style="
-              width: 0;
-              height: 0;
-              border-left: 5px solid transparent;
-              border-right: 5px solid transparent;
-              border-top: 6px solid ${pinColor};
-              margin-top: -1px;
-            "></div>
-          </div>
-        `
-
-        const customIcon = L.divIcon({
-          className: 'custom-route-pin',
-          html: markerHtml,
-          iconSize: [0, 0],
-          iconAnchor: [0, 0]
-        })
-
-        const marker = L.marker(coords, {
-          icon: customIcon,
-          zIndexOffset: isLocActive ? 1000 : 100
-        })
-
-        // Clean tooltip that shows stop name
-        marker.bindTooltip(`<b>${index + 1}.</b> ${loc.text}`, {
-          permanent: isLocActive, // Only permanent when active to prevent collisions when zoomed out
-          direction: 'top',
-          offset: [0, -pinSize - 4],
-          className: 'route-pill-tooltip'
-        })
-
-        const delBtnHtml = onDeleteLocation ? `
-          <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0; text-align: right;">
-            <button
-              id="rmv-del-btn-${index}"
-              type="button"
-              style="
-                background: #FEE2E2;
-                border: 1px solid #FCA5A5;
-                color: #DC2626;
-                border-radius: 4px;
-                padding: 3px 8px;
-                font-size: 11px;
-                font-weight: 700;
-                cursor: pointer;
-              "
-            >
-              🗑️ Remove stop
-            </button>
-          </div>
-        ` : ''
-
-        // Interactive popup on click
-        marker.bindPopup(`
-          <div style="padding: 4px; font-family: inherit; min-width: 130px;">
-            <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #EA580C; margin-bottom: 2px;">
-              Stop ${index + 1}
-            </div>
-            <div style="font-size: 13px; font-weight: 700; color: #0F172A; line-height: 1.3;">
-              ${loc.text}
-            </div>
-            ${delBtnHtml}
-          </div>
-        `, { offset: [0, -pinSize] })
-
-        marker.on('popupopen', () => {
-          if (onDeleteLocation) {
-            const btn = document.getElementById(`rmv-del-btn-${index}`)
-            if (btn) {
-              btn.onclick = (e) => {
-                e.stopPropagation()
-                marker.closePopup()
-                onDeleteLocation(index)
-              }
-            }
-          }
-        })
-
-        marker.on('click', (e) => {
-          L.DomEvent.stopPropagation(e)
-          onSelectLocation(index)
-        })
-
-        markersGroup.addLayer(marker)
+        row.appendChild(btn)
+        popup.appendChild(row)
       }
+      marker.bindPopup(popup, { offset: [0, -28] })
+      marker.on('click', () => {
+        if (onSelectRef.current) onSelectRef.current(index)
+      })
+      markersGroup.addLayer(marker)
+      markersByIndexRef.current.set(index, { marker, number })
     })
 
-    // Connect points with a travel route line (order-aware dashed polyline)
-    if (validPoints.length > 1) {
-      const latLngs = validPoints.map(p => p.latLng)
-      polylineRef.current = L.polyline(latLngs, {
+    if (routePoints.length > 1) {
+      polylineRef.current = L.polyline(routePoints, {
         color: '#2563EB',
         weight: 3.5,
         opacity: 0.85,
@@ -507,28 +228,39 @@ export default function RouteMapVisualizer({
       }).addTo(map)
     }
 
-    // Auto-adjust zoom and position to fit all points simultaneously
-    if (validPoints.length > 0) {
-      if (activeLocationIndex !== null && validPoints.find(p => p.index === activeLocationIndex)) {
-        // Center on the active selected location
-        const target = validPoints.find(p => p.index === activeLocationIndex)
-        map.flyTo(target.latLng, Math.max(map.getZoom(), 8), { duration: 0.8 })
-      } else {
-        // Fit all points simultaneously with generous padding
-        const latLngs = validPoints.map(p => p.latLng)
-        const bounds = L.latLngBounds(latLngs)
-        map.fitBounds(bounds, {
-          padding: [50, 50],
-          maxZoom: 13,
-          duration: 0.8
-        })
-      }
+    const active = activeIndexRef.current
+    if (active !== null && active !== undefined && coordsByIndex[active]) {
+      map.setView(coordsByIndex[active], Math.max(map.getZoom(), Math.min(safeZoom, 10)))
+    } else {
+      fitAll(routePoints)
     }
-  }, [locations, resolvedCoords, activeLocationIndex, isMapReady])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coordsByIndex, numbers, isMapReady, safeZoom])
+
+  // 5. Focused point: restyle the pins in place and move the view.
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || !isMapReady) return
+    markersByIndexRef.current.forEach(({ marker, number }, index) => {
+      const isActive = activeLocationIndex === index
+      marker.setIcon(pinIcon(number, isActive))
+      marker.setZIndexOffset(isActive ? 1000 : 100)
+      const tooltip = marker.getTooltip()
+      if (tooltip) {
+        tooltip.options.permanent = isActive
+        if (isActive) marker.openTooltip()
+        else marker.closeTooltip()
+      }
+    })
+    if (activeLocationIndex !== null && activeLocationIndex !== undefined && coordsByIndex[activeLocationIndex]) {
+      map.flyTo(coordsByIndex[activeLocationIndex], Math.max(map.getZoom(), Math.min(safeZoom, 10)), { duration: 0.8 })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLocationIndex, isMapReady])
 
   // Invalidate map size on viewMode or resize changes
   useEffect(() => {
-    if (!mapInstanceRef.current) return
+    if (!mapInstanceRef.current) return undefined
     const timer = setTimeout(() => {
       mapInstanceRef.current?.invalidateSize()
     }, 200)
@@ -537,22 +269,8 @@ export default function RouteMapVisualizer({
 
   // Reset to show full route of all points
   const handleShowAll = () => {
-    onSelectLocation(null)
-    if (!mapInstanceRef.current) return
-    const allCoords = []
-    locations.forEach(loc => {
-      const key = loc.id || loc.text.trim()
-      const c = resolvedCoords[key] || lookupDictionary(loc.text)
-      if (c) allCoords.push(c)
-    })
-    if (allCoords.length > 0) {
-      const bounds = L.latLngBounds(allCoords)
-      mapInstanceRef.current.fitBounds(bounds, {
-        padding: [50, 50],
-        maxZoom: 13,
-        duration: 0.8
-      })
-    }
+    onSelectRef.current?.(null)
+    fitAll(coordsByIndex.filter(Boolean))
   }
 
   const mapHeight = viewMode === 'mobile' ? 280 : height
@@ -613,8 +331,8 @@ export default function RouteMapVisualizer({
           }}
         >
           <Navigation size={14} style={{ color: '#2563EB' }} />
-          <span>{locations.length} {locations.length === 1 ? 'Destination' : 'Destinations Connected'}</span>
-          {locations.length > 1 && (
+          <span>{visibleCount} {visibleCount === 1 ? 'Destination' : 'Destinations Connected'}</span>
+          {visibleCount > 1 && (
             <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>• Route Line Active</span>
           )}
         </div>
@@ -707,11 +425,11 @@ export default function RouteMapVisualizer({
       </div>
 
       {/* Destinations Switcher & Route List */}
-      {locations.length > 0 && (
+      {visibleCount > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Destinations & Route Points ({locations.length})
+              Destinations & Route Points ({visibleCount})
             </span>
             <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>
               Click any stop to focus on map • Connected in travel order
@@ -743,7 +461,8 @@ export default function RouteMapVisualizer({
 
             {/* Individual Destination Points */}
             {locations.map((loc, i) => {
-              if (!loc || !loc.text || !loc.text.trim() || loc.text.trim().toLowerCase() === "new location") return null
+              if (isBlankLocation(loc)) return null
+              const number = numbers[i]
               const isLocActive = activeLocationIndex === i
               return (
                 <div
@@ -772,7 +491,7 @@ export default function RouteMapVisualizer({
                       cursor: 'pointer',
                       fontFamily: 'inherit'
                     }}
-                    title={`Focus on stop ${i + 1}: ${loc.text}`}
+                    title={`Focus on stop ${number}: ${loc.text}`}
                   >
                     <span
                       style={{
@@ -788,7 +507,7 @@ export default function RouteMapVisualizer({
                         justifyContent: 'center'
                       }}
                     >
-                      {i + 1}
+                      {number}
                     </span>
                     <span
                       style={{
@@ -811,7 +530,7 @@ export default function RouteMapVisualizer({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        onDeleteLocation(i)
+                        onDeleteLocation(i, loc.id)
                       }}
                       style={{
                         background: 'transparent',

@@ -6,6 +6,8 @@ import Footer from "../components/Footer"
 import { NavRail } from "../components/NavRail"
 import { motion, AnimatePresence } from "framer-motion"
 import { authApi, bookingsApi, toursApi, paymentsApi } from "../lib/api"
+import { formatDate } from "../utils/dates"
+import DateInput from "../components/DateInput"
 
 
 const DETAIL_TABS = ["PROGRAM", "HIGHLIGHTS", "HOTELS", "PRICE / TERMS", "ADD ONS"]
@@ -346,7 +348,7 @@ export default function TripDetailPage() {
                           <input type="radio" name="tour" checked={selectedTourId === t.id} onChange={() => setSelectedTourId(t.id)} style={{ accentColor: "#2563EB" }} />
                           <div style={{ flex: 1 }}>
                             <div style={{ fontWeight: 700, color: "#000", fontSize: "0.85rem" }}>
-                              {new Date(t.departure_date).toLocaleDateString()} → {new Date(t.return_date).toLocaleDateString()}
+                              {formatDate(t.departure_date)} → {formatDate(t.return_date)}
                             </div>
                             <div style={{ fontSize: "0.78rem", color: "#4a5a99", marginTop: 2 }}>
                               {Math.max((t.available_slots || 0) - (t.booked_slots || 0), 0)} spots left · {t.status}
@@ -387,7 +389,7 @@ export default function TripDetailPage() {
                     <input type="text" placeholder="First name" value={participantForm.first_name} onChange={e => setParticipantForm(f => ({ ...f, first_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
                     <input type="text" placeholder="Last name" value={participantForm.last_name} onChange={e => setParticipantForm(f => ({ ...f, last_name: e.target.value }))} style={{ flex: "1 1 130px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
                     <input type="text" placeholder="Passport #" value={participantForm.passport_number} onChange={e => setParticipantForm(f => ({ ...f, passport_number: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
-                    <input type="date" value={participantForm.dob} onChange={e => setParticipantForm(f => ({ ...f, dob: e.target.value }))} style={{ flex: "1 1 140px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
+                    <DateInput value={participantForm.dob} onChange={e => setParticipantForm(f => ({ ...f, dob: e.target.value }))} style={{ flex: "1 1 140px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
                     <input type="text" placeholder="Nationality" value={participantForm.nationality} onChange={e => setParticipantForm(f => ({ ...f, nationality: e.target.value }))} style={{ flex: "1 1 110px", height: 36, padding: "0 10px", border: "1px solid #E2E5F0", borderRadius: 6, fontFamily: "inherit", fontSize: "0.8rem" }} />
                     <button onClick={handleAddParticipant} disabled={busy} className="pill-btn" style={{ padding: "0 18px", fontSize: "0.78rem" }}>+ ADD</button>
                   </div>
@@ -398,7 +400,7 @@ export default function TripDetailPage() {
                   </div>
                   {invoice ? (
                     <div style={{ fontSize: "0.82rem", color: "#4a5a99", fontFamily: "inherit", marginBottom: 12 }}>
-                      Invoice {invoice.number} · issued {new Date(invoice.issued_at).toLocaleDateString()}
+                      Invoice {invoice.number} · issued {formatDate(invoice.issued_at)}
                     </div>
                   ) : (
                     <div style={{ fontSize: "0.82rem", color: "#4a5a99", fontFamily: "inherit", marginBottom: 12 }}>

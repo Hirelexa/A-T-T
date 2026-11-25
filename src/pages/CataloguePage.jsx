@@ -5,7 +5,8 @@ import { DashboardShell } from "../components/DashboardShell"
 import { toursApi, tripsApi, uploadsApi, crmApi, inquiriesApi, translationsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
-import { getEffectiveTripStatus, resolveTripDates } from "../features/my-trips/utils/tripUtils"
+import { getEffectiveTripStatus, resolveTripDates, TRIP_BADGE_LABEL, getToursOrigin } from "../features/my-trips/utils/tripUtils"
+import { formatDateRange } from "../utils/dates"
 import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 import {
   Plus,
@@ -25,7 +26,8 @@ import {
   Star,
   Sparkles,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  ExternalLink
 } from "lucide-react"
 
 const C = {
@@ -280,13 +282,14 @@ function DestinationsTab({ showToast }) {
   const [searchTerm, setSearchTerm] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
 
+  // One definition for the cards' counts and the filter (platform tests 25/11 #1.6).
+  const isTourDestination = d => d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type
+  const isTripDestination = d => d.destination_type === "trips" || d.destination_type === "both"
   const filteredDestinations = destinations.filter(d => {
     if (typeFilter === "tours") {
-      const isTour = d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type
-      if (!isTour) return false
+      if (!isTourDestination(d)) return false
     } else if (typeFilter === "trips") {
-      const isTrip = d.destination_type === "trips" || d.destination_type === "both"
-      if (!isTrip) return false
+      if (!isTripDestination(d)) return false
     } else if (typeFilter === "both") {
       if (d.destination_type !== "both") return false
     }
@@ -416,7 +419,7 @@ function DestinationsTab({ showToast }) {
           }}
         >
           <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "all" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.total", "Total Destinations")}</span>
-          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.length}</span>
+          <span data-testid="dest-count-all" style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.length}</span>
         </div>
         <div 
           onClick={() => setTypeFilter("tours")} 
@@ -434,8 +437,9 @@ function DestinationsTab({ showToast }) {
             boxShadow: typeFilter === "tours" ? "0 2px 8px rgba(37,99,235,0.12)" : "none"
           }}
         >
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "tours" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.tours_only", "Tours Only")}</span>
-          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "tours" || !d.destination_type).length}</span>
+          {/* Counts = what the card's filter lists (Tours incl. "Both" and untyped) — #1.6 */}
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "tours" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Tours <span style={{ fontWeight: 600, textTransform: "none", letterSpacing: 0 }}>(incl. both)</span></span>
+          <span data-testid="dest-count-tours" style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(isTourDestination).length}</span>
         </div>
         <div 
           onClick={() => setTypeFilter("trips")} 
@@ -453,8 +457,8 @@ function DestinationsTab({ showToast }) {
             boxShadow: typeFilter === "trips" ? "0 2px 8px rgba(37,99,235,0.12)" : "none"
           }}
         >
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "trips" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.trips_only", "Trips Only")}</span>
-          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "trips").length}</span>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "trips" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Trips <span style={{ fontWeight: 600, textTransform: "none", letterSpacing: 0 }}>(incl. both)</span></span>
+          <span data-testid="dest-count-trips" style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(isTripDestination).length}</span>
         </div>
         <div 
           onClick={() => setTypeFilter("both")} 
@@ -473,7 +477,7 @@ function DestinationsTab({ showToast }) {
           }}
         >
           <span style={{ fontSize: "0.72rem", fontWeight: 700, color: typeFilter === "both" ? C.primary : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("destinations.both", "Both")}</span>
-          <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "both").length}</span>
+          <span data-testid="dest-count-both" style={{ fontSize: "1.5rem", fontWeight: 700, color: C.dark }}>{destinations.filter(d => d.destination_type === "both").length}</span>
         </div>
       </div>
 
@@ -494,8 +498,8 @@ function DestinationsTab({ showToast }) {
         <div style={{ display: "inline-flex", background: "#F3F4F6", padding: 4, borderRadius: 8, gap: 4 }}>
           {[
             { key: "all", label: "All" },
-            { key: "tours", label: "Tours" },
-            { key: "trips", label: "Trips" },
+            { key: "tours", label: "Tours (incl. both)" },
+            { key: "trips", label: "Trips (incl. both)" },
             { key: "both", label: "Both" },
           ].map(f => (
             <button
@@ -658,11 +662,13 @@ function DestinationsTab({ showToast }) {
 // ════════════════════════════════════════
 //  TAB 2 — TRIPS
 // ════════════════════════════════════════
-const STATUS_LABEL = { upcoming: "catalogue", archived: "deactivated" }
+// Badge words: the client's trip types (Catalogue / Open / Past) + Draft /
+// Deactivated — one rule with the backend and the trips site (#1.1).
+const STATUS_LABEL = TRIP_BADGE_LABEL
 
 const STATUS_TABS = [
   { key: "all", label: "All" },
-  // "upcoming" is the backend status of the client's Catalogue trips.
+  // "upcoming" = trips whose backend trip_type is "catalogue" (no dates).
   { key: "upcoming", label: "Catalogue" },
   { key: "draft", label: "Draft" },
   { key: "active", label: "Active" },
@@ -907,6 +913,8 @@ function TripsTab({ showToast }) {
       list = list.filter(t =>
         (t.title && t.title.toLowerCase().includes(term)) ||
         (t.destination && t.destination.toLowerCase().includes(term)) ||
+        // Trip ID (trip_ref), e.g. "TRIP 000289" or "T2703_Japón" (#1.4)
+        (t.trip_ref && String(t.trip_ref).toLowerCase().includes(term)) ||
         (friendlyIds.get(t.id) || "").toLowerCase().includes(term) ||
         (t.id && String(t.id).toLowerCase().includes(term))
       )
@@ -917,8 +925,8 @@ function TripsTab({ showToast }) {
       case "created-asc": sorted.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)); break
       case "name-asc": sorted.sort((a, b) => (a.title || "").localeCompare(b.title || "")); break
       case "name-desc": sorted.sort((a, b) => (b.title || "").localeCompare(a.title || "")); break
-      case "start-asc": sorted.sort((a, b) => new Date(a.start_date || 0) - new Date(b.start_date || 0)); break
-      case "start-desc": sorted.sort((a, b) => new Date(b.start_date || 0) - new Date(a.start_date || 0)); break
+      case "start-asc": sorted.sort((a, b) => String(a.start_date || "9999").slice(0, 10).localeCompare(String(b.start_date || "9999").slice(0, 10))); break
+      case "start-desc": sorted.sort((a, b) => String(b.start_date || "").slice(0, 10).localeCompare(String(a.start_date || "").slice(0, 10))); break
       case "created-desc":
       default: sorted.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
     }
@@ -1105,10 +1113,9 @@ function TripsTab({ showToast }) {
               </div>
               <div style={{ flex: 2, color: C.mid }}>
                 <div style={{ fontWeight: 500 }}>{t.destination || "—"}</div>
-                {t.start_date && (
+                {t.start_date && effectiveStatus !== "upcoming" && (
                   <div style={{ fontSize: "0.74rem", color: C.subtle, marginTop: 2 }}>
-                    {new Date(t.start_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                    {t.end_date ? ` – ${new Date(t.end_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                    {formatDateRange(t.start_date, t.end_date)}
                   </div>
                 )}
               </div>
@@ -1910,6 +1917,10 @@ function ToursTab({ showToast }) {
                   </span>
                 </div>
                 <div style={{ flex: 0.8, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                  {t.slug && (
+                    /* Tour on the public tours site: VITE_TOURS_SITE_URL + /tour/<slug> (#1.5) */
+                    <a href={`${getToursOrigin()}/tour/${encodeURIComponent(t.slug)}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open page on the tours site" aria-label={`Open the page of ${t.title || "this tour"} on the tours site`} data-testid="tour-open-page" style={{ color: C.primary, display: "inline-flex", alignItems: "center", padding: 0 }}><ExternalLink size={15} /></a>
+                  )}
                   <button onClick={(e) => openEdit(t, e)} title="Edit Tour" style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
                   <button onClick={(e) => handleDelete(t.id, t.title, e)} title="Delete Tour" style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontWeight: 600, padding: 0 }}><Trash2 size={15} /></button>
                 </div>

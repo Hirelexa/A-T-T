@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Tag
 } from "lucide-react"
+import { formatDate } from "../utils/dates"
 
 export default function BlogPostsPage({ embed = false }) {
   const [posts, setPosts] = useState([])
@@ -277,7 +278,7 @@ export default function BlogPostsPage({ embed = false }) {
                     </h3>
                     {post.publishedAt && (
                       <span style={{ display: "block", marginTop: 8, fontSize: "0.72rem", color: "#9CA3AF" }}>
-                        Published {new Date(post.publishedAt).toLocaleDateString()}
+                        Published {formatDate(post.publishedAt)}
                       </span>
                     )}
                   </div>

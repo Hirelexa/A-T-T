@@ -30,6 +30,7 @@ import { brevoContactsApi } from "../../lib/brevoApi"
 import { inquiriesApi } from "../../lib/api"
 import { subscribeRealtime } from "../../lib/realtime"
 import PdfImportModal from "./PdfImportModal"
+import { formatDate } from "../../utils/dates"
 
 const PAGE_SIZE = 10
 
@@ -344,7 +345,7 @@ useEffect(() => { loadLists() }, [loadLists])
               ) : contacts.map(c => {
                 const contactDisplayName = [c.first_name || c.attributes?.NOMBRE, c.last_name || c.attributes?.SURNAME].filter(Boolean).join(" ") || c.email?.split("@")[0] || "Contact";
                 const emailVal = c.email || "—";
-                const creationDateVal = c.created_at ? new Date(c.created_at).toLocaleDateString() : "—";
+                const creationDateVal = c.created_at ? formatDate(c.created_at) : "—";
                 const descripcionVal = c.attributes?.DESCRIPCION || c.attributes?.description || "—";
                 const altaEnBdVal = c.attributes?.ALTA_EN_LA_BD || c.attributes?.alta_en_lista || "—";
                 const tipoDeContactoVal = c.attributes?.TIPO_DE_CONTACTO || c.attributes?.tipo_de_cliente || "—";
@@ -355,7 +356,7 @@ useEffect(() => { loadLists() }, [loadLists])
                 const nombreVal = c.first_name || c.attributes?.NOMBRE || "—";
                 const surnameVal = c.last_name || c.attributes?.SURNAME || "—";
                 const paisVal = c.attributes?.PAIS || c.attributes?.pais || c.attributes?.country || "—";
-                const modifiedDateVal = c.updated_at ? new Date(c.updated_at).toLocaleDateString() : (c.attributes?.MODIFIED_DATE || "—");
+                const modifiedDateVal = c.updated_at ? formatDate(c.updated_at) : (c.attributes?.MODIFIED_DATE || "—");
                 const passportArchitectVal = c.attributes?.PASSPORT_ARCHITECT || c.attributes?.passport_architect || "—";
                 const discountVal = c.attributes?.DISCOUNT || c.attributes?.discount || "—";
                 const tripsInfoVal = c.attributes?.TRIPS_INFO || c.attributes?.trips_info || (c.trips ? c.trips.join(", ") : "—");
@@ -804,7 +805,7 @@ function ContactViewModal({ contact, lists, onClose }) {
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Creation Date</span>
-            <div className="font-medium text-gray-800">{contact.created_at ? new Date(contact.created_at).toLocaleDateString() : "—"}</div>
+            <div className="font-medium text-gray-800">{contact.created_at ? formatDate(contact.created_at) : "—"}</div>
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Contact ID</span>
@@ -969,7 +970,7 @@ function ContactViewModal({ contact, lists, onClose }) {
                     <div className="text-xs font-semibold text-gray-800">{i.formType || i.source}</div>
                     <div className="text-[11px] text-gray-500 truncate max-w-[280px]">{i.message}</div>
                   </div>
-                  <span className="text-[10px] text-gray-400 whitespace-nowrap">{i.createdAt ? new Date(i.createdAt).toLocaleDateString() : ""}</span>
+                  <span className="text-[10px] text-gray-400 whitespace-nowrap">{i.createdAt ? formatDate(i.createdAt) : ""}</span>
                 </li>
               ))}
             </ul>
@@ -1225,7 +1226,7 @@ function ContactDetailView({ contact, lists, onClose, onRefreshContact }) {
                     </div>
                     <div className="flex justify-between py-0.5">
                       <span className="text-gray-400">Created at</span>
-                      <span className="text-gray-800">{contact.created_at ? new Date(contact.created_at).toLocaleDateString() : "2026-08-08"}</span>
+                      <span className="text-gray-800">{contact.created_at ? formatDate(contact.created_at) : "—"}</span>
                     </div>
                     <div className="flex justify-between py-0.5">
                       <span className="text-gray-400">Source</span>

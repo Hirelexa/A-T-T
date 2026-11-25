@@ -3,8 +3,6 @@ import { tripsApi, toursApi, fixImageUrl } from '../../../lib/api'
 import { getEffectiveTripStatus, resolveTripDates, slugify, normalizeGalleryItems } from '../utils/tripUtils'
 import { sanitizeRichHtml, richHtmlToPlainText, plainTextToRichHtml } from '../utils/richText'
 
-let nextId = 36
-const generateId = () => `TRP-${String(nextId++).padStart(3, '0')}`
 const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`
 
 export const DEFAULT_CHECKOUT_QUESTIONS = [
@@ -307,6 +305,9 @@ function buildTripPayload(wizardData, status = 'draft') {
       welcomeMessage: wizardData.settings?.welcomeMessage ?? DEFAULT_WELCOME_MESSAGE,
     },
     groupSize: wizardData.groupSize,
+    // Booking lead time + cancellation table for this trip (platform tests
+    // 25/11 #2.15). null = use Site settings → Booking defaults.
+    bookingPolicy: normalizeBookingPolicy(wizardData.bookingPolicy),
   }
 
   const durationVal = wizardData.duration != null && wizardData.duration !== '' ? parseInt(wizardData.duration, 10) : null
@@ -332,9 +333,62 @@ function buildTripPayload(wizardData, status = 'draft') {
     waitlist_enabled: !!wizardData.waitlistEnabled,
     status,
     ...(wizardData.slug ? { slug: slugify(wizardData.slug) } : (wizardData.title ? { slug: slugify(wizardData.title) } : {})),
-    ...(wizardData.tripRef !== undefined ? { trip_ref: wizardData.tripRef } : {}),
-    ...(wizardData.newId ? { new_id: wizardData.newId } : {}),
+    // Trip ID: whatever the admin typed (trimmed); empty → the backend keeps
+    // the current one / generates one on create (platform tests 25/11 #1.4).
+    ...(typeof wizardData.tripRef === 'string' && wizardData.tripRef.trim() ? { trip_ref: wizardData.tripRef.trim() } : {}),
   }
+}
+
+// { leadDays, cancellationTerms: [{ period, charge }], cancellationNote } or null.
+export function normalizeBookingPolicy(policy) {
+  if (!policy || typeof policy !== 'object') return null
+  const lead = Number(policy.leadDays)
+  return {
+    leadDays: Number.isFinite(lead) && lead >= 0 ? Math.round(lead) : 90,
+    cancellationTerms: (Array.isArray(policy.cancellationTerms) ? policy.cancellationTerms : [])
+      .map(row => ({ period: String(row?.period || '').trim(), charge: String(row?.charge || '').trim() }))
+      .filter(row => row.period || row.charge),
+    cancellationNote: String(policy.cancellationNote || '').trim(),
+  }
+}
+
+// Fallback when Site settings can't be read (same values as the backend default).
+export const DEFAULT_BOOKING_SETTINGS = {
+  leadDays: 90,
+  cancellationTerms: [
+    { period: 'More than 90 days', charge: '15%' },
+    { period: '65 to 90 days', charge: '25%' },
+    { period: '32 to 64 days', charge: '75%' },
+    { period: '15 to 31 days', charge: '85%' },
+    { period: '7 to 14 days', charge: '95%' },
+    { period: 'Less than 7 days', charge: '100%' },
+  ],
+  cancellationNote: '*Once air tickets are issued, they will generate 100% of the expenses, unless the rate permits changes or full/partial refunds under service provider conditions.',
+}
+
+// What a save would write, without the status — used to tell whether the
+// wizard has unsaved changes (platform tests 25/11 #2.13).
+function wizardSignature(wizardData) {
+  try {
+    const payload = buildTripPayload(wizardData || {}, 'draft')
+    delete payload.status
+    return JSON.stringify(payload)
+  } catch {
+    return ''
+  }
+}
+
+// Stored status to send on save: what the trip already has (never the admin's
+// computed tab such as "active"/"past", which used to be written back as the
+// raw status — platform tests 25/11 #1.1).
+function storedStatusFor(wizardData, editingTripId) {
+  if (!editingTripId) return 'draft'
+  return wizardData.rawStatus || 'draft'
+}
+
+function tripRefErrorFrom(err) {
+  const msg = err?.message || ''
+  return err?.status === 409 && /trip id/i.test(msg) ? msg : null
 }
 
 function mapApiTrip(t, tripTours = []) {
@@ -355,8 +409,12 @@ function mapApiTrip(t, tripTours = []) {
   // dates on save. Drafts keep "oneTime": they may simply not be finished yet.
   const isDateless = !startDate && scheduledDepartures === 0
   const isDraft = String(t.status || '').toLowerCase() === 'draft'
-  let tripOffered = meta.tripOffered || (isDateless ? 'catalogue' : 'oneTime')
-  if (tripOffered === 'oneTime' && isDateless && !isDraft) tripOffered = 'catalogue'
+  // A past edition stored as PAST without dates (legacy WordPress trips marked
+  // by scripts/mark_legacy_past_trips.py) must stay Past: opening it as
+  // Catalogue would rewrite tripOffered and move it to the Catalogue tab.
+  const isStoredPast = ['past', 'completed'].includes(String(t.status || '').toLowerCase())
+  let tripOffered = meta.tripOffered || (isDateless && !isStoredPast ? 'catalogue' : 'oneTime')
+  if (tripOffered === 'oneTime' && isDateless && !isDraft && !isStoredPast) tripOffered = 'catalogue'
 
   const includedItems = meta.includedItems || []
   const notIncludedItems = meta.notIncludedItems || []
@@ -405,11 +463,15 @@ function mapApiTrip(t, tripTours = []) {
     // List-view fields
     id: t.id,
     slug: t.slug || '',
-    tripRef: t.trip_ref || null,
+    tripRef: t.trip_ref || '',
     title: t.title || 'Untitled',
     destination: t.destination || '',
     destinationId: t.destination_id || null,
+    // `status` = admin tab (computed); `rawStatus` = what the backend stores,
+    // the only value saves send back; `siteTripType` = backend trip_type.
     status: getEffectiveTripStatus(t, tripTours),
+    rawStatus: t.status || 'DRAFT',
+    siteTripType: t.trip_type || null,
     startDate: startDate ? startDate.slice(0, 10) : '',
     endDate: endDate ? endDate.slice(0, 10) : '',
     duration: t.duration_days || 0,
@@ -466,6 +528,7 @@ function mapApiTrip(t, tripTours = []) {
       ...(meta.settings || {}),
       welcomeMessage: meta.settings?.welcomeMessage ?? DEFAULT_WELCOME_MESSAGE,
     },
+    bookingPolicy: normalizeBookingPolicy(meta.bookingPolicy),
     waitlistEnabled: !!t.waitlist_enabled,
   }
 }
@@ -490,10 +553,12 @@ export function validateTripBasics(d = {}) {
   } else if (d.tripOffered === 'recurring') {
     const dur = Number(d.duration)
     if (!Number.isFinite(dur) || dur < 1) errors.duration = 'Duration (in days) is required.'
+  } else if (['past', 'completed'].includes(String(d.rawStatus || '').toLowerCase()) && !d.startDate && !d.endDate) {
+    // A past edition kept without its dates (legacy import): editable as is.
   } else {
     if (!d.startDate) errors.dates = 'Start and end dates are required.'
     else if (!d.endDate) errors.dates = 'End date is required.'
-    else if (new Date(d.endDate) < new Date(d.startDate)) errors.dates = 'End date must be on or after the start date.'
+    else if (String(d.endDate).slice(0, 10) < String(d.startDate).slice(0, 10)) errors.dates = 'End date must be on or after the start date.'
   }
   return errors
 }
@@ -520,6 +585,10 @@ const useTripsStore = create((set, get) => ({
   editingTripId: null,
   wizardStep: 1,
   wizardData: {},
+  // Signature of the last saved / loaded wizard data (unsaved-changes check).
+  wizardBaseline: null,
+  // Backend message when the typed Trip ID is already used (shown inline).
+  tripRefError: null,
 
   /* ── Preview ── */
   previewTripId: null,
@@ -615,6 +684,7 @@ const useTripsStore = create((set, get) => ({
       list = list.filter(t =>
         t.title?.toLowerCase().includes(q) ||
         t.destination?.toLowerCase().includes(q) ||
+        String(t.tripRef || '').toLowerCase().includes(q) ||
         t.id?.toLowerCase().includes(q) ||
         (t.owner || '').toLowerCase().includes(q) ||
         (t.tags || []).some(tag => tag.toLowerCase().includes(q))
@@ -673,7 +743,7 @@ const useTripsStore = create((set, get) => ({
   openWizard: async (tripId = null, preset = null) => {
 
     const blankData = {
-      title: '', slug: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
+      title: '', slug: '', tripRef: '', destination: '', tripOffered: 'oneTime', startDate: '', endDate: '',
       duration: 0, coverImage: '', gallery: [], galleryItems: [], visibility: 'public',
       groupSize: { min: 1, max: 20 }, owner: '',
       about: '', aboutHtml: '', includedItems: [], notIncludedItems: [],
@@ -685,6 +755,7 @@ const useTripsStore = create((set, get) => ({
       tasks: defaultTasks, postBookingTasks: cloneDefaultPostBookingTasks(),
       eSignature: { enabled: false },
       settings: { welcomeMessage: DEFAULT_WELCOME_MESSAGE },
+      bookingPolicy: null,
       tags: [],
     }
     let trip = tripId ? get().trips.find(t => t.id === tripId) : null
@@ -696,83 +767,88 @@ const useTripsStore = create((set, get) => ({
         trip = mapApiTrip(await tripsApi.get(tripId))
       } catch { /* fall back to blank wizard below */ }
     }
+    // "Show on" is always the trips site in this wizard (set here, not on
+    // mount, so opening a trip doesn't count as an unsaved change).
+    const wizardData = trip ? { ...trip, tripType: 'trip' } : { ...blankData, tripType: 'trip', ...(preset || {}) }
     set({
       isWizardOpen: true,
       editingTripId: tripId,
       wizardStep: 1,
-      wizardData: trip ? { ...trip } : { ...blankData, ...(preset || {}) },
+      wizardData,
+      wizardBaseline: wizardSignature(wizardData),
+      tripRefError: null,
       ...(get().tripItineraryTripId !== tripId ? { tripItinerary: [], tripItineraryTripId: null } : {}),
     })
   },
 
-  closeWizard: () => set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} }),
+  closeWizard: () => set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, wizardBaseline: null, tripRefError: null }),
   setWizardStep: (step) => set({ wizardStep: step }),
-  updateWizardData: (data) => set(s => ({ wizardData: { ...s.wizardData, ...data } })),
+  updateWizardData: (data) => set(s => ({
+    wizardData: { ...s.wizardData, ...data },
+    ...(data && Object.prototype.hasOwnProperty.call(data, 'tripRef') ? { tripRefError: null } : {}),
+  })),
+
+  // Unsaved changes = what a save would write differs from the last load/save
+  // (platform tests 25/11 #2.13: "Leave without saving?" + beforeunload).
+  isWizardDirty: () => {
+    const { wizardData, wizardBaseline } = get()
+    if (!wizardData || !Object.keys(wizardData).length || wizardBaseline === null) return false
+    return wizardSignature(wizardData) !== wizardBaseline
+  },
+  markWizardClean: () => set(s => ({ wizardBaseline: wizardSignature(s.wizardData) })),
+
+  // After a save: take the server's view of the fields it decides (Trip ID,
+  // stored status, trip type) without touching what the admin sees in the form.
+  _applySavedTrip: (saved) => {
+    if (!saved) return
+    set(s => ({
+      wizardData: {
+        ...s.wizardData,
+        ...(saved.trip_ref ? { tripRef: saved.trip_ref } : {}),
+        ...(saved.slug ? { slug: saved.slug } : {}),
+        rawStatus: saved.status || s.wizardData.rawStatus,
+        siteTripType: saved.trip_type || s.wizardData.siteTripType || null,
+      },
+    }))
+  },
 
   /* ─────────────────────────────────────────
-     SAVE AS DRAFT (closes wizard)
+     SAVE AS DRAFT
+     keepState = true (the wizard's "Save Draft"): the form stays filled and
+     open (platform tests 25/11 #1.2); false closes the wizard after saving.
   ───────────────────────────────────────── */
   saveDraft: async (keepState = false) => {
     const { editingTripId, wizardData } = get()
-    const now = new Date().toISOString().split('T')[0]
-    // Editing an already-published trip must not silently unpublish it — the public
-    // /tours listing excludes DRAFT trips, so forcing status back to 'draft' on every
-    // save was making live trips disappear from the trips site as soon as they were edited.
-    const payload = buildTripPayload(wizardData, editingTripId ? (wizardData.status || 'draft') : 'draft')
+    // Editing an already-published trip must not silently unpublish it — keep
+    // the status the trip has in the database (never the computed tab).
+    const payload = buildTripPayload(wizardData, storedStatusFor(wizardData, editingTripId))
+    const closeState = { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, wizardBaseline: null }
 
-    if (editingTripId) {
-      set(s => ({
-        trips: s.trips.map(t => t.id === editingTripId
-          ? { ...t, ...mapApiTrip({ ...payload, id: editingTripId, created_at: t.createdAt }), status: payload.status }
-          : t),
-        ...(keepState ? {} : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
-      }))
-      try {
-        await tripsApi.update(editingTripId, payload)
-        await get().syncTripPackages(editingTripId, wizardData.packages)
-        await get().syncTripTours(editingTripId, wizardDates(wizardData))
-        get().addToast({ type: 'success', message: 'Draft saved successfully.' })
-      } catch (err) {
-        get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — changes were not saved to the server.' })
+    try {
+      let saved
+      let tripId = editingTripId
+      if (tripId) {
+        saved = await tripsApi.update(tripId, payload)
+      } else {
+        saved = await tripsApi.create(payload)
+        tripId = saved?.id || null
+        if (tripId && keepState) set({ editingTripId: tripId })
       }
-      return editingTripId
-    } else {
-      const newTrip = {
-        id: generateId(),
-        title: payload.title,
-        destination: payload.destination,
-        status: 'draft',
-        startDate: payload.start_date || '',
-        endDate: payload.end_date || '',
-        duration: payload.duration_days || 0,
-        price: 0,
-        currency: 'USD',
-        owner: '',
-        tags: [],
-        coverImage: payload.cover_image || '',
-        createdAt: now,
-        participants: { current: 0, max: payload.max_pax || 20 },
-        description: payload.description || '',
-        category: '',
-      }
-      set(s => ({
-        trips: [newTrip, ...s.trips],
-        ...(keepState ? { editingTripId: newTrip.id } : { isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {} })
-      }))
-      try {
-        const created = await tripsApi.create(payload)
-        if (created?.id) {
-          set(s => ({ trips: s.trips.map(t => t.id === newTrip.id ? { ...t, id: created.id } : t) }))
-          if (created.trip_ref) get().updateWizardData({ tripRef: created.trip_ref })
-          await get().syncTripPackages(created.id, wizardData.packages)
-          await get().syncTripTours(created.id, wizardDates(wizardData))
-        }
-        get().addToast({ type: 'success', message: 'Trip saved as draft.' })
-        return created?.id || newTrip.id
-      } catch (err) {
-        get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — it was not saved to the server.' })
-        return newTrip.id
-      }
+      if (!tripId) throw new Error('The server did not return the trip.')
+      get()._applySavedTrip(saved)
+      await get().syncTripPackages(tripId, wizardData.packages)
+      await get().syncTripTours(tripId, wizardDates(wizardData))
+      set({ tripRefError: null })
+      if (keepState) get().markWizardClean()
+      else set(closeState)
+      get().addToast({ type: 'success', message: editingTripId ? 'Draft saved successfully.' : 'Trip saved as draft.' })
+      get().fetchTripsFromAPI().catch(() => {})
+      return tripId
+    } catch (err) {
+      const refError = tripRefErrorFrom(err)
+      if (refError) set({ tripRefError: refError })
+      get().addToast({ type: 'error', message: err?.message || 'Failed to save draft — changes were not saved to the server.' })
+      return null
     }
   },
 
@@ -781,7 +857,7 @@ const useTripsStore = create((set, get) => ({
   ───────────────────────────────────────── */
   autoSaveDraft: async () => {
     const { editingTripId, wizardData } = get()
-    const payload = buildTripPayload(wizardData, editingTripId ? (wizardData.status || 'draft') : 'draft')
+    const payload = buildTripPayload(wizardData, storedStatusFor(wizardData, editingTripId))
     try {
       let trip
       if (editingTripId) {
@@ -790,9 +866,7 @@ const useTripsStore = create((set, get) => ({
         trip = await tripsApi.create(payload)
         if (trip?.id) set({ editingTripId: trip.id })
       }
-      if (trip?.trip_ref && trip.trip_ref !== wizardData.tripRef) {
-        get().updateWizardData({ tripRef: trip.trip_ref })
-      }
+      get()._applySavedTrip(trip)
       if (trip?.id) {
         try {
           await get().syncTripPackages(trip.id)
@@ -805,10 +879,14 @@ const useTripsStore = create((set, get) => ({
           console.warn('syncTripTours failed:', e)
         }
       }
+      set({ tripRefError: null })
+      get().markWizardClean()
       get().fetchTripsFromAPI().catch(e => console.warn('Background fetchTripsFromAPI failed:', e))
       return trip
     } catch (err) {
       console.error('autoSaveDraft:', err)
+      const refError = tripRefErrorFrom(err)
+      if (refError) set({ tripRefError: refError })
       get().addToast({ type: 'error', message: err.message || 'Failed to auto-save draft.' })
       throw err
     }
@@ -830,7 +908,7 @@ const useTripsStore = create((set, get) => ({
   },
 
   finishWizardPublish: () => {
-    set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, currentView: 'upcoming', isLoading: false })
+    set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, wizardBaseline: null, currentView: 'upcoming', isLoading: false })
   },
 
   publishFromWizard: async () => {
@@ -849,6 +927,7 @@ const useTripsStore = create((set, get) => ({
       } else {
         const created = await tripsApi.create(payload)
         tripId = created?.id
+        if (tripId) set({ editingTripId: tripId })
       }
       if (tripId) {
         await get().syncTripPackages(tripId)
@@ -857,12 +936,15 @@ const useTripsStore = create((set, get) => ({
       }
       await get().fetchTripsFromAPI()
       const publishedTrip = get().trips.find(t => t.id === tripId)
-      set({ isLoading: false })
+      set({ isLoading: false, tripRefError: null })
+      get().markWizardClean()
       get().addToast({ type: 'success', message: 'Trip published successfully!' })
       return publishedTrip || { id: tripId, title: wizardData.title, slug: wizardData.slug }
     } catch (err) {
       set({ isLoading: false })
-      get().addToast({ type: 'error', message: 'Failed to publish trip.' })
+      const refError = tripRefErrorFrom(err)
+      if (refError) set({ tripRefError: refError })
+      get().addToast({ type: 'error', message: err?.message ? `Failed to publish trip: ${err.message}` : 'Failed to publish trip.' })
       throw err
     }
   },
@@ -1066,7 +1148,13 @@ const useTripsStore = create((set, get) => ({
         // its real capacity is managed on the Inventory page (InventoryPage.jsx),
         // which reflects actual bookings. Overwriting it on every autosave would
         // silently clobber an admin's manual capacity edit.
-        await toursApi.update(existingTours[0].id, { departure_date: departureDate, return_date: returnDate })
+        // Only a single, unbooked departure follows the wizard's dates: with
+        // several departures (or bookings) Manage dates owns them — rewriting
+        // "the first one" moved booked departures (platform tests 25/11).
+        const live = existingTours.filter(t => t && String(t.status || 'scheduled').toLowerCase() !== 'cancelled')
+        if (live.length === 1 && !(Number(live[0].booked_slots) > 0)) {
+          await toursApi.update(live[0].id, { departure_date: departureDate, return_date: returnDate })
+        }
       } else {
         // Seed initial capacity from the trip's own Group Size (max pax) — a real
         // field the operator already set on Step 1 — instead of a hardcoded number
@@ -1134,6 +1222,18 @@ const useTripsStore = create((set, get) => ({
       return updated
     } catch {
       get().addToast({ type: 'error', message: 'Failed to update task.' })
+      return null
+    }
+  },
+
+  // Drag & drop of participant tasks (platform tests 25/11 #2.1): saves the
+  // new order of one stage (and moves the tasks to it). Returns the server's
+  // ordered list, or null on failure.
+  reorderTripTasks: async (tripId, ids, stage = null) => {
+    try {
+      return await tripsApi.reorderTasks(tripId, ids, stage)
+    } catch (err) {
+      get().addToast({ type: 'error', message: err?.message || 'Failed to save the new task order.' })
       return null
     }
   },

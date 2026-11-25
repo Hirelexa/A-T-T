@@ -2,8 +2,9 @@ import { ChevronUp, ChevronDown } from "lucide-react"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { motApi, toursApi, uploadsApi } from "../lib/api"
+import { motApi, toursApi, uploadsApi, siteSettingsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
+import { formatDate } from "../utils/dates"
 
 /* ───────────────────────── constants ───────────────────────── */
 const MONTHS = ["January", "February", "March", "April", "May", "June",
@@ -14,6 +15,8 @@ const ACTIVITY = ["LOW", "MEDIUM", "HIGH"]
 const ADDON_UNITS = ["PER_PERSON", "PER_BOOKING", "PER_ROOM", "PER_NIGHT"]
 const ADDON_CATS = ["ROOM_UPGRADE", "TRANSFER", "DINNER", "INSURANCE", "ESIM", "OTHER"]
 const SCHED_KINDS = ["deposit", "at_reservation", "installment", "final"]
+// Fallback only: new trips take Site settings → Booking defaults (#2.15).
+const DEFAULT_LEAD_DAYS = 90
 const DEFAULT_CANCELLATION_TERMS = [
   "More than 90 days - 15% of the price",
   "65 to 90 days - 25% of the price",
@@ -46,11 +49,27 @@ function money(n, ccy = "EUR") {
   return `${ccy} ${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+// Site settings → Booking defaults as MOT values: lead days + the cancellation
+// table as text lines ("More than 90 days - 15%") followed by the note.
+function bookingDefaultsToMot(value) {
+  if (!value || typeof value !== "object") return null
+  const lines = (Array.isArray(value.cancellationTerms) ? value.cancellationTerms : [])
+    .map(r => [String(r?.period || "").trim(), String(r?.charge || "").trim()].filter(Boolean).join(" - "))
+    .filter(Boolean)
+  const note = String(value.cancellationNote || "").trim()
+  if (note) lines.push(note)
+  const lead = Number(value.leadDays)
+  return {
+    booking_lead_days: Number.isFinite(lead) && lead >= 0 ? lead : DEFAULT_LEAD_DAYS,
+    cancellation_terms: lines.length ? lines : [...DEFAULT_CANCELLATION_TERMS],
+  }
+}
+
 function blankTrip() {
   return {
     title: "", slug: "", destination: "", country: "", summary: "", hero_image: "", gallery: [],
     currency: "EUR", status: "DRAFT", min_days: 3, starting_price: 0,
-    season_months: [], start_weekdays: [], booking_lead_days: 21,
+    season_months: [], start_weekdays: [], booking_lead_days: DEFAULT_LEAD_DAYS,
     min_pax: 2, max_pax: 12, activity_level: "MEDIUM",
     city_nights: [{ city: "", country: "", nights: 1 }],
     deposit_per_person: 0, pre_night_price_per_person: 0,
@@ -59,7 +78,7 @@ function blankTrip() {
     co2_min_amount: 1, co2_max_amount: 10000,
     packages: [],
     hotels: [],
-    booking_conditions: [], cancellation_terms: [],
+    booking_conditions: [], cancellation_terms: [...DEFAULT_CANCELLATION_TERMS],
     payment_schedule_template: [
       { name: "Hotels & flights", kind: "at_reservation", offset_days: 0, percent: null, amount: null },
       { name: "Final balance", kind: "final", offset_days: 30, percent: null, amount: null },
@@ -274,7 +293,7 @@ function MotList({ showToast }) {
                       color: tr.status === "PUBLISHED" ? "#166534" : tr.status === "ARCHIVED" ? "#991B1B" : "#6B7280" }}>{tr.status}</span>
                   </td>
                   <td style={td}>{money(tr.starting_price, tr.currency)}</td>
-                  <td style={{ ...td, color: C.subtle }}>{tr.updated_at ? new Date(tr.updated_at).toLocaleDateString() : "—"}</td>
+                  <td style={{ ...td, color: C.subtle }}>{formatDate(tr.updated_at, "—")}</td>
                   <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                     <button style={linkBtn} onClick={(e) => { e.stopPropagation(); navigate(`/mot/${tr.id}`) }}>{t("mot.edit", "Edit")}</button>
                     <button style={dangerLink} disabled={deletingId === tr.id} onClick={(e) => removeTrip(e, tr)}>
@@ -318,7 +337,7 @@ function MotList({ showToast }) {
                   <td style={{ ...td, fontWeight: 600 }}>{b.reference || b.id.slice(0, 8)}</td>
                   <td style={td}>{b.trip_title || "—"}</td>
                   <td style={td}>{b.customer_name}<div style={{ color: C.subtle, fontSize: "0.76rem" }}>{b.customer_email}</div></td>
-                  <td style={td}>{b.start_date ? new Date(b.start_date).toLocaleDateString() : "—"}</td>
+                  <td style={td}>{formatDate(b.start_date, "—")}</td>
                   <td style={td}>{b.num_pax}</td>
                   <td style={td}>{money(b.grand_total, b.currency)}</td>
                   <td style={td}>{money(b.paid_amount, b.currency)}</td>
@@ -473,6 +492,20 @@ function MotBuilder({ showToast }) {
   const [saving, setSaving] = useState(false)
   const set = (patch) => setTData((prev) => ({ ...prev, ...patch }))
 
+  // New trip: prefill lead time + cancellation table from Site settings →
+  // Booking defaults (90 days / Booking-conditions table when unavailable).
+  useEffect(() => {
+    if (!isNew) return
+    let cancelled = false
+    siteSettingsApi.get("booking")
+      .then(res => {
+        const defaults = bookingDefaultsToMot(res?.value)
+        if (!cancelled && defaults) setTData(prev => ({ ...prev, ...defaults }))
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [isNew])
+
   useEffect(() => {
     if (isNew) return
     motApi.get(id)
@@ -481,7 +514,7 @@ function MotBuilder({ showToast }) {
         setTData({
           ...base,
           ...data,
-          booking_lead_days: data.booking_lead_days ?? 90,
+          booking_lead_days: data.booking_lead_days ?? DEFAULT_LEAD_DAYS,
           transportation: data.transportation || "",
           included: data.included || [],
           not_included: data.not_included || [],
@@ -533,7 +566,7 @@ function MotBuilder({ showToast }) {
     currency: tData.currency, status: tData.status,
     min_days: Number(tData.min_days) || 1, starting_price: Number(tData.starting_price) || 0,
     season_months: tData.season_months, start_weekdays: tData.start_weekdays,
-    booking_lead_days: tData.booking_lead_days === "" || tData.booking_lead_days == null ? 90 : Number(tData.booking_lead_days),
+    booking_lead_days: tData.booking_lead_days === "" || tData.booking_lead_days == null ? DEFAULT_LEAD_DAYS : Number(tData.booking_lead_days),
     transportation: (tData.transportation || "").trim() || null,
     included: (tData.included || []).filter(Boolean),
     not_included: (tData.not_included || []).filter(Boolean),

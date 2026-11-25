@@ -5,6 +5,8 @@ import { DashboardShell } from "../components/DashboardShell"
 import { analyticsApi, tripsApi, bookingsApi, paymentsApi, toursApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import * as XLSX from "xlsx"
+import { formatDate } from "../utils/dates"
+import { getEffectiveTripStatus, TRIP_BADGE_LABEL } from "../features/my-trips/utils/tripUtils"
 
 // ─── Constants ───────────────────────────────────────────
 const PERF_CATEGORIES = [
@@ -27,9 +29,16 @@ function fmt(n, currency = "USD") {
   if (n == null) return "—"
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n)
 }
+// DD/MM/YYYY (client request).
 function fmtDate(d) {
-  if (!d) return "—"
-  return String(d).slice(0, 10)
+  return formatDate(d, "—")
+}
+
+// A trip's status as the client's trip type — never the raw "UPCOMING"
+// (= a Catalogue trip without dates, platform tests 25/11 #1.1).
+function tripStatusLabel(trip) {
+  const eff = getEffectiveTripStatus(trip)
+  return TRIP_BADGE_LABEL[eff] || eff
 }
 function downloadXLSX(rows, headers, filename) {
   const data = [headers, ...rows]
@@ -263,6 +272,9 @@ function StatusBadge({ status }) {
     confirmed:  { bg: "#DCFCE7", c: "#166534" },
     active:     { bg: "#DCFCE7", c: "#166534" },
     upcoming:   { bg: "#DBEAFE", c: "#1E40AF" },
+    catalogue:  { bg: "#EEF2FF", c: "#3730A3" },
+    open:       { bg: "#DCFCE7", c: "#166534" },
+    deactivated:{ bg: "#FEE2E2", c: "#991B1B" },
     pending:    { bg: "#FEF9C3", c: "#854D0E" },
     cancelled:  { bg: "#FEE2E2", c: "#991B1B" },
     completed:  { bg: "#F3F4F6", c: "#374151" },
@@ -348,7 +360,7 @@ function TripsReport({ trips, tours, loading }) {
     }
     if (search.trim()) {
       const q = search.toLowerCase()
-      list = list.filter(t => t.title?.toLowerCase().includes(q) || t.destination?.toLowerCase().includes(q) || t.id?.toLowerCase().includes(q))
+      list = list.filter(t => t.title?.toLowerCase().includes(q) || t.destination?.toLowerCase().includes(q) || String(t.trip_ref || "").toLowerCase().includes(q) || t.id?.toLowerCase().includes(q))
     }
     return list
   }, [trips, search, selectedTripId])
@@ -377,7 +389,7 @@ function TripsReport({ trips, tours, loading }) {
 
   const csvRows = filtered.map(t => {
     const tb = toursByTrip[t.id] || { booked: 0, available: t.max_pax || 0 }
-    return [t.title, t.id, t.status, t.destination, fmtDate(t.start_date), fmtDate(t.end_date), t.duration_days ?? "—", t.max_pax ?? "—", tb.booked]
+    return [t.title, t.trip_ref || t.id, tripStatusLabel(t), t.destination, fmtDate(t.start_date), fmtDate(t.end_date), t.duration_days ?? "—", t.max_pax ?? "—", tb.booked]
   })
 
   if (loading) return <Loading />
@@ -416,8 +428,8 @@ function TripsReport({ trips, tours, loading }) {
           return (
             <tr key={t.id || i} style={{ borderBottom: "1px solid #F3F4F6" }}>
               <Td link>{t.title || "—"}</Td>
-              <Td>{(t.id || "").slice(0, 16)}</Td>
-              <td style={{ padding: "12px 16px" }}><StatusBadge status={t.status} /></td>
+              <Td>{t.trip_ref || (t.id || "").slice(0, 16)}</Td>
+              <td style={{ padding: "12px 16px" }}><StatusBadge status={tripStatusLabel(t)} /></td>
               <Td>{t.destination}</Td>
               <Td>{fmtDate(t.start_date)}</Td>
               <Td>{fmtDate(t.end_date)}</Td>

@@ -1388,23 +1388,29 @@ function NotificationsContent() {
 //  CRM EMAIL
 // ════════════════════════════════════════
 function CRMEmailContent() {
+  // Platform tests 25/11 §3.3: connect a Gmail / Outlook mailbox (OAuth), see
+  // its state, sync now, switch periodic sync on/off, disconnect. Tokens never
+  // reach the browser; the server only accepts the sync preference here.
   const [ces, setCes] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [loadError, setLoadError] = useState("")
   const [toast, showToast, closeToast] = useToast()
 
+  const load = () => portalApi.getCRMEmail().then(d => { setCes(d); setLoadError("") }).catch(e => setLoadError(e.message || "Could not load the CRM email settings"))
+
   useEffect(() => {
-    // Handle OAuth callback params
+    // OAuth callback result (?crm=connected|error&provider=&reason=) or ?crm=1 (opened from the CRM)
     const params = new URLSearchParams(window.location.search)
     const crmStatus = params.get("crm")
     const provider = params.get("provider")
     if (crmStatus === "connected") {
       showToast(`${provider === "gmail" ? "Gmail" : "Outlook"} connected successfully!`)
-      window.history.replaceState({}, "", window.location.pathname)
     } else if (crmStatus === "error") {
-      showToast("OAuth connection failed. Please try again.", false)
-      window.history.replaceState({}, "", window.location.pathname)
+      showToast(params.get("reason") || "The mailbox could not be connected. Please try again.", false)
     }
-    portalApi.getCRMEmail().then(setCes).catch(() => { })
+    if (crmStatus) window.history.replaceState({}, "", window.location.pathname)
+    load()
   }, [])
 
   const handleConnectOAuth = async (provider) => {
@@ -1419,7 +1425,7 @@ function CRMEmailContent() {
   }
 
   const handleDisconnect = () => {
-    if (!window.confirm("Disconnect your email account?")) return
+    if (!window.confirm("Disconnect your email account? Emails already synced stay in the CRM.")) return
     portalApi.disconnectCRMEmail()
       .then(d => { setCes(d); showToast("Email disconnected") })
       .catch(e => showToast(e.message, false))
@@ -1433,14 +1439,34 @@ function CRMEmailContent() {
       .finally(() => setSaving(false))
   }
 
+  const handleSyncNow = () => {
+    setSyncing(true)
+    portalApi.syncCRMEmail()
+      .then(r => { if (r?.settings) setCes(r.settings); showToast(`Sync done — ${r?.new ?? 0} new message(s) with CRM contacts`) })
+      .catch(e => { showToast(e.message, false); load() })
+      .finally(() => setSyncing(false))
+  }
+
   const providerIcon = (p) => p === "gmail"
     ? <div style={{ width: 44, height: 44, borderRadius: 10, background: "#FEE2E2", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem" }}>G</div>
     : <div style={{ width: 44, height: 44, borderRadius: 10, background: "#DBEAFE", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem" }}>O</div>
 
+  const fmtWhen = (v) => {
+    if (!v) return "never"
+    const d = new Date(v)
+    if (Number.isNaN(d.getTime())) return "never"
+    const p = (n) => String(n).padStart(2, "0")
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+
+  const configured = { gmail: !!ces?.gmail_configured, outlook: !!ces?.outlook_configured }
+  const code = (txt) => <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.76rem" }}>{txt}</code>
+
   return (
-    <div style={{ maxWidth: 700 }}>
+    <div style={{ maxWidth: 720 }}>
       <Toast {...toast} onClose={closeToast} />
-      <PageHeader title="CRM Email Settings" subtitle="Connect your email to send, receive and track messages directly in the CRM." />
+      <PageHeader title="CRM Email Settings" subtitle="Connect your Gmail or Outlook mailbox to send emails to contacts from the CRM and see the conversation in each contact's Messages tab." />
+      {loadError && <div style={{ ...s.card, color: C.red }}>{loadError}</div>}
 
       {ces?.is_connected ? (
         <div style={s.card}>
@@ -1448,20 +1474,23 @@ function CRMEmailContent() {
             {ces.provider && providerIcon(ces.provider)}
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, color: C.dark, fontSize: "0.95rem", fontFamily: "inherit" }}>
-                {ces.provider === "gmail" ? "Gmail" : "Outlook"} Connected
+                {ces.provider === "gmail" ? "Gmail" : "Outlook"} connected
               </div>
-              <div style={{ fontSize: "0.83rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>{ces.email_address}</div>
+              <div style={{ fontSize: "0.83rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }} data-testid="crm-mailbox-address">{ces.email_address}</div>
+              <div style={{ fontSize: "0.78rem", color: C.subtle, marginTop: 3, fontFamily: "inherit" }}>Last sync: {fmtWhen(ces.last_synced_at)}</div>
+              {ces.last_error && <div style={{ fontSize: "0.78rem", color: C.red, marginTop: 3 }}>{ces.last_error}</div>}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <Badge label="Connected" color="green" />
+              <button onClick={handleSyncNow} disabled={syncing} style={{ ...s.btnGhost, opacity: syncing ? 0.6 : 1 }}>{syncing ? "Syncing…" : "Sync now"}</button>
               <button onClick={handleDisconnect} style={s.btnDanger}>Disconnect</button>
             </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div>
-              <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.88rem", fontFamily: "inherit" }}>Email Sync</div>
-              <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>Automatically sync emails with CRM contacts</div>
+              <div style={{ fontWeight: 600, color: C.dark, fontSize: "0.88rem", fontFamily: "inherit" }}>Automatic sync</div>
+              <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 3, fontFamily: "inherit" }}>Every few hours, copy recent emails exchanged with CRM contacts into the CRM. Opening a contact's Messages tab always syncs that contact.</div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontSize: "0.8rem", fontWeight: 600, color: ces.sync_enabled ? C.green : C.subtle, fontFamily: "inherit" }}>{ces.sync_enabled ? "On" : "Off"}</span>
@@ -1472,24 +1501,34 @@ function CRMEmailContent() {
       ) : (
         <>
           <div style={{ ...s.card, textAlign: "center", padding: "40px 32px" }}>
+            {ces?.last_error && <div style={{ fontSize: "0.82rem", color: C.red, marginBottom: 16 }}>{ces.last_error}</div>}
             <div style={{ fontSize: "0.85rem", color: C.muted, fontFamily: "inherit", marginBottom: 28 }}>
               Select your email provider to connect your inbox
             </div>
-            <div style={{ display: "flex", gap: 16, justifyContent: "center", marginBottom: 24 }}>
+            <div style={{ display: "flex", gap: 16, justifyContent: "center", marginBottom: 24, flexWrap: "wrap" }}>
               {[
                 { id: "gmail", label: "Connect Gmail", bg: "#FEE2E2", col: "#DC2626", icon: "G" },
                 { id: "outlook", label: "Connect Outlook", bg: "#DBEAFE", col: "#2563EB", icon: "O" },
               ].map(p => (
-                <button key={p.id} onClick={() => handleConnectOAuth(p.id)} disabled={saving} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "28px 44px", border: `2px solid ${C.border}`, borderRadius: 14, background: C.white, cursor: "pointer", transition: "border-color 0.15s" }}>
+                <button key={p.id} onClick={() => handleConnectOAuth(p.id)} disabled={saving} title={configured[p.id] ? "" : "Not configured on the server yet"} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "24px 40px", border: `2px solid ${C.border}`, borderRadius: 14, background: C.white, cursor: "pointer", transition: "border-color 0.15s", opacity: configured[p.id] ? 1 : 0.7 }}>
                   <div style={{ width: 52, height: 52, borderRadius: 12, background: p.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", fontWeight: 800, color: p.col, fontFamily: "inherit" }}>{p.icon}</div>
                   <div style={{ fontWeight: 700, color: C.dark, fontSize: "0.9rem", fontFamily: "inherit" }}>{p.label}</div>
+                  {!configured[p.id] && ces && <div style={{ fontSize: "0.7rem", color: C.subtle }}>Not configured yet</div>}
                 </button>
               ))}
             </div>
-            <p style={{ fontSize: "0.8rem", color: C.subtle, fontFamily: "inherit", margin: 0 }}>
-              Connecting requires OAuth 2.0. To enable real connections, add <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.78rem" }}>GOOGLE_CLIENT_ID</code> / <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.78rem" }}>MICROSOFT_CLIENT_ID</code> to your <code style={{ background: C.bg, padding: "2px 6px", borderRadius: 4, fontSize: "0.78rem" }}>.env</code> file.
+            <p style={{ fontSize: "0.8rem", color: C.subtle, fontFamily: "inherit", margin: 0, lineHeight: 1.6 }}>
+              You will be sent to Google / Microsoft to allow the CRM to send and read emails, then brought back here.
             </p>
           </div>
+          {ces && (!configured.gmail || !configured.outlook) && (
+            <div style={{ ...s.card, fontSize: "0.8rem", color: C.muted, lineHeight: 1.6 }}>
+              <div style={{ fontWeight: 700, color: C.dark, marginBottom: 6 }}>Server setup (one time, by the administrator)</div>
+              Gmail: {code("GOOGLE_CLIENT_ID")} / {code("GOOGLE_CLIENT_SECRET")} (Google Cloud project with the Gmail API and an OAuth client).<br />
+              Outlook: {code("MICROSOFT_CLIENT_ID")} / {code("MICROSOFT_CLIENT_SECRET")} and optionally {code("MICROSOFT_TENANT")} (Entra ID app registration).<br />
+              Redirect URI to register: {code("<API base>/we-travel/api/v1/portal/crm-email/oauth/gmail/callback")} (and …/outlook/callback); the base comes from {code("CRM_OAUTH_REDIRECT_BASE")}.
+            </div>
+          )}
         </>
       )}
     </div>

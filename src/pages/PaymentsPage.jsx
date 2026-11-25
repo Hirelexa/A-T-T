@@ -5,6 +5,7 @@ import { AnimatePresence } from "framer-motion"
 import { paymentsApi, bookingsApi, inquiriesApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { subscribeRealtime } from "../lib/realtime"
+import { todayISO } from "../utils/dates"
 
 const CATEGORIES = [
   { id: "balance",           label: "Balance" },
@@ -318,7 +319,7 @@ export default function PaymentsPage() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `business-payment-requests-${new Date().toISOString().slice(0, 10)}.csv`
+    link.download = `business-payment-requests-${todayISO()}.csv`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

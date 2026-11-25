@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Plus, Trash2, X, Send } from "lucide-react"
 import { brevoTransactionalApi } from "../../lib/brevoApi"
+import { formatDateTime } from "../../utils/dates"
 
 const s = {
   panel: { background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: 20 },
@@ -21,7 +22,7 @@ function Badge({ status }) {
   const [bg, col] = STATUS_COLORS[status] || ["#F3F4F6", "#4B5563"]
   return <span style={{ background: bg, color: col, padding: "2px 10px", borderRadius: 12, fontSize: "0.72rem", fontWeight: 600, textTransform: "capitalize" }}>{status}</span>
 }
-const fmt = (d) => { if (!d) return "—"; try { return new Date(d).toLocaleString() } catch { return d } }
+const fmt = (d) => { if (!d) return "—"; return formatDateTime(d, "—") }
 
 function Modal({ title, onClose, children }) {
   return (

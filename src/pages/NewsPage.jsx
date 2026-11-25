@@ -14,6 +14,7 @@ import {
   X,
   AlertCircle
 } from "lucide-react"
+import { formatDate } from "../utils/dates"
 
 export default function NewsPage({ embed = false }) {
   const { t } = useLanguage()
@@ -290,7 +291,7 @@ export default function NewsPage({ embed = false }) {
                     </p>
                     {art.publishedAt && (
                       <span style={{ display: "block", marginTop: 12, fontSize: "0.72rem", color: "#9CA3AF" }}>
-                        {t("news.published", "Published")} {new Date(art.publishedAt).toLocaleDateString()}
+                        {t("news.published", "Published")} {formatDate(art.publishedAt)}
                       </span>
                     )}
                   </div>

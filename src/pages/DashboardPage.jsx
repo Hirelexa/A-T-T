@@ -20,7 +20,8 @@ import {
   MessageSquare
 } from "lucide-react"
 import { analyticsApi, toursApi, tripsApi, paymentsApi, authApi, crmApi, inquiriesApi, itineraryDocsApi, libraryBlocksApi } from "../lib/api"
-import { getEffectiveTripStatus, resolveTripDates } from "../features/my-trips/utils/tripUtils"
+import { getEffectiveTripStatus, resolveTripDates, TRIP_BADGE_LABEL } from "../features/my-trips/utils/tripUtils"
+import { formatDate, isoDateOnly, todayISO } from "../utils/dates"
 
 export default function DashboardPage() {
   const navigate = useNavigate()
@@ -83,8 +84,8 @@ export default function DashboardPage() {
 
         // Merge defaults in case of empty API returns
         const totalDests = statsData?.total_destinations || (Array.isArray(destData) ? destData.length : 0)
-        const tourDests = statsData?.tour_destinations || (Array.isArray(destData) ? destData.filter(d => d.destination_type === "tours" || !d.destination_type).length : 0)
-        const tripDests = statsData?.trip_destinations || (Array.isArray(destData) ? destData.filter(d => d.destination_type === "trips").length : 0)
+        const tourDests = statsData?.tour_destinations || (Array.isArray(destData) ? destData.filter(d => d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type).length : 0)
+        const tripDests = statsData?.trip_destinations || (Array.isArray(destData) ? destData.filter(d => d.destination_type === "trips" || d.destination_type === "both").length : 0)
 
         // Process trips with date resolution matching CataloguePage
         const toursByTrip = {}
@@ -409,11 +410,35 @@ export default function DashboardPage() {
   const stroke3 = bookingTotal > 0 ? circumference * (pendingPct / 100) : 0
   const stroke4 = bookingTotal > 0 ? circumference * (cancelledPct / 100) : 0
 
-  // Only real, dated departures are shown here — items without a known date are excluded
-  // rather than displayed with invented placeholder details.
-  const upcomingDepartures = [...tours, ...trips]
-    .filter(item => item.departure_date || item.start_date)
-    .sort((a, b) => new Date(a.departure_date || a.start_date) - new Date(b.departure_date || b.start_date))
+  // Upcoming departures only (today or later), soonest first (platform tests
+  // 25/11 #1.1): the real departures (Tour rows, not cancelled) with their
+  // trip's details, plus dated trips that have no departure row yet.
+  const today = todayISO()
+  const tripById = new Map(trips.map(tr => [tr.id, tr]))
+  const tripsWithTours = new Set()
+  const departureRows = tours
+    .filter(tour => tour && tour.departure_date && String(tour.status || "scheduled").toLowerCase() !== "cancelled")
+    .filter(tour => isoDateOnly(tour.departure_date) >= today)
+    .map(tour => {
+      const trip = tripById.get(tour.trip_id) || {}
+      if (tour.trip_id) tripsWithTours.add(tour.trip_id)
+      return {
+        ...tour,
+        title: trip.title || tour.trip_title,
+        destination: trip.destination || tour.trip_destination,
+        cover_image: trip.cover_image,
+        statusLabel: String(tour.status || "scheduled").replace(/^\w/, c => c.toUpperCase()),
+        live: true,
+      }
+    })
+  const datedTrips = trips
+    .filter(tr => tr && tr.start_date && isoDateOnly(tr.start_date) >= today && !tripsWithTours.has(tr.id))
+    .map(tr => {
+      const eff = getEffectiveTripStatus(tr)
+      return { ...tr, departure_date: tr.start_date, statusLabel: TRIP_BADGE_LABEL[eff] || eff, live: eff === "active" }
+    })
+  const upcomingDepartures = [...departureRows, ...datedTrips]
+    .sort((a, b) => isoDateOnly(a.departure_date).localeCompare(isoDateOnly(b.departure_date)))
     .slice(0, 4)
 
   return (
@@ -782,13 +807,13 @@ export default function DashboardPage() {
                           <div style={{ display: "flex", flexDirection: "column" }}>
                             <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>{title}</span>
                             <span style={{ fontSize: "0.75rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 4 }}>
-                              {destination ? `📍 ${destination} · ` : ""}{departureDate ? new Date(departureDate).toLocaleDateString() : t("dashboard.date_tbd", "Date TBD")}
+                              {destination ? `📍 ${destination} · ` : ""}{departureDate ? formatDate(departureDate) : t("dashboard.date_tbd", "Date TBD")}
                             </span>
                           </div>
                         </div>
                         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                          <span style={{ fontSize: "0.7rem", fontWeight: 600, background: item.status === "Published" || item.status === "Active" || item.status === "scheduled" ? "#DCFCE7" : "#F3F4F6", color: item.status === "Published" || item.status === "Active" || item.status === "scheduled" ? "#16A34A" : "#4B5563", padding: "4px 8px", borderRadius: 6 }}>
-                            {item.status || t("dashboard.draft_status", "Draft")}
+                          <span style={{ fontSize: "0.7rem", fontWeight: 600, background: item.live ? "#DCFCE7" : "#F3F4F6", color: item.live ? "#16A34A" : "#4B5563", padding: "4px 8px", borderRadius: 6 }}>
+                            {item.statusLabel || t("dashboard.draft_status", "Draft")}
                           </span>
                         </div>
                       </div>
@@ -830,7 +855,7 @@ export default function DashboardPage() {
                           {p.customer_name || t("dashboard.traveler_client", "Traveler Client")}
                         </span>
                         <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>
-                          {p.created_at ? new Date(p.created_at).toLocaleDateString() : t("dashboard.just_now", "Just now")} · {p.method?.toUpperCase() || "CREDIT CARD"}
+                          {p.created_at ? formatDate(p.created_at) : t("dashboard.just_now", "Just now")} · {p.method?.toUpperCase() || "CREDIT CARD"}
                         </span>
                       </div>
                     </div>
@@ -943,7 +968,7 @@ export default function DashboardPage() {
                       </div>
                       <div style={{ display: "flex", flexDirection: "column" }}>
                         <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151" }}>{it.title || t("dashboard.untitled_itinerary", "Untitled Itinerary")}</span>
-                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{t("dashboard.updated", "Updated")} {new Date(it.updated_at || it.created_at).toLocaleDateString()}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{t("dashboard.updated", "Updated")} {formatDate(it.updated_at || it.created_at, "—")}</span>
                       </div>
                     </div>
                     <span style={{ fontSize: "0.65rem", fontWeight: 600, padding: "2px 6px", borderRadius: 4, background: it.status === "Confirmed" ? "#DCFCE7" : "#F3F4F6", color: it.status === "Confirmed" ? "#16A34A" : "#4B5563" }}>

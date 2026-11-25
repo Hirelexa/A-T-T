@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
-import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2 } from "lucide-react"
+import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2, CalendarClock } from "lucide-react"
 import BrevoSidebarLayout from "../components/BrevoSidebarLayout"
 import { siteSettingsApi } from "../lib/api"
-import { C, s, Toast, useToast, Badge, PageHeader, Notice, Switch, FormRow, fmtDay } from "../components/adminUi"
+import { C, s, Toast, useToast, Badge, PageHeader, Notice, Switch, FormRow } from "../components/adminUi"
+import CancellationTermsEditor from "../components/CancellationTermsEditor"
+import { formatDate } from "../utils/dates"
+
+// Dates as DD/MM/YYYY (client request).
+const fmtDay = (d) => formatDate(d, "—")
 
 // Company & email settings (Database → Company & email settings). Each card
 // is one key of the we_travel settings store (GET/PUT /settings/{key}).
@@ -44,7 +49,26 @@ const NORMALIZE = {
   },
   reminders: (v) => ({ paymentEnabled: v?.paymentEnabled === true, departureEnabled: v?.departureEnabled === true }),
   reviews: (v) => ({ order: v?.order === "manual" ? "manual" : "newest" }),
+  // Booking defaults (platform tests 25/11 #2.15): lead time + cancellation
+  // table used for new trips / "Make your own trip" and on trip pages.
+  booking: (v) => ({
+    leadDays: Number.isFinite(Number(v?.leadDays)) && v?.leadDays !== "" && v?.leadDays != null ? Number(v.leadDays) : 90,
+    cancellationTerms: Array.isArray(v?.cancellationTerms)
+      ? v.cancellationTerms.map(r => ({ period: str(r?.period), charge: str(r?.charge) }))
+      : DEFAULT_CANCELLATION_TERMS.map(r => ({ ...r })),
+    cancellationNote: v && "cancellationNote" in v ? str(v.cancellationNote) : DEFAULT_CANCELLATION_NOTE,
+  }),
 }
+
+const DEFAULT_CANCELLATION_TERMS = [
+  { period: "More than 90 days", charge: "15%" },
+  { period: "65 to 90 days", charge: "25%" },
+  { period: "32 to 64 days", charge: "75%" },
+  { period: "15 to 31 days", charge: "85%" },
+  { period: "7 to 14 days", charge: "95%" },
+  { period: "Less than 7 days", charge: "100%" },
+]
+const DEFAULT_CANCELLATION_NOTE = "*Once air tickets are issued, they will generate 100% of the expenses, unless the rate permits changes or full/partial refunds under service provider conditions."
 
 function errorText(e) {
   if (e?.status === 404) return "Not available on the server yet (404) — the backend update must be deployed first."
@@ -166,6 +190,7 @@ export default function SiteSettingsPage() {
   const notifications = useSetting("notifications")
   const reminders = useSetting("reminders")
   const reviews = useSetting("reviews")
+  const booking = useSetting("booking")
 
   const [upcoming, setUpcoming] = useState({ loading: true, error: "", missing: false, rows: [] })
   const loadUpcoming = useCallback(() => {
@@ -180,7 +205,7 @@ export default function SiteSettingsPage() {
   useEffect(() => { loadUpcoming() }, [loadUpcoming])
 
   const refreshAll = () => {
-    company.reload(); notifications.reload(); reminders.reload(); reviews.reload(); loadUpcoming()
+    company.reload(); notifications.reload(); reminders.reload(); reviews.reload(); booking.reload(); loadUpcoming()
   }
 
   // /site-settings#reviews-order (link from Content → Reviews) scrolls to that card.
@@ -265,6 +290,27 @@ export default function SiteSettingsPage() {
     navigate("/content/reviews")
   }
 
+  // ── e) Booking defaults ──
+  const bookingErrors = useMemo(() => {
+    const d = booking.draft
+    const errs = {}
+    const lead = Number(d.leadDays)
+    if (!Number.isFinite(lead) || lead < 0 || lead > 730 || !Number.isInteger(lead)) errs.leadDays = "Enter a whole number of days (0–730)."
+    if (d.cancellationTerms.some(r => !r.period.trim() || !r.charge.trim())) errs.terms = "Fill in both columns of every row (or remove the empty row)."
+    return errs
+  }, [booking.draft])
+  const saveBooking = () => {
+    if (Object.keys(bookingErrors).length) { showToast("Check the booking defaults", false); return }
+    const d = booking.draft
+    booking.save({
+      leadDays: Number(d.leadDays),
+      cancellationTerms: d.cancellationTerms.map(r => ({ period: r.period.trim(), charge: r.charge.trim() })),
+      cancellationNote: d.cancellationNote.trim(),
+    })
+      .then(() => showToast("Booking defaults saved"))
+      .catch(e => showToast(errorText(e), false))
+  }
+
   const reminderRows = [
     { field: "paymentEnabled", label: "Payment reminders", title: "Payment reminders (7 days before a payment is due)", help: "Emails the booking contact 7 days before each pending payment (deposit or instalment) is due." },
     { field: "departureEnabled", label: "Pre-departure reminders", title: "Pre-departure reminders (7 days before departure)", help: "Emails the booking contact 7 days before the trip starts." },
@@ -276,7 +322,7 @@ export default function SiteSettingsPage() {
       <div style={{ maxWidth: 1000 }}>
         <PageHeader
           title="Company & email settings"
-          subtitle="Company details for the automatic emails, who receives website enquiries, automatic reminders and the order of the reviews on the trips website."
+          subtitle="Company details for the automatic emails, who receives website enquiries, automatic reminders, the booking defaults (lead time, cancellation table) and the order of the reviews on the trips website."
           action={<button type="button" onClick={refreshAll} style={s.btnGhost}><RefreshCw size={14} /> Refresh</button>}
         />
 
@@ -450,6 +496,39 @@ export default function SiteSettingsPage() {
               </div>
             )}
           </div>
+        </SectionCard>
+
+        {/* e) Booking defaults (platform tests 25/11 #2.15) */}
+        <SectionCard id="booking-defaults" icon={CalendarClock} title="Booking defaults" subtitle="Lead time and cancellation table used by default: prefilled on new “Make your own trip” trips, used by trips that have no policy of their own, and shown on the trips website (Price / Terms).">
+          <LoadState setting={booking} label="booking defaults" />
+          <FormRow label="Booking lead time (days)" hint="Bookings close this many days before departure. Default 90.">
+            <input
+              id="booking-lead-days"
+              type="number"
+              min={0}
+              max={730}
+              value={booking.draft.leadDays}
+              onChange={e => booking.setDraft(d => ({ ...d, leadDays: e.target.value === "" ? "" : Number(e.target.value) }))}
+              aria-label="Booking lead time (days)"
+              style={{ ...s.input, width: 120 }}
+            />
+            {bookingErrors.leadDays && <div style={{ fontSize: "0.74rem", color: C.red, marginTop: 4 }}>{bookingErrors.leadDays}</div>}
+          </FormRow>
+          <div style={{ fontSize: "0.8rem", fontWeight: 600, color: C.dark, margin: "6px 0 8px" }}>Cancellation policy</div>
+          <CancellationTermsEditor
+            idPrefix="settings-cancel"
+            terms={booking.draft.cancellationTerms}
+            note={booking.draft.cancellationNote}
+            onChange={patch => booking.setDraft(d => ({ ...d, ...patch }))}
+          />
+          {bookingErrors.terms && <div style={{ fontSize: "0.74rem", color: C.red, marginTop: 6 }}>{bookingErrors.terms}</div>}
+          <SaveBar
+            setting={booking}
+            onSave={saveBooking}
+            onDiscard={() => booking.setDraft(booking.saved)}
+            disabled={Object.keys(bookingErrors).length > 0}
+            hint={<button type="button" onClick={() => booking.setDraft(NORMALIZE.booking(null))} style={{ background: "none", border: "none", padding: 0, color: C.primary, fontWeight: 600, fontSize: "0.74rem", cursor: "pointer", fontFamily: "inherit" }}>Reset to the Booking conditions table</button>}
+          />
         </SectionCard>
 
         {/* d) Reviews order */}
