@@ -20,6 +20,16 @@ const storage = {
 
 export const isAdmin = () => storage.getUser()?.role === "admin"
 
+// Admin Portal permission levels (client feedback 26/11): role "admin" is the
+// Master User, "staff" (and the legacy "manager") the Staff User. Customers,
+// guides and suppliers have no access to the admin panel. isAdmin() above
+// means Master User.
+export const STAFF_ROLES = ["admin", "manager", "staff"]
+export const isStaffRole = (role) => STAFF_ROLES.includes(String(role || "").toLowerCase())
+export const isMasterRole = (role) => String(role || "").toLowerCase() === "admin"
+export const isStaff = () => isStaffRole(storage.getUser()?.role)
+export const isMaster = isAdmin
+
 let refreshPromise = null
 
 async function request(path, options = {}) {
@@ -109,6 +119,9 @@ export const authApi = {
   },
   forgotPassword: (email)              => json("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword:  (token, new_password) => json("/auth/reset-password",  { method: "POST", body: JSON.stringify({ token, new_password }) }),
+  // Invitation from a Master User (public): who it is for, then set the password.
+  inviteInfo:     (token)              => json("/auth/invite-info",    { method: "POST", body: JSON.stringify({ token }) }),
+  acceptInvite:   (token, password)    => json("/auth/accept-invite",  { method: "POST", body: JSON.stringify({ token, password }) }),
   setTokens:  storage.setTokens,
   clearTokens: storage.clear,
   getUser:    storage.getUser,
@@ -674,11 +687,20 @@ export const mediaApi = {
 
 // ── Users (admin) ───────────────────────────────────────
 export const usersApi = {
-  list:   ()          => json("/users"),
+  // Admin Portal users only (Master + Staff). params { skip, limit, search, envelope }:
+  // envelope=true → { items, total, skip, limit }; otherwise a plain array.
+  list:   (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""))).toString()
+    return json(`/users${qs ? `?${qs}` : ""}`)
+  },
   get:    (id)        => json(`/users/${id}`),
   create: (data)      => json("/users",       { method: "POST",   body: JSON.stringify(data) }),
   update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
+  // Master only. data { email, role: "admin"|"staff", first_name?, last_name?, phone?, job_title? }
+  // → { user, email_sent, invite_link (only when the email wasn't sent), expires_at }
+  invite:       (data) => json("/users/invite",      { method: "POST", body: JSON.stringify(data) }),
+  resendInvite: (id)   => json(`/users/${id}/invite`, { method: "POST" }),
   // Logged-in user's own UI preferences ({ dashboard, contactsColumns, ... }).
   // saveMyPreferences merges by top-level key (null removes a key) and returns the full object.
   getMyPreferences:  ()      => json("/users/me/preferences"),
