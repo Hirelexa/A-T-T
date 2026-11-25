@@ -187,7 +187,7 @@ export default function ContactFormModal({ contact, fields: fieldsProp, lists = 
         {!isEdit && (
           <div>
             <label htmlFor="cf-email" className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
-              {t("form.email_address", "Email address *")}
+              {t("form.email_address", "Email address")} *
             </label>
             <input
               id="cf-email"
