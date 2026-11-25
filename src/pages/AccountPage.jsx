@@ -29,7 +29,10 @@ const CATEGORY_ROLES = {
   "reviews": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "references": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "team": ["admin"],  // Master User: a pointer to the Users page
-  "payment-settings": ["admin", "manager", "staff"],
+  // A customer's own saved cards (/portal/payment-methods), not the gateway
+  // settings (Payments -> Payment methods). Hidden for Master and Staff Users so
+  // the two are not confused (client feedback 26/11).
+  "payment-settings": ["customer"],
   "discounts": ["admin", "manager", "staff"],
   "notifications": ["admin", "manager", "staff", "viewer", "customer", "guide", "supplier"],
   "crm-email": ["admin", "manager", "staff"],
