@@ -98,8 +98,10 @@ export const brevoContactsApi = {
   updateFolder: (id, data) => json(`/contacts/folders/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteFolder: (id) => json(`/contacts/folders/${id}`, { method: "DELETE" }),
 
+  // Contact field dictionary: [{ id, key, name, label, type, field_group, options, is_system, sort_order, maps_to_column }]
   listAttributes:  () => json("/contacts/attributes"),
   createAttribute: (data) => json("/contacts/attributes", { method: "POST", body: JSON.stringify(data) }),
+  updateAttribute: (id, data) => json(`/contacts/attributes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteAttribute: (id) => json(`/contacts/attributes/${id}`, { method: "DELETE" }),
 
   listLists:   (folderId) => json(`/contacts/lists${folderId ? `?folder_id=${folderId}` : ""}`),

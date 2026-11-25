@@ -266,6 +266,9 @@ export const paymentsApi = {
   createPayout:         (data)      => json("/payments/admin/payouts", { method: "POST", body: JSON.stringify(data) }),
   listVirtualCards:     (skip = 0, limit = 100) => json(`/payments/admin/wetravel-cards?skip=${skip}&limit=${limit}`),
   createVirtualCard:    (data)      => json("/payments/admin/wetravel-cards", { method: "POST", body: JSON.stringify(data) }),
+  // Payment methods administration (Master user): switches + bank-transfer details.
+  getPaymentMethods:    ()          => json("/payments/admin/payment-methods"),
+  savePaymentMethods:   (data)      => json("/payments/admin/payment-methods", { method: "PUT", body: JSON.stringify(data) }),
   // Personalized Payment Links
   listLinks:            (params = {}) => {
     const q = new URLSearchParams(params).toString()
@@ -676,6 +679,10 @@ export const usersApi = {
   create: (data)      => json("/users",       { method: "POST",   body: JSON.stringify(data) }),
   update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
+  // Logged-in user's own UI preferences ({ dashboard, contactsColumns, ... }).
+  // saveMyPreferences merges by top-level key (null removes a key) and returns the full object.
+  getMyPreferences:  ()      => json("/users/me/preferences"),
+  saveMyPreferences: (patch) => json("/users/me/preferences", { method: "PUT", body: JSON.stringify(patch) }),
 }
 
 const TOURS_SERVICE_BASE = import.meta.env.VITE_TOURS_API_BASE_URL || "http://localhost:8000/tours/api"
@@ -1088,9 +1095,10 @@ export const brevoApi = {
     removeContact:(id, contactId)    => brevoJson(`/lists/${id}/contacts/${contactId}`, { method: "DELETE" }),
   },
   attributes: {
-    list:   ()     => brevoJson("/attributes"),
-    create: (data) => brevoJson("/attributes",     { method: "POST", body: JSON.stringify(data) }),
-    delete: (id)   => brevoJson(`/attributes/${id}`, { method: "DELETE" }),
+    list:   ()     => brevoJson("/contacts/attributes"),
+    create: (data) => brevoJson("/contacts/attributes",     { method: "POST", body: JSON.stringify(data) }),
+    update: (id, data) => brevoJson(`/contacts/attributes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    delete: (id)   => brevoJson(`/contacts/attributes/${id}`, { method: "DELETE" }),
   },
   segments: {
     list:        ()                    => brevoJson("/segments"),
