@@ -9,7 +9,8 @@ import {
   Filter,
   CheckCircle,
   XCircle,
-  Upload
+  Upload,
+  SlidersHorizontal
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
@@ -20,6 +21,7 @@ import { formatDate } from "../../utils/dates"
 import ContactDetailView from "./contacts/ContactDetailView"
 import ContactFormModal from "./contacts/ContactFormModal"
 import ColumnPicker from "./contacts/ColumnPicker"
+import ManageFieldsModal from "./contacts/ManageFieldsModal"
 import HorizontalScroll from "./contacts/HorizontalScroll"
 import {
   DEFAULT_VISIBLE_COLUMNS, LEGACY_COLUMNS, PREFERENCE_KEY,
@@ -87,6 +89,7 @@ export default function BrevoContactsPage({ contactId }) {
   const [formContact, setFormContact] = useState(undefined) // undefined = closed, null = new, object = edit
   const [viewingContact, setViewingContact] = useState(null)
   const [showImportModal, setShowImportModal] = useState(false)
+  const [showManageFields, setShowManageFields] = useState(false)
 
   // Field dictionary (GET /contacts/attributes); falls back to the standard fields.
   const [fields, setFields] = useState(() => normalizeFields([]))
@@ -366,6 +369,15 @@ export default function BrevoContactsPage({ contactId }) {
               t={t}
             />
 
+            <button
+              type="button"
+              onClick={() => setShowManageFields(true)}
+              className="inline-flex items-center gap-2 py-2 px-3 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 cursor-pointer"
+            >
+              <SlidersHorizontal size={14} className="text-gray-400" />
+              <span>{t("contacts.manage_fields", "Manage fields")}</span>
+            </button>
+
             {(searchQuery || listFilter) && (
               <button
                 type="button"
@@ -518,6 +530,14 @@ export default function BrevoContactsPage({ contactId }) {
             showToast(isNew ? t("contacts.created", "Contact created successfully") : t("contacts.updated", "Contact updated successfully"))
             loadContacts()
           }}
+        />
+      )}
+
+      {showManageFields && (
+        <ManageFieldsModal
+          fields={fields}
+          onClose={() => setShowManageFields(false)}
+          onChanged={list => setFields(normalizeFields(list))}
         />
       )}
 
