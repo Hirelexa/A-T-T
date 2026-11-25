@@ -492,7 +492,7 @@ const DICTIONARY = {
     "actions.actions": "Actions",
 
     // Dashboard Statistics & Headers
-    "dashboard.title": "We Travel Dashboard",
+    "dashboard.title": "Artchitectours Dashboard",
     "dashboard.subtitle": "Real-time analytics and management console.",
     "dashboard.revenue": "Total Revenue",
     "dashboard.bookings": "Total Bookings",
@@ -1588,7 +1588,7 @@ const DICTIONARY = {
     "actions.publish": "Publicar",
     "actions.actions": "Acciones",
 
-    "dashboard.title": "Panel de Control de We Travel",
+    "dashboard.title": "Panel de Control de Artchitectours",
     "dashboard.subtitle": "Consola de gestión y análisis en tiempo real.",
     "dashboard.revenue": "Ingresos Totales",
     "dashboard.bookings": "Reservas Totales",
@@ -2681,7 +2681,7 @@ const DICTIONARY = {
     "actions.publish": "Publier",
     "actions.actions": "Actions",
 
-    "dashboard.title": "Tableau de Bord We Travel",
+    "dashboard.title": "Tableau de Bord Artchitectours",
     "dashboard.subtitle": "Console d'analyse et de gestion en temps réel.",
     "dashboard.revenue": "Revenu Total",
     "dashboard.bookings": "Total Réservations",
@@ -3774,7 +3774,7 @@ const DICTIONARY = {
     "actions.publish": "Publicar",
     "actions.actions": "Ações",
 
-    "dashboard.title": "Painel We Travel",
+    "dashboard.title": "Painel Artchitectours",
     "dashboard.subtitle": "Console de análise e gerenciamento em tempo real.",
     "dashboard.revenue": "Receita Total",
     "dashboard.bookings": "Total de Reservas",
@@ -4867,7 +4867,7 @@ const DICTIONARY = {
     "actions.publish": "Publicar",
     "actions.actions": "Accions",
 
-    "dashboard.title": "Tauler de Control de We Travel",
+    "dashboard.title": "Tauler de Control d'Artchitectours",
     "dashboard.subtitle": "Consola de gestió i anàlisi en temps real.",
     "dashboard.revenue": "Ingressos Totals",
     "dashboard.bookings": "Reserves Totals",
