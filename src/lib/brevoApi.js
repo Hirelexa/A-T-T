@@ -151,6 +151,11 @@ export const brevoCampaignsApi = {
     files.forEach(f => fd.append("files", f))
     return upload(`/campaigns/${id}/attachments`, fd)
   },
+  // Re-send a failed / partially sent / stuck campaign (already-sent contacts are skipped)
+  retry:  (id) => json(`/campaigns/${id}/retry`, { method: "POST" }),
+  removeAttachment: (id, attachmentId) => json(`/campaigns/${id}/attachments/${attachmentId}`, { method: "DELETE" }),
+  // { default_sender_name, default_sender_email, smtp_configured, app_url_warning, worker_available, scheduler_last_seen, ... }
+  settings: () => json("/campaigns/settings"),
 }
 
 export const brevoTemplatesApi = {
