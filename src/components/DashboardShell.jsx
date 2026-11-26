@@ -7,13 +7,18 @@ import Footer from "./Footer"
 import LanguageSelector from "./LanguageSelector"
 import { useLanguage } from "../i18n"
 
+// adminOnly = Master User only. Site Settings and Email Templates live in the
+// Database sidebar (BrevoSidebarLayout), where they are adminOnly too.
+// i18nKey keeps the existing translation key when the label changes.
+// Make Your Own Trip admin is Master only on the server (/mot/admin/*) until
+// the client confirms it is for Staff too, so Staff don't get a page of errors.
 const MAIN_NAV = [
   { label: "Dashboard",          path: "/dashboard" },
   { label: "Destinations",       path: "/catalogue" },
   { label: "Itineraries",        path: "/itineraries" },
-  { label: "Make Your Own Trip", path: "/mot" },
+  { label: "Make Your Own Trip", path: "/mot",                adminOnly: true },
   { label: "Content",            path: "/content",            adminOnly: true },
-  { label: "Database (Brevo)",   path: "/brevo", also: ["/leads", "/email-templates", "/site-settings"] },
+  { label: "Database",           path: "/brevo", also: ["/leads", "/email-templates", "/site-settings"], i18nKey: "nav.database" },
   { label: "Payments",           path: "/payments" },
   { label: "Reports",            path: "/reports" },
   { label: "Users",              path: "/users",              adminOnly: true },
@@ -79,7 +84,7 @@ export function DashboardShell({ children }) {
                         cursor: "pointer", whiteSpace: "nowrap", transition: "color 0.2s" 
                       }}
                     >
-                      {t("nav." + item.label.toLowerCase(), item.label)}
+                      {t(item.i18nKey || "nav." + item.label.toLowerCase(), item.label)}
                     </button>
                   </li>
                 )

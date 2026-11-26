@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import Logo from "../components/Logo"
-import { authApi } from "../lib/api"
+import { authApi, isStaffRole } from "../lib/api"
 import { useLanguage } from "../i18n"
 
 const labelStyle = {
@@ -20,21 +20,33 @@ export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
+  // "credentials" (wrong email / password) or "no_access" (valid login, but
+  // not an Admin Portal user: customer, guide, supplier).
+  const [errorKind, setErrorKind] = useState("credentials")
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError("")
+    setErrorKind("credentials")
     setLoading(true)
     try {
       const tokens = await authApi.login({ email, password })
       authApi.setTokens(tokens)
       const user = await authApi.me()
+      if (!isStaffRole(user?.role)) {
+        // Only Master and Staff Users may use the administration panel.
+        await authApi.logout()
+        setErrorKind("no_access")
+        setError("no_access")
+        return
+      }
       authApi.saveUser(user)
       const savedRedirect = localStorage.getItem("artch.redirect")
       localStorage.removeItem("artch.redirect")
       navigate(savedRedirect || "/dashboard", { replace: true })
     } catch (err) {
+      authApi.clearTokens()
       setError(err.message || "Invalid email or password.")
     } finally {
       setLoading(false)
@@ -103,7 +115,9 @@ export default function LoginPage() {
 
           {error && (
             <div style={{ color: "#DC2626", fontSize: "0.78rem", fontFamily: "inherit", textAlign: "center", padding: "8px", background: "#FEF2F2", borderRadius: 4, border: "1px solid #FECACA" }}>
-              {t("login.error", "Invalid email or password.")}
+              {errorKind === "no_access"
+                ? t("login.no_access", "This account does not have access to the administration panel.")
+                : t("login.error", "Invalid email or password.")}
             </div>
           )}
 

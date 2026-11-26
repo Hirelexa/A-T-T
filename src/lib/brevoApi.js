@@ -92,14 +92,18 @@ export const brevoContactsApi = {
   create: (data) => json("/contacts", { method: "POST", body: JSON.stringify(data) }),
   update: (id, data) => json(`/contacts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   remove: (id) => json(`/contacts/${id}`, { method: "DELETE" }),
+  // Staff record that the person agreed to marketing emails; `note` = how and when.
+  recordConsent: (id, note) => json(`/contacts/${id}/consent`, { method: "POST", body: JSON.stringify({ note }) }),
 
   listFolders:  () => json("/contacts/folders"),
   createFolder: (data) => json("/contacts/folders", { method: "POST", body: JSON.stringify(data) }),
   updateFolder: (id, data) => json(`/contacts/folders/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteFolder: (id) => json(`/contacts/folders/${id}`, { method: "DELETE" }),
 
+  // Contact field dictionary: [{ id, key, name, label, type, field_group, options, is_system, sort_order, maps_to_column }]
   listAttributes:  () => json("/contacts/attributes"),
   createAttribute: (data) => json("/contacts/attributes", { method: "POST", body: JSON.stringify(data) }),
+  updateAttribute: (id, data) => json(`/contacts/attributes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteAttribute: (id) => json(`/contacts/attributes/${id}`, { method: "DELETE" }),
 
   listLists:   (folderId) => json(`/contacts/lists${folderId ? `?folder_id=${folderId}` : ""}`),
@@ -112,6 +116,8 @@ export const brevoContactsApi = {
 
   getExternalData:    (contactId) => json(`/contacts/${contactId}/external-data`),
   updateExternalData: (contactId, data) => json(`/contacts/${contactId}/external-data`, { method: "PUT", body: JSON.stringify(data) }),
+
+  timeline: (contactId) => json(`/contacts/${contactId}/timeline`),
 
   listMessages: (contactId) => json(`/contacts/${contactId}/messages`),
   sendMessage:  (contactId, data) => json(`/contacts/${contactId}/messages`, { method: "POST", body: JSON.stringify(data) }),
@@ -149,6 +155,11 @@ export const brevoCampaignsApi = {
     files.forEach(f => fd.append("files", f))
     return upload(`/campaigns/${id}/attachments`, fd)
   },
+  // Re-send a failed / partially sent / stuck campaign (already-sent contacts are skipped)
+  retry:  (id) => json(`/campaigns/${id}/retry`, { method: "POST" }),
+  removeAttachment: (id, attachmentId) => json(`/campaigns/${id}/attachments/${attachmentId}`, { method: "DELETE" }),
+  // { default_sender_name, default_sender_email, smtp_configured, app_url_warning, worker_available, scheduler_last_seen, ... }
+  settings: () => json("/campaigns/settings"),
 }
 
 export const brevoTemplatesApi = {

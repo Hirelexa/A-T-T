@@ -31,12 +31,15 @@ import SharedItineraryPage from "./pages/SharedItineraryPage"
 import LeadsPage from "./pages/LeadsPage"
 import EmailTemplatesPage from "./pages/EmailTemplatesPage"
 import SiteSettingsPage from "./pages/SiteSettingsPage"
+import AcceptInvitePage from "./pages/AcceptInvitePage"
 
 export default function App() {
   return (
     <Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/signup" element={<Navigate to="/" replace />} />
+        {/* Public: set the password from a Master User's invitation */}
+        <Route path="/accept-invite" element={<AcceptInvitePage />} />
 
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
         <Route path="/itineraries" element={<ProtectedRoute><ItinerariesPage embed={false} /></ProtectedRoute>} />
@@ -68,7 +71,7 @@ export default function App() {
         <Route path="/network/:tab?" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
         <Route path="/newsletters" element={<Navigate to="/brevo/marketing/templates" replace />} />
         <Route path="/newsletter" element={<Navigate to="/brevo/marketing/templates" replace />} />
-        <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute requireAdmin><BrevoPage /></ProtectedRoute>} />
+        <Route path="/brevo/:section?/:tab?" element={<ProtectedRoute><BrevoPage /></ProtectedRoute>} />
         <Route path="/leads" element={<ProtectedRoute><LeadsPage /></ProtectedRoute>} />
         <Route path="/email-templates" element={<ProtectedRoute requireAdmin><EmailTemplatesPage /></ProtectedRoute>} />
         <Route path="/site-settings" element={<ProtectedRoute requireAdmin><SiteSettingsPage /></ProtectedRoute>} />
@@ -76,7 +79,7 @@ export default function App() {
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
         <Route path="/content/:tab?" element={<ProtectedRoute><ContentPage /></ProtectedRoute>} />
-        <Route path="/users" element={<ProtectedRoute><UsersAdminPage /></ProtectedRoute>} />
+        <Route path="/users" element={<ProtectedRoute requireAdmin><UsersAdminPage /></ProtectedRoute>} />
         <Route path="/create-trip" element={<ProtectedRoute><CreateTripPage /></ProtectedRoute>} />
         <Route path="/edit-trip/:id" element={<ProtectedRoute><CreateTripPage /></ProtectedRoute>} />
         <Route path="/create-options" element={<ProtectedRoute><CreateOptionsPage /></ProtectedRoute>} />

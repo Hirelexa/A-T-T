@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState, useCallback, useMemo } from "react"
 import { 
   Plus, 
   Trash2, 
@@ -19,7 +19,8 @@ import {
   Calendar
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
-import { brevoSegmentsApi } from "../../lib/brevoApi"
+import { brevoSegmentsApi, brevoContactsApi } from "../../lib/brevoApi"
+import { fieldLabel } from "./contacts/contactFields"
 
 const CATEGORY_LABELS = {
   email_marketing: "Email Marketing",
@@ -87,6 +88,33 @@ const OPERATORS_BY_FIELD = {
   "attribute:idioma": STRING_OPS,
   "attribute:tipo_de_cliente": STRING_OPS,
   "attribute:bd_newsletter": STRING_OPS,
+}
+
+// Operators for contact-dictionary fields (attribute:<key>), by field type.
+// The backend compares attribute values as text, so numbers only get is / is
+// not, and dates (stored as YYYY-MM-DD) get before / after.
+const OPERATORS_BY_TYPE = {
+  text: STRING_OPS,
+  category: [
+    { value: "equals", label: "is" },
+    { value: "not_equals", label: "is not" },
+    { value: "is_empty", label: "is empty" },
+    { value: "not_empty", label: "is not empty" },
+  ],
+  multi: [
+    { value: "contains", label: "includes" },
+    { value: "does_not_contain", label: "does not include" },
+    { value: "is_empty", label: "is empty" },
+    { value: "not_empty", label: "is not empty" },
+  ],
+  number: [
+    { value: "equals", label: "is" },
+    { value: "not_equals", label: "is not" },
+    { value: "is_empty", label: "is empty" },
+    { value: "not_empty", label: "is not empty" },
+  ],
+  date: DATE_OPS,
+  boolean: [{ value: "equals", label: "is" }, { value: "not_equals", label: "is not" }],
 }
 
 function Modal({ title, onClose, children }) {
@@ -356,11 +384,44 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
   const [conditions, setConditions] = useState(editingSegment?.criteria?.conditions || [{ field: "status", operator: "equals", value: "subscribed" }])
   const [saving, setSaving] = useState(false)
 
+  // Every field of the contact database (Database -> Contacts field
+  // dictionary) can be used: fields stored in `attributes` become
+  // attribute:<key> conditions, which the backend already supports.
+  const [dictionary, setDictionary] = useState([])
+  useEffect(() => {
+    brevoContactsApi.listAttributes()
+      .then(list => setDictionary(Array.isArray(list) ? list : []))
+      .catch(() => {})
+  }, [])
+  const fieldOptions = useMemo(() => {
+    const known = new Set(FIELD_OPTIONS.map(f => f.value))
+    const extra = []
+    for (const a of dictionary) {
+      const key = a.key || a.name
+      if (!key || (a.maps_to_column && known.has(a.maps_to_column))) continue
+      const value = `attribute:${key}`
+      if (known.has(value)) continue
+      known.add(value)
+      extra.push({ value, label: fieldLabel(a, t), type: a.type, options: Array.isArray(a.options) ? a.options : [] })
+    }
+    extra.sort((x, y) => x.label.localeCompare(y.label))
+    // Fields already used by a saved segment but no longer in the dictionary.
+    for (const c of conditions) {
+      if (c.field && !known.has(c.field)) { known.add(c.field); extra.push({ value: c.field, label: c.field }) }
+    }
+    return [...FIELD_OPTIONS, ...extra]
+  }, [dictionary, conditions, t])
+  const fieldMeta = useMemo(() => Object.fromEntries(fieldOptions.map(f => [f.value, f])), [fieldOptions])
+  const operatorsFor = (field) => OPERATORS_BY_FIELD[field] || OPERATORS_BY_TYPE[fieldMeta[field]?.type] || STRING_OPS
+
   const updateCondition = (idx, patch) => {
     setConditions(prev => prev.map((c, i) => {
       if (i !== idx) return c
       const next = { ...c, ...patch }
-      if (patch.field) next.operator = OPERATORS_BY_FIELD[patch.field][0].value
+      if (patch.field) {
+        next.operator = operatorsFor(patch.field)[0].value
+        next.value = fieldMeta[patch.field]?.type === "boolean" ? "true" : ""
+      }
       return next
     }))
   }
@@ -440,7 +501,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                   onChange={e => updateCondition(idx, { field: e.target.value })}
                   className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
                 >
-                  {FIELD_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                  {fieldOptions.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
                 </select>
 
                 {/* Operator */}
@@ -449,7 +510,7 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                   onChange={e => updateCondition(idx, { operator: e.target.value })}
                   className="w-24 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
                 >
-                  {OPERATORS_BY_FIELD[c.field].map(op => <option key={op.value} value={op.value}>{op.label}</option>)}
+                  {operatorsFor(c.field).map(op => <option key={op.value} value={op.value}>{op.label}</option>)}
                 </select>
 
                 {/* Value input */}
@@ -471,9 +532,27 @@ function SegmentModal({ editingSegment, onClose, onCreated, onError }) {
                     <option value="true">True</option>
                     <option value="false">False</option>
                   </select>
-                ) : ["is_empty", "not_empty"].includes(c.operator) ? null : (
+                ) : ["is_empty", "not_empty"].includes(c.operator) ? null : fieldMeta[c.field]?.type === "boolean" ? (
+                  <select
+                    value={c.value}
+                    onChange={e => updateCondition(idx, { value: e.target.value })}
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="true">{t("common.yes", "Yes")}</option>
+                    <option value="false">{t("common.no", "No")}</option>
+                  </select>
+                ) : ["category", "multi"].includes(fieldMeta[c.field]?.type) && fieldMeta[c.field].options.length > 0 ? (
+                  <select
+                    value={c.value}
+                    onChange={e => updateCondition(idx, { value: e.target.value })}
+                    className="flex-1 py-1.5 px-2 border border-gray-200 rounded text-xs bg-white cursor-pointer outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="">{t("segments.choose_value", "Choose...")}</option>
+                    {fieldMeta[c.field].options.map(o => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ) : (
                   <input
-                    type={["created_at", "consent_at", "unsubscribed_at"].includes(c.field) ? "date" : "text"}
+                    type={["created_at", "consent_at", "unsubscribed_at"].includes(c.field) || fieldMeta[c.field]?.type === "date" ? "date" : "text"}
                     value={c.value}
                     onChange={e => updateCondition(idx, { value: e.target.value })}
                     placeholder={c.field === "tags" ? "e.g. passport_member" : "value..."}

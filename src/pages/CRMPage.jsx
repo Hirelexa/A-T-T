@@ -227,8 +227,9 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
 
   const handleOpenInquiry = (inquiry) => {
     setSelectedInquiry(inquiry)
-    setReplySubject(`Re: [We Travel] Inquiry Confirmation regarding ${inquiry.formType || "your request"}`)
-    setReplyBody(`Dear ${inquiry.name},\n\nThank you for reaching out to We Travel regarding your request. \n\n`)
+    const draft = inquiriesApi.replyDraft(inquiry)
+    setReplySubject(draft.subject)
+    setReplyBody(draft.body)
     setReplySending(false)
     setReplySuccess(false)
     setReplyError(null)
@@ -2161,6 +2162,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   <tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.inquiry_type", "Type")}</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.customer", "Customer")}</th>
+                    <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("form.message", "Message")}</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.city", "City")}</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("crm.status", "Status")}</th>
                     <th style={{ padding: "14px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("reports.created", "Created")}</th>
@@ -2169,17 +2171,17 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                 </thead>
                 <tbody>
                   {inquiriesLoading ? (
-                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("crm.loading_inquiries", "Loading inquiries...")}</td></tr>
+                    <tr><td colSpan={7} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("crm.loading_inquiries", "Loading inquiries...")}</td></tr>
                   ) : inquiries.length === 0 ? (
-                    <tr><td colSpan={6} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("crm.no_inquiries", "No inquiries yet.")}</td></tr>
+                    <tr><td colSpan={7} style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF" }}>{t("crm.no_inquiries", "No inquiries yet.")}</td></tr>
                   ) : inquiries
                       .filter(i => {
                         const s = inquirySearch.toLowerCase()
                         const matchSearch =
-                          i.name.toLowerCase().includes(s) ||
-                          i.email.toLowerCase().includes(s) ||
+                          (i.name || "").toLowerCase().includes(s) ||
+                          (i.email || "").toLowerCase().includes(s) ||
                           (i.city || "").toLowerCase().includes(s) ||
-                          i.message.toLowerCase().includes(s)
+                          (i.message || "").toLowerCase().includes(s)
                         const matchStatus = !inquiryStatusFilter || i.status === inquiryStatusFilter
                         return matchSearch && matchStatus
                       })
@@ -2206,6 +2208,11 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                             <td style={{ padding: "14px 24px", color: "#4B5563" }}>
                               <div style={{ fontWeight: 600 }}>{i.name}</div>
                               <div style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{i.email}</div>
+                            </td>
+                            <td style={{ padding: "14px 24px", color: "#6B7280", fontSize: "0.8rem" }} title={i.message || undefined}>
+                              <div style={{ maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {inquiriesApi.messagePreview(i.message) || "—"}
+                              </div>
                             </td>
                             <td style={{ padding: "14px 24px", color: "#4B5563" }}>{i.city || "—"}</td>
                             <td style={{ padding: "14px 24px" }} onClick={e => e.stopPropagation()}>

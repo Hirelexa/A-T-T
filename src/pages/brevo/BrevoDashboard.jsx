@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import { useLanguage } from "../../i18n"
 import { brevoDashboardApi } from "../../lib/brevoApi"
-import { tripsApi, toursApi, bookingsApi } from "../../lib/api"
+import { tripsApi, toursApi, bookingsApi, authApi } from "../../lib/api"
 import {
   Users,
   Inbox,
@@ -20,15 +20,18 @@ import {
 } from "lucide-react"
 import { formatDate } from "../../utils/dates"
 
-// Simple helper to turn UUID/string IDs into clean 8-digit numeric display IDs
-const getShortNumericId = (id) => {
-  if (!id) return "12345678"
-  let hash = 0
-  for (let i = 0; i < id.length; i++) {
-    hash = id.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return Math.abs((hash % 90000000) + 10000000).toString()
+// Real campaign reference (first characters of its id), never a made-up number.
+const getShortNumericId = (id) => (id ? String(id).slice(0, 8) : "")
+
+const CAMPAIGN_STATUS_LABELS = {
+  sent: "Sent", partial: "Partially sent", failed: "Failed", sending: "Sending",
+  scheduled: "Scheduled", paused: "Paused", cancelled: "Cancelled", draft: "Draft",
 }
+const campaignStatusLabel = (status) => CAMPAIGN_STATUS_LABELS[status] || status || "Draft"
+const isSentLike = (c) => c.status === "sent" || c.status === "partial"
+const isPlanned = (c) => (c.status === "scheduled" || c.status === "paused") && c.scheduled_at
+const campaignDatePrefix = (c) => (isSentLike(c) ? "Sent on" : isPlanned(c) ? "Scheduled for" : "Created")
+const campaignDate = (c) => (isSentLike(c) ? (c.sent_at || c.created_at) : isPlanned(c) ? c.scheduled_at : c.created_at)
 
 export default function BrevoDashboard() {
   const navigate = useNavigate()
@@ -152,14 +155,25 @@ export default function BrevoDashboard() {
   // must never be shown fake people/data with no indication it isn't real.
   const effectiveTrips = tripsData
   const effectiveTours = toursData
-  const effectiveParticipants = bookingsData.map(b => ({
-    id: b.id,
-    name: b.contact_name || b.customer_name || (b.first_name ? `${b.first_name} ${b.last_name || ""}` : "Participant"),
-    email: b.contact_email || b.email || "",
-    tripTitle: b.trip_title || b.trip_name || "",
-    status: b.status || "Confirmed",
-    date: b.created_at ? formatDate(b.created_at) : "Recent"
-  }))
+  // Bookings carry the customer as `customer` ({ full_name, email }) and the
+  // product through tour_id -> tour (trip_title) / trip.
+  const tourById = Object.fromEntries(toursData.map(tr => [tr.id, tr]))
+  const tripTitleById = Object.fromEntries(tripsData.map(tr => [tr.id, tr.title || tr.destination || ""]))
+  const effectiveParticipants = bookingsData.map(b => {
+    const tour = tourById[b.tour_id]
+    const email = b.customer?.email || ""
+    const status = String(b.status || "").toLowerCase()
+    return {
+      id: b.id,
+      name: b.customer?.full_name?.trim() || email || t("brevo.customer_not_recorded", "Customer not recorded"),
+      email,
+      tripTitle: tour?.trip_title || tripTitleById[tour?.trip_id] || b.package_name || "",
+      status,
+      statusLabel: status ? t(`brevo.booking_status_${status}`, status.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())) : "—",
+      date: b.created_at ? formatDate(b.created_at) : ""
+    }
+  })
+  const firstName = (authApi.getUser()?.full_name || "").trim().split(/\s+/)[0]
 
   return (
     <div className="space-y-6 flex flex-col font-sans text-gray-950 pb-12">
@@ -167,7 +181,7 @@ export default function BrevoDashboard() {
       <div className="flex items-center justify-between border-b border-gray-150 pb-5">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">
-            {t("brevo.hello_admin", "Hello Admin")}
+            {firstName ? `${t("brevo.hello", "Hello")} ${firstName}` : t("brevo.hello_admin", "Hello Admin")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
             {t("brevo.workspace_welcome", "Welcome to your campaign and audience workspace.")}
@@ -259,7 +273,7 @@ export default function BrevoDashboard() {
                 ) : (
                   selectedCampaigns.map(c => {
                     const isWhatsapp = c.name.toLowerCase().includes("whatsapp")
-                    const formattedTime = formatDate(c.sent_at || c.scheduled_at || c.created_at)
+                    const formattedTime = formatDate(campaignDate(c))
                     const metricsSent = c.sent_count || 0
                     const metricsOpenRate = metricsSent > 0 ? ((c.open_count || 0) / metricsSent) * 100 : 0
                     const metricsClickRate = metricsSent > 0 ? ((c.click_count || 0) / metricsSent) * 100 : 0
@@ -269,7 +283,7 @@ export default function BrevoDashboard() {
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex flex-col">
                             <span className="font-bold text-gray-900 text-sm">{c.name}</span>
-                            <span className="text-xs text-gray-400 mt-1">#{getShortNumericId(c.id)} • {c.status === "sent" ? "Sent" : "Scheduled"} on {formattedTime}</span>
+                            <span className="text-xs text-gray-400 mt-1">#{getShortNumericId(c.id)} • {campaignDatePrefix(c)} {formattedTime}</span>
                           </div>
                           <div className="flex items-center gap-5 text-right">
                             {c.status === "sent" ? (
@@ -307,7 +321,7 @@ export default function BrevoDashboard() {
                             c.status === "sent" ? "bg-green-50 text-green-700" : "bg-purple-50 text-purple-700"
                           }`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${c.status === "sent" ? "bg-green-500" : "bg-purple-500"}`} />
-                            <span>{c.status === "sent" ? "Sent" : "Scheduled"}</span>
+                            <span>{campaignStatusLabel(c.status)}</span>
                           </span>
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
                             {isWhatsapp ? <MessageSquare size={11} /> : <Mail size={11} />}
@@ -366,7 +380,7 @@ export default function BrevoDashboard() {
               <div className="p-4 border border-purple-100 bg-purple-50/40 rounded-xl">
                 <div className="text-[10px] font-bold text-purple-800 uppercase tracking-wider">Destinations</div>
                 <div className="text-2xl font-extrabold text-purple-950 mt-1">
-                  {new Set(effectiveTrips.map(t => t.city || t.title.split("·")[0]?.trim())).size || 3}
+                  {new Set(effectiveTrips.map(t => t.city || (t.title || "").split("·")[0]?.trim()).filter(Boolean)).size}
                 </div>
               </div>
             </div>
@@ -464,7 +478,7 @@ export default function BrevoDashboard() {
                 ) : (
                   data.recent_campaigns.slice(0, 3).map(c => {
                     const isWhatsapp = c.name.toLowerCase().includes("whatsapp")
-                    const formattedTime = formatDate(c.sent_at || c.scheduled_at || c.created_at)
+                    const formattedTime = formatDate(campaignDate(c))
                     const metricsSent = c.sent_count || 0
                     const metricsOpenRate = metricsSent > 0 ? ((c.open_count || 0) / metricsSent) * 100 : 0
                     const metricsClickRate = metricsSent > 0 ? ((c.click_count || 0) / metricsSent) * 100 : 0
@@ -473,12 +487,12 @@ export default function BrevoDashboard() {
                       <div key={c.id} className="p-4 border border-gray-100 bg-white rounded-2xl shadow-sm hover:shadow-md transition-all flex justify-between items-start">
                         <div className="flex flex-col max-w-[55%]">
                           <span className="font-bold text-gray-900 text-sm overflow-hidden text-overflow-ellipsis whitespace-nowrap block" title={c.name}>{c.name}</span>
-                          <span className="text-xs text-gray-400 mt-1">#{getShortNumericId(c.id)} • Sent on {formattedTime}</span>
+                          <span className="text-xs text-gray-400 mt-1">#{getShortNumericId(c.id)} • {campaignDatePrefix(c)} {formattedTime}</span>
                           
                           <div className="flex items-center gap-2 mt-2.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-50 text-green-700">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                              <span>Sent</span>
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${isSentLike(c) ? "bg-green-50 text-green-700" : c.status === "failed" ? "bg-red-50 text-red-700" : "bg-gray-100 text-gray-600"}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${isSentLike(c) ? "bg-green-500" : c.status === "failed" ? "bg-red-500" : "bg-gray-400"}`} />
+                              <span>{campaignStatusLabel(c.status)}</span>
                             </span>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">
                               {isWhatsapp ? <MessageSquare size={9} /> : <Mail size={9} />}
@@ -527,6 +541,9 @@ export default function BrevoDashboard() {
               </div>
 
               <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                {effectiveParticipants.length === 0 && (
+                  <p className="text-xs text-gray-400 italic">{t("brevo.no_bookings_yet", "No bookings yet.")}</p>
+                )}
                 {effectiveParticipants.map((p) => {
                   const initials = p.name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()
                   return (
@@ -544,11 +561,11 @@ export default function BrevoDashboard() {
 
                       <div className="text-right shrink-0">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          p.status === "Paid" || p.status === "Confirmed" 
+                          ["confirmed", "completed", "paid", "paid_deposit", "fully_paid"].includes(p.status)
                             ? "bg-green-50 text-green-700 border border-green-150"
                             : "bg-amber-50 text-amber-700 border border-amber-150"
                         }`}>
-                          {p.status}
+                          {p.statusLabel}
                         </span>
                         <p className="text-[10px] text-gray-400 mt-1">{p.date}</p>
                       </div>
@@ -562,7 +579,7 @@ export default function BrevoDashboard() {
               onClick={() => navigate("/brevo/contacts")}
               className="text-center text-xs font-bold text-green-700 hover:text-green-800 transition-colors mt-6 hover:underline cursor-pointer block w-full"
             >
-              Go to Contacts & Participants →
+              {t("brevo.go_to_contacts_participants", "Go to Contacts & Participants")} →
             </button>
           </div>
 

@@ -20,6 +20,16 @@ const storage = {
 
 export const isAdmin = () => storage.getUser()?.role === "admin"
 
+// Admin Portal permission levels (client feedback 26/11): role "admin" is the
+// Master User, "staff" (and the legacy "manager") the Staff User. Customers,
+// guides and suppliers have no access to the admin panel. isAdmin() above
+// means Master User.
+export const STAFF_ROLES = ["admin", "manager", "staff"]
+export const isStaffRole = (role) => STAFF_ROLES.includes(String(role || "").toLowerCase())
+export const isMasterRole = (role) => String(role || "").toLowerCase() === "admin"
+export const isStaff = () => isStaffRole(storage.getUser()?.role)
+export const isMaster = isAdmin
+
 let refreshPromise = null
 
 async function request(path, options = {}) {
@@ -109,6 +119,9 @@ export const authApi = {
   },
   forgotPassword: (email)              => json("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword:  (token, new_password) => json("/auth/reset-password",  { method: "POST", body: JSON.stringify({ token, new_password }) }),
+  // Invitation from a Master User (public): who it is for, then set the password.
+  inviteInfo:     (token)              => json("/auth/invite-info",    { method: "POST", body: JSON.stringify({ token }) }),
+  acceptInvite:   (token, password)    => json("/auth/accept-invite",  { method: "POST", body: JSON.stringify({ token, password }) }),
   setTokens:  storage.setTokens,
   clearTokens: storage.clear,
   getUser:    storage.getUser,
@@ -260,12 +273,9 @@ export const paymentsApi = {
   // Admin Endpoints
   getBalance:           ()          => json("/payments/admin/balance"),
   listBusinessPayments: (skip = 0, limit = 200) => json(`/payments/admin/business-payments?skip=${skip}&limit=${limit}`),
-  listPayoutAccounts:   (skip = 0, limit = 100) => json(`/payments/admin/payout-accounts?skip=${skip}&limit=${limit}`),
-  createPayoutAccount:  (data)      => json("/payments/admin/payout-accounts", { method: "POST", body: JSON.stringify(data) }),
-  listPayouts:          (skip = 0, limit = 100) => json(`/payments/admin/payouts`, { method: "GET" }),
-  createPayout:         (data)      => json("/payments/admin/payouts", { method: "POST", body: JSON.stringify(data) }),
-  listVirtualCards:     (skip = 0, limit = 100) => json(`/payments/admin/wetravel-cards?skip=${skip}&limit=${limit}`),
-  createVirtualCard:    (data)      => json("/payments/admin/wetravel-cards", { method: "POST", body: JSON.stringify(data) }),
+  // Payment methods administration (Master user): switches + bank-transfer details.
+  getPaymentMethods:    ()          => json("/payments/admin/payment-methods"),
+  savePaymentMethods:   (data)      => json("/payments/admin/payment-methods", { method: "PUT", body: JSON.stringify(data) }),
   // Personalized Payment Links
   listLinks:            (params = {}) => {
     const q = new URLSearchParams(params).toString()
@@ -416,6 +426,15 @@ export const analyticsApi = {
   dashboard: () => json("/analytics/dashboard"),
   revenue:   () => json("/analytics/revenue"),
   bookings:  () => json("/analytics/bookings"),
+}
+
+// ── Reports (client feedback 26/11): server-paged, staff only ──
+// Each takes a filters object ({ skip, limit, sort, ... }); empty values are dropped.
+export const reportsApi = {
+  transactions: (filters = {}) => json(`/reports/transactions${leadsQuery(filters)}`),
+  bookings:     (filters = {}) => json(`/reports/bookings${leadsQuery(filters)}`),
+  travelers:    (filters = {}) => json(`/reports/travelers${leadsQuery(filters)}`),
+  packages:     (filters = {}) => json(`/reports/packages${leadsQuery(filters)}`),
 }
 
 // ── Portal / Profile ────────────────────────────────────
@@ -671,11 +690,24 @@ export const mediaApi = {
 
 // ── Users (admin) ───────────────────────────────────────
 export const usersApi = {
-  list:   ()          => json("/users"),
+  // Admin Portal users only (Master + Staff). params { skip, limit, search, envelope }:
+  // envelope=true → { items, total, skip, limit }; otherwise a plain array.
+  list:   (params = {}) => {
+    const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""))).toString()
+    return json(`/users${qs ? `?${qs}` : ""}`)
+  },
   get:    (id)        => json(`/users/${id}`),
   create: (data)      => json("/users",       { method: "POST",   body: JSON.stringify(data) }),
   update: (id, data)  => json(`/users/${id}`, { method: "PUT",    body: JSON.stringify(data) }),
   delete: (id)        => json(`/users/${id}`, { method: "DELETE" }),
+  // Master only. data { email, role: "admin"|"staff", first_name?, last_name?, phone?, job_title? }
+  // → { user, email_sent, invite_link (only when the email wasn't sent), expires_at }
+  invite:       (data) => json("/users/invite",      { method: "POST", body: JSON.stringify(data) }),
+  resendInvite: (id)   => json(`/users/${id}/invite`, { method: "POST" }),
+  // Logged-in user's own UI preferences ({ dashboard, contactsColumns, ... }).
+  // saveMyPreferences merges by top-level key (null removes a key) and returns the full object.
+  getMyPreferences:  ()      => json("/users/me/preferences"),
+  saveMyPreferences: (patch) => json("/users/me/preferences", { method: "PUT", body: JSON.stringify(patch) }),
 }
 
 const TOURS_SERVICE_BASE = import.meta.env.VITE_TOURS_API_BASE_URL || "http://localhost:8000/tours/api"
@@ -795,6 +827,7 @@ function tripInquiryToInquiry(i) {
     source: "trip",
     createdAt: i.createdAt,
     brevoContactId: i.brevoContactId,
+    formFields: i.formFields || null,
   }
 }
 
@@ -806,7 +839,9 @@ export const inquiriesApi = {
       tripServiceJson("/inquiries").then(rows => rows.map(tripInquiryToInquiry)).catch(() => []),
     ])
     const tripFiltered = status ? tripRes.filter(i => i.status === status) : tripRes
-    const merged = [...(toursRes?.data || []), ...tripFiltered]
+    // tours_service rows carry the website/form in `source`; expose it as `origin` like trip rows.
+    const toursRows = (toursRes?.data || []).map(r => ({ ...r, origin: r.origin ?? r.source ?? null }))
+    const merged = [...toursRows, ...tripFiltered]
     merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     return { data: merged }
   },
@@ -826,6 +861,34 @@ export const inquiriesApi = {
   delete: (id) => isTripServiceId(id)
     ? tripServiceJson(`/inquiries/${id}`, { method: "DELETE" })
     : toursJson(`/inquiries/${id}`, { method: "DELETE" }),
+  // Client feedback 26/11 B3: short one-line preview of the web-form message for
+  // the Inquiries list (legacy "--- Inquiry Details ---" blocks are left out).
+  messagePreview: (message, max = 80) => {
+    const full = String(message || "").trim()
+    const own = full.split("--- Inquiry Details ---")[0].trim() || full
+    const flat = own.replace(/\s+/g, " ")
+    return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat
+  },
+  // Client feedback 26/11 B2: prefilled reply, branded Artchitectours (never "We Travel").
+  // Sent to the customer, so it stays in English rather than the admin's UI language.
+  replyDraft: (inquiry) => {
+    const type = inquiry?.formType ? (INQUIRY_TYPE_LABELS[inquiry.formType] || inquiry.formType) : ""
+    const name = inquiry?.name?.trim() || inquiry?.firstName || ""
+    return {
+      subject: `Re: Your inquiry to Artchitectours${type ? ` – ${type}` : ""}`,
+      body: `Dear ${name || "traveller"},\n\nThank you for contacting Artchitectours about your request. \n\n`,
+    }
+  },
+}
+
+// Human labels for the tours_service form types (trip-service sends readable types already).
+const INQUIRY_TYPE_LABELS = {
+  "contact": "Contact",
+  "tour-package": "Tour package",
+  "tailor-made": "Tailor-made tour",
+  "talk": "Architecture talk",
+  "workshop": "Architecture workshop",
+  "workshops": "Architecture workshop",
 }
 
 // Trips shown on the public trips site (artchitectours-grid-journey). These are
@@ -1088,9 +1151,10 @@ export const brevoApi = {
     removeContact:(id, contactId)    => brevoJson(`/lists/${id}/contacts/${contactId}`, { method: "DELETE" }),
   },
   attributes: {
-    list:   ()     => brevoJson("/attributes"),
-    create: (data) => brevoJson("/attributes",     { method: "POST", body: JSON.stringify(data) }),
-    delete: (id)   => brevoJson(`/attributes/${id}`, { method: "DELETE" }),
+    list:   ()     => brevoJson("/contacts/attributes"),
+    create: (data) => brevoJson("/contacts/attributes",     { method: "POST", body: JSON.stringify(data) }),
+    update: (id, data) => brevoJson(`/contacts/attributes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    delete: (id)   => brevoJson(`/contacts/attributes/${id}`, { method: "DELETE" }),
   },
   segments: {
     list:        ()                    => brevoJson("/segments"),
