@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../store/useTripsStore'
 import { getCalendarDays, getMonthName, formatDate, STATUS_CONFIG } from '../utils/tripUtils'
+import { X } from 'lucide-react'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -176,7 +177,7 @@ export default function CalendarView() {
             >
               <div style={{ padding: '16px 20px', borderBottom: '1px solid #E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <h3 style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>Trip Details</h3>
-                <button onClick={() => setSelectedTrip(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', color: '#6B7280' }}>✕</button>
+                <button onClick={() => setSelectedTrip(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'flex', padding: 0 }} aria-label="Close"><X size={16} /></button>
               </div>
               {selectedTrip.coverImage && (
                 <div style={{ height: 160, overflow: 'hidden', flexShrink: 0 }}>

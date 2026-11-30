@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "./PageLayout"
+import { Check } from "lucide-react"
 
 const inputStyle = {
   width: "100%",
@@ -230,7 +231,7 @@ export default function TripPageTemplate({
             {sent ? (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                 style={{ textAlign: "center", padding: "32px 0", color: "#000", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em" }}>
-                <div style={{ fontSize: "1.8rem", marginBottom: "12px" }}>✓</div>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "12px" }}><Check size={28} /></div>
                 MESSAGE SENT!
                 <div style={{ fontSize: "0.62rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>We'll be in touch shortly.</div>
               </motion.div>

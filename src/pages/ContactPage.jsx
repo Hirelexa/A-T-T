@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
 import { inquiriesApi } from "../lib/api"
+import { Check } from "lucide-react"
 
 const labelStyle = {
   display: "block",
@@ -259,7 +260,7 @@ export default function ContactPage() {
                 animate={{ opacity: 1 }}
                 style={{ textAlign: "center", padding: "32px 0", color: "#000", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em" }}
               >
-                <div style={{ fontSize: "1.8rem", marginBottom: "12px" }}>✓</div>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "12px" }}><Check size={28} /></div>
                 Thank you very much, you have been successfully registered!
               </motion.div>
             ) : (

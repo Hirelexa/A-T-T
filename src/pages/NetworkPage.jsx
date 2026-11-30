@@ -4,6 +4,7 @@ import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { networkApi } from "../lib/api"
 import { formatDate } from "../utils/dates"
+import { Search, ChevronDown, ChevronUp, Columns3, ExternalLink, Star, X } from "lucide-react"
 
 const PAGE_SIZE = 10
 
@@ -331,7 +332,7 @@ export default function NetworkPage() {
                                onClick={() => { setShowFilters(f => !f); setShowEditColumns(false) }}
                                style={{ height: 38, padding: "0 16px", border: showFilters ? "1px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 6, background: showFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                              >
-                               {t("actions.filter", "Filters")} {(filterCountry || filterTravelType) && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#2563EB" }}>▾</span>
+                               {t("actions.filter", "Filters")} {(filterCountry || filterTravelType) && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <ChevronDown size={14} color="#2563EB" style={{ verticalAlign: "-2px" }} />
                              </button>
                              {showFilters && (
                                <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 260 }}>
@@ -352,7 +353,7 @@ export default function NetworkPage() {
                           </div>
 
                           <div style={{ position: "relative", width: 300 }}>
-                             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#2563EB", fontSize: "0.9rem" }}>🔍</span>
+                             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#2563EB", display: "flex" }}><Search size={15} /></span>
                              <input
                                type="text"
                                placeholder={t("actions.search", "Search")}
@@ -369,7 +370,7 @@ export default function NetworkPage() {
                             onClick={() => { setShowEditColumns(f => !f); setShowFilters(false) }}
                             style={{ height: 38, padding: "0 16px", border: "1px solid #2563EB", borderRadius: 6, background: showEditColumns ? "#F0FAFB" : "#fff", color: "#2563EB", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                           >
-                            {t("network.edit_columns", "Edit Columns")} <span style={{ fontSize: "1.1rem" }}>◫</span>
+                            {t("network.edit_columns", "Edit Columns")} <Columns3 size={15} style={{ verticalAlign: "-3px" }} />
                           </button>
                           {showEditColumns && (
                             <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 0", boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 200 }}>
@@ -399,11 +400,11 @@ export default function NetworkPage() {
                        <table style={{ width: "100%", minWidth: 900, borderCollapse: "collapse", fontSize: "0.85rem", color: "#4B5563" }}>
                          <thead>
                            <tr style={{ borderBottom: "1px solid #E5E7EB" }}>
-                             <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("form.name", "Name")} <span style={{ color: "#2563EB" }}>▲</span></th>
+                             <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("form.name", "Name")} <ChevronUp size={13} color="#2563EB" style={{ verticalAlign: "-2px" }} /></th>
                              {visibleColumns.countries   && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.operating_countries", "Operating Countries")}</th>}
                              {visibleColumns.travelTypes && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.travel_types", "Travel Types")}</th>}
                              {visibleColumns.trustLevel  && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.trust_level", "Trust Level")}</th>}
-                             {visibleColumns.ratings     && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.ratings", "Ratings")} <span style={{ fontSize: "0.7rem" }}>▾</span></th>}
+                             {visibleColumns.ratings     && <th style={{ padding: "16px 24px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>{t("network.ratings", "Ratings")} <ChevronDown size={13} style={{ verticalAlign: "-2px" }} /></th>}
                              <th style={{ padding: "16px 24px" }}></th>
                            </tr>
                          </thead>
@@ -425,7 +426,7 @@ export default function NetworkPage() {
                                    <td style={{ padding: "20px 24px" }}>
                                      <span style={{ color: "#2563EB", cursor: "pointer", fontWeight: 500 }}>
                                        {partner.business_name || "—"}
-                                       {partner.website_url && <span style={{ fontSize: "0.75rem", marginLeft: 4 }}>↗</span>}
+                                       {partner.website_url && <ExternalLink size={12} style={{ marginLeft: 4, verticalAlign: "-1px" }} />}
                                      </span>
                                    </td>
                                    {visibleColumns.countries && (
@@ -458,7 +459,7 @@ export default function NetworkPage() {
                                    {visibleColumns.ratings && (
                                      <td style={{ padding: "20px 24px" }}>
                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                         <span style={{ color: stars > 0 ? "#2563EB" : "#E5E7EB", letterSpacing: 2, fontSize: "1rem" }}>{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span>
+                                         <span style={{ display: "inline-flex", gap: 2 }}>{Array.from({ length: 5 }, (_, k) => <Star key={k} size={15} fill={k < stars ? "#2563EB" : "none"} color={k < stars ? "#2563EB" : "#E5E7EB"} />)}</span>
                                          <span style={{ color: "#9CA3AF", fontSize: "0.82rem" }}>({partner.review_count})</span>
                                        </div>
                                      </td>
@@ -515,7 +516,7 @@ export default function NetworkPage() {
                            onClick={() => setShowMarketplaceFilters(f => !f)}
                            style={{ height: 42, padding: "0 16px", border: showMarketplaceFilters ? "1px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 6, background: showMarketplaceFilters ? "#F0FAFB" : "#fff", color: "#4B5563", fontFamily: "inherit", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
                          >
-                           {t("actions.filter", "Filters")} {marketplaceSearch && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <span style={{ color: "#2563EB" }}>▾</span>
+                           {t("actions.filter", "Filters")} {marketplaceSearch && <span style={{ background: "#2563EB", color: "#fff", borderRadius: "50%", width: 16, height: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>!</span>} <ChevronDown size={14} color="#2563EB" style={{ verticalAlign: "-2px" }} />
                          </button>
                          {showMarketplaceFilters && (
                            <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.1)", zIndex: 30, minWidth: 280 }}>
@@ -772,9 +773,10 @@ export default function NetworkPage() {
                 <div style={{ background: "#fff", width: 640, borderRadius: 12, padding: 32, position: "relative", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", maxHeight: "90vh", overflowY: "auto" }}>
                    <button
                      onClick={() => setIsModalOpen(false)}
-                     style={{ position: "absolute", top: 24, right: 24, background: "transparent", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer", lineHeight: 1 }}
+                     style={{ position: "absolute", top: 24, right: 24, background: "transparent", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer", lineHeight: 1, display: "flex", padding: 0 }}
+                     aria-label="Close"
                    >
-                     ✕
+                     <X size={22} />
                    </button>
 
                    <h2 style={{ fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", marginBottom: 24, fontFamily: "inherit" }}>Create new post</h2>
@@ -895,7 +897,7 @@ export default function NetworkPage() {
            {msgModal && (
              <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.45)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }}>
                <div style={{ background: "#fff", width: 520, borderRadius: 12, padding: 32, boxShadow: "0 10px 25px rgba(0,0,0,0.12)", position: "relative" }}>
-                 <button onClick={() => setMsgModal(null)} style={{ position: "absolute", top: 20, right: 20, background: "transparent", border: "none", fontSize: "1.4rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                 <button onClick={() => setMsgModal(null)} style={{ position: "absolute", top: 20, right: 20, background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }} aria-label="Close"><X size={22} /></button>
                  <h2 style={{ fontSize: "1.15rem", fontWeight: 600, color: "#4B5563", marginBottom: 6, fontFamily: "inherit" }}>Send Message</h2>
                  <p style={{ fontSize: "0.85rem", color: "#6B7280", marginBottom: 20 }}>To: <strong>{msgModal.name}</strong></p>
                  <textarea

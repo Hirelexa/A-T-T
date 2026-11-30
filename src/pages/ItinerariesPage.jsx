@@ -7,7 +7,12 @@ import DateInput from "../components/DateInput"
 import MediaPicker, { uploadImageFile, useUploadLimits } from "../components/MediaPicker"
 import { formatDate, formatDateRange as formatDmyRange } from "../utils/dates"
 import { TRANSPORT_MODES, getTransportMode, normalizeExternalUrl, normalizeInlineLinks } from "../features/itineraries/itineraryUtils"
-import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser, BookOpen, Briefcase, Archive } from "lucide-react"
+import { Pencil, Eye, MoreVertical, ChevronDown, X, Copy, Check, Trash2, ArrowUp, ArrowDown, Plus, CornerDownLeft, Undo, Redo, Image, Link, List, Bed, Camera, Utensils, Car, Plane, Info, FileText, Megaphone, MousePointer, Eraser, BookOpen, Briefcase, Archive,
+  Calendar, Clock, MapPin, BedDouble, LogIn, LogOut, Phone, Hourglass, Map as MapIcon, ExternalLink, EyeOff, ListOrdered, Smile, Upload, Search, Library } from "lucide-react"
+import { ItineraryIcon } from "../features/itineraries/itineraryIcons"
+
+// Small icon sitting inline before a line of text.
+const INLINE_ICON = { verticalAlign: "-2px", marginRight: 4, flexShrink: 0 }
 import { itineraryDocsApi, libraryBlocksApi, authApi, paymentsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import CRMPage from "./CRMPage"
@@ -254,7 +259,7 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
           {row.name}
         </div>
         <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}>
-          <span>{hasRange ? "📅" : "🗨"}</span> {dateLabel}
+          {hasRange ? <Calendar size={13} /> : <Clock size={13} />} {dateLabel}
         </div>
       </td>
       <td style={{ padding: "16px 24px", color: "#6B7280", fontFamily: "inherit" }}>{row.customer_name || ""}</td>
@@ -282,8 +287,8 @@ function ItineraryListRow({ row, isLast, onStatusChange, onDuplicate, onArchive,
             <ThreeDotsMenu 
               onOpenChange={setMenuOpen}
               options={[
-                { label: "📄 Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
-                row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
+                { label: "Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
+                row.status === "Confirmed" ? { label: "Record Payment", onClick: () => onRecordPayment(row) } : null,
                 { label: "Duplicate", onClick: () => onDuplicate(row.id) },
                 { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
               ].filter(Boolean)} 
@@ -437,88 +442,88 @@ const BLOCK_TYPES = [
 
 const ALL_ICONS_BY_CATEGORY = {
   Activity: [
-    { name: "camera", label: "📷" },
-    { name: "binoculars", label: "🔭" },
-    { name: "ticket", label: "🎫" },
-    { name: "bicycle", label: "🚲" },
-    { name: "users", label: "👥" },
-    { name: "ski", label: "🎿" },
-    { name: "attraction", label: "🏛️" },
-    { name: "graduation", label: "🎓" },
-    { name: "golf", label: "⛳" },
-    { name: "pray", label: "🙏" },
-    { name: "music", label: "🎵" },
-    { name: "soccer", label: "⚽" },
-    { name: "football", label: "🏈" },
-    { name: "hiking", label: "🥾" },
-    { name: "mountain", label: "🏔️" },
-    { name: "chef", label: "🧑‍🍳" },
-    { name: "yoga", label: "🧘" },
-    { name: "spa", label: "🧴" },
-    { name: "beach", label: "🏖️" },
-    { name: "swimming", label: "🏊" },
-    { name: "snorkeling", label: "🤿" },
-    { name: "surfing", label: "🏄" },
-    { name: "kayaking", label: "🛶" },
-    { name: "boat", label: "⛵" },
-    { name: "leaf", label: "🍃" },
-    { name: "sledding", label: "🛷" },
-    { name: "campfire", label: "🔥" },
-    { name: "palette", label: "🎨" },
-    { name: "dumbbell", label: "🏋️" },
-    { name: "archery", label: "🏹" },
-    { name: "horse", label: "🐎" },
-    { name: "running", label: "🏃" }
+    { name: "camera" },
+    { name: "binoculars" },
+    { name: "ticket" },
+    { name: "bicycle" },
+    { name: "users" },
+    { name: "ski" },
+    { name: "attraction" },
+    { name: "graduation" },
+    { name: "golf" },
+    { name: "pray" },
+    { name: "music" },
+    { name: "soccer" },
+    { name: "football" },
+    { name: "hiking" },
+    { name: "mountain" },
+    { name: "chef" },
+    { name: "yoga" },
+    { name: "spa" },
+    { name: "beach" },
+    { name: "swimming" },
+    { name: "snorkeling" },
+    { name: "surfing" },
+    { name: "kayaking" },
+    { name: "boat" },
+    { name: "leaf" },
+    { name: "sledding" },
+    { name: "campfire" },
+    { name: "palette" },
+    { name: "dumbbell" },
+    { name: "archery" },
+    { name: "horse" },
+    { name: "running" }
   ],
   General: [
-    { name: "compass", label: "🧭" },
-    { name: "book", label: "📖" },
-    { name: "location", label: "📍" },
-    { name: "weather", label: "☁️" },
-    { name: "check", label: "✔️" },
-    { name: "x", label: "❌" },
-    { name: "info", label: "ℹ️" },
-    { name: "warning", label: "⚠️" },
-    { name: "megaphone", label: "📢" },
-    { name: "lightbulb", label: "💡" },
-    { name: "userCircle", label: "👤" },
-    { name: "accessibility", label: "♿" },
-    { name: "mail", label: "✉️" },
-    { name: "facebook", label: "ⓕ" },
-    { name: "instagram", label: "📸" },
-    { name: "whatsapp", label: "💬" }
+    { name: "compass" },
+    { name: "book" },
+    { name: "location" },
+    { name: "weather" },
+    { name: "check" },
+    { name: "x" },
+    { name: "info" },
+    { name: "warning" },
+    { name: "megaphone" },
+    { name: "lightbulb" },
+    { name: "userCircle" },
+    { name: "accessibility" },
+    { name: "mail" },
+    { name: "facebook" },
+    { name: "instagram" },
+    { name: "whatsapp" }
   ],
   Accommodation: [
-    { name: "bed", label: "🛏️" },
-    { name: "home", label: "🏠" },
-    { name: "building", label: "🏢" },
-    { name: "tent", label: "⛺" }
+    { name: "bed" },
+    { name: "home" },
+    { name: "building" },
+    { name: "tent" }
   ],
   Meal: [
-    { name: "utensils", label: "🍴" },
-    { name: "riceBowl", label: "🥣" },
-    { name: "coffee", label: "☕" },
-    { name: "wine", label: "🍷" },
-    { name: "cocktail", label: "🍸" },
-    { name: "beer", label: "🍺" },
-    { name: "pizza", label: "🍕" },
-    { name: "burger", label: "🍔" }
+    { name: "utensils" },
+    { name: "riceBowl" },
+    { name: "coffee" },
+    { name: "wine" },
+    { name: "cocktail" },
+    { name: "beer" },
+    { name: "pizza" },
+    { name: "burger" }
   ],
   Transport: [
-    { name: "car", label: "🚗" },
-    { name: "bus", label: "🚌" },
-    { name: "train", label: "🚆" },
-    { name: "ship", label: "🚢" },
-    { name: "taxi", label: "🚕" },
-    { name: "motorcycle", label: "🏍️" },
-    { name: "helicopter", label: "🚁" },
-    { name: "path", label: "〰️" }
+    { name: "car" },
+    { name: "bus" },
+    { name: "train" },
+    { name: "ship" },
+    { name: "taxi" },
+    { name: "motorcycle" },
+    { name: "helicopter" },
+    { name: "path" }
   ],
   Flight: [
-    { name: "airplane", label: "✈️" },
-    { name: "takeoff", label: "🛫" },
-    { name: "landing", label: "🬛" },
-    { name: "globe", label: "🌐" }
+    { name: "airplane" },
+    { name: "takeoff" },
+    { name: "landing" },
+    { name: "globe" }
   ]
 }
 
@@ -1514,19 +1519,19 @@ function CardItem({ row, onStatusChange, onDuplicate, onArchive, onDelete, onEdi
         <div onClick={e => e.stopPropagation()}>
           <ThreeDotsMenu options={[
             { label: "Edit",      onClick: () => onEdit(row) },
-            { label: "📄 Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
-            row.status === "Confirmed" ? { label: "💳 Record Payment", onClick: () => onRecordPayment(row) } : null,
+            { label: "Download PDF", onClick: () => navigate(`/i/editor/itenary/${row.id}?print=true`) },
+            row.status === "Confirmed" ? { label: "Record Payment", onClick: () => onRecordPayment(row) } : null,
             { label: "Duplicate", onClick: () => onDuplicate(row.id) },
             { label: "Delete",    onClick: () => onDelete(row.id), danger: true },
           ].filter(Boolean)} />
         </div>
       </div>
       <div style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-        <span>{hasRange ? "📅" : "🗨"}</span> {dateLabel}
+        {hasRange ? <Calendar size={13} /> : <Clock size={13} />} {dateLabel}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: "0.75rem", color: "#9CA3AF", display: "flex", alignItems: "center", gap: 6 }}>
-          <span>🗨</span> {formatUpdated(row.updated_at || row.created_at)}
+          <Clock size={13} /> {formatUpdated(row.updated_at || row.created_at)}
         </span>
         <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#2563EB", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700 }}>
           {row.owner_initial || "?"}
@@ -1741,76 +1746,60 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
     }
   }
 
-  const ROW1_TYPES = [
-    { type: "accommodation", label: "Accommodation", icon: "🏨" },
-    { type: "activity", label: "Activity", icon: "🎫" },
-    { type: "meal", label: "Meal", icon: "🍽️" },
-    { type: "transport", label: "Transport", icon: "🚗" },
-    { type: "flight", label: "Flight", icon: "✈️" },
-    { type: "information", label: "Information", icon: "ℹ️" },
-  ]
-
-  const ROW2_TYPES = [
-    { type: "text", label: "Text", icon: "📄" },
-    { type: "highlight", label: "Highlight", icon: "⚠️" },
-    { type: "image", label: "Image", icon: "🖼️" },
-    { type: "bookingButton", label: "Booking Button", icon: "🔘" },
-  ]
-
   const getSelectableIconsForType = (itemType) => {
     switch (itemType) {
       case "accommodation":
         return [
-          { name: "bed", label: "🛏️" },
-          { name: "home", label: "🏠" },
-          { name: "building", label: "🏢" },
-          { name: "tent", label: "⛺" }
+          { name: "bed" },
+          { name: "home" },
+          { name: "building" },
+          { name: "tent" }
         ]
       case "activity":
         return [
-          { name: "camera", label: "📷" },
-          { name: "binoculars", label: "🔭" },
-          { name: "ticket", label: "🎫" },
-          { name: "bicycle", label: "🚲" },
-          { name: "group", label: "👥" },
-          { name: "ski", label: "🎿" },
-          { name: "attraction", label: "🏛️" }
+          { name: "camera" },
+          { name: "binoculars" },
+          { name: "ticket" },
+          { name: "bicycle" },
+          { name: "group" },
+          { name: "ski" },
+          { name: "attraction" }
         ]
       case "meal":
         return [
-          { name: "utensils", label: "🍴" },
-          { name: "food", label: "🍔" },
-          { name: "coffee", label: "☕" },
-          { name: "wine", label: "🍷" },
-          { name: "glass", label: "🍸" },
-          { name: "beer", label: "🍺" },
-          { name: "pizza", label: "🍕" }
+          { name: "utensils" },
+          { name: "food" },
+          { name: "coffee" },
+          { name: "wine" },
+          { name: "glass" },
+          { name: "beer" },
+          { name: "pizza" }
         ]
       case "transport":
         return [
-          { name: "car", label: "🚗" },
-          { name: "bus", label: "🚌" },
-          { name: "train", label: "🚆" },
-          { name: "boat", label: "🚢" },
-          { name: "taxi", label: "🚕" },
-          { name: "motorcycle", label: "🏍️" }
+          { name: "car" },
+          { name: "bus" },
+          { name: "train" },
+          { name: "boat" },
+          { name: "taxi" },
+          { name: "motorcycle" }
         ]
       case "flight":
         return [
-          { name: "airplane", label: "✈️" },
-          { name: "takeoff", label: "🛫" },
-          { name: "landing", label: "🬛" },
-          { name: "globe", label: "🌐" }
+          { name: "airplane" },
+          { name: "takeoff" },
+          { name: "landing" },
+          { name: "globe" }
         ]
       case "information":
         return [
-          { name: "compass", label: "🧭" },
-          { name: "book", label: "📖" },
-          { name: "location", label: "📍" },
-          { name: "weather", label: "☁️" },
-          { name: "check", label: "✔️" },
-          { name: "x", label: "❌" },
-          { name: "info", label: "ℹ️" }
+          { name: "compass" },
+          { name: "book" },
+          { name: "location" },
+          { name: "weather" },
+          { name: "check" },
+          { name: "x" },
+          { name: "info" }
         ]
       default:
         return []
@@ -1970,18 +1959,6 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
     onSave(formRef.current)
   }
 
-  const getIconEmoji = (name) => {
-    const mapping = {
-      bed: "🛏️", home: "🏠", building: "🏢", tent: "⛺",
-      camera: "📷", binoculars: "🔭", ticket: "🎫", bicycle: "🚲", group: "👥", ski: "🎿", attraction: "🏛️",
-      utensils: "🍴", food: "🍔", coffee: "☕", wine: "🍷", glass: "🍸", beer: "🍺", pizza: "🍕",
-      car: "🚗", bus: "🚌", train: "🚆", boat: "🚢", taxi: "🚕", motorcycle: "🏍️",
-      airplane: "✈️", takeoff: "🛫", landing: "🬛", globe: "🌐",
-      compass: "🧭", book: "📖", location: "📍", weather: "☁️", check: "✔️", x: "❌", info: "ℹ️",
-      pricing: "🏷️"
-    }
-    return mapping[name] || name
-  }
 
   const renderDescriptionContent = (text, title = "") => {
     if (!text) return null
@@ -2038,33 +2015,33 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
       case "accommodation":
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
-            {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>🏨 Room type: {item.roomType}</div>}
+            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}><MapPin size={14} style={INLINE_ICON} />{item.address}</div>}
+            {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}><BedDouble size={14} style={INLINE_ICON} />Room type: {item.roomType}</div>}
             <div style={twoColGridStyle}>
               {!item.checkInHideDate && item.checkInDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>▶ Check in: {item.checkInDate} {item.checkInTime ? `${item.checkInTime}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><LogIn size={13} style={INLINE_ICON} />Check in: {item.checkInDate} {item.checkInTime ? `${item.checkInTime}` : ""}</div>
               )}
               {!item.checkOutHideDate && item.checkOutDate && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>◀ Check out: {item.checkOutDate} {item.checkOutTime ? `${item.checkOutTime}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><LogOut size={13} style={INLINE_ICON} />Check out: {item.checkOutDate} {item.checkOutTime ? `${item.checkOutTime}` : ""}</div>
               )}
             </div>
-            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
+            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><Phone size={13} style={INLINE_ICON} />{item.phone}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}><Link size={13} style={INLINE_ICON} />{item.website}</div>}
           </div>
         )
       case "activity":
       case "meal":
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
+            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}><MapPin size={14} style={INLINE_ICON} />{item.address}</div>}
             <div style={twoColGridStyle}>
               {!item.hideDate && item.date && (
-                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📅 Date: {item.date} {item.time ? `${item.time}` : ""}</div>
+                <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><Calendar size={13} style={INLINE_ICON} />Date: {item.date} {item.time ? `${item.time}` : ""}</div>
               )}
-              {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>⏳ Duration: {item.duration}</div>}
+              {item.duration && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><Hourglass size={13} style={INLINE_ICON} />Duration: {item.duration}</div>}
             </div>
-            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
+            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><Phone size={13} style={INLINE_ICON} />{item.phone}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}><Link size={13} style={INLINE_ICON} />{item.website}</div>}
           </div>
         )
       case "transport":
@@ -2072,16 +2049,16 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8, borderLeft: "2px solid #E5E7EB", paddingLeft: 12 }}>
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Departure</div>
-              {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.depAddress}</div>}
+              {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}><MapPin size={14} style={INLINE_ICON} />{item.depAddress}</div>}
               {!item.depHideDate && item.depDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.depDate} {item.depTime ? `${item.depTime}` : ""}</div>
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}><Calendar size={13} style={INLINE_ICON} />{item.depDate} {item.depTime ? `${item.depTime}` : ""}</div>
               )}
             </div>
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Arrival</div>
-              {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.arrAddress}</div>}
+              {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}><MapPin size={14} style={INLINE_ICON} />{item.arrAddress}</div>}
               {!item.arrHideDate && item.arrDate && (
-                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}>📅 {item.arrDate} {item.arrTime ? `${item.arrTime}` : ""}</div>
+                <div style={{ fontSize: "0.82rem", color: "#6B7280" }}><Calendar size={13} style={INLINE_ICON} />{item.arrDate} {item.arrTime ? `${item.arrTime}` : ""}</div>
               )}
             </div>
           </div>
@@ -2091,7 +2068,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
             {(item.airline || item.flightNumber) && (
               <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#111827" }}>
-                ✈ {item.airline} {item.flightNumber}
+                <Plane size={14} style={INLINE_ICON} />{item.airline} {item.flightNumber}
               </div>
             )}
             <div style={twoColGridStyle}>
@@ -2141,7 +2118,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
         const theme = colorMap[color] || { border: "#E2E8F0", text: "#334155" };
         return (
           <div style={{ display: "flex", gap: 12, padding: "16px", background: color, border: `1.5px solid ${theme.border}`, borderRadius: 8, color: theme.text, fontSize: "0.85rem", marginTop: 12 }}>
-            <span style={{ fontSize: "1.1rem" }}>📢</span>
+            <Megaphone size={18} style={{ flexShrink: 0, marginTop: 1 }} />
             <div style={{ lineHeight: 1.5, fontFamily: "inherit", flex: 1 }}>{item.description || item.highlightText}</div>
           </div>
         );
@@ -2153,7 +2130,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
           <div style={{ marginTop: 12, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: "0.88rem", color: "#1E293B" }}>
-                <span>🗺️</span>
+                <MapIcon size={16} style={{ flexShrink: 0 }} />
                 <span>{item.title || "Interactive Map"}</span>
                 {item.address && <span style={{ fontWeight: 400, color: "#64748B", fontSize: "0.8rem" }}>({item.address})</span>}
               </div>
@@ -2162,9 +2139,9 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: "#2563EB", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600 }}
+                  style={{ color: "#2563EB", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}
                 >
-                  Open Maps ↗
+                  Open Maps <ExternalLink size={12} />
                 </a>
               )}
             </div>
@@ -2215,14 +2192,14 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                     outline: "none"
                   }}
                 >
-                  {ic.label}
+                  <ItineraryIcon name={ic.name} size={17} />
                 </button>
               ))}
               <span 
                 onClick={() => setIsMoreIconsOpen(prev => !prev)}
-                style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748B", cursor: "pointer", marginLeft: 6 }}
+                style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748B", cursor: "pointer", marginLeft: 6, display: "inline-flex", alignItems: "center", gap: 2 }}
               >
-                More ⋁
+                More <ChevronDown size={13} style={{ transform: isMoreIconsOpen ? "rotate(180deg)" : "none" }} />
               </span>
             </div>
 
@@ -2255,7 +2232,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                             outline: "none"
                           }}
                         >
-                          {ic.label}
+                          <ItineraryIcon name={ic.name} size={17} />
                         </button>
                       ))}
                     </div>
@@ -2281,11 +2258,11 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={hideToggleStyle}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={hideToggleStyle}>{item.checkInHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2295,7 +2272,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={hideToggleStyle}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={hideToggleStyle}>{item.checkOutHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2329,11 +2306,11 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2367,11 +2344,11 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2404,7 +2381,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                       style={sidebarInputStyle}
                     >
                       <option value="">Choose a mode…</option>
-                      {TRANSPORT_MODES.map(m => <option key={m.value} value={m.value}>{m.emoji}  {m.label}</option>)}
+                      {TRANSPORT_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
                     </select>
                   </div>
                   <div>
@@ -2414,11 +2391,11 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827" }}>Departure Point</div>
                   <div>
                     <label style={fieldLabelStyle}>Departure Address</label>
-                    <input value={item.depAddress || ""} onChange={e => updateItem({ depAddress: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <input value={item.depAddress || ""} onChange={e => updateItem({ depAddress: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Departure Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Departure Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2430,11 +2407,11 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827", marginTop: 10 }}>Arrival Point</div>
                   <div>
                     <label style={fieldLabelStyle}>Destination Address</label>
-                    <input value={item.arrAddress || ""} onChange={e => updateItem({ arrAddress: e.target.value })} style={sidebarInputStyle} placeholder="🔍 Search Google Maps" />
+                    <input value={item.arrAddress || ""} onChange={e => updateItem({ arrAddress: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Arrival Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Arrival Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2478,7 +2455,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Dep Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Dep Date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={hideToggleStyle}>{item.depHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2500,7 +2477,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Arr Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Arr Date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={hideToggleStyle}>{item.arrHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -2621,9 +2598,9 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   { k: "italic", label: "I", title: "Italic", style: { fontStyle: "italic" } },
                   { k: "underline", label: "U", title: "Underline", style: { textDecoration: "underline" } },
                   { k: "strike", label: "S", title: "Strikethrough", style: { textDecoration: "line-through" } },
-                  { k: "bullet", label: "☷", title: "Bulleted list", style: {} },
-                  { k: "number", label: "1.", title: "Numbered list", style: {} },
-                  { k: "link", label: "🔗", title: "Insert link", style: {} },
+                  { k: "bullet", label: <List size={15} />, title: "Bulleted list", style: {} },
+                  { k: "number", label: <ListOrdered size={15} />, title: "Numbered list", style: {} },
+                  { k: "link", label: <Link size={14} />, title: "Insert link", style: {} },
                 ].map(b => (
                   <button
                     key={b.k}
@@ -2632,12 +2609,12 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                     aria-label={b.title}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyLibFormat(b.k, updateItem)}
-                    style={{ minWidth: 26, height: 26, border: "none", background: "transparent", borderRadius: 4, cursor: "pointer", color: "#475569", fontWeight: 700, fontFamily: "inherit", ...b.style }}
+                    style={{ minWidth: 26, height: 26, border: "none", background: "transparent", borderRadius: 4, cursor: "pointer", color: "#475569", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center", ...b.style }}
                   >
                     {b.label}
                   </button>
                 ))}
-                <button type="button" title="Emoji" aria-label="Emoji" onClick={() => setShowEmojiPicker(v => !v)} style={{ minWidth: 26, height: 26, border: "none", background: "transparent", borderRadius: 4, cursor: "pointer" }}>😊</button>
+                <button type="button" title="Emoji" aria-label="Emoji" onClick={() => setShowEmojiPicker(v => !v)} style={{ minWidth: 26, height: 26, border: "none", background: "transparent", borderRadius: 4, cursor: "pointer", color: "#475569", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Smile size={16} /></button>
               </div>
             </div>
             {showEmojiPicker && (
@@ -2681,9 +2658,9 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                           const next = cur.filter((_, j) => j !== i)
                           return { images: next, image: next[0] || "" }
                         })}
-                        style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, cursor: "pointer", fontSize: "0.75rem" }}
+                        style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, cursor: "pointer", fontSize: "0.75rem", display: "flex", alignItems: "center", justifyContent: "center" }}
                       >
-                        ✕
+                        <X size={12} />
                       </button>
                     </div>
                   ))}
@@ -2708,7 +2685,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                 onClick={() => importImagesFromWebsite(activeItemIndex, item.id)}
                 style={{ display: "block", margin: "0 auto", background: "transparent", border: "none", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600, fontFamily: "inherit" }}
               >
-                🔗 Import from website
+                <Link size={13} style={INLINE_ICON} />Import from website
               </button>
             </div>
           )
@@ -2777,12 +2754,12 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
                 height: 42, padding: "0 16px", border: "1.5px solid #E5E7EB", borderRadius: 8,
                 background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
-                cursor: "pointer", whiteSpace: "nowrap"
+                cursor: "pointer", whiteSpace: "nowrap", gap: 6
               }}
               onMouseEnter={e => e.currentTarget.style.background = "#E5E7EB"}
               onMouseLeave={e => e.currentTarget.style.background = "#F9FAFB"}
             >
-              📁 Upload
+              <Upload size={15} /> Upload
             </label>
           </div>
           <input 
@@ -3207,7 +3184,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                         </div>
                       )}
                       <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827", fontSize: "1.05rem", marginBottom: 8 }}>
-                        <span style={{ fontSize: "1.1rem" }}>{getIconEmoji(item.icon)}</span>
+                        <ItineraryIcon name={item.icon} size={18} style={{ flexShrink: 0, color: "#475569" }} />
                         <span>{item.title}</span>
                       </div>
                       {renderDescriptionContent(item.description, item.title)}
@@ -3255,7 +3232,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             {/* Search Bar */}
             <div style={{ marginBottom: 24 }}>
               <div style={{ position: "relative" }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }}>🔍</span>
+                <Search size={16} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }} />
                 <input 
                   placeholder="Search library items" 
                   style={{ width: "100%", height: 42, paddingLeft: 40, paddingRight: 14, border: "1.5px solid #E2E8F0", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} 
@@ -3723,7 +3700,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
               <div style={{ position: "relative", flex: 1, maxWidth: 360 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
+                <Search size={16} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }} />
                 <input
                   placeholder={t("crm.search_itineraries_placeholder", "Search for itineraries and customers")}
                   value={searchTerm}
@@ -3846,7 +3823,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
 
             {/* Search */}
             <div style={{ position: "relative", marginBottom: 24 }}>
-              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
+              <Search size={16} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }} />
               <input
                 value={libSearch}
                 onChange={e => setLibSearch(e.target.value)}
@@ -3859,7 +3836,7 @@ export default function ItinerariesPage({ embed = false, embeddedTab = null }) {
               <div style={{ textAlign: "center", color: "#9CA3AF", paddingTop: 60, fontFamily: "inherit" }}>{t("crm.loading", "Loading...")}</div>
             ) : filteredBlocks.length === 0 ? (
               <div style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, padding: "60px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: "2rem", marginBottom: 12 }}>📚</div>
+                <Library size={32} style={{ marginBottom: 12, color: "#94A3B8" }} />
                 <p style={{ fontFamily: "inherit", fontWeight: 600, color: "#4B5563", margin: "0 0 6px" }}>
                   {t("crm.no_library_found", "No library contents found.")}
                 </p>

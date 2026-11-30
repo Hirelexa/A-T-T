@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
-import { Download, RefreshCw, Search, X, FileText, BookOpen, Users } from "lucide-react"
+import { Download, RefreshCw, Search, X, FileText, BookOpen, Users, ExternalLink } from "lucide-react"
 import BrevoSidebarLayout from "../components/BrevoSidebarLayout"
 import { leadsApi } from "../lib/api"
 import { C, s, Toast, useToast, Badge, PageHeader, Notice, downloadBlob } from "../components/adminUi"
@@ -286,7 +286,7 @@ export default function LeadsPage() {
                         ? (
                           <div>
                             <div style={{ color: C.dark }}>{r.tripTitle || r.tripSlug}</div>
-                            {r.pageUrl && <a href={r.pageUrl} target="_blank" rel="noreferrer" style={{ fontSize: "0.7rem", color: C.subtle }}>page ↗</a>}
+                            {r.pageUrl && <a href={r.pageUrl} target="_blank" rel="noreferrer" style={{ fontSize: "0.7rem", color: C.subtle, display: "inline-flex", alignItems: "center", gap: 3 }}>page <ExternalLink size={11} /></a>}
                           </div>
                         )
                         : <span style={{ color: C.subtle }}>{r.kind === "catalogue" ? "Trips catalogue" : "—"}</span>}

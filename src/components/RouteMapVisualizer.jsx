@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Navigation, Compass, Layers, Globe } from 'lucide-react'
+import { Navigation, Compass, Layers, Globe, MapPin, Trash2 } from 'lucide-react'
+import { itineraryIconSvg } from '../features/itineraries/itineraryIcons'
 import {
   KNOWN_LOCATIONS,
   normalizeLocationKey,
@@ -198,8 +199,8 @@ export default function RouteMapVisualizer({
         const btn = document.createElement('button')
         btn.type = 'button'
         btn.className = 'rmv-remove-stop'
-        btn.textContent = '🗑️ Remove stop'
-        btn.style.cssText = 'background:#FEE2E2;border:1px solid #FCA5A5;color:#DC2626;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;'
+        btn.innerHTML = `${itineraryIconSvg(Trash2, { size: 11 })} Remove stop`
+        btn.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;border:1px solid #FCA5A5;color:#DC2626;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;'
         L.DomEvent.disableClickPropagation(btn)
         L.DomEvent.on(btn, 'click', (e) => {
           L.DomEvent.stop(e)
@@ -455,7 +456,7 @@ export default function RouteMapVisualizer({
                 transition: 'all 0.15s'
               }}
             >
-              <span>🧭</span>
+              <Compass size={14} aria-hidden="true" />
               <span>Full Route (All)</span>
             </button>
 
@@ -519,8 +520,8 @@ export default function RouteMapVisualizer({
                       {loc.text}
                     </span>
                     {isLocActive && (
-                      <span style={{ fontSize: '0.7rem', color: '#EA580C', fontWeight: 700 }}>
-                        📍 Focused
+                      <span style={{ fontSize: '0.7rem', color: '#EA580C', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <MapPin size={11} aria-hidden="true" /> Focused
                       </span>
                     )}
                   </button>

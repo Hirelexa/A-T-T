@@ -5,7 +5,10 @@ import {
   CornerDownLeft, ChevronLeft, Eye, Settings, Share2, Copy, Check, Eraser,
   Bed, Camera, Utensils, Car, Plane, Compass, Megaphone, Image, MousePointer, Search,
   Smartphone, MessageSquare, ExternalLink, Send, HelpCircle, CheckCircle, Lock, Globe, DollarSign, Calendar, Mail, User, Link as LinkIcon, FileText, Upload, Download, Loader2, RefreshCw, AlertCircle, Info, ArrowRight, ArrowLeftRight, CheckCircle2,
-  Paperclip, Save, AlertTriangle
+  Paperclip, Save, AlertTriangle,
+  MapPin, PlaneTakeoff, PlaneLanding, LogIn, LogOut, Clock, Hourglass, BedDouble, Phone, Play,
+  Map as MapIcon, GripVertical, Zap, EyeOff, Lightbulb, List, ListOrdered, Smile, Sparkles, Type,
+  MousePointerClick, CloudCheck, Library, Star, ChevronDown
 } from "lucide-react"
 import { itineraryDocsApi, tripsApi, crmApi, flightApi, libraryBlocksApi } from "../lib/api"
 import { useLanguage } from "../i18n"
@@ -31,6 +34,10 @@ import { renderFormattedText as renderSharedFormattedText } from "../features/it
 import { numberLocations, searchPlaces } from "../features/itineraries/geocode"
 import InclusionsDnd from "../features/itineraries/InclusionsDnd"
 import LocationPointInput from "../features/itineraries/LocationPointInput"
+import { ItineraryIcon } from "../features/itineraries/itineraryIcons"
+
+// Small icon sitting inline before a line of text.
+const INLINE_ICON = { verticalAlign: "-2px", marginRight: 4, flexShrink: 0 }
 
 // Destination photo catalog mapping key architectural destinations & topics to authentic photos
 export const DESTINATION_PHOTOS = {
@@ -514,7 +521,7 @@ export function AirportAutocompleteInput({ value, onChange, onSelectAirport, pla
             }}
             title="Clear"
           >
-            ✕
+            <X size={13} />
           </button>
         ) : null}
       </div>
@@ -620,7 +627,7 @@ export const iconBtnStyle = {
 }
 
 // LocationSearchInput with Google Maps / OpenStreetMap Nominatim search, declared outside component to preserve DOM focus
-export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "🔍 Search Google Maps", style = {}, inputId }) {
+export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "Search Google Maps", style = {}, inputId }) {
   const [query, setQuery] = useState(value || "")
   const [results, setResults] = useState([])
   const [isOpen, setIsOpen] = useState(false)
@@ -698,7 +705,7 @@ export function LocationSearchInput({ value, onChange, onSelectPlace, placeholde
           placeholder={placeholder}
         />
         <div style={{ position: "absolute", right: 8, display: "flex", alignItems: "center", gap: 4 }}>
-          {loading && <span style={{ fontSize: "0.75rem", color: "#9CA3AF" }}>⏳</span>}
+          {loading && <Loader2 size={13} className="animate-spin" style={{ color: "#9CA3AF" }} />}
           {query && (
             <button
               type="button"
@@ -711,7 +718,7 @@ export function LocationSearchInput({ value, onChange, onSelectPlace, placeholde
               style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", padding: "2px 4px", fontSize: "0.85rem" }}
               title="Clear address"
             >
-              ✕
+              <X size={14} />
             </button>
           )}
           {query && (
@@ -765,7 +772,7 @@ export function LocationSearchInput({ value, onChange, onSelectPlace, placeholde
                 onMouseEnter={e => e.currentTarget.style.background = "#EFF6FF"}
                 onMouseLeave={e => e.currentTarget.style.background = "transparent"}
               >
-                <span style={{ fontSize: "1rem", marginTop: 1 }}>📍</span>
+                <MapPin size={15} style={{ marginTop: 2, flexShrink: 0, color: "#2563EB" }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, color: "#1E293B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {mainName}
@@ -892,88 +899,88 @@ export const getDefaultSections = (itineraryName = "", destination = "") => {
 
 const ALL_ICONS_BY_CATEGORY = {
   Activity: [
-    { name: "camera", label: "📷" },
-    { name: "binoculars", label: "🔭" },
-    { name: "ticket", label: "🎫" },
-    { name: "bicycle", label: "🚲" },
-    { name: "users", label: "👥" },
-    { name: "ski", label: "🎿" },
-    { name: "attraction", label: "🏛️" },
-    { name: "graduation", label: "🎓" },
-    { name: "golf", label: "⛳" },
-    { name: "pray", label: "🙏" },
-    { name: "music", label: "🎵" },
-    { name: "soccer", label: "⚽" },
-    { name: "football", label: "🏈" },
-    { name: "hiking", label: "🥾" },
-    { name: "mountain", label: "🏔️" },
-    { name: "chef", label: "🧑‍🍳" },
-    { name: "yoga", label: "🧘" },
-    { name: "spa", label: "🧴" },
-    { name: "beach", label: "🏖️" },
-    { name: "swimming", label: "🏊" },
-    { name: "snorkeling", label: "🤿" },
-    { name: "surfing", label: "🏄" },
-    { name: "kayaking", label: "🛶" },
-    { name: "boat", label: "⛵" },
-    { name: "leaf", label: "🍃" },
-    { name: "sledding", label: "🛷" },
-    { name: "campfire", label: "🔥" },
-    { name: "palette", label: "🎨" },
-    { name: "dumbbell", label: "🏋️" },
-    { name: "archery", label: "🏹" },
-    { name: "horse", label: "🐎" },
-    { name: "running", label: "🏃" }
+    { name: "camera" },
+    { name: "binoculars" },
+    { name: "ticket" },
+    { name: "bicycle" },
+    { name: "users" },
+    { name: "ski" },
+    { name: "attraction" },
+    { name: "graduation" },
+    { name: "golf" },
+    { name: "pray" },
+    { name: "music" },
+    { name: "soccer" },
+    { name: "football" },
+    { name: "hiking" },
+    { name: "mountain" },
+    { name: "chef" },
+    { name: "yoga" },
+    { name: "spa" },
+    { name: "beach" },
+    { name: "swimming" },
+    { name: "snorkeling" },
+    { name: "surfing" },
+    { name: "kayaking" },
+    { name: "boat" },
+    { name: "leaf" },
+    { name: "sledding" },
+    { name: "campfire" },
+    { name: "palette" },
+    { name: "dumbbell" },
+    { name: "archery" },
+    { name: "horse" },
+    { name: "running" }
   ],
   General: [
-    { name: "compass", label: "🧭" },
-    { name: "book", label: "📖" },
-    { name: "location", label: "📍" },
-    { name: "weather", label: "☁️" },
-    { name: "check", label: "✔️" },
-    { name: "x", label: "❌" },
-    { name: "info", label: "ℹ️" },
-    { name: "warning", label: "⚠️" },
-    { name: "megaphone", label: "📢" },
-    { name: "lightbulb", label: "💡" },
-    { name: "userCircle", label: "👤" },
-    { name: "accessibility", label: "♿" },
-    { name: "mail", label: "✉️" },
-    { name: "facebook", label: "ⓕ" },
-    { name: "instagram", label: "📸" },
-    { name: "whatsapp", label: "💬" }
+    { name: "compass" },
+    { name: "book" },
+    { name: "location" },
+    { name: "weather" },
+    { name: "check" },
+    { name: "x" },
+    { name: "info" },
+    { name: "warning" },
+    { name: "megaphone" },
+    { name: "lightbulb" },
+    { name: "userCircle" },
+    { name: "accessibility" },
+    { name: "mail" },
+    { name: "facebook" },
+    { name: "instagram" },
+    { name: "whatsapp" }
   ],
   Accommodation: [
-    { name: "bed", label: "🛏️" },
-    { name: "home", label: "🏠" },
-    { name: "building", label: "🏢" },
-    { name: "tent", label: "⛺" }
+    { name: "bed" },
+    { name: "home" },
+    { name: "building" },
+    { name: "tent" }
   ],
   Meal: [
-    { name: "utensils", label: "🍴" },
-    { name: "riceBowl", label: "🥣" },
-    { name: "coffee", label: "☕" },
-    { name: "wine", label: "🍷" },
-    { name: "cocktail", label: "🍸" },
-    { name: "beer", label: "🍺" },
-    { name: "pizza", label: "🍕" },
-    { name: "burger", label: "🍔" }
+    { name: "utensils" },
+    { name: "riceBowl" },
+    { name: "coffee" },
+    { name: "wine" },
+    { name: "cocktail" },
+    { name: "beer" },
+    { name: "pizza" },
+    { name: "burger" }
   ],
   Transport: [
-    { name: "car", label: "🚗" },
-    { name: "bus", label: "🚌" },
-    { name: "train", label: "🚆" },
-    { name: "ship", label: "🚢" },
-    { name: "taxi", label: "🚕" },
-    { name: "motorcycle", label: "🏍️" },
-    { name: "helicopter", label: "🚁" },
-    { name: "path", label: "〰️" }
+    { name: "car" },
+    { name: "bus" },
+    { name: "train" },
+    { name: "ship" },
+    { name: "taxi" },
+    { name: "motorcycle" },
+    { name: "helicopter" },
+    { name: "path" }
   ],
   Flight: [
-    { name: "airplane", label: "✈️" },
-    { name: "takeoff", label: "🛫" },
-    { name: "landing", label: "🬛" },
-    { name: "globe", label: "🌐" }
+    { name: "airplane" },
+    { name: "takeoff" },
+    { name: "landing" },
+    { name: "globe" }
   ]
 }
 
@@ -1958,9 +1965,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       const isFlight = item.type === "flight"
       return (
         <div style={box} data-testid="item-when">
-          {dep && <span>{isFlight ? "🛫 " : ""}<strong style={{ color: "#1E293B" }}>{isFlight ? "Takeoff:" : "Departure:"}</strong> {dep}</span>}
+          {dep && <span>{isFlight ? <PlaneTakeoff size={13} style={INLINE_ICON} /> : null}<strong style={{ color: "#1E293B" }}>{isFlight ? "Takeoff:" : "Departure:"}</strong> {dep}</span>}
           {dep && arr && dot}
-          {arr && <span>{isFlight ? "🛬 " : ""}<strong style={{ color: "#1E293B" }}>{isFlight ? "Landing:" : "Arrival:"}</strong> {arr}</span>}
+          {arr && <span>{isFlight ? <PlaneLanding size={13} style={INLINE_ICON} /> : null}<strong style={{ color: "#1E293B" }}>{isFlight ? "Landing:" : "Arrival:"}</strong> {arr}</span>}
         </div>
       )
     }
@@ -1971,9 +1978,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       if (!checkIn && !checkOut) return null
       return (
         <div style={box} data-testid="item-when">
-          {checkIn && <span>▶ <strong style={{ color: "#1E293B" }}>Check in:</strong> {checkIn}</span>}
+          {checkIn && <span><LogIn size={13} style={INLINE_ICON} /><strong style={{ color: "#1E293B" }}>Check in:</strong> {checkIn}</span>}
           {checkIn && checkOut && dot}
-          {checkOut && <span>◀ <strong style={{ color: "#1E293B" }}>Check out:</strong> {checkOut}</span>}
+          {checkOut && <span><LogOut size={13} style={INLINE_ICON} /><strong style={{ color: "#1E293B" }}>Check out:</strong> {checkOut}</span>}
         </div>
       )
     }
@@ -1983,9 +1990,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     if (!date && !item.time && !item.duration) return null
     return (
       <div style={box} data-testid="item-when">
-        {date && <span>📅 <strong style={{ color: "#1E293B" }}>{date}</strong></span>}
-        {item.time && <span>⏰ {item.time}</span>}
-        {item.duration && <span>⏳ {item.duration}</span>}
+        {date && <span><Calendar size={13} style={INLINE_ICON} /><strong style={{ color: "#1E293B" }}>{date}</strong></span>}
+        {item.time && <span><Clock size={13} style={INLINE_ICON} />{item.time}</span>}
+        {item.duration && <span><Hourglass size={13} style={INLINE_ICON} />{item.duration}</span>}
       </div>
     )
   }
@@ -2366,64 +2373,64 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     switch (itemType) {
       case "accommodation":
         return [
-          { name: "bed", label: "🛏️" },
-          { name: "home", label: "🏠" },
-          { name: "building", label: "🏢" },
-          { name: "tent", label: "⛺" }
+          { name: "bed" },
+          { name: "home" },
+          { name: "building" },
+          { name: "tent" }
         ]
       case "activity":
         return [
-          { name: "camera", label: "📷" },
-          { name: "binoculars", label: "🔭" },
-          { name: "ticket", label: "🎫" },
-          { name: "bicycle", label: "🚲" },
-          { name: "group", label: "👥" },
-          { name: "ski", label: "🎿" },
-          { name: "attraction", label: "🏛️" }
+          { name: "camera" },
+          { name: "binoculars" },
+          { name: "ticket" },
+          { name: "bicycle" },
+          { name: "group" },
+          { name: "ski" },
+          { name: "attraction" }
         ]
       case "meal":
         return [
-          { name: "utensils", label: "🍴" },
-          { name: "food", label: "🍔" },
-          { name: "riceBowl", label: "🥣" },
-          { name: "wine", label: "🍷" },
-          { name: "glass", label: "🍸" },
-          { name: "beer", label: "🍺" },
-          { name: "pizza", label: "🍕" }
+          { name: "utensils" },
+          { name: "food" },
+          { name: "riceBowl" },
+          { name: "wine" },
+          { name: "glass" },
+          { name: "beer" },
+          { name: "pizza" }
         ]
       case "transport":
         return [
-          { name: "car", label: "🚗" },
-          { name: "bus", label: "🚌" },
-          { name: "train", label: "🚆" },
-          { name: "boat", label: "🚢" },
-          { name: "taxi", label: "🚕" },
-          { name: "motorcycle", label: "🏍️" }
+          { name: "car" },
+          { name: "bus" },
+          { name: "train" },
+          { name: "boat" },
+          { name: "taxi" },
+          { name: "motorcycle" }
         ]
       case "flight":
         return [
-          { name: "airplane", label: "✈️" },
-          { name: "takeoff", label: "🛫" },
-          { name: "landing", label: "🬛" },
-          { name: "globe", label: "🌐" }
+          { name: "airplane" },
+          { name: "takeoff" },
+          { name: "landing" },
+          { name: "globe" }
         ]
       case "information":
         return [
-          { name: "compass", label: "🧭" },
-          { name: "book", label: "📖" },
-          { name: "location", label: "📍" },
-          { name: "weather", label: "☁️" },
-          { name: "check", label: "✔️" },
-          { name: "x", label: "❌" },
-          { name: "info", label: "ℹ️" }
+          { name: "compass" },
+          { name: "book" },
+          { name: "location" },
+          { name: "weather" },
+          { name: "check" },
+          { name: "x" },
+          { name: "info" }
         ]
       case "highlight":
         return [
-          { name: "megaphone", label: "📢" },
-          { name: "lightbulb", label: "💡" },
-          { name: "info", label: "ℹ️" },
-          { name: "check", label: "✔️" },
-          { name: "warning", label: "⚠️" }
+          { name: "megaphone" },
+          { name: "lightbulb" },
+          { name: "info" },
+          { name: "check" },
+          { name: "warning" }
         ]
       default:
         return []
@@ -2435,21 +2442,6 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
     return list.length > 0 ? list[0].name : "info"
   }
 
-  const getIconEmoji = (name) => {
-    const mapping = {
-      bed: "🛏️", home: "🏠", building: "🏢", tent: "⛺",
-      camera: "📷", binoculars: "🔭", ticket: "🎫", bicycle: "🚲", group: "👥", ski: "🎿", attraction: "🏛️",
-      utensils: "🍴", food: "🍔", coffee: "☕", wine: "🍷", glass: "🍸", beer: "🍺", pizza: "🍕",
-      car: "🚗", bus: "🚌", train: "🚆", boat: "⛴️", ship: "🚢", taxi: "🚕", motorcycle: "🏍️",
-      walking: "🚶", metro: "🚇", own: "🧳", other: "➡️", helicopter: "🚁", path: "〰️",
-      airplane: "✈️", takeoff: "🛫", landing: "🬛", globe: "🌐",
-      compass: "🧭", book: "📖", location: "📍", weather: "☁️", check: "✔️", x: "❌", info: "ℹ️",
-      megaphone: "📢", lightbulb: "💡", warning: "⚠️",
-      pricing: "🏷️",
-      video: "▶", attachment: "📎", link: "🔗", map: "🗺️", bookingButton: "🔘", image: "🖼️"
-    }
-    return mapping[name] || name || "ℹ️"
-  }
 
 
 
@@ -2489,20 +2481,20 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       case "accommodation":
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
-            {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>🏨 Room type: {item.roomType}</div>}
+            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}><MapPin size={14} style={INLINE_ICON} />{item.address}</div>}
+            {item.roomType && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}><BedDouble size={14} style={INLINE_ICON} />Room type: {item.roomType}</div>}
             {/* Check-in / check-out are shown above the description (renderItemDateTimeMeta). */}
-            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
+            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><Phone size={13} style={INLINE_ICON} />{item.phone}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}><LinkIcon size={13} style={INLINE_ICON} />{item.website}</div>}
           </div>
         )
       case "activity":
       case "meal":
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}>📍 {item.address}</div>}
-            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>📞 {item.phone}</div>}
-            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}>🔗 {item.website}</div>}
+            {item.address && <div style={{ fontSize: "0.88rem", color: "#4B5563" }}><MapPin size={14} style={INLINE_ICON} />{item.address}</div>}
+            {item.phone && <div style={{ fontSize: "0.85rem", color: "#6B7280" }}><Phone size={13} style={INLINE_ICON} />{item.phone}</div>}
+            {item.website && <div style={{ fontSize: "0.85rem", color: "#2563EB" }}><LinkIcon size={13} style={INLINE_ICON} />{item.website}</div>}
           </div>
         )
       case "transport": {
@@ -2511,18 +2503,18 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8, borderLeft: "2px solid #E5E7EB", paddingLeft: 12 }}>
             {mode ? (
               <span data-testid="transport-mode-pill" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, background: "#EEF2FF", color: "#3730A3", fontSize: "0.78rem", fontWeight: 700 }}>
-                <span>{mode.emoji}</span> {mode.label}
+                <ItineraryIcon name={mode.icon} size={14} /> {mode.label}
               </span>
             ) : (
               <span style={{ alignSelf: "flex-start", fontSize: "0.75rem", color: "#B45309" }}>Choose a transport mode in the sidebar</span>
             )}
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Departure</div>
-              {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.depAddress}</div>}
+              {item.depAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}><MapPin size={14} style={INLINE_ICON} />{item.depAddress}</div>}
             </div>
             <div>
               <div style={{ fontSize: "0.82rem", color: "#9CA3AF", textTransform: "uppercase", fontWeight: 600 }}>Arrival</div>
-              {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}>📍 {item.arrAddress}</div>}
+              {item.arrAddress && <div style={{ fontSize: "0.88rem", color: "#374151" }}><MapPin size={14} style={INLINE_ICON} />{item.arrAddress}</div>}
             </div>
           </div>
         )
@@ -2532,7 +2524,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
             {(item.airline || item.flightNumber) && (
               <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#111827" }}>
-                ✈ {item.airline} {item.flightNumber}
+                <Plane size={14} style={INLINE_ICON} />{item.airline} {item.flightNumber}
               </div>
             )}
             <div style={twoColGridStyle}>
@@ -2588,10 +2580,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           "#FFFFFF": { border: "#E2E8F0", text: "#334155" }
         };
         const theme = colorMap[color] || { border: "#E2E8F0", text: "#334155" };
-        const iconEmoji = getIconEmoji(item.icon) || "📢";
         return (
           <div style={{ display: "flex", gap: 12, padding: "16px", background: color, border: `1.5px solid ${theme.border}`, borderRadius: 8, color: theme.text, fontSize: "0.85rem", marginTop: 12 }}>
-            <span style={{ fontSize: "1.1rem" }}>{iconEmoji}</span>
+            <ItineraryIcon name={item.icon} fallback={Megaphone} size={18} style={{ flexShrink: 0, marginTop: 1 }} />
             <div style={{ lineHeight: 1.5, fontFamily: "inherit", flex: 1 }}>{renderFormattedText(item.description || item.highlightText)}</div>
           </div>
         );
@@ -2612,7 +2603,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 </div>
               ) : (
                 <div style={{ padding: 14, background: "#0F172A", borderRadius: 8, color: "#fff", display: "flex", alignItems: "center", gap: 12 }}>
-                  <span style={{ fontSize: "1.4rem" }}>▶</span>
+                  <Play size={22} style={{ flexShrink: 0 }} />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>{item.title || "Video Media"}</div>
                     <a href={item.videoUrl} target="_blank" rel="noreferrer" style={{ color: "#38BDF8", fontSize: "0.8rem", wordBreak: "break-all" }}>{item.videoUrl}</a>
@@ -2621,7 +2612,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               )
             ) : (
               <div style={{ padding: "16px", border: "1.5px dashed #CBD5E1", borderRadius: 8, textAlign: "center", color: "#64748B", fontSize: "0.85rem", background: "#FAFBFD" }}>
-                ▶ Add a video URL in the sidebar to display video player.
+                <Play size={14} style={INLINE_ICON} />Add a video URL in the sidebar to display video player.
               </div>
             )}
           </div>
@@ -2631,14 +2622,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <div style={{ marginTop: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "#F8FAFC", border: "1.5px solid #E2E8F0", borderRadius: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                <span style={{ fontSize: "1.3rem" }}>📎</span>
+                <Paperclip size={20} style={{ flexShrink: 0, color: "#475569" }} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "#1E293B", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                     {item.attachmentName || item.title || "Attached Document"}
                   </div>
                   <div style={{ fontSize: "0.75rem", color: item.attachmentUrl ? "#64748B" : "#B45309" }}>
                     {!item.attachmentUrl
-                      ? "⚠️ No file yet: upload a document in the sidebar"
+                      ? <><AlertTriangle size={12} style={INLINE_ICON} />No file yet: upload a document in the sidebar</>
                       : getAttachmentSizeLabel(item) ? `Document File • ${getAttachmentSizeLabel(item)}` : "Document File (PDF / Office)"}
                   </div>
                 </div>
@@ -2704,7 +2695,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               onMouseLeave={e => e.currentTarget.style.background = "#EFF6FF"}
               title={safeUrl ? `Open ${safeUrl} in new tab` : "Configure link in sidebar"}
             >
-              <span>🔗</span>
+              <LinkIcon size={14} />
               <span>{item.linkTitle || item.title || "External Resource Link"}</span>
               <ExternalLink size={14} />
             </button>
@@ -2723,10 +2714,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <div style={{ marginTop: 12, borderRadius: 10, overflow: "hidden", border: "1px solid #E2E8F0", background: "#F8FAFC", boxShadow: "0 2px 6px rgba(0,0,0,0.03)" }}>
             <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", borderBottom: "1px solid #E2E8F0" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: "1.25rem" }}>🗺️</span>
+                <MapIcon size={20} style={{ flexShrink: 0, color: "#2563EB" }} />
                 <div>
                   <div style={{ fontWeight: 600, color: "#1E293B", fontSize: "0.88rem" }}>
-                    {item.address ? `📍 ${item.address}` : "Interactive Location Map"}
+                    {item.address || "Interactive Location Map"}
                   </div>
                 </div>
               </div>
@@ -2738,7 +2729,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   style={{ padding: "6px 12px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, color: "#2563EB", fontSize: "0.8rem", fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
                   title="Open full Google Maps in new tab"
                 >
-                  Open Maps ↗
+                  Open Maps <ExternalLink size={12} />
                 </a>
               )}
             </div>
@@ -2776,14 +2767,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   className="img-error-fallback"
                   style={{ display: "none", width: "100%", minHeight: 180, background: "#F8FAFC", color: "#64748B", fontSize: "0.85rem", alignItems: "center", justifyContent: "center", flexDirection: "column", padding: "24px", textAlign: "center" }}
                 >
-                  <span style={{ fontSize: "1.6rem", marginBottom: 6 }}>⚠️</span>
+                  <AlertTriangle size={26} style={{ marginBottom: 6, color: "#D97706" }} />
                   <span style={{ fontWeight: 600 }}>Image could not be loaded from remote server</span>
                   <span style={{ fontSize: "0.75rem", color: "#94A3B8", marginTop: 4 }}>The remote host might block hotlinking. Try uploading the image file directly.</span>
                 </div>
               </div>
             ) : (
               <div style={{ padding: "28px 16px", border: "1.5px dashed #CBD5E1", borderRadius: 8, textAlign: "center", color: "#64748B", fontSize: "0.85rem", background: "#FAFBFD" }}>
-                🖼️ No image attached yet. Upload or import an image from the sidebar.
+                <Image size={14} style={INLINE_ICON} />No image attached yet. Upload or import an image from the sidebar.
               </div>
             )}
           </div>
@@ -2815,7 +2806,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
       {sections.map((sec, idx) => (
         <div key={sec.id} style={{ background: "#fff", border: editingSection?.id === sec.id ? "2px solid #2563EB" : "1px solid #E5E7EB", borderRadius: 12, padding: "18px 22px", display: "flex", alignItems: "center", justifyContent: "space-between", boxShadow: "0 2px 4px rgba(0,0,0,0.03)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <span style={{ fontSize: "1.2rem", color: "#9CA3AF" }}>☰</span>
+            <GripVertical size={18} style={{ color: "#9CA3AF", flexShrink: 0 }} />
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span style={{ fontWeight: 700, fontSize: "0.98rem", color: "#111827", fontFamily: "inherit" }}>{sec.title}</span>
@@ -3087,7 +3078,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           {sec.type === "overview" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14, background: "#F8FAFC", border: "1px solid #E2E8F0", padding: "20px 24px", borderRadius: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.78rem", color: "#64748B", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>
-                <span>🧭</span>
+                <Compass size={14} />
                 <span>Auto-Generated Navigation Overview</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: viewMode === "mobile" ? "1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
@@ -3119,7 +3110,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
           {sec.type === "pricing" && (
             <div style={{ display: "flex", gap: 12, padding: "16px 20px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, color: "#1E40AF", fontSize: "0.88rem" }}>
-              <span>⚡</span>
+              <Zap size={16} style={{ flexShrink: 0, marginTop: 2 }} />
               <div>This section is auto-generated, based on the connected trip. Connect your trip.</div>
             </div>
           )}
@@ -3319,7 +3310,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       </div>
                     )}
                     <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: "#111827", marginBottom: 8 }}>
-                      <span>{getIconEmoji(item.icon)}</span>
+                      <ItineraryIcon name={item.icon} size={16} style={{ flexShrink: 0, color: "#475569" }} />
                       <span>{item.title}</span>
                     </div>
                     {renderItemDateTimeMeta(item)}
@@ -3343,7 +3334,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           className="img-error-fallback"
                           style={{ display: "none", width: "100%", minHeight: 140, background: "#F8FAFC", color: "#64748B", fontSize: "0.82rem", alignItems: "center", justifyContent: "center", flexDirection: "column", padding: "16px", textAlign: "center" }}
                         >
-                          <span style={{ fontSize: "1.4rem", marginBottom: 4 }}>⚠️</span>
+                          <AlertTriangle size={22} style={{ marginBottom: 4, color: "#D97706" }} />
                           <span style={{ fontWeight: 600 }}>Image could not be loaded from remote server</span>
                         </div>
                       </div>
@@ -3418,13 +3409,13 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
 
         {currentSection.type === "overview" && (
           <div style={{ padding: "12px 16px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, color: "#B45309", fontSize: "0.82rem", lineHeight: 1.5 }}>
-            ⚡ The overview list is auto-generated and includes an overview of sections you add to your itinerary. No need to edit manually!
+            <Zap size={13} style={INLINE_ICON} />The overview list is auto-generated and includes an overview of sections you add to your itinerary. No need to edit manually!
           </div>
         )}
 
         {currentSection.type === "pricing" && (
           <div style={{ padding: "12px 16px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, color: "#B45309", fontSize: "0.82rem", lineHeight: 1.5 }}>
-            ⚡ This section is auto-generated, based on the connected trip. Connect your trip.
+            <Zap size={13} style={INLINE_ICON} />This section is auto-generated, based on the connected trip. Connect your trip.
           </div>
         )}
 
@@ -3498,12 +3489,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
                   height: 42, padding: "0 16px", border: "1.5px solid #E5E7EB", borderRadius: 8,
                   background: "#F9FAFB", color: "#374151", fontWeight: 600, fontSize: "0.85rem",
-                  cursor: "pointer", whiteSpace: "nowrap"
+                  cursor: "pointer", whiteSpace: "nowrap", gap: 6
                 }}
                 onMouseEnter={e => e.currentTarget.style.background = "#E5E7EB"}
                 onMouseLeave={e => e.currentTarget.style.background = "#F9FAFB"}
               >
-                📁 Upload
+                <Upload size={15} /> Upload
               </label>
             </div>
             <input
@@ -3738,7 +3729,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         const currentDesc = item.description || item.highlightText || ""
 
         if (currentDesc.trim()) {
-          enhanced = `${currentDesc.trim()}\n\n✨ Expertly curated highlighting notable design features, historical context, and local architectural perspectives.`
+          enhanced = `${currentDesc.trim()}\n\nExpertly curated highlighting notable design features, historical context, and local architectural perspectives.`
         } else {
           switch (item.type) {
             case "accommodation":
@@ -3922,14 +3913,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     outline: "none"
                   }}
                 >
-                  {ic.label}
+                  <ItineraryIcon name={ic.name} size={17} />
                 </button>
               ))}
               <span 
                 onClick={() => setIsMoreIconsOpen(prev => !prev)}
-                style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748B", cursor: "pointer", marginLeft: 6 }}
+                style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748B", cursor: "pointer", marginLeft: 6, display: "inline-flex", alignItems: "center", gap: 2 }}
               >
-                More ⋁
+                More <ChevronDown size={13} style={{ transform: isMoreIconsOpen ? "rotate(180deg)" : "none" }} />
               </span>
             </div>
 
@@ -3962,7 +3953,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                             outline: "none"
                           }}
                         >
-                          {ic.label}
+                          <ItineraryIcon name={ic.name} size={16} />
                         </button>
                       ))}
                     </div>
@@ -4012,12 +4003,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           ...(item.title ? {} : { title: place.name })
                         })
                       }}
-                      placeholder="🔍 Search address or hotel..."
+                      placeholder="Search address or hotel..."
                     />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkInHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Check in date <span onClick={() => updateItem({ checkInHideDate: !item.checkInHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkInHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.checkInDate || ""} onChange={e => updateItem({ checkInDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4027,7 +4018,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkOutHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Check out date <span onClick={() => updateItem({ checkOutHideDate: !item.checkOutHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.checkOutHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.checkOutDate || ""} onChange={e => updateItem({ checkOutDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4082,12 +4073,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           ...(item.title ? {} : { title: place.name })
                         })
                       }}
-                      placeholder="🔍 Search attraction or location..."
+                      placeholder="Search attraction or location..."
                     />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4145,12 +4136,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           ...(item.title ? {} : { title: place.name })
                         })
                       }}
-                      placeholder="🔍 Search restaurant or place..."
+                      placeholder="Search restaurant or place..."
                     />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Date <span onClick={() => updateItem({ hideDate: !item.hideDate })} style={hideToggleStyle}>{item.hideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.date || ""} onChange={e => updateItem({ date: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4187,7 +4178,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                     >
                       <option value="">Choose a mode…</option>
                       {TRANSPORT_MODES.map(m => (
-                        <option key={m.value} value={m.value}>{m.emoji}  {m.label}</option>
+                        <option key={m.value} value={m.value}>{m.label}</option>
                       ))}
                     </select>
                   </div>
@@ -4207,12 +4198,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           depLon: place.lon
                         })
                       }}
-                      placeholder="🔍 Search departure address..."
+                      placeholder="Search departure address..."
                     />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4233,12 +4224,12 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           arrLon: place.lon
                         })
                       }}
-                      placeholder="🔍 Search destination address..."
+                      placeholder="Search destination address..."
                     />
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4272,7 +4263,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       onMouseEnter={(e) => e.currentTarget.style.background = "#1E293B"}
                       onMouseLeave={(e) => e.currentTarget.style.background = "#2C3E50"}
                     >
-                      <span>🔍</span> Search and Add Flight
+                      <Search size={15} /> Search and Add Flight
                     </button>
                   </div>
                   <div>
@@ -4312,7 +4303,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Departure date <span onClick={() => updateItem({ depHideDate: !item.depHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.depHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.depDate || ""} onChange={e => updateItem({ depDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4344,7 +4335,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
-                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? "👁️ Show" : "👁️ Hide"}</span></label>
+                      <label style={fieldLabelStyle}>Arrival date <span onClick={() => updateItem({ arrHideDate: !item.arrHideDate })} style={{ ...hideToggleStyle, color: "#2563EB" }}>{item.arrHideDate ? <><Eye size={12} style={INLINE_ICON} />Show</> : <><EyeOff size={12} style={INLINE_ICON} />Hide</>}</span></label>
                       <DateInput value={item.arrDate || ""} onChange={e => updateItem({ arrDate: e.target.value })} style={sidebarInputStyle} />
                     </div>
                     <div>
@@ -4553,7 +4544,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <div style={{ border: "1.5px solid #BFDBFE", background: "#EFF6FF", borderRadius: 8, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                            <span style={{ fontSize: "1.2rem" }}>📄</span>
+                            <FileText size={18} style={{ flexShrink: 0, color: "#2563EB" }} />
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#1E3A8A", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                                 {item.attachmentName || item.title || "Uploaded Document"}
@@ -4641,7 +4632,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               return (
                 <>
                   <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 8, padding: 12, fontSize: "0.82rem", color: "#166534", lineHeight: 1.5 }}>
-                    💡 <strong>Resource Link:</strong> Adds an external link button directing travelers to external resources (official ticket portals, museum guides, transit maps) in a new browser tab without leaving the itinerary.
+                    <Lightbulb size={13} style={INLINE_ICON} /><strong>Resource Link:</strong> Adds an external link button directing travelers to external resources (official ticket portals, museum guides, transit maps) in a new browser tab without leaving the itinerary.
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Link Button Label</label>
@@ -4712,7 +4703,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           ...(item.title ? {} : { title: place.name })
                         })
                       }}
-                      placeholder="🔍 Search address, landmark, or city..."
+                      placeholder="Search address, landmark, or city..."
                     />
                   </div>
                 </div>
@@ -4752,10 +4743,10 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 <span onClick={() => applyFormat("italic")} style={{ cursor: "pointer", fontStyle: "italic" }} title="Italic">I</span>
                 <span onClick={() => applyFormat("underline")} style={{ cursor: "pointer", textDecoration: "underline" }} title="Underline">U</span>
                 <span onClick={() => applyFormat("strike")} style={{ cursor: "pointer", textDecoration: "line-through" }} title="Strikethrough">S</span>
-                <span onClick={() => applyFormat("bullet")} style={{ cursor: "pointer" }} title="Bulleted List">☷</span>
-                <span onClick={() => applyFormat("number")} style={{ cursor: "pointer" }} title="Numbered List">🔢</span>
-                <span onClick={() => applyFormat("link")} style={{ cursor: "pointer" }} title="Insert Link">🔗</span>
-                <span onClick={() => applyFormat("emoji")} style={{ cursor: "pointer" }} title="Emoji">😊</span>
+                <span onClick={() => applyFormat("bullet")} style={{ cursor: "pointer", display: "flex", alignItems: "center" }} title="Bulleted List"><List size={16} /></span>
+                <span onClick={() => applyFormat("number")} style={{ cursor: "pointer", display: "flex", alignItems: "center" }} title="Numbered List"><ListOrdered size={16} /></span>
+                <span onClick={() => applyFormat("link")} style={{ cursor: "pointer", display: "flex", alignItems: "center" }} title="Insert Link"><LinkIcon size={15} /></span>
+                <span onClick={() => applyFormat("emoji")} style={{ cursor: "pointer", display: "flex", alignItems: "center" }} title="Emoji"><Smile size={16} /></span>
               </div>
               <button 
                 type="button"
@@ -4763,7 +4754,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 disabled={isAiGenerating}
                 style={{ height: 26, padding: "0 10px", background: "#8B5CF6", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 4, cursor: isAiGenerating ? "wait" : "pointer" }}
               >
-                {isAiGenerating ? "Drafting..." : "AI ✨"}
+                {isAiGenerating ? "Drafting..." : <><Sparkles size={12} /> AI</>}
               </button>
             </div>
             {/* Emoji popover */}
@@ -4848,7 +4839,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           className="img-error-fallback"
                           style={{ display: "none", width: "100%", height: "100%", background: "#F1F5F9", color: "#64748B", fontSize: "0.68rem", fontWeight: 600, alignItems: "center", justifyContent: "center", flexDirection: "column", padding: "6px", textAlign: "center" }}
                         >
-                          <span style={{ fontSize: "1rem", marginBottom: 2 }}>⚠️</span>
+                          <AlertTriangle size={15} style={{ marginBottom: 2, color: "#D97706" }} />
                           <span>Image error</span>
                         </div>
                         {isPrimary && (
@@ -4865,7 +4856,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                           style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "0.75rem" }}
                           title="Remove image"
                         >
-                          ✕
+                          <X size={12} />
                         </button>
                       </div>
                     )
@@ -4884,9 +4875,9 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   <button 
                     type="button"
                     onClick={handleImportFromWebsite}
-                    style={{ height: 36, padding: "0 12px", border: "1px solid #E2E8F0", borderRadius: 8, background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" }}
+                    style={{ height: 36, padding: "0 12px", border: "1px solid #E2E8F0", borderRadius: 8, background: "#fff", color: "#2563EB", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}
                   >
-                    🔗 URL
+                    <LinkIcon size={13} /> URL
                   </button>
                 </div>
               </div>
@@ -4913,7 +4904,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   onClick={handleImportFromWebsite}
                   style={{ textAlign: "center", fontSize: "0.82rem", color: "#2563EB", cursor: "pointer", fontWeight: 600 }}
                 >
-                  🔗 Import from website
+                  <LinkIcon size={13} style={INLINE_ICON} />Import from website
                 </div>
               </div>
             )
@@ -4926,14 +4917,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <label style={{ ...fieldLabelStyle, marginBottom: 12 }}>Add additional content</label>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
             {[
-              { label: "Text", icon: "Aa", type: "text" },
-              { label: "Highlight", icon: "📢", type: "highlight" },
-              { label: "Image", icon: "🖼️", type: "image" },
-              { label: "Video", icon: "▶", type: "video" },
-              { label: "Attachment", icon: "📎", type: "attachment" },
-              { label: "Link", icon: "🔗", type: "link" },
-              { label: "Map", icon: "🗺️", type: "map" },
-              { label: "Booking Button", icon: "🔘", type: "bookingButton" }
+              { label: "Text", icon: Type, type: "text" },
+              { label: "Highlight", icon: Megaphone, type: "highlight" },
+              { label: "Image", icon: Image, type: "image" },
+              { label: "Video", icon: Play, type: "video" },
+              { label: "Attachment", icon: Paperclip, type: "attachment" },
+              { label: "Link", icon: LinkIcon, type: "link" },
+              { label: "Map", icon: MapIcon, type: "map" },
+              { label: "Booking Button", icon: MousePointerClick, type: "bookingButton" }
             ].map(sub => (
               <div 
                 key={sub.label} 
@@ -4954,7 +4945,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                 onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 4px 6px -1px rgba(37,99,235,0.1)" }}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "none" }}
               >
-                <span style={{ fontSize: "1.2rem" }}>{sub.icon}</span>
+                <sub.icon size={20} style={{ color: "#475569" }} />
                 <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#475569" }}>{sub.label}</span>
               </div>
             ))}
@@ -5059,7 +5050,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           <button onClick={undo} disabled={historyIndex <= 0} style={{ opacity: historyIndex <= 0 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer" }}><Undo size={18} /></button>
           <button onClick={redo} disabled={historyIndex >= history.length - 1} style={{ opacity: historyIndex >= history.length - 1 ? 0.4 : 1, background: "transparent", border: "none", color: "#fff", cursor: "pointer" }}><Redo size={18} /></button>
           <span data-testid="save-status" role="status" style={{ fontSize: "0.78rem", color: saveStatus === "Error" ? "#FCA5A5" : "#9CA3AF", marginLeft: 8, display: "inline-flex", alignItems: "center", gap: 4 }}>
-            {saveStatus === "Saved" ? "☁️ Saved" : saveStatus === "Error" ? <><AlertTriangle size={14} /> Error: not saved</> : saveStatus}
+            {saveStatus === "Saved" ? <><CloudCheck size={14} /> Saved</> : saveStatus === "Error" ? <><AlertTriangle size={14} /> Error: not saved</> : saveStatus}
           </span>
           <button
             type="button"
@@ -5318,7 +5309,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
           ) : viewMode === "mobile" ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", padding: "24px 0", boxSizing: "border-box" }}>
               <div style={{ background: "#1E293B", color: "#fff", padding: "8px 20px", borderRadius: 20, fontSize: "0.82rem", fontWeight: 600, marginBottom: 16, display: "flex", alignItems: "center", gap: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
-                <span>📱 Smartphone View Preview Mode</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Smartphone size={14} /> Smartphone View Preview Mode</span>
                 <button onClick={() => setViewMode("desktop")} style={{ background: "#2563EB", border: "none", color: "#fff", borderRadius: 12, padding: "2px 10px", fontSize: "0.75rem", cursor: "pointer", fontWeight: 700 }}>
                   Exit Preview
                 </button>
@@ -5962,7 +5953,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                 >
-                  <div style={{ fontSize: "1.7rem", marginBottom: 8 }}>📄</div>
+                  <FileText size={26} style={{ marginBottom: 8, color: "#2563EB" }} />
                   <h4 style={{ margin: "0 0 4px", color: "#111827", fontWeight: 700, fontSize: "0.92rem" }}>Blank Content Section</h4>
                   <p style={{ margin: 0, fontSize: "0.76rem", color: "#6B7280", lineHeight: 1.4 }}>
                     Start with an empty section to add custom activities and text.
@@ -5976,7 +5967,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   onMouseEnter={e => { e.currentTarget.style.borderColor = "#2563EB"; e.currentTarget.style.background = "#F0FDFA" }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "#E5E7EB"; e.currentTarget.style.background = "#fff" }}
                 >
-                  <div style={{ fontSize: "1.7rem", marginBottom: 8 }}>🗺️</div>
+                  <MapIcon size={26} style={{ marginBottom: 8, color: "#2563EB" }} />
                   <h4 style={{ margin: "0 0 4px", color: "#111827", fontWeight: 700, fontSize: "0.92rem" }}>Interactive Map</h4>
                   <p style={{ margin: 0, fontSize: "0.76rem", color: "#6B7280", lineHeight: 1.4 }}>
                     Add locations and routes for an interactive itinerary map.
@@ -5988,7 +5979,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               <div style={{ borderTop: "1px solid #E5E7EB", paddingTop: 16, marginTop: 4 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                   <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#374151", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    📚 Reusable Library Blocks
+                    <Library size={14} style={INLINE_ICON} />Reusable Library Blocks
                   </span>
                   <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
                     {filteredLibraryBlocks.length} block{filteredLibraryBlocks.length === 1 ? "" : "s"} available
@@ -6182,7 +6173,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
               {q && (
                 <div style={{ borderTop: "1px solid #E5E7EB", paddingTop: 14 }} data-testid="add-item-library-results">
                   <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#374151", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 10 }}>
-                    📚 From your library {loadingLibrary ? "· loading…" : `(${libraryHits.length})`}
+                    <Library size={13} style={INLINE_ICON} />From your library {loadingLibrary ? "· loading…" : `(${libraryHits.length})`}
                   </div>
                   {!loadingLibrary && libraryHits.length === 0 && (
                     <div style={{ fontSize: "0.85rem", color: "#6B7280" }}>No library items match "{itemSearch}".</div>
@@ -6192,7 +6183,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <div key={`${block.id}-${libItem.id || i}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 8 }}>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 600, fontSize: "0.86rem", color: "#1E293B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {getIconEmoji(libItem.icon || libItem.type)} {libItem.title || libItem.type}
+                            <ItineraryIcon name={libItem.icon || libItem.type} size={14} style={{ verticalAlign: "-2px", marginRight: 6, color: "#475569" }} />{libItem.title || libItem.type}
                           </div>
                           <div style={{ fontSize: "0.74rem", color: "#64748B" }}>{libItem.type} · in "{block.name}"</div>
                         </div>
@@ -6228,7 +6219,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid #F1F5F9", background: "#F8FAFC" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ width: 42, height: 42, borderRadius: 10, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.3rem" }}>
-                  ✈️
+                  <Plane size={22} />
                 </div>
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -6272,7 +6263,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   transition: "all 0.15s"
                 }}
               >
-                <span>⚡ Live Flight Search (Servivuelo)</span>
+                <Zap size={15} />
+                <span>Live Flight Search (Servivuelo)</span>
                 {servivueloResults.length > 0 && (
                   <span style={{ fontSize: "0.72rem", background: "#DCFCE7", color: "#15803D", padding: "1px 6px", borderRadius: 10, fontWeight: 700 }}>
                     {servivueloResults.length}
@@ -6297,7 +6289,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   transition: "all 0.15s"
                 }}
               >
-                <span>⭐ Popular Route Presets ({POPULAR_FLIGHT_ROUTES.length})</span>
+                <Star size={15} />
+                <span>Popular Route Presets ({POPULAR_FLIGHT_ROUTES.length})</span>
               </button>
             </div>
 
@@ -6459,11 +6452,11 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         <span style={{ fontSize: "0.74rem", color: "#64748B", fontWeight: 600 }}>Quick routes:</span>
                         {[
-                          { orig: "MAD", dest: "BCN", label: "Madrid ➔ Barcelona" },
-                          { orig: "MAD", dest: "CDG", label: "Madrid ➔ Paris" },
-                          { orig: "BCN", dest: "LHR", label: "Barcelona ➔ London" },
-                          { orig: "CDG", dest: "JFK", label: "Paris ➔ New York" },
-                          { orig: "FRA", dest: "MAD", label: "Frankfurt ➔ Madrid" },
+                          { orig: "MAD", dest: "BCN", label: "Madrid → Barcelona" },
+                          { orig: "MAD", dest: "CDG", label: "Madrid → Paris" },
+                          { orig: "BCN", dest: "LHR", label: "Barcelona → London" },
+                          { orig: "CDG", dest: "JFK", label: "Paris → New York" },
+                          { orig: "FRA", dest: "MAD", label: "Frankfurt → Madrid" },
                         ].map(qr => (
                           <button
                             key={qr.label}
@@ -6487,7 +6480,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                             onMouseEnter={e => e.currentTarget.style.borderColor = "#2563EB"}
                             onMouseLeave={e => e.currentTarget.style.borderColor = "#CBD5E1"}
                           >
-                            {qr.orig} ➔ {qr.dest}
+                            {qr.orig} <ArrowRight size={11} style={{ verticalAlign: "-1px" }} /> {qr.dest}
                           </button>
                         ))}
                       </div>
@@ -6563,7 +6556,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                                 {/* Left: Airline info */}
                                 <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 170 }}>
                                   <div style={{ width: 40, height: 40, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1rem" }}>
-                                    ✈️
+                                    <Plane size={19} />
                                   </div>
                                   <div>
                                     <div style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>
@@ -6677,14 +6670,14 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                               >
                                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                                   <div style={{ width: 38, height: 38, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                                    ✈️
+                                    <Plane size={18} />
                                   </div>
                                   <div>
                                     <div style={{ fontWeight: 700, color: "#0F172A", fontSize: "0.92rem" }}>
                                       {flight.airline || "Alternative Flight"} {flight.flight_number || ""}
                                     </div>
                                     <div style={{ fontSize: "0.8rem", color: "#475569" }}>
-                                      {flight.origin} ({depTime}) ➔ {flight.destination} ({arrTime})
+                                      {flight.origin} ({depTime}) <ArrowRight size={12} style={{ verticalAlign: "-2px" }} /> {flight.destination} ({arrTime})
                                     </div>
                                   </div>
                                 </div>
@@ -6735,7 +6728,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                   ) : (
                     <div style={{ padding: "48px 16px", textAlign: "center", color: "#64748B", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
                       <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem" }}>
-                        ✈️
+                        <Plane size={26} />
                       </div>
                       <div>
                         <div style={{ fontWeight: 700, fontSize: "1rem", color: "#0F172A" }}>
@@ -6810,7 +6803,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                           <div style={{ width: 40, height: 40, borderRadius: 8, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem" }}>
-                            ✈️
+                            <Plane size={19} />
                           </div>
                           <div>
                             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -6818,7 +6811,7 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
                               <span style={{ fontSize: "0.75rem", background: "#F1F5F9", color: "#475569", padding: "1px 6px", borderRadius: 4 }}>{route.duration}</span>
                             </div>
                             <div style={{ fontSize: "0.82rem", color: "#475569", marginTop: 2 }}>
-                              <strong>{route.depCity} ({route.depCode})</strong> {route.depTime} ➔ <strong>{route.arrCity} ({route.arrCode})</strong> {route.arrTime}
+                              <strong>{route.depCity} ({route.depCode})</strong> {route.depTime} <ArrowRight size={12} style={{ verticalAlign: "-2px" }} /> <strong>{route.arrCity} ({route.arrCode})</strong> {route.arrTime}
                             </div>
                           </div>
                         </div>
@@ -6847,7 +6840,8 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
             {/* Modal Footer */}
             <div style={{ padding: "12px 24px", background: "#F8FAFC", borderTop: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ fontSize: "0.76rem", color: "#64748B", display: "flex", alignItems: "center", gap: 6 }}>
-                <span>🔒 Servivuelo GDS Connected</span>
+                <Lock size={12} />
+                <span>Servivuelo GDS Connected</span>
                 <span>•</span>
                 <span>Directly fills itinerary flight schedule</span>
               </span>

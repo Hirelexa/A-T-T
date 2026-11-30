@@ -1,4 +1,4 @@
-import { ChevronUp, ChevronDown } from "lucide-react"
+import { ChevronUp, ChevronDown, X, Check } from "lucide-react"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
@@ -133,7 +133,7 @@ function StringList({ items, onChange, placeholder }) {
         <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
           <input style={input} value={line} placeholder={placeholder}
             onChange={(e) => { const next = [...items]; next[i] = e.target.value; onChange(next) }} />
-          <button type="button" style={dangerLink} onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
+          <button type="button" style={dangerLink} onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Remove"><X size={14} /></button>
         </div>
       ))}
       <button type="button" style={linkBtn} onClick={() => onChange([...(items || []), ""])}>{t("mot.add_line", "+ Add line")}</button>
@@ -163,7 +163,7 @@ function ReorderableStringList({ items, onChange, placeholder, addLabel = "+ Add
           <button type="button" disabled={i === (items || []).length - 1}
             style={{ ...ghostBtn, height: 40, padding: "0 10px", opacity: i === (items || []).length - 1 ? 0.35 : 1 }}
             onClick={() => move(i, 1)} title="Move down">↓</button>
-          <button type="button" style={dangerLink} onClick={() => onChange(items.filter((_, j) => j !== i))} title="Remove">✕</button>
+          <button type="button" style={dangerLink} onClick={() => onChange(items.filter((_, j) => j !== i))} title="Remove"><X size={14} /></button>
         </div>
       ))}
       <button type="button" style={linkBtn} onClick={() => onChange([...(items || []), ""])}>{addLabel}</button>
@@ -446,7 +446,7 @@ function MotList({ showToast }) {
                         )}
                         <button style={linkBtn} onClick={() => markPaid(s.id)}>{t("mot.mark_paid", "Mark paid")}</button>
                       </>
-                    ) : <span style={{ color: C.green, fontSize: "0.76rem" }}>✓</span>}
+                    ) : <span style={{ color: C.green, display: "inline-flex" }}><Check size={15} /></span>}
                   </div>
                 </div>
               ))}
@@ -781,7 +781,7 @@ function MotBuilder({ showToast }) {
             <input style={input} placeholder="City" value={c.city} onChange={(e) => { const n = [...tData.city_nights]; n[i] = { ...c, city: e.target.value }; set({ city_nights: n }) }} />
             <input style={input} placeholder="Country" value={c.country || ""} onChange={(e) => { const n = [...tData.city_nights]; n[i] = { ...c, country: e.target.value }; set({ city_nights: n }) }} />
             <input type="number" min={1} style={input} value={c.nights} onChange={(e) => { const n = [...tData.city_nights]; n[i] = { ...c, nights: e.target.value }; set({ city_nights: n }) }} />
-            <button type="button" style={dangerLink} onClick={() => set({ city_nights: tData.city_nights.filter((_, j) => j !== i) })}>✕</button>
+            <button type="button" style={dangerLink} onClick={() => set({ city_nights: tData.city_nights.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
           </div>
         ))}
         <button type="button" style={linkBtn} onClick={() => set({ city_nights: [...(tData.city_nights || []), { city: "", country: "", nights: 1 }] })}>{t("mot.add_city", "+ Add city")}</button>
@@ -811,7 +811,7 @@ function MotBuilder({ showToast }) {
             </select>
             <input type="number" min={0} style={input} placeholder={t("mot.field_hotel_price", "Price/night")} value={h.price_per_night ?? ""} onChange={(e) => { const n = [...tData.hotels]; n[i] = { ...h, price_per_night: e.target.value }; set({ hotels: n }) }} />
             <input type="number" min={0} max={10} step={0.1} style={input} placeholder={t("mot.field_hotel_rating", "Rating")} value={h.rating ?? ""} onChange={(e) => { const n = [...tData.hotels]; n[i] = { ...h, rating: e.target.value }; set({ hotels: n }) }} />
-            <button type="button" style={dangerLink} onClick={() => set({ hotels: tData.hotels.filter((_, j) => j !== i) })}>✕</button>
+            <button type="button" style={dangerLink} onClick={() => set({ hotels: tData.hotels.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
             <div style={{ gridColumn: "1 / -1", marginTop: -2, marginBottom: 6 }}>
               <ImageField value={h.image_url} onChange={(url) => { const n = [...tData.hotels]; n[i] = { ...h, image_url: url || null }; set({ hotels: n }) }} showToast={showToast} />
             </div>
@@ -832,7 +832,7 @@ function MotBuilder({ showToast }) {
               <input style={input} placeholder={t("mot.field_package_name", "Package name")} value={p.name || ""} onChange={(e) => { const n = [...tData.packages]; n[i] = { ...p, name: e.target.value }; set({ packages: n }) }} />
               <input type="number" min={0} style={input} placeholder={t("mot.field_package_price", "Price /pp")} value={p.price ?? ""} onChange={(e) => { const n = [...tData.packages]; n[i] = { ...p, price: e.target.value }; set({ packages: n }) }} />
               <input type="number" min={0} style={input} placeholder={t("mot.field_package_deposit", "Deposit /pp")} value={p.deposit_amount ?? ""} onChange={(e) => { const n = [...tData.packages]; n[i] = { ...p, deposit_amount: e.target.value }; set({ packages: n }) }} />
-              <button type="button" style={dangerLink} onClick={() => set({ packages: tData.packages.filter((_, j) => j !== i) })}>✕</button>
+              <button type="button" style={dangerLink} onClick={() => set({ packages: tData.packages.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px", gap: 10, marginBottom: 8 }}>
               <input style={input} placeholder="Short description" value={p.description || ""} onChange={(e) => { const n = [...tData.packages]; n[i] = { ...p, description: e.target.value }; set({ packages: n }) }} />
@@ -852,7 +852,7 @@ function MotBuilder({ showToast }) {
             <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
               <input type="number" min={1} style={{ ...input, width: 80 }} value={d.day_number} onChange={(e) => { const n = [...tData.itinerary]; n[i] = { ...d, day_number: e.target.value }; set({ itinerary: n }) }} />
               <input style={input} placeholder="Title" value={d.title || ""} onChange={(e) => { const n = [...tData.itinerary]; n[i] = { ...d, title: e.target.value }; set({ itinerary: n }) }} />
-              <button type="button" style={dangerLink} onClick={() => set({ itinerary: tData.itinerary.filter((_, j) => j !== i) })}>✕</button>
+              <button type="button" style={dangerLink} onClick={() => set({ itinerary: tData.itinerary.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
             </div>
             <textarea style={{ ...textarea, marginBottom: 8 }} placeholder="Paragraph" value={d.body || ""} onChange={(e) => { const n = [...tData.itinerary]; n[i] = { ...d, body: e.target.value }; set({ itinerary: n }) }} />
             <ImageField value={d.image_url} onChange={(url) => { const n = [...tData.itinerary]; n[i] = { ...d, image_url: url }; set({ itinerary: n }) }} showToast={showToast} />
@@ -910,7 +910,7 @@ function MotBuilder({ showToast }) {
                 </button>
               </div>
               <input style={input} placeholder="Title" value={h.title || ""} onChange={(e) => { const n = [...tData.highlights]; n[i] = { ...h, title: e.target.value }; set({ highlights: n }) }} />
-              <button type="button" style={dangerLink} onClick={() => set({ highlights: tData.highlights.filter((_, j) => j !== i) })}>✕</button>
+              <button type="button" style={dangerLink} onClick={() => set({ highlights: tData.highlights.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
             </div>
             <textarea style={{ ...textarea, marginBottom: 8 }} placeholder="Description" value={h.description || ""} onChange={(e) => { const n = [...tData.highlights]; n[i] = { ...h, description: e.target.value }; set({ highlights: n }) }} />
             <ImageField value={h.image_url} onChange={(url) => { const n = [...tData.highlights]; n[i] = { ...h, image_url: url }; set({ highlights: n }) }} showToast={showToast} />
@@ -959,7 +959,7 @@ function MotBuilder({ showToast }) {
               <select style={input} value={a.pricing_type || "PER_PERSON"} onChange={(e) => { const n = [...tData.addons]; n[i] = { ...a, pricing_type: e.target.value }; set({ addons: n }) }}>
                 {ADDON_UNITS.map((u) => <option key={u} value={u}>{t("mot.unit_" + u.toLowerCase(), u)}</option>)}
               </select>
-              <button type="button" style={dangerLink} onClick={() => set({ addons: tData.addons.filter((_, j) => j !== i) })}>✕</button>
+              <button type="button" style={dangerLink} onClick={() => set({ addons: tData.addons.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 120px 90px", gap: 10, marginBottom: 8 }}>
               <select style={input} value={a.category || "OTHER"} onChange={(e) => { const n = [...tData.addons]; n[i] = { ...a, category: e.target.value }; set({ addons: n }) }}>
@@ -994,7 +994,7 @@ function MotBuilder({ showToast }) {
             <input type="number" min={0} style={input} placeholder="days" value={r.offset_days} onChange={(e) => { const n = [...tData.payment_schedule_template]; n[i] = { ...r, offset_days: e.target.value }; set({ payment_schedule_template: n }) }} />
             <input type="number" min={0} style={input} placeholder="%" value={r.percent ?? ""} onChange={(e) => { const n = [...tData.payment_schedule_template]; n[i] = { ...r, percent: e.target.value }; set({ payment_schedule_template: n }) }} />
             <input type="number" min={0} style={input} placeholder="amount" value={r.amount ?? ""} onChange={(e) => { const n = [...tData.payment_schedule_template]; n[i] = { ...r, amount: e.target.value }; set({ payment_schedule_template: n }) }} />
-            <button type="button" style={dangerLink} onClick={() => set({ payment_schedule_template: tData.payment_schedule_template.filter((_, j) => j !== i) })}>✕</button>
+            <button type="button" style={dangerLink} onClick={() => set({ payment_schedule_template: tData.payment_schedule_template.filter((_, j) => j !== i) })} aria-label="Remove"><X size={14} /></button>
           </div>
         ))}
         <button type="button" style={linkBtn} onClick={() => set({ payment_schedule_template: [...(tData.payment_schedule_template || []), { name: "", kind: "installment", offset_days: 0, percent: null, amount: null }] })}>{t("mot.add_row", "+ Add row")}</button>

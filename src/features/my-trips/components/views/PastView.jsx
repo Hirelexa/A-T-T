@@ -3,6 +3,7 @@ import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
 import { formatRevenue } from '../../utils/tripUtils'
+import { ClipboardList } from 'lucide-react'
 
 export default function PastView() {
   const { getFilteredTrips, getCounts } = useTripsStore()
@@ -29,7 +30,7 @@ export default function PastView() {
               alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 40,
             }}
           >
-            <div style={{ fontSize: '2.5rem', marginBottom: 12, opacity: 0.5 }}>📋</div>
+            <div style={{ marginBottom: 12, opacity: 0.5, display: 'flex' }}><ClipboardList size={40} strokeWidth={1.5} /></div>
             <p style={{ margin: 0, fontFamily: 'inherit', fontSize: '0.82rem', color: '#6B7280' }}>
               No past trips found matching your search.
             </p>

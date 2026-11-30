@@ -13,6 +13,8 @@ import {
   getAttachmentSizeLabel,
   resolveUploadUrl,
 } from "../features/itineraries/itineraryUtils"
+import { itineraryIconSvg } from "../features/itineraries/itineraryIcons"
+import { Check, MapPin, Printer, Star, X } from "lucide-react"
 import { collectMapPoints, resolveMapSectionsPoints, buildStaticMapHtml, buildStopsListHtml } from "../features/itineraries/pdfMap"
 
 /**
@@ -391,7 +393,7 @@ export function buildItineraryBrochureHtml({
               <div style="margin-top: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px;">
                 <div style="font-size: 12px; font-weight: 700; color: #0F172A; text-transform: uppercase; margin-bottom: 8px;">Curated Route & Key Sites</div>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                  ${sec.locations.map(loc => `<span style="font-size: 11px; font-weight: 600; background: #EFF6FF; color: #2563EB; padding: 4px 10px; border-radius: 6px; border: 1px solid #DBEAFE;">📍 ${escapeHtml(typeof loc === 'string' ? loc : loc.text)}</span>`).join("")}
+                  ${sec.locations.map(loc => `<span style="font-size: 11px; font-weight: 600; background: #EFF6FF; color: #2563EB; padding: 4px 10px; border-radius: 6px; border: 1px solid #DBEAFE; display: inline-flex; align-items: center; gap: 4px;">${itineraryIconSvg("location", { size: 11 })} ${escapeHtml(typeof loc === 'string' ? loc : loc.text)}</span>`).join("")}
                 </div>
               </div>
             ` : ""}
@@ -519,7 +521,7 @@ export function buildItineraryBrochureHtml({
                       <div style="background: #fff; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
                         <div>
                           <div style="font-size: 13px; font-weight: 600; color: #1E293B;">
-                            ${mode ? mode.emoji : getItemEmoji(item.type)} ${escapeHtml(item.title)}${mode ? ` <span style="font-size: 11px; font-weight: 600; color: #475569;">(${escapeHtml(mode.label)})</span>` : ""}
+                            ${getItemIconSvg(mode ? mode.icon : item.type, { size: 13, color: "#2563EB" })} ${escapeHtml(item.title)}${mode ? ` <span style="font-size: 11px; font-weight: 600; color: #475569;">(${escapeHtml(mode.label)})</span>` : ""}
                           </div>
                           ${when ? `<div class="pdf-item-when" style="margin: 2px 0 0; font-size: 11px; font-weight: 600; color: #2563EB;">${escapeHtml(when)}</div>` : ""}
                           ${item.description ? `<p style="margin: 3px 0 0; font-size: 11px; color: #64748B; line-height: 1.4;">${formatDescriptionHtml(item.description)}</p>` : ""}
@@ -568,7 +570,7 @@ export function buildItineraryBrochureHtml({
             <!-- Inclusions Block -->
             <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
               <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #16A34A; color: #fff; font-weight: 700; font-size: 13px;">✓</span>
+                <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #16A34A; color: #fff; font-weight: 700; font-size: 13px;">${itineraryIconSvg(Check, { size: 14, style: "vertical-align: middle" })}</span>
                 <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #166534;">Included in Tour Package</h3>
               </div>
               <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: #14532D; font-size: 12.5px; line-height: 1.5;">
@@ -579,7 +581,7 @@ export function buildItineraryBrochureHtml({
             <!-- Exclusions Block -->
             <div style="background: #FEF2F2; border: 1.5px solid #FECACA; border-radius: 12px; padding: 20px;">
               <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #DC2626; color: #fff; font-weight: 700; font-size: 13px;">✕</span>
+                <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #DC2626; color: #fff; font-weight: 700; font-size: 13px;">${itineraryIconSvg(X, { size: 14, style: "vertical-align: middle" })}</span>
                 <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #991B1B;">Excluded from Package</h3>
               </div>
               <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: #7F1D1D; font-size: 12.5px; line-height: 1.5;">
@@ -709,7 +711,7 @@ export function buildItineraryBrochureHtml({
                 <div>
                   <div style="font-size: 15px; font-weight: 800; color: #111827;">Artchitectours</div>
                   <div style="font-size: 12px; color: #F59E0B; font-weight: 600; display: flex; align-items: center; gap: 4px; margin-top: 2px;">
-                    <span>★ 4.6</span>
+                    <span style="display: inline-flex; align-items: center; gap: 3px;">${itineraryIconSvg(Star, { size: 12, style: "fill: currentColor" })} 4.6</span>
                     <span style="color: #6B7280; font-weight: 400;">(31 verified reviews)</span>
                   </div>
                 </div>
@@ -861,13 +863,13 @@ export function buildItineraryBrochureHtml({
         onclick="window.print()" 
         style="height: 36px; padding: 0 18px; background: #2563EB; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;"
       >
-        📄 Save as PDF / Print
+        ${itineraryIconSvg(Printer, { size: 15 })} Save as PDF / Print
       </button>
       <button 
         onclick="window.close()" 
-        style="height: 36px; padding: 0 14px; background: transparent; color: #D1D5DB; border: 1px solid #4B5563; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;"
+        style="height: 36px; padding: 0 14px; background: transparent; color: #D1D5DB; border: 1px solid #4B5563; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;"
       >
-        ✕ Close
+        ${itineraryIconSvg(X, { size: 14 })} Close
       </button>
     </div>
   </div>
@@ -892,30 +894,18 @@ export function buildItineraryBrochureHtml({
 }
 
 /**
- * Item icon/emoji mapping helper
+ * Item type (or transport-mode icon name) → inline SVG icon for the brochure.
  */
-function getItemEmoji(type) {
-  switch (type) {
-    case "flight": return "✈️"
-    case "transport":
-    case "car":
-    case "bus": return "🚌"
-    case "accommodation":
-    case "lodging":
-    case "hotel": return "🏢"
-    case "activity":
-    case "tour": return "📷"
-    case "meal":
-    case "restaurant": return "🍴"
-    case "attachment": return "📎"
-    case "link": return "🔗"
-    case "highlight": return "📢"
-    case "information": return "ℹ️"
-    case "text": return "📝"
-    case "video": return "▶️"
-    case "map": return "🗺️"
-    default: return "📍"
-  }
+const ITEM_TYPE_ICON = {
+  flight: "airplane",
+  transport: "bus", car: "bus", bus: "bus",
+  accommodation: "building", lodging: "building", hotel: "building",
+  activity: "camera", tour: "camera",
+  meal: "utensils", restaurant: "utensils",
+}
+
+function getItemIconSvg(typeOrIcon, opts = {}) {
+  return itineraryIconSvg(ITEM_TYPE_ICON[typeOrIcon] || typeOrIcon, { fallback: MapPin, ...opts })
 }
 
 /**
@@ -931,7 +921,7 @@ function renderAttachmentOrLinkHtml(item) {
     const size = getAttachmentSizeLabel(item)
     return `
       <div class="pdf-attachment" style="margin-top: 6px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #1E293B; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 10px;">
-        <span>📎</span>
+        ${itineraryIconSvg("attachment", { size: 13, color: "#64748B" })}
         ${url
           ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color: #2563EB; font-weight: 600; text-decoration: underline; word-break: break-all;">${escapeHtml(name)}</a>`
           : `<strong>${escapeHtml(name)}</strong>`}
@@ -945,7 +935,7 @@ function renderAttachmentOrLinkHtml(item) {
     const label = item.linkTitle || item.linkText || item.title || url
     return `
       <div class="pdf-link" style="margin-top: 6px; font-size: 11.5px;">
-        🔗 <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color: #2563EB; font-weight: 600; text-decoration: underline;">${escapeHtml(label)}</a>
+        ${itineraryIconSvg("link", { size: 12, color: "#2563EB" })} <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color: #2563EB; font-weight: 600; text-decoration: underline;">${escapeHtml(label)}</a>
         <span style="color: #64748B; word-break: break-all;"> — ${escapeHtml(url)}</span>
       </div>
     `
@@ -982,14 +972,14 @@ function renderBrochureItemCard(item, defaultDate) {
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-          <span style="color: #2563EB;">✈</span> ${escapeHtml(item.title || "Flight from your city of origin")}
+          <span style="color: #2563EB; display: inline-flex;">${itineraryIconSvg("airplane", { size: 14 })}</span> ${escapeHtml(item.title || "Flight from your city of origin")}
         </div>
         <!-- Pill card with airplane flight line -->
         <div class="pdf-item-when" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 14px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #475569; font-weight: 500;">
           <span>${escapeHtml([item.depAirportCode, dep].filter(Boolean).join(" · "))}</span>
           <span style="display: flex; align-items: center; gap: 8px; color: #94A3B8;">
             <span style="width: 40px; height: 1px; background: #CBD5E1;"></span>
-            <span style="color: #2563EB; font-size: 13px;">✈</span>
+            <span style="color: #2563EB; display: inline-flex;">${itineraryIconSvg("airplane", { size: 13 })}</span>
             <span style="width: 40px; height: 1px; background: #CBD5E1;"></span>
           </span>
           <span>${escapeHtml([item.arrAirportCode, arr].filter(Boolean).join(" · "))}</span>
@@ -1004,7 +994,7 @@ function renderBrochureItemCard(item, defaultDate) {
     `
   }
 
-  // TRANSPORT CARD (mode label + emoji, client 2.16)
+  // TRANSPORT CARD (mode label + icon, client 2.16)
   if (item.type === "transport" || item.type === "car" || item.type === "bus") {
     const mode = getTransportMode(item)
     const depPlace = item.depAddress || item.depLocation || item.depTitle || ""
@@ -1012,9 +1002,9 @@ function renderBrochureItemCard(item, defaultDate) {
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-          <span style="color: #2563EB;">${mode ? mode.emoji : "🚌"}</span> ${escapeHtml(item.title || "Private Transfer")}
+          <span style="color: #2563EB; display: inline-flex;">${itineraryIconSvg(mode ? mode.icon : "bus", { size: 14 })}</span> ${escapeHtml(item.title || "Private Transfer")}
         </div>
-        ${mode ? `<div class="pdf-transport-mode" style="display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700; color: #334155; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 999px; padding: 1px 8px;">${mode.emoji} ${escapeHtml(mode.label)}</div>` : ""}
+        ${mode ? `<div class="pdf-transport-mode" style="display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700; color: #334155; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 999px; padding: 1px 8px;">${itineraryIconSvg(mode.icon, { size: 10 })} ${escapeHtml(mode.label)}</div>` : ""}
         ${(depPlace || arrPlace) ? `
           <div style="font-size: 11.5px; color: #475569; margin-top: 6px;">
             ${depPlace ? `<strong>Departure:</strong> ${escapeHtml(depPlace)}` : ""}
@@ -1039,14 +1029,14 @@ function renderBrochureItemCard(item, defaultDate) {
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 800; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-          <span style="color: #2563EB;">🏢</span> ${escapeHtml(item.title || "Selected Hotel")}
+          <span style="color: #2563EB; display: inline-flex;">${itineraryIconSvg("building", { size: 14 })}</span> ${escapeHtml(item.title || "Selected Hotel")}
         </div>
         ${renderWhenLine("Check in", checkInDate, item.checkInTime, item.checkInHideDate)}
         ${renderWhenLine("Check out", item.checkOutDate, item.checkOutTime, item.checkOutHideDate)}
         ${descHtml}
         ${item.address ? `
           <div style="font-size: 11px; color: #64748B; margin-top: 6px;">
-            📍 ${escapeHtml(item.address)}
+            ${itineraryIconSvg("location", { size: 11 })} ${escapeHtml(item.address)}
           </div>
         ` : ""}
         ${(item.phone || item.email) ? `
@@ -1071,7 +1061,7 @@ function renderBrochureItemCard(item, defaultDate) {
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-          <span style="color: #2563EB;">📷</span> ${escapeHtml(item.title || "Architectural Site Visit")}
+          <span style="color: #2563EB; display: inline-flex;">${itineraryIconSvg("camera", { size: 14 })}</span> ${escapeHtml(item.title || "Architectural Site Visit")}
         </div>
         ${(when || item.duration) ? `
           <div class="pdf-item-when" style="font-size: 11.5px; font-weight: 600; color: #2563EB; margin-top: 4px;">
@@ -1089,7 +1079,7 @@ function renderBrochureItemCard(item, defaultDate) {
     return `
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-          <span style="color: #D97706;">🍴</span> ${escapeHtml(item.title || "Dining Suggestions")}
+          <span style="color: #D97706; display: inline-flex;">${itineraryIconSvg("utensils", { size: 14 })}</span> ${escapeHtml(item.title || "Dining Suggestions")}
         </div>
         ${renderWhenLine("", item.date, item.time, item.hideDate, "#B45309")}
         ${descHtml}
@@ -1120,7 +1110,7 @@ function renderBrochureItemCard(item, defaultDate) {
   return `
     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
       <div style="font-size: 13px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 6px;">
-        <span style="color: #2563EB;">${getItemEmoji(item.type)}</span> ${escapeHtml(item.title || item.attachmentName || "Itinerary Highlight")}
+        <span style="color: #2563EB; display: inline-flex;">${getItemIconSvg(item.type, { size: 14 })}</span> ${escapeHtml(item.title || item.attachmentName || "Itinerary Highlight")}
       </div>
       ${when ? `<div class="pdf-item-when" style="font-size: 11.5px; font-weight: 600; color: #2563EB; margin-top: 4px;">${escapeHtml(when)}</div>` : ""}
       ${descHtml}

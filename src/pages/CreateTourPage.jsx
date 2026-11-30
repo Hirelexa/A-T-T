@@ -4,7 +4,7 @@ import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi, translationsApi } from "../lib/api"
 import { translateTourAllLanguages, translateTour, SUPPORTED_LANGUAGES } from "../lib/translator"
-import { Star, Tag, Sparkles, Globe, DollarSign, Search, Eye, X, Settings, RefreshCw } from "lucide-react"
+import { Star, Tag, Sparkles, Globe, DollarSign, Search, Eye, X, Settings, RefreshCw, ExternalLink } from "lucide-react"
 
 const C = {
   primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -156,7 +156,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       })
 
       const langObj = SUPPORTED_LANGUAGES.find(l => l.code === targetLang)
-      showToast(`Translations saved for ${langObj?.label || targetLang} ${langObj?.flag || ""} in database.`)
+      showToast(`Translations saved for ${langObj?.label || targetLang} in database.`)
       onClose()
     } catch (e) {
       showToast(e.message || "Failed to save translations", "error")
@@ -175,7 +175,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       width={720}
     >
       <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.82rem", color: "#03543F" }}>
-        <strong>🌐 Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish 🇪🇸, French 🇫🇷, Portuguese 🇵🇹, and Catalan 🇦🇩</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
+        <strong><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish, French, Portuguese, and Catalan</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
       </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
@@ -195,7 +195,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
               fontSize: "0.85rem",
             }}
           >
-            {lang.flag} {lang.label} ({lang.code})
+            {lang.label} ({lang.code})
           </button>
         ))}
       </div>
@@ -209,7 +209,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           <div style={fieldWrap}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <label style={{ ...label, marginBottom: 0 }}>
-                Tour Title ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+                Tour Title ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
               </label>
               <button
                 type="button"
@@ -231,7 +231,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
           <div style={fieldWrap}>
             <label style={label}>
-              City / Destination ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              City / Destination ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
             </label>
             <input
               type="text"
@@ -244,7 +244,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
           <div style={fieldWrap}>
             <label style={label}>
-              Tour Description ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              Tour Description ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
             </label>
             <textarea
               style={{ ...textarea, minHeight: 120 }}
@@ -256,7 +256,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
           <div style={fieldWrap}>
             <label style={label}>
-              Tour Highlights ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              Tour Highlights ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
               <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6, fontSize: "0.75rem" }}>One landmark per line</span>
             </label>
             <textarea
@@ -358,7 +358,7 @@ function WebsiteContentSeoModal({ show, onClose, showToast }) {
   return (
     <Modal show={show} onClose={onClose} title="Website Content SEO Management" width={720}>
       <div style={{ marginBottom: 16, padding: "12px 16px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, fontSize: "0.82rem", color: "#1E40AF" }}>
-        <strong>🔍 Public Website SEO Control:</strong> Configure default meta titles, descriptions, and keywords for primary public website sections. These tags are indexed by search engines and displayed in social shares.
+        <strong><Search size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Public Website SEO Control:</strong> Configure default meta titles, descriptions, and keywords for primary public website sections. These tags are indexed by search engines and displayed in social shares.
       </div>
 
       <div style={{ display: "flex", gap: 8, borderBottom: `1px solid ${C.border}`, paddingBottom: 8, marginBottom: 20, overflowX: "auto" }}>
@@ -677,7 +677,7 @@ export default function CreateTourPage() {
       trip_metadata: updatedMeta
     }).then(() => {
       fetchTours()
-      showToast(newIsRec ? "Tour added to Recommended ⭐" : "Tour removed from Recommended")
+      showToast(newIsRec ? "Tour added to Recommended" : "Tour removed from Recommended")
     }).catch(err => showToast(err.message, "error"))
   }
 
@@ -701,7 +701,7 @@ export default function CreateTourPage() {
       trip_metadata: updatedMeta
     }).then(() => {
       fetchTours()
-      showToast(newIsFeat ? "Tour set as Featured (Itinerary) 🌟" : "Tour unmarked from Featured")
+      showToast(newIsFeat ? "Tour set as Featured (Itinerary)" : "Tour unmarked from Featured")
     }).catch(err => showToast(err.message, "error"))
   }
 
@@ -944,8 +944,8 @@ export default function CreateTourPage() {
             </div>
             <div>
               <strong>1. Master Language:</strong> When adding or editing a tour, enter Title, City, and Description in <strong>English</strong> as the primary master language.<br />
-              <strong>2. Automatic Translations:</strong> Our translation engine automatically translates English tour content into <strong>Spanish 🇪🇸</strong> and <strong>French 🇫🇷</strong> for the public localized websites.<br />
-              <strong>3. Manual Overrides:</strong> Click the <strong>Translate 🌐</strong> button on any tour in the table below to review or customize Spanish and French translations at any time.
+              <strong>2. Automatic Translations:</strong> Our translation engine automatically translates English tour content into <strong>Spanish</strong> and <strong>French</strong> for the public localized websites.<br />
+              <strong>3. Manual Overrides:</strong> Click the <strong>Translate <Globe size={12} style={{ verticalAlign: "-2px" }} /></strong> button on any tour in the table below to review or customize Spanish and French translations at any time.
             </div>
           </div>
 
@@ -1095,7 +1095,7 @@ export default function CreateTourPage() {
                       onChange={e => setForm(f => ({ ...f, is_featured: e.target.checked }))}
                       style={{ width: 16, height: 16, cursor: "pointer" }}
                     />
-                    🌟 Featured
+                    <Sparkles size={14} /> Featured
                   </label>
                   <p style={{ fontSize: "0.72rem", color: "#7C3AED", margin: "6px 0 0 24px" }}>
                     Featured Itineraries showcase.
@@ -1110,7 +1110,7 @@ export default function CreateTourPage() {
                       onChange={e => setForm(f => ({ ...f, is_recommended: e.target.checked }))}
                       style={{ width: 16, height: 16, cursor: "pointer" }}
                     />
-                    ⭐ Recommended
+                    <Star size={14} /> Recommended
                   </label>
                   <p style={{ fontSize: "0.72rem", color: "#B45309", margin: "6px 0 0 24px" }}>
                     Recommended Tours row.
@@ -1118,8 +1118,8 @@ export default function CreateTourPage() {
                 </div>
 
                 <div style={{ background: "#EFF6FF", padding: 12, borderRadius: 8, border: "1px solid #BFDBFE" }}>
-                  <label style={{ ...label, color: "#1E40AF", marginBottom: 4 }}>
-                    🏷️ NEW Tag Mode
+                  <label style={{ ...label, color: "#1E40AF", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                    <Tag size={14} /> NEW Tag Mode
                   </label>
                   <select
                     style={{ ...input, height: 34, fontSize: "0.78rem" }}
@@ -1154,7 +1154,7 @@ export default function CreateTourPage() {
                       style={{ position: "absolute", top: 6, right: 6, background: C.red, color: "#fff", border: "none", borderRadius: "50%", width: 22, height: 22, fontSize: "0.75rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                       title="Remove hero image"
                     >
-                      ✕
+                      <X size={13} />
                     </button>
                   </div>
                 )}
@@ -1236,10 +1236,10 @@ export default function CreateTourPage() {
                           <button
                             type="button"
                             onClick={() => removeGalleryImage(i)}
-                            style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: C.red, color: "#fff", border: "none", fontSize: "0.7rem", cursor: "pointer", lineHeight: 1 }}
+                            style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: C.red, color: "#fff", border: "none", cursor: "pointer", lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
                             title="Remove image"
                           >
-                            ✕
+                            <X size={12} />
                           </button>
                         </div>
                       ))}
@@ -1507,7 +1507,7 @@ export default function CreateTourPage() {
                             }}
                           >
                             <Star size={12} fill={checkIsRecommended(t) ? "#F59E0B" : "none"} color={checkIsRecommended(t) ? "#F59E0B" : C.subtle} />
-                            {checkIsRecommended(t) ? "⭐ Rec" : "Normal"}
+                            {checkIsRecommended(t) ? "Rec" : "Normal"}
                           </button>
                         </td>
 
@@ -1558,7 +1558,7 @@ export default function CreateTourPage() {
                             style={{ ...linkBtn, color: "#4F46E5" }}
                             title="Manage bookings, schedule, pricing & rates"
                           >
-                            Manage ↗
+                            Manage <ExternalLink size={12} style={{ verticalAlign: "-2px" }} />
                           </button>
                           <button onClick={() => startEdit(t)} style={linkBtn}>Edit</button>
                           <button onClick={() => handleDelete(t)} disabled={deletingId === t.id} style={dangerLinkBtn}>

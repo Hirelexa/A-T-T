@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../features/my-trips/store/useTripsStore'
 import Logo from '../components/Logo'
 import { useLanguage } from '../i18n'
+import { Bell, FileText, Puzzle, Compass, MapPin, Link as LinkIcon, Files, MessageCircle } from 'lucide-react'
 
 export default function CreateOptionsPage() {
   const navigate = useNavigate()
@@ -28,7 +29,7 @@ export default function CreateOptionsPage() {
           <button style={{ width: 36, height: 36, borderRadius: "50%", background: "#111", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 900, border: "none", cursor: "pointer" }}>
             {initial}
           </button>
-          <span style={{ fontSize: "1.2rem", color: "#6B7280", cursor: "pointer" }}>🔔</span>
+          <span style={{ color: "#6B7280", cursor: "pointer", display: "flex" }}><Bell size={20} /></span>
         </div>
       </header>
 
@@ -40,7 +41,7 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ color: '#2563EB', fontSize: '1.5rem' }}>📝</div>
+              <div style={{ color: '#2563EB', display: 'flex' }}><FileText size={24} /></div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Full Trip</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit' }}>Build a complete trip to share with participants</p>
@@ -56,7 +57,7 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ color: '#2563EB', fontSize: '1.5rem' }}>🧩</div>
+              <div style={{ color: '#2563EB', display: 'flex' }}><Puzzle size={24} /></div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Make Your Own Trip</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit' }}>A configurable trip travellers customise and book themselves</p>
@@ -72,7 +73,7 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ color: '#2563EB', fontSize: '1.5rem' }}>🧭</div>
+              <div style={{ color: '#2563EB', display: 'flex' }}><Compass size={24} /></div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Tour</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit' }}>Publish a guided tour to the tours website</p>
@@ -88,7 +89,7 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ color: '#2563EB', fontSize: '1.5rem' }}>📍</div>
+              <div style={{ color: '#2563EB', display: 'flex' }}><MapPin size={24} /></div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Destination</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit' }}>Add a city to the tours website's Destinations page</p>
@@ -104,7 +105,7 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 48, boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ color: '#2563EB', fontSize: '1.5rem' }}>🔗</div>
+              <div style={{ color: '#2563EB', display: 'flex' }}><LinkIcon size={24} /></div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Payment Link</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit', maxWidth: 300, lineHeight: 1.4 }}>Quickly create a payment link to collect a one-time payment</p>
@@ -121,7 +122,7 @@ export default function CreateOptionsPage() {
 
           <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ color: '#2563EB', fontSize: '1.5rem' }}>📑</div>
+              <div style={{ color: '#2563EB', display: 'flex' }}><Files size={24} /></div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit', marginBottom: 4 }}>Business Payment Request</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: '#9CA3AF', fontFamily: 'inherit', maxWidth: 300, lineHeight: 1.4 }}>Create a request and attach an invoice to get paid by partners</p>
@@ -137,7 +138,7 @@ export default function CreateOptionsPage() {
       {/* Floating Chat Button */}
       <div style={{ position: 'fixed', bottom: 24, right: 24 }}>
         <button style={{ width: 56, height: 56, borderRadius: '50%', background: '#2563EB', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', position: 'relative' }}>
-          <span style={{ color: '#fff', fontSize: '1.5rem' }}>💬</span>
+          <MessageCircle size={24} color="#fff" />
           <span style={{ position: 'absolute', top: -2, right: -2, background: '#2563EB', color: '#fff', fontSize: '0.65rem', fontWeight: 700, width: 20, height: 20, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>3</span>
         </button>
       </div>

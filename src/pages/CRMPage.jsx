@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
-import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Search, Lock, Pencil, Trash2, Eye, CheckCircle, X, ListChecks, Settings as SettingsIcon, Download, Plus, UserPlus } from "lucide-react"
+import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Search, Lock, Pencil, Trash2, Eye, CheckCircle, X, ListChecks, Settings as SettingsIcon, Download, Plus, UserPlus, Plane, Mail, LayoutGrid, List as ListIcon, TriangleAlert } from "lucide-react"
 import { crmApi, tripsApi, inquiriesApi, websiteTripsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
@@ -1078,7 +1078,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
         <div style={{ width: 72, height: 72, borderRadius: 8, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
           {trip.cover_image
             ? <img src={trip.cover_image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem" }}>✈</div>}
+            : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}><Plane size={26} /></div>}
         </div>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0 }}>
           <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#4B5563", marginBottom: 4 }}>{trip.title}</div>
@@ -1100,7 +1100,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
           <div role="dialog" aria-label="Add Trip to Opportunity" style={{ background: "#fff", borderRadius: 12, padding: 24, width: 560, maxWidth: "94vw", maxHeight: "80vh", display: "flex", flexDirection: "column", boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Add Trip to Opportunity</h2>
-              <button onClick={() => setIsAddTripModalOpen(false)} aria-label="Close" style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+              <button onClick={() => setIsAddTripModalOpen(false)} aria-label="Close" style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={18} /></button>
             </div>
             <div style={{ position: "relative", marginBottom: 16 }}>
               <span style={{ position: "absolute", left: 12, top: 11, color: "#2563EB" }}><Search size={16} /></span>
@@ -1122,7 +1122,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                     <div style={{ width: 48, height: 48, borderRadius: 6, background: "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
                       {trip.cover_image
                         ? <img src={trip.cover_image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem" }}>✈</div>}
+                        : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#9CA3AF" }}><Plane size={20} /></div>}
                     </div>
                     <div>
                       <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#374151" }}>{trip.title}</div>
@@ -1163,7 +1163,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: "#374151", lineHeight: 1.4 }}>{opp.title}</h2>
                   <p style={{ margin: "8px 0 2px", fontSize: "0.85rem", color: "#4B5563" }}>{opp.contact_name || contactName(oppContact)}</p>
                   <p style={{ margin: "0 0 8px", fontSize: "0.82rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ fontSize: "0.8rem" }}>✉</span> {opp.email || oppContact?.email || "No email"}
+                    <Mail size={14} /> {opp.email || oppContact?.email || "No email"}
                   </p>
                   <button onClick={() => { const cid = opp.contact_id; setSelectedOpportunity(null); setOpportunityDetailsTab("activity"); setSelectedContactId(cid) }} style={{ background: "none", border: "none", color: "#2563EB", fontSize: "0.8rem", cursor: "pointer", padding: 0 }}>View contact</button>
                 </div>
@@ -1280,7 +1280,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 460, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                   <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Edit Opportunity</h2>
-                  <button onClick={() => setIsEditOppModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                  <button onClick={() => setIsEditOppModalOpen(false)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', display: 'flex', padding: 0 }}><X size={18} /></button>
                 </div>
                 <div style={{ marginBottom: 16 }}>
                   <label style={labelBase}>Opportunity Title <span style={{ color: '#F97316' }}>*</span></label>
@@ -1469,7 +1469,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               <div role="dialog" aria-label="Link a trip" style={{ background: "#fff", borderRadius: 12, padding: 24, width: 560, maxWidth: "94vw", maxHeight: "85vh", display: "flex", flexDirection: "column", gap: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600, color: "#374151" }}>Link a trip to {contactName(selectedContact)}</h2>
-                  <button onClick={() => setLinkTripOpen(false)} aria-label="Close" style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                  <button onClick={() => setLinkTripOpen(false)} aria-label="Close" style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={18} /></button>
                 </div>
                 <div>
                   <label style={labelBase}>Through</label>
@@ -1513,7 +1513,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
             <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                 <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>Edit Contact</h2>
-                <button onClick={() => setIsEditContactModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                <button onClick={() => setIsEditContactModalOpen(false)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', display: 'flex', padding: 0 }}><X size={18} /></button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                 <div>
@@ -1757,10 +1757,10 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               {/* Board / List toggle */}
               <div style={{ display: "inline-flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
                 <button onClick={() => setView('board')} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer", background: view === "board" ? "#2563EB" : "#fff", color: view === "board" ? "#fff" : "#9CA3AF" }}>
-                  ⊞ {t("crm.board", "Board")}
+                  <LayoutGrid size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />{t("crm.board", "Board")}
                 </button>
                 <button onClick={() => setView('list')} style={{ padding: "0 16px", height: 42, fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", borderLeft: "1px solid #E5E7EB", cursor: "pointer", background: view === "list" ? "#2563EB" : "#fff", color: view === "list" ? "#fff" : "#9CA3AF" }}>
-                  ☷ {t("crm.list", "List")}
+                  <ListIcon size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />{t("crm.list", "List")}
                 </button>
               </div>
             </div>
@@ -1831,7 +1831,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
             {/* Action Row 1 */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16, padding: "0 24px" }}>
               <div style={{ position: "relative", width: 320, minWidth: 220, marginRight: "auto" }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB", display: "flex" }}><Search size={16} /></span>
                 <input 
                   value={contactSearch} 
                   onChange={e => setContactSearch(e.target.value)} 
@@ -1843,7 +1843,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               </div>
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('contactsActions', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#2563EB", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
-                  {t("crm.more_actions", "More Actions")} <span style={{ fontSize: '0.7rem' }}>▲</span>
+                  {t("crm.more_actions", "More Actions")} <ChevronUp size={14} />
                 </button>
                 <Dropdown isOpen={activeDropdown === 'contactsActions'} onClose={() => setActiveDropdown(null)} style={{ width: 240, right: 0, left: 'auto' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', padding: '8px 0' }}>
@@ -1866,7 +1866,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   </div>
                   <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                     <div style={{ position: 'relative', borderBottom: '1px solid #E5E7EB' }}>
-                       <span style={{ position: 'absolute', left: 14, top: 10, color: '#2563EB' }}>🔍</span>
+                       <span style={{ position: 'absolute', left: 14, top: 10, color: '#2563EB', display: 'flex' }}><Search size={16} /></span>
                        <input value={contactTripSearch} onChange={e => setContactTripSearch(e.target.value)} placeholder={t("crm.search_trips", "Search trips")} style={{ width: '100%', height: 38, border: 'none', outline: 'none', paddingLeft: 38, fontSize: '0.85rem', fontFamily: 'inherit' }} />
                     </div>
                     <div style={{ maxHeight: 200, overflowY: 'auto', padding: 8 }}>
@@ -2049,13 +2049,13 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
             {/* Actions */}
             <div style={{ padding: "24px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB", display: "flex" }}><Search size={16} /></span>
                 <input placeholder="Search fields" style={{ width: "100%", height: 42, paddingLeft: 38, paddingRight: 14, border: "1px solid #E5E7EB", borderRadius: 8, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", background: "#fff", boxSizing: "border-box", color: "#4B5563" }} />
               </div>
               
               <div style={{ position: 'relative' }}>
                 <button onClick={(e) => toggleDropdown('fieldsFilters', e)} style={{ height: 42, padding: "0 16px", border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", fontFamily: "inherit", fontSize: "0.85rem", color: "#4B5563", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-                  Filters <span style={{ color: "#2563EB", fontSize: '0.7rem' }}>▼</span>
+                  Filters <ChevronDown size={14} color="#2563EB" />
                 </button>
                 <Dropdown isOpen={activeDropdown === 'fieldsFilters'} onClose={() => setActiveDropdown(null)} style={{ width: 260, padding: 20 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -2131,7 +2131,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
             {/* Actions */}
             <div style={{ padding: "24px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", borderBottom: "1px solid #E5E7EB" }}>
               <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB", display: "flex" }}><Search size={16} /></span>
                 <input
                   placeholder={t("crm.inquiries_search_placeholder", "Search inquiries (name, email, city, message...)")}
                   value={inquirySearch}
@@ -2250,7 +2250,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
 
             <div style={{ padding: "24px", borderBottom: "1px solid #E5E7EB" }}>
               <div style={{ position: "relative", flex: 1, minWidth: 240, maxWidth: 400 }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB" }}>🔍</span>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#2563EB", display: "flex" }}><Search size={16} /></span>
                 <input
                   placeholder="Search trips (destination, status...)"
                   value={websiteTripSearch}
@@ -2376,7 +2376,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
              <div role="dialog" aria-label="Create Opportunity" style={{ background: "#fff", borderRadius: 12, padding: 24, width: 520, maxWidth: "94vw", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                    <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>{t("crm.create_opportunity", "Create Opportunity")}</h2>
-                   <button onClick={() => setIsCreateModalOpen(false)} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                   <button onClick={() => setIsCreateModalOpen(false)} aria-label="Close" style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', display: 'flex', padding: 0 }}><X size={18} /></button>
                 </div>
 
                 <div style={{ marginBottom: 16 }}>
@@ -2463,7 +2463,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
             <div style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }} onClick={e => e.stopPropagation()}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                 <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>{t("crm.create_contact", "Create Contact")}</h2>
-                <button onClick={() => setIsCreateContactModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                <button onClick={() => setIsCreateContactModalOpen(false)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', display: 'flex', padding: 0 }}><X size={18} /></button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                 <div>
@@ -2516,7 +2516,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                    <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#374151', fontFamily: 'inherit' }}>
                      Create {fieldsTab === "contacts" ? "Contact" : "Opportunity"} Field
                    </h2>
-                   <button onClick={closeFieldModal} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#9CA3AF', cursor: 'pointer' }}>✕</button>
+                   <button onClick={closeFieldModal} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', display: 'flex', padding: 0 }}><X size={18} /></button>
                 </div>
 
                 <div style={{ marginBottom: 20 }}>
@@ -2583,7 +2583,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>Inquiry Details</h2>
                   <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>Submitted on {fmtDate(selectedInquiry.createdAt)}</span>
                 </div>
-                <button onClick={() => setSelectedInquiry(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                <button onClick={() => setSelectedInquiry(null)} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={18} /></button>
               </div>
 
               <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16, fontSize: "0.88rem", color: "#4B5563" }}>
@@ -2663,7 +2663,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   
                   {replySuccess ? (
                     <div style={{ background: "#ECFDF5", border: "1px solid #10B981", borderRadius: 8, padding: 12, color: "#065F46", fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 4 }}>
-                      <span style={{ fontWeight: 600 }}>✓ Reply sent successfully!</span>
+                      <span style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}><CheckCircle size={15} /> Reply sent successfully!</span>
                       <span>The inquiry status has been updated to "Responded".</span>
                     </div>
                   ) : (
@@ -2690,8 +2690,8 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                       </div>
                       
                       {replyError && (
-                        <div style={{ color: "#EF4444", fontSize: "0.78rem", fontWeight: 600 }}>
-                          ⚠ {replyError}
+                        <div style={{ color: "#EF4444", fontSize: "0.78rem", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+                          <TriangleAlert size={14} /> {replyError}
                         </div>
                       )}
                       
@@ -2740,7 +2740,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "#374151", fontFamily: "inherit" }}>{selectedWebsiteTrip.title}</h2>
                   {selectedWebsiteTrip.slug && <span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{selectedWebsiteTrip.slug}</span>}
                 </div>
-                <button onClick={() => setSelectedWebsiteTrip(null)} style={{ background: "none", border: "none", fontSize: "1.2rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                <button onClick={() => setSelectedWebsiteTrip(null)} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={18} /></button>
               </div>
 
               <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16, fontSize: "0.88rem", color: "#4B5563" }}>

@@ -19,6 +19,9 @@ import {
   DollarSign,
   Eye,
   RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  Check,
 } from "lucide-react"
 
 const C = {
@@ -217,7 +220,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       } catch {}
 
       const langObj = SUPPORTED_LANGUAGES.find(l => l.code === targetLang)
-      showToast(`Translations saved for ${langObj?.label || targetLang} ${langObj?.flag || ""} in database.`)
+      showToast(`Translations saved for ${langObj?.label || targetLang} in database.`)
       onClose()
     } catch (e) {
       showToast(e.message || "Failed to save translations", "error")
@@ -236,7 +239,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       width={720}
     >
       <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.82rem", color: "#03543F" }}>
-        <strong>🌐 Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish 🇪🇸, French 🇫🇷, Portuguese 🇵🇹, and Catalan 🇦🇩</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
+        <strong><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish, French, Portuguese, and Catalan</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
       </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
@@ -256,7 +259,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
               cursor: "pointer",
             }}
           >
-            {lang.flag} {lang.label} ({lang.code})
+            {lang.label} ({lang.code})
           </button>
         ))}
       </div>
@@ -270,7 +273,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.mid, textTransform: "uppercase" }}>
-                Tour Title ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+                Tour Title ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
               </label>
               <button
                 type="button"
@@ -292,7 +295,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
           <div>
             <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", marginBottom: 6 }}>
-              City / Destination ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              City / Destination ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
             </label>
             <input
               type="text"
@@ -305,7 +308,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
           <div>
             <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", marginBottom: 6 }}>
-              Tour Description ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag})
+              Tour Description ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label})
             </label>
             <textarea
               style={{ ...s.input, height: "auto", minHeight: 120, padding: "10px 12px", resize: "vertical" }}
@@ -318,7 +321,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
           <div>
             <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.mid, textTransform: "uppercase", marginBottom: 6 }}>
-              Key Highlights ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} {SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.flag}) - one per line
+              Key Highlights ({SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label}) - one per line
             </label>
             <textarea
               style={{ ...s.input, height: "auto", minHeight: 100, padding: "10px 12px", resize: "vertical" }}
@@ -510,7 +513,7 @@ function TourSummaryPanel({ summary, onOpenTranslate }) {
               style={{ ...s.btnSecondary, height: 32, padding: "0 12px", borderColor: "#0284C7", color: "#0284C7", background: "#F0F9FF", fontSize: "0.78rem" }}
               title="Inspect and edit Spanish & French translations"
             >
-              <Globe size={13} /> Tour Translations 🌐
+              <Globe size={13} /> Tour Translations
             </button>
           )}
         </div>
@@ -913,7 +916,7 @@ function SendToDropdown({ participants, selectedIds, onChange }) {
         }}
       >
         <span style={{ color: selectedIds.length ? C.dark : C.subtle }}>{label}</span>
-        <span style={{ fontSize: "0.7rem", color: C.muted }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: C.muted, display: "flex" }}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
       </button>
       {open && (
         <div style={{
@@ -1265,7 +1268,7 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
                   cursor: "pointer"
                 }}
               >
-                {active ? "✓ " : ""}{d.label}
+                {active && <Check size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} />}{d.label}
               </button>
             )
           })}

@@ -43,6 +43,7 @@ function StepIcon({ children, bg, border }) {
 
 import { AnimatePresence } from "framer-motion"
 import DateInput from "../components/DateInput"
+import { House, Map as MapIcon, Calendar, X, Info } from "lucide-react"
 
 export default function InventoryPage() {
   const [activeCategory, setActiveCategory] = useState("resource-list")
@@ -249,7 +250,7 @@ export default function InventoryPage() {
 
   const guideLabel = (guide) => {
     const detail = guide.languages || guide.specializations || guide.bio
-    return `${detail ? detail : "Guide"} · ★${Number(guide.rating || 0).toFixed(1)}`
+    return `${detail ? detail : "Guide"} · Rating ${Number(guide.rating || 0).toFixed(1)}`
   }
 
   return (
@@ -297,11 +298,11 @@ export default function InventoryPage() {
 
                   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 32, marginBottom: 48, width: "100%", maxWidth: 700 }}>
                     {[
-                      { icon: "🏠", bg: "#F0FDFA", border: "#CCFBF1", title: "Create a resource", desc: "Describe your resource and define if it can be shared among bookings." },
+                      { icon: <House size={40} color="#0D9488" strokeWidth={1.5} />, bg: "#F0FDFA", border: "#CCFBF1", title: "Create a resource", desc: "Describe your resource and define if it can be shared among bookings." },
                       { icon: "→", arrow: true },
-                      { icon: "🗺", bg: "#E0F2FE", border: "#BAE6FD", title: "Connect resources to a trip", desc: "Attach your resource to any packages created within your trips." },
+                      { icon: <MapIcon size={40} color="#0284C7" strokeWidth={1.5} />, bg: "#E0F2FE", border: "#BAE6FD", title: "Connect resources to a trip", desc: "Attach your resource to any packages created within your trips." },
                       { icon: "→", arrow: true },
-                      { icon: "📅", bg: "#F3F4F6", border: "#E5E7EB", title: "Manage resource availability", desc: "View resources by type, including quantity and capacity." },
+                      { icon: <Calendar size={40} color="#4B5563" strokeWidth={1.5} />, bg: "#F3F4F6", border: "#E5E7EB", title: "Manage resource availability", desc: "View resources by type, including quantity and capacity." },
                     ].map((step, i) => (
                       step.arrow ? (
                         <span key={i} style={{ fontSize: "1.25rem", color: "#9CA3AF" }}>→</span>
@@ -446,7 +447,7 @@ export default function InventoryPage() {
              <div style={{ width: 600, background: "#fff", borderRadius: 12, display: "flex", flexDirection: "column", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", overflow: "hidden" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "24px 32px", borderBottom: "1px solid #E5E7EB" }}>
                    <h2 style={{ fontSize: "1.25rem", fontWeight: 600, color: "#4B5563", margin: 0, fontFamily: "inherit" }}>{editingResourceId ? "Edit resource" : "Create a new resource"}</h2>
-                   <button onClick={() => setResourceModalOpen(false)} style={{ background: "none", border: "none", fontSize: "1.5rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                   <button onClick={() => setResourceModalOpen(false)} aria-label="Close" style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={22} /></button>
                 </div>
 
                 <div style={{ padding: "32px", overflowY: "auto", maxHeight: "70vh" }}>
@@ -456,7 +457,7 @@ export default function InventoryPage() {
                    </div>
 
                    <div style={{ background: "#F0FDFA", border: "1.5px solid #2563EB", borderRadius: 6, padding: 16, display: "flex", gap: 12, marginBottom: 24 }}>
-                      <div style={{ color: "#2563EB", fontSize: "1.1rem" }}>ⓘ</div>
+                      <div style={{ color: "#2563EB", display: "flex", flexShrink: 0 }}><Info size={18} /></div>
                       <div style={{ fontSize: "0.85rem", color: "#4B5563", lineHeight: 1.5 }}>
                          Rooms are booked for the full trip duration. E.g. a trip from Aug 1-4 blocks a room Aug 1 with a checkout on Aug 4. It's available for new bookings on Aug 4.
                       </div>
@@ -516,7 +517,7 @@ export default function InventoryPage() {
       {tourModalOpen && (
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div style={{ width: 520, background: "#fff", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", position: "relative", padding: 32 }}>
-            <button onClick={() => setTourModalOpen(false)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.4rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+            <button onClick={() => setTourModalOpen(false)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }} aria-label="Close"><X size={22} /></button>
             <h2 style={{ fontSize: "1.2rem", fontWeight: 600, color: "#4B5563", marginBottom: 24, fontFamily: "inherit" }}>
               {editingTourId ? "Edit tour" : "Create a new tour"}
             </h2>
@@ -573,7 +574,7 @@ export default function InventoryPage() {
       {assignModalTourId && (
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div style={{ width: 420, background: "#fff", borderRadius: 12, boxShadow: "0 10px 25px rgba(0,0,0,0.1)", position: "relative", padding: 32 }}>
-            <button onClick={() => setAssignModalTourId(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", fontSize: "1.4rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+            <button onClick={() => setAssignModalTourId(null)} style={{ position: "absolute", top: 24, right: 24, background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }} aria-label="Close"><X size={22} /></button>
             <h2 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#4B5563", marginBottom: 20, fontFamily: "inherit" }}>Assign a guide</h2>
 
             <div style={fieldWrap}>

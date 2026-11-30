@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
+import { PenLine } from 'lucide-react'
 
 export default function DraftView() {
   const navigate = useNavigate()
@@ -30,7 +31,7 @@ export default function DraftView() {
               alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 40,
             }}
           >
-            <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>✏️</div>
+            <div style={{ marginBottom: 12, display: 'flex', color: '#92400E' }}><PenLine size={40} strokeWidth={1.5} /></div>
             <h3 style={{ margin: '0 0 8px', fontFamily: 'inherit', fontSize: '0.95rem', fontWeight: 700, color: '#92400E' }}>
               No drafts
             </h3>

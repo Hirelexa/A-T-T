@@ -3,6 +3,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { usersApi, authApi, isAdmin } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { formatDate, formatDateTime } from "../utils/dates"
+import { X } from "lucide-react"
 
 const C = {
   primary: "#2563EB", dark: "#4B5563", muted: "#6B7280", subtle: "#9CA3AF",
@@ -23,7 +24,7 @@ const emptyTd = { padding: "48px 20px", textAlign: "center", color: C.subtle, fo
 
 const overlay = { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }
 const modalBox = { background: "#fff", width: 480, maxWidth: "calc(100vw - 32px)", borderRadius: 12, padding: 32, position: "relative", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }
-const closeBtn = { position: "absolute", top: 24, right: 24, background: "transparent", border: "none", fontSize: "1.5rem", color: C.subtle, cursor: "pointer", lineHeight: 1 }
+const closeBtn = { position: "absolute", top: 24, right: 24, background: "transparent", border: "none", color: C.subtle, cursor: "pointer", lineHeight: 1, display: "flex", padding: 0 }
 const modalTitle = { fontSize: "1.25rem", fontWeight: 600, color: C.dark, marginBottom: 24, fontFamily: "inherit" }
 const label = { display: "block", fontSize: "0.83rem", fontWeight: 600, color: C.dark, marginBottom: 6, fontFamily: "inherit" }
 const input = { width: "100%", height: 40, padding: "0 12px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }
@@ -91,7 +92,7 @@ function InviteLinkBox({ result, onClose }) {
   return (
     <div style={overlay} onClick={e => e.target === e.currentTarget && onClose()}>
       <div style={modalBox}>
-        <button onClick={onClose} style={closeBtn}>✕</button>
+        <button onClick={onClose} style={closeBtn} aria-label="Close"><X size={22} /></button>
         <h2 style={modalTitle}>{t("users.invite_link_title", "Invitation created")}</h2>
         <p style={{ fontSize: "0.85rem", color: C.dark, lineHeight: 1.6, margin: "0 0 16px", fontFamily: "inherit" }}>
           {t("users.invite_not_emailed", "The invitation email could not be sent (email is not configured or the send failed). Copy this link and send it to {email} yourself.").replace("{email}", result.user?.email || "")}
@@ -392,7 +393,7 @@ export default function UsersAdminPage() {
         {editingUser && (
           <div style={overlay} onClick={e => e.target === e.currentTarget && !saving && setEditingUser(null)}>
             <div style={modalBox}>
-              <button onClick={() => setEditingUser(null)} style={closeBtn}>✕</button>
+              <button onClick={() => setEditingUser(null)} style={closeBtn} aria-label="Close"><X size={22} /></button>
               <h2 style={modalTitle}>{isNew ? t("users.invite_user_title", "Invite user") : t("users.edit_user_title", "Edit User")}</h2>
 
               {!isNew ? (

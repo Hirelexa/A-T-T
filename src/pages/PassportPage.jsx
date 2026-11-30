@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import PageLayout from "../components/PageLayout"
+import { Plane, Check } from "lucide-react"
 
 const inputStyle = {
   width: "100%",
@@ -162,7 +163,7 @@ export default function PassportPage() {
               <polygon points="115,6 6,198 224,198" stroke="#5a8ab5" strokeWidth="3.5" fill="none" strokeDasharray="9,4"/>
               <polygon points="115,24 24,185 206,185" stroke="#5a8ab5" strokeWidth="1.5" fill="none"/>
               <text x="115" y="180" textAnchor="middle" fontSize="15" fill="#5a8ab5" fontFamily="serif" letterSpacing="5" fontWeight="bold">IMMIGRATION</text>
-              <text x="115" y="128" textAnchor="middle" fontSize="52" fill="#5a8ab5">✈</text>
+              <Plane x={91} y={86} size={48} color="#5a8ab5" strokeWidth={1.5} />
             </svg>
           </div>
 
@@ -172,7 +173,7 @@ export default function PassportPage() {
               <circle cx="100" cy="100" r="92" stroke="#5a8ab5" strokeWidth="3" fill="none" strokeDasharray="6,3"/>
               <circle cx="100" cy="100" r="80" stroke="#5a8ab5" strokeWidth="1.2" fill="none"/>
               <text x="100" y="44" textAnchor="middle" fontSize="16" fill="#5a8ab5" fontFamily="serif" fontWeight="bold" letterSpacing="7">ARRIVAL</text>
-              <text x="100" y="125" textAnchor="middle" fontSize="60" fill="#5a8ab5">✈</text>
+              <Plane x={73} y={77} size={54} color="#5a8ab5" strokeWidth={1.5} />
             </svg>
           </div>
 
@@ -190,7 +191,7 @@ export default function PassportPage() {
             <svg viewBox="0 0 200 200" width="100%" height="100%">
               <circle cx="100" cy="100" r="92" stroke="#5a8ab5" strokeWidth="3" fill="none" strokeDasharray="6,3"/>
               <circle cx="100" cy="100" r="80" stroke="#5a8ab5" strokeWidth="1.2" fill="none"/>
-              <text x="100" y="122" textAnchor="middle" fontSize="62" fill="#5a8ab5">✈</text>
+              <Plane x={72} y={72} size={56} color="#5a8ab5" strokeWidth={1.5} />
             </svg>
           </div>
 
@@ -218,7 +219,7 @@ export default function PassportPage() {
               <polygon points="115,6 6,198 224,198" stroke="#d05880" strokeWidth="3.5" fill="none" strokeDasharray="9,4"/>
               <polygon points="115,24 24,185 206,185" stroke="#d05880" strokeWidth="1.5" fill="none"/>
               <text x="115" y="180" textAnchor="middle" fontSize="15" fill="#d05880" fontFamily="serif" letterSpacing="5" fontWeight="bold">IMMIGRATION</text>
-              <text x="115" y="128" textAnchor="middle" fontSize="52" fill="#d05880">✈</text>
+              <Plane x={91} y={86} size={48} color="#d05880" strokeWidth={1.5} />
             </svg>
           </div>
 
@@ -289,7 +290,7 @@ export default function PassportPage() {
                 color: "#000", fontFamily: "inherit",
                 fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em",
               }}>
-              <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: "12px" }}><Check size={32} /></div>
               MESSAGE SENT!
               <div style={{ fontSize: "0.62rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>
                 We'll be in touch shortly.

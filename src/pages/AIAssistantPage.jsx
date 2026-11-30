@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { DashboardShell } from "../components/DashboardShell"
 import { aiApi, isAdmin } from "../lib/api"
+import { ChevronUp, ChevronDown, MessageSquare, Bot } from "lucide-react"
 
 // ─── Design tokens (matches AccountPage/NetworkPage conventions) ─────────
 const C = {
@@ -33,10 +34,10 @@ function useToast() {
   return [toast, show, () => setToast(null)]
 }
 
-function EmptyState({ emoji, title, subtitle }) {
+function EmptyState({ icon: Icon, title, subtitle }) {
   return (
     <div style={{ textAlign: "center", padding: "52px 24px", margin: "auto" }}>
-      <div style={{ fontSize: "2.4rem", marginBottom: 12 }}>{emoji}</div>
+      {Icon && <div style={{ display: "flex", justifyContent: "center", marginBottom: 12, color: C.subtle }}><Icon size={36} strokeWidth={1.5} /></div>}
       <div style={{ fontWeight: 600, color: C.mid, marginBottom: 6, fontSize: "0.95rem", fontFamily: "inherit" }}>{title}</div>
       {subtitle && <div style={{ fontSize: "0.83rem", color: C.subtle, fontFamily: "inherit" }}>{subtitle}</div>}
     </div>
@@ -135,7 +136,7 @@ function KnowledgeBasePanel({ showToast }) {
         style={{ width: "100%", textAlign: "left", padding: "14px 16px", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, color: C.dark }}
       >
         <span>Knowledge Base</span>
-        <span style={{ color: C.subtle, fontSize: "0.7rem" }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: C.subtle, display: "flex" }}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
       </button>
       {open && (
         <div style={{ padding: "0 16px 16px" }}>
@@ -282,7 +283,7 @@ export default function AIAssistantPage() {
             {conversationsLoading ? (
               <div style={{ padding: 24, textAlign: "center", color: C.subtle, fontSize: "0.8rem" }}>Loading…</div>
             ) : conversations.length === 0 ? (
-              <EmptyState emoji="💬" title="No conversations yet" subtitle="Start a new chat to begin" />
+              <EmptyState icon={MessageSquare} title="No conversations yet" subtitle="Start a new chat to begin" />
             ) : (
               conversations
                 .slice()
@@ -319,7 +320,7 @@ export default function AIAssistantPage() {
             {conversationLoading ? (
               <div style={{ margin: "auto", color: C.subtle, fontSize: "0.85rem" }}>Loading conversation…</div>
             ) : messages.length === 0 ? (
-              <EmptyState emoji="🤖" title="Ask the AI Assistant anything" subtitle="Questions about trips, bookings, or general help — just start typing below." />
+              <EmptyState icon={Bot} title="Ask the AI Assistant anything" subtitle="Questions about trips, bookings, or general help — just start typing below." />
             ) : (
               messages.map((m, i) => <MessageBubble key={i} role={m.role} content={m.content} />)
             )}

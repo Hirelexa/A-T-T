@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 const STEPS = [
   { number: 1, label: 'Basics' },
   { number: 2, label: 'Trip Page' },
@@ -33,7 +34,7 @@ export default function WizardProgress({ currentStep, onStepClick }) {
                 fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit',
                 transition: 'all 0.2s',
               }}>
-                {done ? '✓' : step.number}
+                {done ? <Check size={14} strokeWidth={3} /> : step.number}
               </div>
               <span style={{
                 fontSize: '0.58rem', fontWeight: active ? 700 : 500,

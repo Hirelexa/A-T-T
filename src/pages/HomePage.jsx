@@ -4,6 +4,7 @@ import PageLayout from "../components/PageLayout"
 import { motion, AnimatePresence } from "framer-motion"
 import Logo from "../components/Logo"
 import { authApi } from "../lib/api"
+import { Check } from "lucide-react"
 
 /* ── Inline auth panel ── */
 function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
@@ -134,7 +135,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
             animate={{ opacity: 1, scale: 1 }}
             style={{ textAlign: "center", color: "#000", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.08em" }}
           >
-            <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: "12px" }}><Check size={32} /></div>
             WELCOME TO ARTCHITECTOURS
             <div style={{ fontSize: "0.65rem", color: "#888", marginTop: "8px", fontWeight: 400 }}>Redirecting...</div>
           </motion.div>
@@ -148,7 +149,7 @@ function InlineAuthPanel({ onBack, initialMode = "signup", resetToken = "" }) {
           >
             {forgotSent ? (
               <div style={{ textAlign: "center", color: "#000", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.08em" }}>
-                <div style={{ fontSize: "2rem", marginBottom: "12px" }}>✓</div>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "12px" }}><Check size={32} /></div>
                 CHECK YOUR EMAIL
                 <div style={{ fontSize: "0.65rem", color: "#888", marginTop: "8px", fontWeight: 400, letterSpacing: "0.02em" }}>
                   If that email exists, a password reset link has been sent.

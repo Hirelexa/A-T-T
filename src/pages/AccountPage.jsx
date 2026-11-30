@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { useLanguage } from "../i18n"
 import { portalApi, authApi, bookingsApi, paymentsApi } from "../lib/api"
+import { Lock, X, Lightbulb, Star, Inbox, PenLine, CreditCard, Landmark, Tag, ShieldCheck, Luggage } from "lucide-react"
 
 const CATEGORIES = [
   { id: "profile", label: "Profile" },
@@ -42,7 +43,7 @@ const CATEGORY_ROLES = {
 function AccessDeniedCard({ category }) {
   return (
     <div style={{ background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 8, padding: "52px 24px", textAlign: "center" }}>
-      <div style={{ fontSize: "2.4rem", marginBottom: 12 }}>🔒</div>
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: 12, color: "#9CA3AF" }}><Lock size={36} strokeWidth={1.5} /></div>
       <div style={{ fontWeight: 700, color: "#111827", fontSize: "1.1rem", marginBottom: 8, fontFamily: "inherit" }}>
         Access Restricted
       </div>
@@ -165,7 +166,7 @@ function Modal({ show, onClose, title, children, footer }) {
       <div style={{ background: "#fff", borderRadius: 14, width: 480, maxWidth: "94vw", boxShadow: "0 24px 64px rgba(0,0,0,0.2)", overflow: "hidden" }}>
         <div style={{ padding: "18px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h2>
-          <button onClick={onClose} style={{ ...s.btnIcon, fontSize: "1.1rem", lineHeight: 1 }}>✕</button>
+          <button onClick={onClose} aria-label="Close" style={s.btnIcon}><X size={18} /></button>
         </div>
         <div style={{ padding: 24 }}>{children}</div>
         {footer && <div style={{ padding: "14px 24px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>{footer}</div>}
@@ -174,10 +175,10 @@ function Modal({ show, onClose, title, children, footer }) {
   )
 }
 
-function EmptyState({ emoji, title, subtitle }) {
+function EmptyState({ icon, title, subtitle }) {
   return (
     <div style={{ textAlign: "center", padding: "52px 24px" }}>
-      <div style={{ fontSize: "2.4rem", marginBottom: 12 }}>{emoji}</div>
+      {icon && <div style={{ display: "flex", justifyContent: "center", marginBottom: 12, color: C.subtle }}>{icon}</div>}
       <div style={{ fontWeight: 600, color: C.mid, marginBottom: 6, fontSize: "0.95rem", fontFamily: "inherit" }}>{title}</div>
       {subtitle && <div style={{ fontSize: "0.83rem", color: C.subtle, fontFamily: "inherit" }}>{subtitle}</div>}
     </div>
@@ -288,7 +289,7 @@ function ProfileContent() {
         <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: 24, background: C.white }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h4 style={{ margin: 0, fontSize: '0.85rem', color: C.mid, fontWeight: 600, fontFamily: 'inherit' }}>Your Profile</h4>
-            <span style={{ color: C.primary, fontSize: '1.2rem' }}>💡</span>
+            <span style={{ color: C.primary, display: 'flex' }}><Lightbulb size={18} /></span>
           </div>
           <p style={{ fontSize: '0.75rem', color: C.muted, lineHeight: 1.6, margin: '0 0 12px', fontFamily: 'inherit' }}>Keep your personal information up to date so travelers know who they are booking with.</p>
           <p style={{ fontSize: '0.75rem', color: C.muted, lineHeight: 1.6, margin: 0, fontFamily: 'inherit' }}>Fields marked <span style={{ color: C.red }}>*</span> are required.</p>
@@ -593,7 +594,7 @@ function ReviewsContent() {
       {loading ? (
         <div style={{ textAlign: "center", color: C.subtle, padding: 40 }}>Loading reviews…</div>
       ) : reviews.length === 0 ? (
-        <div style={s.cardFlat}><EmptyState emoji="⭐" title="No reviews yet" subtitle="Reviews from your travellers will appear here." /></div>
+        <div style={s.cardFlat}><EmptyState icon={<Star size={36} strokeWidth={1.5} />} title="No reviews yet" subtitle="Reviews from your travellers will appear here." /></div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {reviews.map(r => (
@@ -791,13 +792,13 @@ function ReferencesContent() {
         <>
           <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", margin: "0 0 12px" }}>REFERENCES YOU RECEIVED</h2>
           {received.length === 0
-            ? <div style={{ ...s.cardFlat, marginBottom: 28 }}><EmptyState emoji="📬" title="No references received yet" /></div>
+            ? <div style={{ ...s.cardFlat, marginBottom: 28 }}><EmptyState icon={<Inbox size={36} strokeWidth={1.5} />} title="No references received yet" /></div>
             : <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 28 }}>{received.map(r => <RefCard key={r.id} item={r} canDelete={false} />)}</div>
           }
 
           <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", margin: "0 0 12px" }}>REFERENCES YOU WROTE</h2>
           {written.length === 0
-            ? <div style={s.cardFlat}><EmptyState emoji="✍️" title="You haven't written any references yet" /></div>
+            ? <div style={s.cardFlat}><EmptyState icon={<PenLine size={36} strokeWidth={1.5} />} title="You haven't written any references yet" /></div>
             : <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{written.map(r => <RefCard key={r.id} item={r} canDelete={true} canEdit={true} />)}</div>
           }
         </>
@@ -909,12 +910,12 @@ function PaymentSettingsContent() {
         <>
           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: 10 }}>CARDS</div>
           <div style={{ ...s.cardFlat, marginBottom: 24 }}>
-            {cards.length === 0 ? <EmptyState emoji="💳" title="No cards saved" /> : cards.map(m => <MethodRow key={m.id} m={m} />)}
+            {cards.length === 0 ? <EmptyState icon={<CreditCard size={36} strokeWidth={1.5} />} title="No cards saved" /> : cards.map(m => <MethodRow key={m.id} m={m} />)}
           </div>
 
           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: C.muted, letterSpacing: "0.06em", fontFamily: "inherit", marginBottom: 10 }}>BANK ACCOUNTS</div>
           <div style={s.cardFlat}>
-            {banks.length === 0 ? <EmptyState emoji="🏦" title="No bank accounts saved" /> : banks.map(m => <MethodRow key={m.id} m={m} />)}
+            {banks.length === 0 ? <EmptyState icon={<Landmark size={36} strokeWidth={1.5} />} title="No bank accounts saved" /> : banks.map(m => <MethodRow key={m.id} m={m} />)}
           </div>
         </>
       )}
@@ -1032,8 +1033,8 @@ function DiscountsContent() {
       <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
         {[
           { key: "all", label: `All (${discounts.length})` },
-          { key: "discount", label: `🏷️ Discount Codes (${discounts.filter(d => d.category !== "promotion_password").length})` },
-          { key: "promotion_password", label: `🛡️ Promotion Passwords (${discounts.filter(d => d.category === "promotion_password").length})` },
+          { key: "discount", icon: Tag, label: `Discount Codes (${discounts.filter(d => d.category !== "promotion_password").length})` },
+          { key: "promotion_password", icon: ShieldCheck, label: `Promotion Passwords (${discounts.filter(d => d.category === "promotion_password").length})` },
         ].map(tab => (
           <button
             key={tab.key}
@@ -1048,9 +1049,13 @@ function DiscountsContent() {
               fontSize: "0.8rem",
               fontFamily: "inherit",
               cursor: "pointer",
-              transition: "all 0.15s ease"
+              transition: "all 0.15s ease",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6
             }}
           >
+            {tab.icon && <tab.icon size={14} />}
             {tab.label}
           </button>
         ))}
@@ -1070,7 +1075,7 @@ function DiscountsContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
         ) : filtered.length === 0 ? (
-          <EmptyState emoji={Ico.tag()} title="No codes yet" subtitle="Create your first discount code or promotion password." />
+          <EmptyState icon={<Tag size={36} strokeWidth={1.5} />} title="No codes yet" subtitle="Create your first discount code or promotion password." />
         ) : filtered.map(d => {
           const promo = d.category === "promotion_password"
           return (
@@ -1089,7 +1094,7 @@ function DiscountsContent() {
                   color: promo ? "#92400E" : "#1E40AF",
                   border: promo ? "1px solid #FDE68A" : "1px solid #DBEAFE",
                 }}>
-                  {promo ? "🛡️ Promo Password" : "🏷️ Discount Code"}
+                  {promo ? <><ShieldCheck size={12} /> Promo Password</> : <><Tag size={12} /> Discount Code</>}
                 </span>
                 <span style={{ fontWeight: 700, color: C.dark, fontFamily: "monospace", letterSpacing: "0.05em" }}>{d.code}</span>
               </div>
@@ -1134,7 +1139,7 @@ function DiscountsContent() {
                   gap: 2
                 }}
               >
-                <span>🏷️ Discount Code</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Tag size={14} /> Discount Code</span>
                 <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Public voucher / coupon</span>
               </button>
 
@@ -1157,7 +1162,7 @@ function DiscountsContent() {
                   gap: 2
                 }}
               >
-                <span>🛡️ Promotion Password</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ShieldCheck size={14} /> Promotion Password</span>
                 <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Institutional / Partner access</span>
               </button>
             </div>
@@ -1686,7 +1691,7 @@ function BookingsContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>Loading…</div>
         ) : bookings.length === 0 ? (
-          <EmptyState emoji="🧳" title="No bookings yet" subtitle="Your trip bookings will appear here." />
+          <EmptyState icon={<Luggage size={36} strokeWidth={1.5} />} title="No bookings yet" subtitle="Your trip bookings will appear here." />
         ) : bookings.map(b => (
           <div key={b.id} onClick={() => openDetail(b.id)} style={{ display: "flex", alignItems: "center", padding: "13px 20px", borderBottom: `1px solid ${C.bg}`, fontSize: "0.85rem", cursor: "pointer" }}>
             <div style={{ flex: 2, fontWeight: 700, color: C.dark, fontFamily: "monospace" }}>#{String(b.id).slice(0, 8)}</div>

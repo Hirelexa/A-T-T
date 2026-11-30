@@ -1018,7 +1018,7 @@ function CampaignModal({ editingCampaign, lists, segments, templates, settings, 
               </optgroup>
               <optgroup label="Predefined & Custom Segments">
                 {segments.map(sItem => (
-                  <option key={`segment:${sItem.id}`} value={`segment:${sItem.id}`}>⚡ {sItem.name}</option>
+                  <option key={`segment:${sItem.id}`} value={`segment:${sItem.id}`}>{sItem.name}</option>
                 ))}
               </optgroup>
             </select>

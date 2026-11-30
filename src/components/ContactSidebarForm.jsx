@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
 import { inquiriesApi } from "../lib/api"
+import { Check } from "lucide-react"
 
 const labelStyle = {
   display: "block", fontSize: "0.75rem", fontWeight: 600,
@@ -80,7 +81,7 @@ export default function ContactSidebarForm() {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
         style={{ padding: "60px 20px", textAlign: "center", fontFamily: "inherit" }}>
-        <div style={{ fontSize: "3rem", color: "#2563EB", marginBottom: "16px" }}>✓</div>
+        <div style={{ display: "flex", justifyContent: "center", color: "#2563EB", marginBottom: "16px" }}><Check size={48} /></div>
         <p style={{ fontSize: "1rem", fontWeight: 700, color: "#111" }}>Thank you!</p>
         <p style={{ fontSize: "0.88rem", color: "#666", marginTop: "8px" }}>We'll get back to you within 24–48 hours.</p>
       </motion.div>
