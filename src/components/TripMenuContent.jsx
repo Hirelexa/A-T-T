@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react"
 import { cmsPagesApi } from "../lib/api"
+import { RotateCcw, X } from "lucide-react"
 
 const C = {
   primary: "#2563EB",
@@ -291,7 +292,7 @@ export default function TripMenuContent({ module = "trips" }) {
             style={s.btnGhost}
             title="Replaces current menu with standard Trips structure"
           >
-            ↻ Restore Default Menu
+            <RotateCcw size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />Restore Default Menu
           </button>
           <button
             type="button"
@@ -513,7 +514,7 @@ export default function TripMenuContent({ module = "trips" }) {
                             style={{ ...s.btnIcon, width: 28, height: 28, color: C.red }}
                             title="Remove Sub-Item"
                           >
-                            ✕
+                            <X size={14} />
                           </button>
                         </div>
                       ))}

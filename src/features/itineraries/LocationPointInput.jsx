@@ -112,7 +112,7 @@ export default function LocationPointInput({ loc, inputId, onTextChange, onPick,
       {text.trim() && (
         <div data-testid="loc-status" style={{ fontSize: "0.7rem", marginTop: 3, color: pinned ? "#15803D" : exact ? "#64748B" : "#B45309", display: "flex", gap: 4, alignItems: "flex-start", lineHeight: 1.35 }}>
           {pinned
-            ? <span title={loc.displayName || ""}>📍 {loc.displayName || `${Number(loc.lat).toFixed(4)}, ${Number(loc.lng).toFixed(4)}`}</span>
+            ? <><MapPin size={12} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" /><span title={loc.displayName || ""}>{loc.displayName || `${Number(loc.lat).toFixed(4)}, ${Number(loc.lng).toFixed(4)}`}</span></>
             : exact
               ? <span>Known place — pick a suggestion to choose another one with the same name.</span>
               : <><AlertTriangle size={12} style={{ flexShrink: 0, marginTop: 1 }} /><span>{focused || loading ? "Pick the right place from the suggestions." : "Not confirmed — the map shows the best match. Type again and pick a suggestion to confirm."}</span></>}

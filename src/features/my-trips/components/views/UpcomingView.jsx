@@ -5,6 +5,7 @@ import useTripsStore from '../../store/useTripsStore'
 import TripCard from '../TripCard'
 import TripsToolbar from '../TripsToolbar'
 import CalendarView from '../CalendarView'
+import { Plane, List as ListIcon, Calendar } from 'lucide-react'
 
 const EmptyUpcoming = forwardRef(function EmptyUpcoming({ onCreateTrip }, ref) {
   return (
@@ -14,7 +15,7 @@ const EmptyUpcoming = forwardRef(function EmptyUpcoming({ onCreateTrip }, ref) {
       display: 'flex', flexDirection: 'column', alignItems: 'center',
       justifyContent: 'center', textAlign: 'center',
     }}>
-      <div style={{ fontSize: '3.5rem', marginBottom: 16, opacity: 0.5 }}>✈</div>
+      <div style={{ marginBottom: 16, opacity: 0.5, display: 'flex' }}><Plane size={56} strokeWidth={1.5} /></div>
       <h3 style={{ margin: '0 0 8px', fontFamily: 'inherit', fontSize: '1.1rem', fontWeight: 700, color: '#111' }}>
         No upcoming trips yet
       </h3>
@@ -62,7 +63,7 @@ export default function UpcomingView() {
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
-            <span style={{ fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>☷</span> List
+            <ListIcon size={16} /> List
           </button>
           <button
             onClick={() => setViewMode('calendar')}
@@ -75,7 +76,7 @@ export default function UpcomingView() {
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
-            <span style={{ fontSize: '1rem', fontWeight: 400, lineHeight: 1 }}>📅</span> Calendar
+            <Calendar size={15} /> Calendar
           </button>
           <button
             onClick={() => setViewMode('grid')}

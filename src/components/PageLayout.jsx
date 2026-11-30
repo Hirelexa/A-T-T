@@ -6,6 +6,7 @@ import { NavRail } from "./NavRail"
 import { motion, AnimatePresence } from "framer-motion"
 import LanguageSelector from "./LanguageSelector"
 import { useLanguage } from "../i18n"
+import { X } from "lucide-react"
 
 const SIDEBAR_KEY = "artch.sidebarWidth"
 const MIN_WIDTH = 220
@@ -105,9 +106,9 @@ function HamburgerDrawer({ onClose }) {
           </span>
           <button onClick={onClose} style={{
             background: "none", border: "none", cursor: "pointer",
-            color: "#fff", fontSize: "1.4rem", lineHeight: 1, padding: "2px 6px",
-            fontFamily: "inherit",
-          }}>✕</button>
+            color: "#fff", lineHeight: 1, padding: "2px 6px",
+            fontFamily: "inherit", display: "flex",
+          }} aria-label="Close"><X size={22} /></button>
         </div>
 
         {/* Nav items */}

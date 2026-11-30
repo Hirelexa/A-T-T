@@ -9,7 +9,8 @@ import {
   Filter,
   CheckCircle,
   XCircle,
-  SlidersHorizontal
+  SlidersHorizontal,
+  User
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
 import { brevoContactsApi } from "../../lib/brevoApi"
@@ -421,7 +422,7 @@ export default function BrevoContactsPage({ contactId }) {
                 <tr>
                   <td colSpan={colSpan} className="py-16 text-center">
                     <div className="max-w-md mx-auto flex flex-col items-center">
-                      <span className="text-3xl mb-2">👤</span>
+                      <User size={32} strokeWidth={1.5} className="mb-2 text-gray-400" />
                       <h4 className="font-semibold text-gray-900">{t("contacts.no_found", "No contacts found")}</h4>
                       <p className="text-xs text-gray-500 mt-1">
                         {t("contacts.no_found_desc", "Try modifying your search queries or list filters.")}

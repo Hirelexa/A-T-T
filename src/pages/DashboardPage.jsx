@@ -22,7 +22,9 @@ import {
   ChevronDown,
   X,
   RotateCcw,
-  RefreshCw
+  RefreshCw,
+  Plane,
+  Landmark
 } from "lucide-react"
 import { analyticsApi, authApi, inquiriesApi, itineraryDocsApi, libraryBlocksApi, usersApi } from "../lib/api"
 import { brevoContactsApi } from "../lib/brevoApi"
@@ -474,13 +476,13 @@ export default function DashboardPage() {
                         {item.cover_image ? (
                           <img src={item.cover_image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                         ) : (
-                          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem", background: "#F3F4F6", color: "#9CA3AF" }}>✈</div>
+                          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#F3F4F6", color: "#9CA3AF" }}><Plane size={20} /></div>
                         )}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                         <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151" }}>{title}</span>
                         <span style={{ fontSize: "0.75rem", color: "#6B7280", display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                          {item.destination ? `📍 ${item.destination} · ` : ""}{item.departure_date ? formatDate(item.departure_date) : t("dashboard.date_tbd", "Date TBD")}
+                          {item.destination ? <><MapPin size={12} /> {item.destination} · </> : ""}{item.departure_date ? formatDate(item.departure_date) : t("dashboard.date_tbd", "Date TBD")}
                           {hasCapacity ? ` · ${item.booked ?? 0}/${item.capacity} ${t("dashboard.seats_booked", "booked")}` : ""}
                         </span>
                       </div>
@@ -535,7 +537,7 @@ export default function DashboardPage() {
                         display: "flex", alignItems: "center", justifyContent: "center",
                         fontSize: "0.8rem", fontWeight: 700
                       }}>
-                        {isTour ? "🏛️" : isMot ? "🧭" : "✈️"}
+                        {isTour ? <Landmark size={16} /> : isMot ? <Compass size={16} /> : <Plane size={16} />}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                         <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#374151", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

@@ -780,7 +780,7 @@ export default function BookingDisplayPage() {
                   <div style={{ fontWeight: 600, color: C.dark, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {b.title}
                   </div>
-                  <div style={{ color: C.muted, fontSize: "0.74rem" }}>📍 {b.destination}</div>
+                  <div style={{ color: C.muted, fontSize: "0.74rem", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={12} /> {b.destination}</div>
                 </div>
 
                 <div style={{ flex: 1.5, color: C.mid }}>

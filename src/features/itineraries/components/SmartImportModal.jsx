@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
+import { FileText, Link as LinkIcon } from "lucide-react"
 import { useLanguage } from "../../../i18n"
 
 export default function SmartImportModal({ isOpen, onClose }) {
@@ -35,13 +36,13 @@ export default function SmartImportModal({ isOpen, onClose }) {
             onClick={() => setImportType('pdf')}
             style={{ flex: 1, height: 50, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', border: importType === 'pdf' ? '1.5px solid #2563EB' : '1.5px solid #E5E7EB', color: importType === 'pdf' ? '#4B5563' : '#6B7280', background: '#fff' }}
           >
-            <span style={{ color: importType === 'pdf' ? '#2563EB' : '#9CA3AF' }}>📄</span> {t("crm.pdf_to_itinerary", "PDF to itinerary")}
+            <FileText size={16} aria-hidden="true" style={{ color: importType === 'pdf' ? '#2563EB' : '#9CA3AF' }} /> {t("crm.pdf_to_itinerary", "PDF to itinerary")}
           </button>
           <button 
             onClick={() => setImportType('url')}
             style={{ flex: 1, height: 50, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', border: importType === 'url' ? '1.5px solid #2563EB' : '1.5px solid #E5E7EB', color: importType === 'url' ? '#4B5563' : '#6B7280', background: '#fff' }}
           >
-            <span style={{ color: importType === 'url' ? '#2563EB' : '#9CA3AF' }}>🔗</span> {t("crm.url_to_itinerary", "URL to itinerary")}
+            <LinkIcon size={16} aria-hidden="true" style={{ color: importType === 'url' ? '#2563EB' : '#9CA3AF' }} /> {t("crm.url_to_itinerary", "URL to itinerary")}
           </button>
         </div>
 

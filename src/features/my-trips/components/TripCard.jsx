@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Pencil, Eye, MoreVertical, Trash2 } from 'lucide-react'
+import { Pencil, Eye, MoreVertical, Trash2, X, Camera, User, Calendar, Plane } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import useTripsStore from '../store/useTripsStore'
 import SlideshowImage from '../../../components/SlideshowImage'
@@ -57,7 +57,7 @@ function Modal({ title, onClose, children }) {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16, position: 'relative' }}>
           <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
-          <button onClick={onClose} style={{ position: 'absolute', right: -8, top: -8, border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.1rem', padding: 4 }}>✕</button>
+          <button onClick={onClose} style={{ position: 'absolute', right: -8, top: -8, border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', padding: 4, display: 'flex' }} aria-label="Close"><X size={16} /></button>
         </div>
         {children}
       </motion.div>
@@ -293,7 +293,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
             <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
           ) : (
             <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontSize: '2rem', opacity: variant === 'draft' ? 1 : 0.3, color: variant === 'draft' ? '#fff' : 'inherit' }}>📷</span>
+              <Camera size={32} style={{ opacity: variant === 'draft' ? 1 : 0.3, color: variant === 'draft' ? '#fff' : 'inherit' }} />
             </div>
           )}
           {variant === 'draft' && (
@@ -329,7 +329,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
             
             {variant === 'joined' ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#2563EB', fontSize: '0.85rem', fontWeight: 600 }}>
-                <span>👤</span>
+                <User size={15} />
                 {trip.participants?.current || 1} Going
               </div>
             ) : (
@@ -365,7 +365,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
           {variant !== 'draft' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <span style={{ fontSize: '0.8rem', color: '#6B7280', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span>📅</span>
+                <Calendar size={14} />
                 {formatDate(trip.startDate)}
               </span>
               {variant !== 'joined' && (
@@ -410,7 +410,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
                 </span>
                 {trip.participants && (
                   <span style={{ fontSize: '0.85rem', color: trip.participants.current === trip.participants.max ? '#F97316' : '#9CA3AF', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                    <span style={{ color: '#6B7280' }}>👤</span>
+                    <User size={15} color="#6B7280" />
                     {trip.participants.current}/{trip.participants.max} Going
                   </span>
                 )}
@@ -442,7 +442,7 @@ export default function TripCard({ trip, variant = 'upcoming', layout = 'list' }
           <SlideshowImage images={trip.gallery?.length > 0 ? trip.gallery : [trip.coverImage]} alt={trip.title} />
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#EEF1FA' }}>
-            <span style={{ fontSize: '2.5rem', opacity: 0.3 }}>✈</span>
+            <Plane size={40} style={{ opacity: 0.3 }} />
           </div>
         )}
         <div style={{ position: 'absolute', top: 10, left: 10 }}><StatusBadge status={trip.status} /></div>

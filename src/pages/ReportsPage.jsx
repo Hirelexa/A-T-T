@@ -7,6 +7,7 @@ import { subscribeRealtime } from "../lib/realtime"
 import * as XLSX from "xlsx"
 import { formatDate, isoDateOnly } from "../utils/dates"
 import { getEffectiveTripStatus, TRIP_BADGE_LABEL } from "../features/my-trips/utils/tripUtils"
+import { ExternalLink, ChevronDown, ChevronUp, ChevronsUpDown, Check } from "lucide-react"
 
 // ─── Constants ───────────────────────────────────────────
 const PERF_CATEGORIES = [
@@ -76,7 +77,7 @@ function ExportBtn({ onClick }) {
   const { t } = useLanguage()
   return (
     <button onClick={onClick} style={{ height: 38, padding: "0 18px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-      {t("actions.export", "Export")} ↗
+      {t("actions.export", "Export")} <ExternalLink size={14} />
     </button>
   )
 }
@@ -146,7 +147,7 @@ function TripFilterDropdown({ trips = [], selectedTripId, onSelectTrip }) {
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>
           {selectedLabel}
         </span>
-        <span style={{ fontSize: "0.55rem", color: "#6B7280" }}>▼</span>
+        <ChevronDown size={14} color="#6B7280" style={{ flexShrink: 0 }} />
       </button>
 
       {isOpen && (
@@ -210,7 +211,7 @@ function TripFilterDropdown({ trips = [], selectedTripId, onSelectTrip }) {
               }}
             >
               <span>{t("reports.all_trips_filter", "All Trips")}</span>
-              {!selectedTripId && <span style={{ fontSize: "0.85rem", color: "#2563EB" }}>✓</span>}
+              {!selectedTripId && <Check size={15} color="#2563EB" />}
             </div>
 
             {filteredTrips.length === 0 ? (
@@ -244,7 +245,7 @@ function TripFilterDropdown({ trips = [], selectedTripId, onSelectTrip }) {
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {label}
                     </span>
-                    {isSelected && <span style={{ fontSize: "0.85rem", color: "#2563EB" }}>✓</span>}
+                    {isSelected && <Check size={15} color="#2563EB" />}
                   </div>
                 )
               })
@@ -267,7 +268,7 @@ function Loading() {
   return <div style={{ textAlign: "center", padding: "60px 0", color: "#9CA3AF", fontSize: "0.85rem" }}>{t("common.loading", "Loading...")}</div>
 }
 function Th({ children, style }) {
-  return <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", ...style }}>{children} <span style={{ fontSize: "0.55rem" }}>▼</span></th>
+  return <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", ...style }}>{children} <ChevronDown size={12} style={{ verticalAlign: "-2px" }} /></th>
 }
 function Td({ children, link, style }) {
   return <td style={{ padding: "12px 16px", fontSize: "0.78rem", color: link ? "#2563EB" : "#4B5563", cursor: link ? "pointer" : "default", whiteSpace: "nowrap", ...style }}>{children ?? "—"}</td>
@@ -534,7 +535,7 @@ function ExportAllBtn({ fetcher, filters, headers, toRow, filename, disabled }) 
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
       {err && <span style={{ fontSize: "0.75rem", color: "#DC2626" }}>{err}</span>}
       <button onClick={run} disabled={busy || disabled} style={{ height: 38, padding: "0 18px", borderRadius: 8, background: busy || disabled ? "#86EFAC" : "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, border: "none", cursor: busy || disabled ? "default" : "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-        {busy ? t("reports.exporting", "Exporting…") : <>{t("actions.export", "Export")} ↗</>}
+        {busy ? t("reports.exporting", "Exporting…") : <>{t("actions.export", "Export")} <ExternalLink size={14} /></>}
       </button>
     </div>
   )
@@ -546,7 +547,7 @@ function SortTh({ label, sortKey, sort, onSort, style }) {
   const desc = sort === `-${sortKey}`
   return (
     <th onClick={() => onSort(active && !desc ? `-${sortKey}` : sortKey)} style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, color: active ? "#2563EB" : "#6B7280", fontSize: "0.75rem", whiteSpace: "nowrap", cursor: "pointer", userSelect: "none", ...style }}>
-      {label} <span style={{ fontSize: "0.55rem" }}>{active ? (desc ? "▼" : "▲") : "↕"}</span>
+      {label} <span style={{ display: "inline-flex", verticalAlign: "-2px" }}>{active ? (desc ? <ChevronDown size={12} /> : <ChevronUp size={12} />) : <ChevronsUpDown size={12} />}</span>
     </th>
   )
 }

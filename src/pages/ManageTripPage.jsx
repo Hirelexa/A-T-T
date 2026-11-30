@@ -17,6 +17,14 @@ import {
   Mail,
   X,
   Briefcase,
+  ExternalLink,
+  Link as LinkIcon,
+  ChevronUp,
+  ChevronDown,
+  Zap,
+  Clock,
+  Target,
+  Hourglass,
 } from "lucide-react"
 
 function downloadXLSX(rows, headers, filename) {
@@ -129,8 +137,8 @@ function TripSummaryPanel({ summary, trip }) {
             {TRIP_BADGE_LABEL[effective] || effective}
           </span>
           {isPublic && trip?.slug && (
-            <a href={getPublishedTripUrl(trip)} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: C.primary, textDecoration: "none" }}>
-              Open page ↗
+            <a href={getPublishedTripUrl(trip)} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.78rem", fontWeight: 600, color: C.primary, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}>
+              Open page <ExternalLink size={12} />
             </a>
           )}
         </div>
@@ -380,7 +388,7 @@ function TripParticipantsTab({ tripId, tripTitle }) {
           <input type="text" placeholder="Search participants…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...s.input, paddingLeft: 36 }} />
         </div>
         <button onClick={handleExport} style={{ ...s.btnSecondary, background: "#10B981", color: "#fff", borderColor: "#10B981" }}>
-          Export (.xlsx) ↗
+          Export (.xlsx) <ExternalLink size={13} />
         </button>
       </div>
 
@@ -508,8 +516,9 @@ function MessageEditor({ value, onChange }) {
         {toolbarBtn("≪", "outdent")}
         {toolbarBtn("≫", "indent")}
         <button type="button" onMouseDown={e => { e.preventDefault(); const url = prompt("Link URL:"); if (url) exec("createLink", url) }}
-          style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 4, padding: "2px 7px", fontSize: "0.75rem", cursor: "pointer", height: 26, color: C.mid, fontFamily: "inherit" }}>
-          🔗
+          style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 4, padding: "2px 7px", fontSize: "0.75rem", cursor: "pointer", height: 26, color: C.mid, fontFamily: "inherit", display: "inline-flex", alignItems: "center" }}
+          title="Insert link" aria-label="Insert link">
+          <LinkIcon size={13} />
         </button>
         {toolbarBtn("—", "insertHorizontalRule")}
         {toolbarBtn("• List", "insertUnorderedList")}
@@ -561,7 +570,7 @@ function SendToDropdown({ participants, selectedIds, onChange }) {
         }}
       >
         <span style={{ color: selectedIds.length ? C.dark : C.subtle }}>{label}</span>
-        <span style={{ fontSize: "0.7rem", color: C.muted }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: C.muted, display: "flex" }}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
       </button>
       {open && (
         <div style={{
@@ -722,7 +731,7 @@ function TripMessagesTab({ tripId, showToast }) {
                   display: "flex", alignItems: "center", gap: 6,
                 }}
               >
-                ⚡ Send Now
+                <Zap size={14} /> Send Now
               </button>
               <button
                 type="button"
@@ -734,7 +743,7 @@ function TripMessagesTab({ tripId, showToast }) {
                   display: "flex", alignItems: "center", gap: 6,
                 }}
               >
-                🕐 Schedule
+                <Clock size={14} /> Schedule
               </button>
             </div>
 
@@ -1050,9 +1059,9 @@ function TripOpportunitiesTab({ tripId, showToast }) {
             <div>
               <label style={lbl}>Opportunity Type</label>
               <div style={{ display: "flex", gap: 10 }}>
-                {[["Lead", "🎯 Lead (Inquiry)", C.primary, "#EFF6FF"], ["Waitlist", "⏳ Waitlist", "#F59E0B", "#FEF3C7"]].map(([key, label, col, bg]) => (
-                  <button key={key} type="button" onClick={() => setOppType(key)} style={{ flex: 1, height: 38, borderRadius: 6, border: `2px solid ${oppType === key ? col : C.border}`, background: oppType === key ? bg : "#fff", color: oppType === key ? (key === "Waitlist" ? "#B45309" : C.primary) : C.mid, fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit" }}>
-                    {label}
+                {[["Lead", "Lead (Inquiry)", C.primary, "#EFF6FF", Target], ["Waitlist", "Waitlist", "#F59E0B", "#FEF3C7", Hourglass]].map(([key, label, col, bg, OppIcon]) => (
+                  <button key={key} type="button" onClick={() => setOppType(key)} style={{ flex: 1, height: 38, borderRadius: 6, border: `2px solid ${oppType === key ? col : C.border}`, background: oppType === key ? bg : "#fff", color: oppType === key ? (key === "Waitlist" ? "#B45309" : C.primary) : C.mid, fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                    <OppIcon size={14} />{label}
                   </button>
                 ))}
               </div>

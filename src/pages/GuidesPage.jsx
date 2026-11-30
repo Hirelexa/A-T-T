@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, Fragment } from "react"
 import { DashboardShell } from "../components/DashboardShell"
+import { X, ChevronUp, ChevronDown } from "lucide-react"
 import { useLanguage } from "../i18n"
 import { guidesApi, usersApi, isAdmin } from "../lib/api"
 import { formatDateTime } from "../utils/dates"
@@ -21,7 +22,7 @@ const emptyTd = { padding: "48px 20px", textAlign: "center", color: C.subtle, fo
 
 const overlay = { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }
 const modalBox = { background: "#fff", width: 520, borderRadius: 12, padding: 32, position: "relative", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", maxHeight: "90vh", overflowY: "auto" }
-const closeBtn = { position: "absolute", top: 24, right: 24, background: "transparent", border: "none", fontSize: "1.5rem", color: C.subtle, cursor: "pointer", lineHeight: 1 }
+const closeBtn = { position: "absolute", top: 24, right: 24, background: "transparent", border: "none", color: C.subtle, cursor: "pointer", lineHeight: 1, display: "flex", padding: 0 }
 const modalTitle = { fontSize: "1.25rem", fontWeight: 600, color: C.dark, marginBottom: 24, fontFamily: "inherit" }
 const label = { display: "block", fontSize: "0.83rem", fontWeight: 600, color: C.dark, marginBottom: 6, fontFamily: "inherit" }
 const input = { width: "100%", height: 40, padding: "0 12px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: "0.85rem", fontFamily: "inherit", outline: "none", boxSizing: "border-box" }
@@ -181,7 +182,7 @@ export default function GuidesPage() {
                         <td style={td}>{g.languages || "—"}</td>
                         <td style={td}>{g.specializations || "—"}</td>
                         <td style={td}>{g.rating != null ? Number(g.rating).toFixed(1) : "—"}</td>
-                        <td style={{ ...td, textAlign: "right", color: C.primary }}>{expandedId === g.id ? "▲" : "▼"}</td>
+                        <td style={{ ...td, textAlign: "right", color: C.primary }}>{expandedId === g.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</td>
                       </tr>
                       {expandedId === g.id && (
                         <tr>
@@ -240,7 +241,7 @@ export default function GuidesPage() {
         {showModal && (
           <div style={overlay} onClick={e => e.target === e.currentTarget && !creating && setShowModal(false)}>
             <div style={modalBox}>
-              <button onClick={() => setShowModal(false)} style={closeBtn}>✕</button>
+              <button onClick={() => setShowModal(false)} style={closeBtn} aria-label="Close"><X size={22} /></button>
               <h2 style={modalTitle}>New Guide</h2>
 
               <div style={{ marginBottom: 16 }}>

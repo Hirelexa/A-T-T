@@ -776,7 +776,7 @@ export default function TripsReviewsManager() {
           <div style={{ padding: 40, textAlign: "center", color: C.subtle, fontSize: "0.85rem" }}>—</div>
         ) : reviews.length === 0 ? (
           <div style={{ padding: "48px 24px", textAlign: "center" }}>
-            <div style={{ fontSize: "2.2rem", marginBottom: 10 }}>⭐</div>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 10, color: C.subtle }}><Star size={36} strokeWidth={1.5} /></div>
             <div style={{ fontWeight: 600, color: C.mid, marginBottom: 6 }}>{t("content.no_trips_reviews", "No trip reviews yet")}</div>
             {admin && <div style={{ fontSize: "0.83rem", color: C.subtle }}>Add one with “New Trip Review”, or paste many at once with “Bulk import”.</div>}
           </div>

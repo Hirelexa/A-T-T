@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import Logo from "./Logo"
+import { ChevronUp } from "lucide-react"
 
 const FOOTER_NAV = [
   { label: "SIGN UP", path: "/", sub: [] },
@@ -199,7 +200,7 @@ export default function Footer({ hideNav = false, style = {} }) {
                   >
                     {item.label}
                     {item.sub.length > 0 && (
-                      <span style={{ fontSize: "0.5rem", opacity: 0.6 }}>▲</span>
+                      <ChevronUp size={11} style={{ opacity: 0.6 }} />
                     )}
                   </button>
                 </div>

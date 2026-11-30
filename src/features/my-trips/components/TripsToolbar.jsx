@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import useTripsStore from '../store/useTripsStore'
-import { ChevronDown, Calendar } from 'lucide-react'
+import { ChevronDown, Calendar, List as ListIcon, Search, X } from 'lucide-react'
 
 const SORT_OPTIONS = [
   { value: 'date-created-latest', label: 'Date Created: Latest' },
@@ -47,7 +47,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 16 }}>
       {/* Search */}
       <div style={{ position: 'relative', width: 320, minWidth: 220 }}>
-        <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '1rem' }}>⌕</span>
+        <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex' }}><Search size={16} /></span>
         <input
           type="text"
           value={searchQuery}
@@ -63,7 +63,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
           onBlur={e => { e.target.style.borderColor = '#E5E7EB' }}
         />
         {searchQuery && (
-          <button onClick={() => setSearchQuery('')} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '0.9rem' }}>✕</button>
+          <button onClick={() => setSearchQuery('')} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', padding: 0 }} aria-label="Clear search"><X size={14} /></button>
         )}
       </div>
 
@@ -266,7 +266,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
-            <span style={{ fontSize: '1.2rem', fontWeight: 400, lineHeight: 1 }}>☷</span> List
+            <ListIcon size={16} /> List
           </button>
           <button
             onClick={() => setViewMode('calendar')}
@@ -279,7 +279,7 @@ export default function TripsToolbar({ showViewToggle = true, showFilters = true
               transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
-            <span style={{ fontSize: '1rem', fontWeight: 400, lineHeight: 1 }}>📅</span> Calendar
+            <Calendar size={15} /> Calendar
           </button>
           <button
             onClick={() => setViewMode('grid')}

@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { authApi, bookingsApi, toursApi, paymentsApi } from "../lib/api"
 import { formatDate } from "../utils/dates"
 import DateInput from "../components/DateInput"
+import { Star, X } from "lucide-react"
 
 
 const DETAIL_TABS = ["PROGRAM", "HIGHLIGHTS", "HOTELS", "PRICE / TERMS", "ADD ONS"]
@@ -146,7 +147,7 @@ export default function TripDetailPage() {
         {trip.hotels.map((h) => (
           <div key={h.name} style={{ marginBottom: "20px" }}>
             <div style={{ fontSize: "calc(0.8rem + 10px)", fontWeight: 700, color: "#000", letterSpacing: "0.06em", marginBottom: "4px" }}>{h.name}</div>
-            <div style={{ fontSize: "calc(0.65rem + 10px)", color: "#2563EB", fontWeight: 700, letterSpacing: "0.1em", marginBottom: "6px" }}>{"★".repeat(h.stars)}</div>
+            <div style={{ fontSize: "calc(0.65rem + 10px)", color: "#2563EB", fontWeight: 700, letterSpacing: "0.1em", marginBottom: "6px" }}>{Array.from({ length: h.stars || 0 }, (_, k) => <Star key={k} size={18} fill="currentColor" style={{ marginRight: 2 }} />)}</div>
             <div style={{ fontSize: "calc(0.7rem + 10px)", color: "#4a5a99" }}>{h.location}</div>
           </div>
         ))}
@@ -324,7 +325,7 @@ export default function TripDetailPage() {
               <div style={{ fontSize: "1rem", fontWeight: 700, color: "#000", letterSpacing: "0.04em", fontFamily: "inherit" }}>
                 {booking ? "YOUR BOOKING" : `BOOK: ${trip.title}`}
               </div>
-              <button onClick={() => setShowBooking(false)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.1rem", color: "#000" }}>✕</button>
+              <button onClick={() => setShowBooking(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "#000", display: "flex", padding: 0 }} aria-label="Close"><X size={18} /></button>
             </div>
 
             <div style={{ padding: "24px 26px" }}>

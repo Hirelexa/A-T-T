@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { CircleCheck, CircleX, TriangleAlert, Info, X } from 'lucide-react'
 import useTripsStore from '../store/useTripsStore'
 
 const TOAST_STYLES = {
-  success: { bg: '#DCFCE7', border: '#86EFAC', color: '#166534', icon: '✓' },
-  error:   { bg: '#FEE2E2', border: '#FCA5A5', color: '#991B1B', icon: '✕' },
-  warning: { bg: '#FEF3C7', border: '#FCD34D', color: '#92400E', icon: '⚠' },
-  info:    { bg: '#DBEAFE', border: '#93C5FD', color: '#1E40AF', icon: 'ℹ' },
+  success: { bg: '#DCFCE7', border: '#86EFAC', color: '#166534', Icon: CircleCheck },
+  error:   { bg: '#FEE2E2', border: '#FCA5A5', color: '#991B1B', Icon: CircleX },
+  warning: { bg: '#FEF3C7', border: '#FCD34D', color: '#92400E', Icon: TriangleAlert },
+  info:    { bg: '#DBEAFE', border: '#93C5FD', color: '#1E40AF', Icon: Info },
 }
 
 export default function ToastProvider() {
@@ -33,15 +34,16 @@ export default function ToastProvider() {
                 boxShadow: '0 4px 16px rgba(0,0,0,0.1)', fontFamily: "inherit",
               }}
             >
-              <span style={{ fontSize: '0.9rem', color: style.color, flexShrink: 0 }}>{style.icon}</span>
+              <style.Icon size={16} color={style.color} style={{ flexShrink: 0 }} />
               <span style={{ flex: 1, fontSize: '0.72rem', fontWeight: 600, color: style.color, lineHeight: 1.4 }}>
                 {toast.message}
               </span>
               <button
                 onClick={() => removeToast(toast.id)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem', color: style.color, padding: '0 2px', opacity: 0.7, flexShrink: 0 }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: style.color, padding: '0 2px', opacity: 0.7, flexShrink: 0, display: 'flex' }}
+                aria-label="Dismiss"
               >
-                ✕
+                <X size={14} />
               </button>
             </motion.div>
           )

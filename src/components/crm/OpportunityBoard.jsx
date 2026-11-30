@@ -3,7 +3,7 @@
 // and keyboard). Clicking a card opens it.
 import { useState } from "react"
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core"
-import { Eye, MoreVertical } from "lucide-react"
+import { Eye, MoreVertical, Mail } from "lucide-react"
 import { formatDate } from "../../utils/dates"
 import { StagePill, fmtMoney, initials } from "./crmShared"
 
@@ -11,7 +11,7 @@ function CardBody({ card, overlay }) {
   return (
     <div style={{ background: "#fff", border: `1px solid ${overlay ? "#2563EB" : "#E5E7EB"}`, borderRadius: 8, padding: 14, boxShadow: overlay ? "0 12px 28px rgba(0,0,0,0.18)" : "none", cursor: overlay ? "grabbing" : "grab" }}>
       <div style={{ fontSize: "0.78rem", color: "#6B7280", marginBottom: 6, display: "flex", alignItems: "center", gap: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        <span>✉</span> {card.contact?.email || card.email || "No email"}
+        <Mail size={13} style={{ flexShrink: 0 }} /> {card.contact?.email || card.email || "No email"}
       </div>
       <div style={{ fontSize: "0.92rem", fontWeight: 600, color: "#111827", marginBottom: 6, lineHeight: 1.35 }}>{card.title}</div>
       {card.contact_name && <div style={{ fontSize: "0.78rem", color: "#4B5563", marginBottom: 6 }}>{card.contact_name}</div>}

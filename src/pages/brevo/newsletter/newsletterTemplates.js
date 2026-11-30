@@ -21,7 +21,7 @@ export const PREDEFINED_TEMPLATES = [
     category: "Tours & Travel",
     description: "High-end editorial aesthetic featuring curated imagery, trip highlights, architect quote, and booking CTA.",
     thumbnail: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=700&auto=format&fit=crop&q=80",
-    subject: "Japan Architectural Journey: Tadao Ando, SANAA & Modern Heritage ⛩️",
+    subject: "Japan Architectural Journey: Tadao Ando, SANAA & Modern Heritage",
     previewText: "Private architect-led access to Tokyo, Naoshima, and Kyoto this October.",
     globalStyles: { 
       ...DEFAULT_GLOBAL_STYLES,
@@ -206,7 +206,7 @@ export const PREDEFINED_TEMPLATES = [
     category: "Editorial",
     description: "Sleek Nordic aesthetic with generous white space, clean Helvetica typography, and architectural spotlights.",
     thumbnail: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=700&auto=format&fit=crop&q=80",
-    subject: "Nordic Perspectives: Copenhagen, Helsinki & The Timber Revolution 🌲",
+    subject: "Nordic Perspectives: Copenhagen, Helsinki & The Timber Revolution",
     previewText: "Exploring Scandinavian human-centric civic architecture with Artchitectours.",
     globalStyles: {
       ...DEFAULT_GLOBAL_STYLES,
@@ -307,7 +307,7 @@ export const PREDEFINED_TEMPLATES = [
     category: "Tours & Travel",
     description: "Balanced multi-column layout with hero image, itinerary feature cards, and direct booking CTA.",
     thumbnail: "https://images.unsplash.com/photo-1541971875076-8f970d573be6?w=700&auto=format&fit=crop&q=80",
-    subject: "Discover the Architectural Wonders of Japan – Special Group Tour ⛩️",
+    subject: "Discover the Architectural Wonders of Japan – Special Group Tour",
     previewText: "Join our expert architect-guided journey this autumn. Limited spaces available.",
     globalStyles: { ...DEFAULT_GLOBAL_STYLES },
     blocks: [
@@ -473,7 +473,7 @@ export const PREDEFINED_TEMPLATES = [
     category: "Editorial",
     description: "Curated architectural news, featured building analysis, and recent blog dispatches.",
     thumbnail: "https://images.unsplash.com/photo-1577495508048-b635879837f1?w=700&auto=format&fit=crop&q=80",
-    subject: "The Architectural Review: Innovation in Timber & Urban Density 🏛️",
+    subject: "The Architectural Review: Innovation in Timber & Urban Density",
     previewText: "Your monthly curation of cutting-edge architecture and global design insights.",
     globalStyles: { ...DEFAULT_GLOBAL_STYLES, backgroundColor: "#EBF0F5" },
     blocks: [
@@ -566,7 +566,7 @@ export const PREDEFINED_TEMPLATES = [
     category: "Promotional",
     description: "High-conversion promotional template with discount badge, urgency banner, and clear call-to-action.",
     thumbnail: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=700&auto=format&fit=crop&q=80",
-    subject: "Exclusive Offer: Save 15% on Spring 2026 Architectural Expeditions ✈️",
+    subject: "Exclusive Offer: Save 15% on Spring 2026 Architectural Expeditions",
     previewText: "Book early for our European Masterclasses and secure preferred rates.",
     globalStyles: { ...DEFAULT_GLOBAL_STYLES, primaryColor: "#DC2626" },
     blocks: [
@@ -667,7 +667,7 @@ export const PREDEFINED_TEMPLATES = [
     category: "Welcome",
     description: "Friendly introduction letter welcoming new newsletter subscribers with core links and brand intro.",
     thumbnail: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&auto=format&fit=crop&q=80",
-    subject: "Welcome to the Artchitectours Travel Community! 👋",
+    subject: "Welcome to the Artchitectours Travel Community!",
     previewText: "A warm welcome from our team of architects and travel specialists.",
     globalStyles: { ...DEFAULT_GLOBAL_STYLES },
     blocks: [

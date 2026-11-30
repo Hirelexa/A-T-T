@@ -9,13 +9,13 @@ import {
 import { formatDateTime as formatDateTimeDMY } from "../utils/dates"
 
 const CURRENCIES = [
-  { code: "EUR", symbol: "€", name: "Euro", flag: "🇪🇺" },
-  { code: "USD", symbol: "$", name: "US Dollar", flag: "🇺🇸" },
-  { code: "GBP", symbol: "£", name: "British Pound", flag: "🇬🇧" },
-  { code: "CAD", symbol: "$", name: "Canadian Dollar", flag: "🇨🇦" },
-  { code: "AUD", symbol: "$", name: "Australian Dollar", flag: "🇦🇺" },
-  { code: "CHF", symbol: "CHF", name: "Swiss Franc", flag: "🇨🇭" },
-  { code: "JPY", symbol: "¥", name: "Japanese Yen", flag: "🇯🇵" },
+  { code: "EUR", symbol: "€", name: "Euro" },
+  { code: "USD", symbol: "$", name: "US Dollar" },
+  { code: "GBP", symbol: "£", name: "British Pound" },
+  { code: "CAD", symbol: "$", name: "Canadian Dollar" },
+  { code: "AUD", symbol: "$", name: "Australian Dollar" },
+  { code: "CHF", symbol: "CHF", name: "Swiss Franc" },
+  { code: "JPY", symbol: "¥", name: "Japanese Yen" },
 ]
 
 const EXPIRATION_PRESETS = [
@@ -668,7 +668,7 @@ export function PaymentLinksTab() {
                       >
                         {CURRENCIES.map((c) => (
                           <option key={c.code} value={c.code}>
-                            {c.flag} {c.code} ({c.symbol})
+                            {c.code} ({c.symbol})
                           </option>
                         ))}
                       </select>

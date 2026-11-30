@@ -27,7 +27,13 @@ import {
   Sparkles,
   ArrowUp,
   ArrowDown,
-  ExternalLink
+  ExternalLink,
+  X,
+  Check,
+  TriangleAlert,
+  Lock,
+  LockOpen,
+  Inbox
 } from "lucide-react"
 
 const C = {
@@ -246,7 +252,7 @@ function Modal({ show, onClose, title, children, footer }) {
       <div style={{ background: "#fff", borderRadius: 14, width: 580, maxWidth: "94vw", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.15)" }}>
         <div style={{ padding: "18px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, background: "#fff", zIndex: 10 }}>
           <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h2>
-          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: "1.2rem", color: C.muted, cursor: "pointer", padding: 0 }}>✕</button>
+          <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: C.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}><X size={18} /></button>
         </div>
         <div style={{ padding: 24 }}>{children}</div>
         {footer && <div style={{ padding: "14px 24px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>{footer}</div>}
@@ -260,9 +266,9 @@ function Toast({ message, type, onClose }) {
   const isErr = type === "error"
   return (
     <div style={{ position: "fixed", bottom: 24, right: 24, background: isErr ? "#FDE8E8" : "#EAFDF4", border: `1px solid ${isErr ? C.red : C.green}`, borderRadius: 8, padding: "12px 18px", boxShadow: "0 4px 12px rgba(0,0,0,0.08)", zIndex: 300, display: "flex", alignItems: "center", gap: 10 }}>
-      <span style={{ color: isErr ? C.red : C.green, fontSize: "1.1rem" }}>{isErr ? "⚠️" : "✓"}</span>
+      <span style={{ color: isErr ? C.red : C.green, display: "flex", alignItems: "center" }}>{isErr ? <TriangleAlert size={16} /> : <Check size={16} />}</span>
       <span style={{ fontSize: "0.82rem", fontWeight: 600, color: isErr ? "#9B1C1C" : "#03543F" }}>{message}</span>
-      <button onClick={onClose} style={{ background: "none", border: "none", color: C.muted, cursor: "pointer", fontSize: "0.8rem", marginLeft: 8 }}>✕</button>
+      <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: C.muted, cursor: "pointer", marginLeft: 8, padding: 0, display: "flex", alignItems: "center" }}><X size={14} /></button>
     </div>
   )
 }
@@ -555,7 +561,7 @@ function DestinationsTab({ showToast }) {
               </span>
             </div>
             <div style={{ flex: 1 }}>
-              {d.is_featured ? <span style={{ color: C.green }}>★ Yes</span> : <span style={{ color: C.subtle }}>—</span>}
+              {d.is_featured ? <span style={{ color: C.green, display: "inline-flex", alignItems: "center", gap: 4 }}><Star size={12} fill="currentColor" /> Yes</span> : <span style={{ color: C.subtle }}>—</span>}
             </div>
             <div style={{ flex: 1.5, display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button onClick={() => openEdit(d)} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontWeight: 600, padding: 0 }}><Edit3 size={15} /></button>
@@ -733,7 +739,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         trip.destination ? translationsApi.update(trip.destination, targetLang, destTrans) : null,
         trip.description ? translationsApi.update(trip.description, targetLang, descTrans) : null,
       ])
-      showToast(`Translations saved for ${targetLang === 'es' ? 'Spanish 🇪🇸 (.com)' : 'French 🇫🇷 (.fr)'}`)
+      showToast(`Translations saved for ${targetLang === 'es' ? 'Spanish (.com)' : 'French (.fr)'}`)
       onClose()
     } catch (e) {
       showToast(e.message || "Failed to save translations", "error")
@@ -759,7 +765,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       }
     >
       <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.8rem", color: "#03543F" }}>
-        <strong>🌐 Multi-Language Web Application Sync:</strong> Trips are automatically published to all 3 web applications (🇬🇧 English .com, 🇪🇸 Spanish .com, 🇫🇷 French .fr). Custom edits saved below will update the content served to the selected web application.
+        <strong style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Globe size={14} style={{ flexShrink: 0 }} /> Multi-Language Web Application Sync:</strong> Trips are automatically published to all 3 web applications (English .com, Spanish .com, French .fr). Custom edits saved below will update the content served to the selected web application.
       </div>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
@@ -774,7 +780,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
             fontWeight: 600,
           }}
         >
-          🇪🇸 Spanish Website (.com)
+          Spanish Website (.com)
         </button>
         <button
           type="button"
@@ -787,7 +793,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
             fontWeight: 600,
           }}
         >
-          🇫🇷 French Website (.fr)
+          French Website (.fr)
         </button>
       </div>
 
@@ -796,7 +802,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       ) : (
         <>
           <div style={s.fieldWrap}>
-            <label style={s.label}>Trip Title ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <label style={s.label}>Trip Title ({targetLang === "es" ? "Spanish" : "French"})</label>
             <input
               type="text"
               style={s.input}
@@ -807,7 +813,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           </div>
 
           <div style={s.fieldWrap}>
-            <label style={s.label}>Destination Name ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <label style={s.label}>Destination Name ({targetLang === "es" ? "Spanish" : "French"})</label>
             <input
               type="text"
               style={s.input}
@@ -818,7 +824,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
           </div>
 
           <div style={s.fieldWrap}>
-            <label style={s.label}>Description / About ({targetLang === "es" ? "Spanish 🇪🇸" : "French 🇫🇷"})</label>
+            <label style={s.label}>Description / About ({targetLang === "es" ? "Spanish" : "French"})</label>
             <textarea
               style={{ ...s.textarea, minHeight: 100 }}
               value={descTrans}
@@ -1502,7 +1508,7 @@ function ToursTab({ showToast }) {
       trip_metadata: updatedMeta
     }).then(() => {
       load()
-      showToast(newIsRec ? "Tour added to Recommended ⭐" : "Tour removed from Recommended")
+      showToast(newIsRec ? "Tour added to Recommended" : "Tour removed from Recommended")
     }).catch(err => showToast(err.message, "error"))
   }
 
@@ -1527,7 +1533,7 @@ function ToursTab({ showToast }) {
       trip_metadata: updatedMeta
     }).then(() => {
       load()
-      showToast(newIsFeat ? "Tour set as Featured (Itinerary) 🌟" : "Tour unmarked from Featured")
+      showToast(newIsFeat ? "Tour set as Featured (Itinerary)" : "Tour unmarked from Featured")
     }).catch(err => showToast(err.message, "error"))
   }
 
@@ -1700,15 +1706,15 @@ function ToursTab({ showToast }) {
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: C.red }}>{tours.filter(t => !checkIsBookable(t)).length}</span>
         </div>
         <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.05em" }}>🌟 Featured</span>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.05em", display: "inline-flex", alignItems: "center", gap: 6 }}><Sparkles size={13} /> Featured</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: "#6D28D9" }}>{tours.filter(t => checkIsFeatured(t)).length}</span>
         </div>
         <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#B45309", textTransform: "uppercase", letterSpacing: "0.05em" }}>⭐ Recommended</span>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#B45309", textTransform: "uppercase", letterSpacing: "0.05em", display: "inline-flex", alignItems: "center", gap: 6 }}><Star size={13} fill="#F59E0B" color="#F59E0B" /> Recommended</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: "#D97706" }}>{tours.filter(t => checkIsRecommended(t)).length}</span>
         </div>
         <div style={{ flex: "1 1 150px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#1D4ED8", textTransform: "uppercase", letterSpacing: "0.05em" }}>🏷️ New Tours</span>
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#1D4ED8", textTransform: "uppercase", letterSpacing: "0.05em", display: "inline-flex", alignItems: "center", gap: 6 }}><Tag size={13} /> New Tours</span>
           <span style={{ fontSize: "1.5rem", fontWeight: 700, color: "#2563EB" }}>{tours.filter(t => getNewTagInfo(t).isNew).length}</span>
         </div>
       </div>
@@ -1725,37 +1731,37 @@ function ToursTab({ showToast }) {
           onClick={() => setLockStatusFilter("unlocked")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "unlocked" ? C.green : "#fff", color: lockStatusFilter === "unlocked" ? "#fff" : C.mid, borderColor: lockStatusFilter === "unlocked" ? C.green : C.border, height: 34, fontSize: "0.78rem" }}
         >
-          🟢 Unlocked ({tours.filter(t => checkIsBookable(t)).length})
+          <LockOpen size={14} color={lockStatusFilter === "unlocked" ? "#fff" : C.green} /> Unlocked ({tours.filter(t => checkIsBookable(t)).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("locked")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "locked" ? C.red : "#fff", color: lockStatusFilter === "locked" ? "#fff" : C.mid, borderColor: lockStatusFilter === "locked" ? C.red : C.border, height: 34, fontSize: "0.78rem" }}
         >
-          🔒 Locked ({tours.filter(t => !checkIsBookable(t)).length})
+          <Lock size={14} color={lockStatusFilter === "locked" ? "#fff" : C.red} /> Locked ({tours.filter(t => !checkIsBookable(t)).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("featured")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "featured" ? "#7C3AED" : "#fff", color: lockStatusFilter === "featured" ? "#fff" : "#6D28D9", borderColor: lockStatusFilter === "featured" ? "#7C3AED" : "#DDD6FE", height: 34, fontSize: "0.78rem", fontWeight: 600 }}
         >
-          🌟 Featured ({tours.filter(t => checkIsFeatured(t)).length})
+          <Sparkles size={14} /> Featured ({tours.filter(t => checkIsFeatured(t)).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("recommended")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "recommended" ? "#D97706" : "#fff", color: lockStatusFilter === "recommended" ? "#fff" : "#B45309", borderColor: lockStatusFilter === "recommended" ? "#D97706" : "#FDE68A", height: 34, fontSize: "0.78rem", fontWeight: 600 }}
         >
-          ⭐ Recommended ({tours.filter(t => checkIsRecommended(t)).length})
+          <Star size={14} /> Recommended ({tours.filter(t => checkIsRecommended(t)).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("new")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "new" ? "#2563EB" : "#fff", color: lockStatusFilter === "new" ? "#fff" : "#1D4ED8", borderColor: lockStatusFilter === "new" ? "#2563EB" : "#BFDBFE", height: 34, fontSize: "0.78rem", fontWeight: 600 }}
         >
-          🏷️ New Tours ({tours.filter(t => getNewTagInfo(t).isNew).length})
+          <Tag size={14} /> New Tours ({tours.filter(t => getNewTagInfo(t).isNew).length})
         </button>
         <button
           onClick={() => setLockStatusFilter("inquiries")}
           style={{ ...s.btnSecondary, background: lockStatusFilter === "inquiries" ? C.primary : "#fff", color: lockStatusFilter === "inquiries" ? "#fff" : C.mid, borderColor: lockStatusFilter === "inquiries" ? C.primary : C.border, height: 34, fontSize: "0.78rem" }}
         >
-          📩 Tour Inquiries & Requests ({inquiries.length})
+          <Inbox size={14} /> Tour Inquiries & Requests ({inquiries.length})
         </button>
       </div>
 
@@ -1859,7 +1865,7 @@ function ToursTab({ showToast }) {
                     }}
                   >
                     <Star size={13} fill={isRec ? "#F59E0B" : "none"} color={isRec ? "#F59E0B" : C.subtle} />
-                    {isRec ? "⭐ Rec" : "Normal"}
+                    {isRec ? "Rec" : "Normal"}
                   </button>
                 </div>
 
@@ -1905,8 +1911,8 @@ function ToursTab({ showToast }) {
                       textAlign: "left"
                     }}
                   >
-                    <span style={{ ...s.badge(isBookable ? "green" : "red"), border: `1px solid ${isBookable ? C.green : C.red}`, padding: "4px 8px", fontSize: "0.68rem" }}>
-                      {isBookable ? "🟢 Open" : "🔒 Lock"}
+                    <span style={{ ...s.badge(isBookable ? "green" : "red"), border: `1px solid ${isBookable ? C.green : C.red}`, padding: "4px 8px", fontSize: "0.68rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      {isBookable ? <><LockOpen size={11} /> Open</> : <><Lock size={11} /> Lock</>}
                     </span>
                   </button>
                 </div>
@@ -1943,7 +1949,7 @@ function ToursTab({ showToast }) {
                 onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))}
                 style={{ width: 16, height: 16, cursor: "pointer" }}
               />
-              🌟 Featured Tour
+              <Sparkles size={14} /> Featured Tour
             </label>
             <p style={{ fontSize: "0.72rem", color: "#7C3AED", margin: "6px 0 0 24px" }}>
               Featured Itineraries showcase.
@@ -1958,7 +1964,7 @@ function ToursTab({ showToast }) {
                 onChange={e => setForm(p => ({ ...p, is_recommended: e.target.checked }))}
                 style={{ width: 16, height: 16, cursor: "pointer" }}
               />
-              ⭐ Recommended
+              <Star size={14} /> Recommended
             </label>
             <p style={{ fontSize: "0.72rem", color: "#B45309", margin: "6px 0 0 24px" }}>
               Recommended Tours row.
@@ -1966,8 +1972,8 @@ function ToursTab({ showToast }) {
           </div>
 
           <div style={{ background: "#EFF6FF", padding: 12, borderRadius: 8, border: "1px solid #BFDBFE" }}>
-            <label style={{ ...s.label, color: "#1E40AF", marginBottom: 4 }}>
-              🏷️ NEW Tag Mode
+            <label style={{ ...s.label, color: "#1E40AF", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+              <Tag size={14} /> NEW Tag Mode
             </label>
             <select
               style={{ ...s.select, height: 34, fontSize: "0.78rem" }}
@@ -1989,8 +1995,8 @@ function ToursTab({ showToast }) {
             value={form.is_bookable ? "unlocked" : "locked"}
             onChange={e => setForm(p => ({ ...p, is_bookable: e.target.value === "unlocked" }))}
           >
-            <option value="unlocked">🟢 UNLOCKED — Allow Direct Online Booking</option>
-            <option value="locked">🔒 LOCKED — Available Upon Request Only (Enquiry Form)</option>
+            <option value="unlocked">UNLOCKED — Allow Direct Online Booking</option>
+            <option value="locked">LOCKED — Available Upon Request Only (Enquiry Form)</option>
           </select>
           <p style={{ fontSize: "0.72rem", color: C.muted, marginTop: 6, marginBottom: 0 }}>
             When Locked, online checkout is disabled and customers on the public site see "REQUEST QUOTE BY EMAIL".
@@ -2369,7 +2375,7 @@ function ToursTab({ showToast }) {
                       style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: C.red, color: "#fff", border: "none", fontSize: "0.7rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}
                       title="Remove image"
                     >
-                      ✕
+                      <X size={12} />
                     </button>
                   </div>
                 ))}

@@ -5,7 +5,7 @@ import {
   GripVertical, List, ListOrdered, Link as LinkIcon, Smile,
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
   Folder, FolderOpen, ChevronRight, Activity, CreditCard, UserCheck, Plane, CheckCircle, AlertCircle,
-  ExternalLink, Info,
+  ExternalLink, Info, X, Check, Circle,
 } from 'lucide-react'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, KeyboardSensor,
@@ -140,7 +140,7 @@ function ensureItemIds(list, prefix, taken = new Set()) {
 }
 
 // ─── Shared helpers ──────────────────────────────────────
-function RichToolbar({ btns = ['B', 'I', 'U', 'S', '≡', '🔗'] }) {
+function RichToolbar({ btns = ['B', 'I', 'U', 'S', '≡', <LinkIcon key="link" size={14} />] }) {
   return (
     <div style={{ display: 'flex', gap: 8, padding: '10px 16px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
       {btns.map((b, i) => (
@@ -491,7 +491,7 @@ function Step1Basics({ basicsErrors = {} }) {
                   <option value="recurring">Open trip — recurring dates</option>
                   <option value="catalogue">Catalogue — no dates</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
               </div>
               {pastTrip && (
                 <span
@@ -1341,7 +1341,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
               </div>
             </div>
             {/* Package type & min/max pax */}
@@ -1353,7 +1353,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                     <option value="Shared">Shared</option>
                     <option value="Private">Private</option>
                   </select>
-                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
                 </div>
               </div>
               <div>
@@ -1479,7 +1479,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                         <option key={r.id} value={r.id}>{r.name} ({r.resource_type})</option>
                       ))}
                     </select>
-                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
                   </div>
                 ) : (
                   <>
@@ -1501,7 +1501,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                   <option value="Unlimited">Unlimited</option>
                   <option value="Limited">Limited</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
               </div>
               {pkg.availability === 'Limited' && (
                 <input type="number" value={pkg.availabilityCount || ''} onChange={e => up('availabilityCount', Number(e.target.value))} placeholder="Max spots" min={0} style={{ ...baseInput, width: 110 }} />
@@ -1517,7 +1517,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                 <select value={pkg.participantsMin || 1} onChange={e => up('participantsMin', Number(e.target.value))} style={{ ...baseSelect, width: '100%' }}>
                   {[1,2,3,4,5,6,7,8,9,10].map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
               </div>
               <span style={{ fontSize: '0.75rem', color: '#6B7280' }}>min per booking</span>
             </div>
@@ -1567,7 +1567,7 @@ function AddonRow({ addon, onChange, onDelete, handle, isDragging }) {
           </span>
         ) : <GripVertical size={15} color="#9CA3AF" />}
         <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#374151' }}>{addon.name || 'New Add-on'}</span>
-        <span style={{ color: '#9CA3AF' }}>{expanded ? '▲' : '▼'}</span>
+        <span style={{ color: '#9CA3AF', display: 'flex' }}>{expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
         <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Trash2 size={14} /></button>
       </div>
       {expanded && (
@@ -1601,7 +1601,7 @@ function AddonRow({ addon, onChange, onDelete, handle, isDragging }) {
                   <option value="priced_per_booking">Per booking</option>
                   <option value="priced_per_participant">Per participant</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 140 }}>
@@ -1611,7 +1611,7 @@ function AddonRow({ addon, onChange, onDelete, handle, isDragging }) {
                   <option value="optional">Optional add-on</option>
                   <option value="mandatory">Mandatory add-on</option>
                 </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
               </div>
             </div>
           </div>
@@ -1772,7 +1772,7 @@ function AddQuestionModal({ initialData, onSave, onClose }) {
               <option value="dropdown">Dropdown</option>
               <option value="file">File Upload</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: 34, color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▾</span>
+            <span style={{ position: 'absolute', right: 10, top: 34, color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Required?</label>
@@ -1958,7 +1958,7 @@ function TripPackagesSection({ tripId }) {
               <option value="Shared">Shared</option>
               <option value="Private">Private</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
@@ -2415,8 +2415,8 @@ function TripTasksSection({ tripId }) {
                   >
                     + Add Task
                   </button>
-                  <span style={{ color: '#9CA3AF', fontSize: '0.9rem' }}>
-                    {isOpen ? '▲' : '▼'}
+                  <span style={{ color: '#9CA3AF', display: 'flex' }}>
+                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </span>
                 </div>
               </div>
@@ -2632,9 +2632,10 @@ function TripTasksSection({ tripId }) {
                         <button
                           type="button"
                           onClick={() => setActiveAddStage(null)}
-                          style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', fontSize: '0.9rem' }}
+                          style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', display: 'flex', padding: 0 }}
+                          aria-label="Close"
                         >
-                          ✕
+                          <X size={14} />
                         </button>
                       </div>
                       <input
@@ -2891,7 +2892,7 @@ function Step4AddonsContent() {
                   <select value={d.carbonPercentage || 1} onChange={e => set('carbonPercentage', Number(e.target.value))} style={{ ...baseSelect, width: '100%' }}>
                     {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
                   </select>
-                  <span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+                  <span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
                 </div>
                 <span style={{ fontSize: '0.8rem', color: '#6B7280' }}>% of the trip total</span>
               </div>
@@ -3129,7 +3130,7 @@ function DiscountModal({ onClose, onSave }) {
               <option value="unlimited">Unlimited</option>
               <option value="limited">Limited number of uses</option>
             </select>
-            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', fontSize: '0.7rem', pointerEvents: 'none' }}>▼</span>
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
           </div>
           {maxUses !== '' && (
             <input type="number" min={1} value={maxUses} onChange={e => setMaxUses(e.target.value)} placeholder="Max uses" style={{ ...baseInput, width: 140, marginTop: 10 }} />
@@ -3457,7 +3458,7 @@ function StepCircle({ number, status }) {
   const active = status === 'active'
   return (
     <div style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, background: done ? '#16A34A' : active ? '#000' : '#E5E7EB', color: done || active ? '#fff' : '#9CA3AF', border: active ? '2px solid #000' : 'none' }}>
-      {done ? '✓' : number}
+      {done ? <Check size={13} strokeWidth={3} /> : number}
     </div>
   )
 }
@@ -3469,7 +3470,7 @@ function ConfirmModal({ title, onClose, children }) {
       <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 621, background: '#fff', borderRadius: 12, padding: '18px 20px', width: 420, maxWidth: '92vw', maxHeight: '90vh', overflowY: 'auto', fontFamily: 'inherit', boxShadow: '0 16px 48px rgba(0,0,0,0.15)', boxSizing: 'border-box' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
-          <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.1rem' }}>✕</button>
+          <button onClick={onClose} aria-label="Close" style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', padding: 0 }}><X size={18} /></button>
         </div>
         {children}
       </motion.div>
@@ -3715,7 +3716,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                   data-testid="wizard-open-page"
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', height: 36, borderRadius: 8, border: '1px dashed #93C5FD', background: '#F8FAFF', color: '#1D4ED8', textDecoration: 'none', fontSize: '0.72rem', fontWeight: 600, boxSizing: 'border-box' }}
                 >
-                  Open page ↗
+                  Open page <ExternalLink size={12} />
                 </a>
               ) : (
                 <button
@@ -3726,7 +3727,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                   title="Opens this unpublished trip on the trips site with a private link (valid 7 days). Search engines never index it."
                   style={{ width: '100%', height: 36, borderRadius: 8, border: '1px dashed #93C5FD', background: '#F8FAFF', cursor: openingPreview ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.72rem', fontWeight: 600, color: '#1D4ED8' }}
                 >
-                  {openingPreview ? 'Opening…' : 'Open preview ↗'}
+                  {openingPreview ? 'Opening…' : <>Open preview <ExternalLink size={12} style={{ verticalAlign: '-1px' }} /></>}
                 </button>
               )}
               <button onClick={attemptPublish} style={{ width: '100%', height: 42, borderRadius: 8, border: 'none', background: '#2563EB', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 600, color: '#fff' }}>
@@ -3781,7 +3782,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                 )}
               </div>
               <span style={{ fontSize: '0.7rem', color: '#9CA3AF' }}>
-                {autoSaveMsg || (dirty ? '● Unsaved changes' : editingTripId ? '● Draft saved' : 'Not yet saved')}
+                {autoSaveMsg || (dirty ? <><Circle size={7} fill="currentColor" style={{ marginRight: 4, verticalAlign: '1px' }} />Unsaved changes</> : editingTripId ? <><Circle size={7} fill="currentColor" style={{ marginRight: 4, verticalAlign: '1px' }} />Draft saved</> : 'Not yet saved')}
               </span>
             </div>
           </div>
@@ -3811,7 +3812,7 @@ export default function CreateTripWizard({ onRouteBack }) {
             {isPublishedSuccess ? (
               <div>
                 <p style={{ margin: '0 0 16px', fontSize: '0.8rem', color: '#16A34A', fontWeight: 600, lineHeight: 1.5 }}>
-                  ✓ Your trip is live and visible to participants!
+                  <CheckCircle size={15} style={{ verticalAlign: '-3px', marginRight: 6 }} />Your trip is live and visible to participants!
                 </p>
                 <div style={{ padding: '14px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, marginBottom: 20 }}>
                   <span style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#166534', textTransform: 'uppercase', marginBottom: 6 }}>
@@ -3830,7 +3831,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                       onClick={() => handleCopyLink(publishedUrl || customUrlInput || currentTripUrl)}
                       style={{ height: 34, padding: '0 14px', borderRadius: 6, border: 'none', background: copied ? '#15803D' : '#2563EB', color: '#fff', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
                     >
-                      {copied ? '✓ Copied!' : 'Copy Link'}
+                      {copied ? <><Check size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />Copied!</> : 'Copy Link'}
                     </button>
                   </div>
                 </div>
@@ -3841,7 +3842,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                     rel="noopener noreferrer"
                     style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}
                   >
-                    Open Page ↗
+                    Open Page <ExternalLink size={13} style={{ marginLeft: 6 }} />
                   </a>
                   <button
                     onClick={() => { setShowPublishConfirm(false); setIsPublishedSuccess(false); finishWizardPublish(); if (onRouteBack) onRouteBack(); }}
@@ -3924,7 +3925,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                       onClick={() => handleCopyLink(customUrlInput || currentTripUrl)}
                       style={{ height: 32, padding: '0 12px', borderRadius: 6, border: 'none', background: copied ? '#16A34A' : '#2563EB', color: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
                     >
-                      {copied ? '✓ Copied' : 'Copy'}
+                      {copied ? <><Check size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />Copied</> : 'Copy'}
                     </button>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: '0.68rem', color: '#4B5563' }}>

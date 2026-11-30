@@ -7,7 +7,8 @@ import {
   ChevronRight, X, Smartphone, MessageSquare, ArrowRight, Compass, 
   Shield, User, Globe, AlertCircle, HelpCircle, CheckCircle2, Sparkles, 
   Send, Download, Heart, ArrowUpRight, XCircle, ArrowUp,
-  Bus, Ship, Footprints, TramFront, TrainFront, CarTaxiFront, Luggage
+  Bus, Ship, Footprints, TramFront, TrainFront, CarTaxiFront, Luggage,
+  Megaphone, Map as MapIcon, FileText, MessageCircle
 } from "lucide-react"
 import { itineraryDocsApi, inquiriesApi, authApi, isAdmin, tripsApi } from "../lib/api"
 import RouteMapVisualizer from "../components/RouteMapVisualizer"
@@ -2123,9 +2124,9 @@ export default function SharedItineraryPage() {
                             {sec.description || "Specialized architectural tours and master seminars led by registered architects, architectural historians, and urban designers. Providing authentic backstage access to icons of 20th and 21st-century design worldwide since 2004."}
                           </p>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: "0.80rem", color: "#2563EB", fontWeight: 600 }}>
-                            <span>🌐 artchitectourstravel.com</span>
-                            <span>✉️ info@artchitectours.com</span>
-                            <span>📞 +34 932 724 676</span>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Globe size={14} aria-hidden="true" /> artchitectourstravel.com</span>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Mail size={14} aria-hidden="true" /> info@artchitectours.com</span>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Phone size={14} aria-hidden="true" /> +34 932 724 676</span>
                           </div>
                         </div>
                       </motion.div>
@@ -2352,7 +2353,7 @@ export default function SharedItineraryPage() {
                                 const theme = colorMap[color] || { border: "#E2E8F0", text: "#334155" }
                                 return (
                                   <div style={{ display: "flex", gap: 12, padding: "16px", background: color, border: `1.5px solid ${theme.border}`, borderRadius: 8, color: theme.text, fontSize: "0.85rem", marginTop: 4 }}>
-                                    <span style={{ fontSize: "1.1rem" }}>📢</span>
+                                    <Megaphone size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
                                     <div style={{ flex: 1, lineHeight: 1.6 }}>
                                       {item.title && item.title !== "Highlight" && (
                                         <div style={{ fontWeight: 700, marginBottom: 4 }}>{item.title}</div>
@@ -2371,17 +2372,17 @@ export default function SharedItineraryPage() {
                                   <div style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", border: "1px solid #E2E8F0" }}>
                                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
                                       <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: "0.88rem", color: "#1E293B" }}>
-                                        <span>🗺️</span>
-                                        <span style={{ fontWeight: 600 }}>{item.address ? `📍 ${item.address}` : "Interactive Map"}</span>
+                                        <MapIcon size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+                                        <span style={{ fontWeight: 600 }}>{item.address || "Interactive Map"}</span>
                                       </div>
                                       {mapQuery && (
                                         <a
                                           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
                                           target="_blank"
                                           rel="noreferrer"
-                                          style={{ color: "#2563EB", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600 }}
+                                          style={{ color: "#2563EB", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}
                                         >
-                                          Open Maps ↗
+                                          Open Maps <ExternalLink size={12} aria-hidden="true" />
                                         </a>
                                       )}
                                     </div>
@@ -2452,7 +2453,7 @@ export default function SharedItineraryPage() {
                                 return (
                                   <div data-testid="attachment-card" style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8 }}>
                                     <div style={{ display: "flex", alignItems: "center", gap: 10, overflow: "hidden" }}>
-                                      <span style={{ fontSize: "1.4rem" }}>📄</span>
+                                      <FileText size={22} aria-hidden="true" style={{ flexShrink: 0, color: "#2563EB" }} />
                                       <div style={{ minWidth: 0 }}>
                                         <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#1E293B", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                                           {fileName}
@@ -3124,7 +3125,8 @@ export default function SharedItineraryPage() {
                     fontWeight: 600
                   }}
                 >
-                  <span>💬 WhatsApp</span>
+                  <MessageCircle size={16} aria-hidden="true" />
+                  <span>WhatsApp</span>
                 </a>
               </div>
             </motion.div>

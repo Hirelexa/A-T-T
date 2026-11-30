@@ -7,6 +7,7 @@ import { AnimatePresence } from "framer-motion"
 import { paymentsApi, bookingsApi, isAdmin } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { subscribeRealtime } from "../lib/realtime"
+import { X, CheckCircle } from "lucide-react"
 
 // Client feedback 26/11: Payments is the ACTIONS page — request, record and refund
 // payments, payment links and (Master only) payment-method settings. The complete
@@ -585,7 +586,7 @@ export default function PaymentsPage() {
             <form onSubmit={handleRecordPayment} style={s.modal}>
               <div style={s.modalHeader}>
                 <div style={{ fontSize: "1.05rem", color: "#111827", fontWeight: 700 }}>{t("payments.record_payment", "Record payment")}</div>
-                <button type="button" onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                <button type="button" onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={20} /></button>
               </div>
               <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
                 <p style={{ margin: 0, fontSize: "0.8rem", color: "#6B7280" }}>
@@ -664,7 +665,7 @@ export default function PaymentsPage() {
             <div style={s.modal}>
               <div style={s.modalHeader}>
                 <div style={{ fontSize: "1.05rem", color: "#111827", fontWeight: 700 }}>{t("payments.request_payment", "Request payment")}</div>
-                <button type="button" onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                <button type="button" onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={20} /></button>
               </div>
               <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
                 <p style={{ margin: 0, fontSize: "0.8rem", color: "#6B7280" }}>
@@ -743,7 +744,7 @@ export default function PaymentsPage() {
                   <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: 16, background: "#F9FAFB" }}>
                     {requestResult.type === "stripe" ? (
                       <>
-                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#15803D", marginBottom: 4 }}>✓ Stripe Payment Intent Created</div>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#15803D", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}><CheckCircle size={15} /> Stripe Payment Intent Created</div>
                         <div style={{ fontSize: "0.8rem", color: "#4B5563", wordBreak: "break-all", marginBottom: 2 }}><strong>Payment Intent ID:</strong> {requestResult.payment_intent_id}</div>
                         <div style={{ fontSize: "0.8rem", color: "#4B5563", wordBreak: "break-all" }}><strong>Client Secret:</strong> {requestResult.client_secret}</div>
                         <button
@@ -759,7 +760,7 @@ export default function PaymentsPage() {
                       </>
                     ) : (
                       <>
-                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#15803D", marginBottom: 4 }}>✓ PayPal Order {requestResult.captured ? "Captured" : "Created"}</div>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#15803D", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}><CheckCircle size={15} /> PayPal Order {requestResult.captured ? "Captured" : "Created"}</div>
                         <div style={{ fontSize: "0.8rem", color: "#4B5563", wordBreak: "break-all" }}><strong>Order ID:</strong> {requestResult.order_id}</div>
                         <div style={{ fontSize: "0.8rem", color: "#4B5563" }}><strong>Status:</strong> {requestResult.status}</div>
                         {!requestResult.captured && (
@@ -850,7 +851,7 @@ export default function PaymentsPage() {
                     <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>Payment Details</div>
                     {detail && <div style={{ fontSize: "0.8rem", color: "#9CA3AF", marginTop: 2 }}>{bookedLabel(kind, detail.booking_language)} · {money(detail.amount)}</div>}
                   </div>
-                  <button onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                  <button onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={20} /></button>
                 </div>
                 <div style={{ padding: "8px 24px 24px" }}>
                   {!detail ? (
@@ -963,7 +964,7 @@ export default function PaymentsPage() {
                     <div style={{ fontSize: "1.05rem", color: "#4B5563", fontWeight: 700, fontFamily: "inherit" }}>{t("payments.refund_payment", "Refund payment")}</div>
                     <div style={{ fontSize: "0.75rem", color: "#9CA3AF", marginTop: 2, wordBreak: "break-all" }}>{t("payments.payment_id", "Payment ID")}: {refundPaymentId}</div>
                   </div>
-                  <button onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", fontSize: "1.3rem", color: "#9CA3AF", cursor: "pointer" }}>✕</button>
+                  <button onClick={() => setActiveModal(null)} aria-label={t("actions.close", "Close")} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", display: "flex", padding: 0 }}><X size={20} /></button>
                 </div>
                 <div style={{ padding: 24 }}>
                   {refundResult ? (

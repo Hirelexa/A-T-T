@@ -417,7 +417,7 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
           )}
           <button type="button" onClick={load} style={s.btnGhost}><RefreshCw size={14} /> Refresh</button>
           <button type="button" onClick={handleExport} disabled={!filtered.length} style={{ ...s.btnGhost, background: "#10B981", color: "#fff", borderColor: "#10B981", opacity: filtered.length ? 1 : 0.5 }}>
-            Export (.xlsx) ↗
+            Export (.xlsx) <ExternalLink size={13} />
           </button>
         </div>
       </div>

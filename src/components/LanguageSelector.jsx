@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react"
 import { useLanguage } from "../i18n"
-import { Globe, Check } from "lucide-react"
+import { Globe, Check, ChevronDown } from "lucide-react"
 
 const LANGUAGES = [
   { code: "en", label: "English" },
@@ -58,7 +58,7 @@ export default function LanguageSelector({ dark = false }) {
       >
         <Globe size={14} style={{ opacity: 0.8 }} />
         <span>{activeLang.label}</span>
-        <span style={{ fontSize: "0.6rem", marginLeft: 2, opacity: 0.6 }}>▼</span>
+        <ChevronDown size={12} style={{ marginLeft: 2, opacity: 0.6 }} />
       </button>
 
       {isOpen && (

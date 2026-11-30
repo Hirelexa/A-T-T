@@ -12,16 +12,16 @@ import { formatDate } from "../../utils/dates"
 
 // ── Transport modes (client 2.16) ───────────────────────────────────────────
 export const TRANSPORT_MODES = [
-  { value: "flight",  label: "Flight",                   icon: "airplane", emoji: "✈️" },
-  { value: "train",   label: "Train",                    icon: "train",    emoji: "🚆" },
-  { value: "car",     label: "Car / private driver",     icon: "car",      emoji: "🚗" },
-  { value: "coach",   label: "Coach / bus",              icon: "bus",      emoji: "🚌" },
-  { value: "ferry",   label: "Ferry / boat",             icon: "boat",     emoji: "⛴️" },
-  { value: "walking", label: "Walking",                  icon: "walking",  emoji: "🚶" },
-  { value: "metro",   label: "Metro / public transport", icon: "metro",    emoji: "🚇" },
-  { value: "taxi",    label: "Taxi / transfer",          icon: "taxi",     emoji: "🚕" },
-  { value: "own",     label: "Own arrangement",          icon: "own",      emoji: "🧳" },
-  { value: "other",   label: "Other",                    icon: "other",    emoji: "➡️" },
+  { value: "flight",  label: "Flight",                   icon: "airplane" },
+  { value: "train",   label: "Train",                    icon: "train" },
+  { value: "car",     label: "Car / private driver",     icon: "car" },
+  { value: "coach",   label: "Coach / bus",              icon: "bus" },
+  { value: "ferry",   label: "Ferry / boat",             icon: "boat" },
+  { value: "walking", label: "Walking",                  icon: "walking" },
+  { value: "metro",   label: "Metro / public transport", icon: "metro" },
+  { value: "taxi",    label: "Taxi / transfer",          icon: "taxi" },
+  { value: "own",     label: "Own arrangement",          icon: "own" },
+  { value: "other",   label: "Other",                    icon: "other" },
 ]
 
 const MODE_BY_VALUE = Object.fromEntries(TRANSPORT_MODES.map(m => [m.value, m]))
@@ -33,7 +33,7 @@ const MODE_FROM_LEGACY_ICON = {
   walking: "walking", metro: "metro", own: "own", other: "other",
 }
 
-/** The transport mode object of an item ({ value, label, icon, emoji }) or null. */
+/** The transport mode object of an item ({ value, label, icon }) or null. */
 export function getTransportMode(item) {
   if (!item) return null
   if (item.transportMode && MODE_BY_VALUE[item.transportMode]) return MODE_BY_VALUE[item.transportMode]

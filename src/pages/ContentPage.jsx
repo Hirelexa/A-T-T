@@ -15,6 +15,7 @@ import IconPicker, { IconGlyph } from "../components/IconPicker"
 import TripPhotoPicker from "../components/TripPhotoPicker"
 import { formatDate } from "../utils/dates"
 import DateInput from "../components/DateInput"
+import { Globe, Sparkles, Tag, ShieldCheck, X, ExternalLink, Package, Gift, Star, ClipboardList, Newspaper, FolderOpen, Footprints, MessageSquareQuote } from "lucide-react"
 
 // `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
 // The sidebar only shows tabs relevant to the module currently selected in
@@ -506,10 +507,10 @@ const CITY_PAGE_SECTIONS = [
     { name: "title", label: "Section heading", type: "text", help: "e.g. \"Pros y contras de nuestros Tours\"." },
     { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Pros\"." },
     HIDE,
-  ], hasItems: true, itemsLabel: "Pros (✓ is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Pro" } },
+  ], hasItems: true, itemsLabel: "Pros (a check mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Pro" } },
   { key: "cons", label: "7b · Pros and cons — Cons column", fields: [
     { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Contras\" / \"Cons\"." },
-  ], hasItems: true, itemsLabel: "Cons (✗ is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Con" } },
+  ], hasItems: true, itemsLabel: "Cons (a cross mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Con" } },
   { key: "tips", label: "8 · Tips for enjoying your tour", fields: [
     { name: "title", label: "Heading", type: "text", help: "e.g. \"Consejos para disfrutar de tu Tour\"." },
     HIDE,
@@ -930,7 +931,7 @@ function Modal({ show, onClose, title, children, footer }) {
       <div style={{ background: "#fff", borderRadius: 14, width: 560, maxWidth: "94vw", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.2)" }}>
         <div style={{ padding: "18px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, background: "#fff" }}>
           <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: C.dark, fontFamily: "inherit" }}>{title}</h2>
-          <button onClick={onClose} style={{ ...s.btnIcon, fontSize: "1.1rem", lineHeight: 1 }}>✕</button>
+          <button onClick={onClose} aria-label="Close" style={s.btnIcon}><X size={18} /></button>
         </div>
         <div style={{ padding: 24 }}>{children}</div>
         {footer && <div style={{ padding: "14px 24px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>{footer}</div>}
@@ -939,10 +940,10 @@ function Modal({ show, onClose, title, children, footer }) {
   )
 }
 
-function EmptyState({ emoji, title, subtitle }) {
+function EmptyState({ icon: Icon, title, subtitle }) {
   return (
     <div style={{ textAlign: "center", padding: "52px 24px" }}>
-      <div style={{ fontSize: "2.4rem", marginBottom: 12 }}>{emoji}</div>
+      {Icon && <div style={{ display: "flex", justifyContent: "center", marginBottom: 12, color: C.subtle }}><Icon size={36} strokeWidth={1.5} /></div>}
       <div style={{ fontWeight: 600, color: C.mid, marginBottom: 6, fontSize: "0.95rem", fontFamily: "inherit" }}>{title}</div>
       {subtitle && <div style={{ fontSize: "0.83rem", color: C.subtle, fontFamily: "inherit" }}>{subtitle}</div>}
     </div>
@@ -1885,7 +1886,7 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
             }}
           >
             <span>Open Local {activeTarget.label}</span>
-            <span>↗</span>
+            <ExternalLink size={12} />
           </a>
           <a
             href={activeTarget.prod}
@@ -1906,7 +1907,7 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
             }}
           >
             <span>Production Link</span>
-            <span>↗</span>
+            <ExternalLink size={12} />
           </a>
         </div>
       </div>
@@ -2385,11 +2386,11 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
 
       <div style={{ marginBottom: 20, padding: "8px 14px", borderRadius: 6, fontSize: "0.75rem", display: "flex", alignItems: "center", gap: 8, background: selectedLang === "ENG" ? "#eef6ff" : "#fbf7ee", border: `1px solid ${selectedLang === "ENG" ? "#cce3ff" : "#fae6b8"}`, color: selectedLang === "ENG" ? "#1d5bb9" : "#875f10" }}>
         {isCityPage ? (
-          <span>🌐 <strong>{selectedLang === "ENG" ? "English" : selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"} version.</strong> City pages are never machine-translated: each language keeps its own text (imported from its language website — .com, .es, .fr, .com.br, .cat). A language left empty shows the English text.</span>
+          <span><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>{selectedLang === "ENG" ? "English" : selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"} version.</strong> City pages are never machine-translated: each language keeps its own text (imported from its language website — .com, .es, .fr, .com.br, .cat). A language left empty shows the English text.</span>
         ) : selectedLang === "ENG" ? (
-          <span>✨ <strong>English is the primary source language:</strong> Saving changes here automatically translates and saves content into Spanish, French, Portuguese, and Catalan.</span>
+          <span><Sparkles size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>English is the primary source language:</strong> Saving changes here automatically translates and saves content into Spanish, French, Portuguese, and Catalan.</span>
         ) : (
-          <span>🌐 <strong>Language-specific override:</strong> Editing {selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"}. Auto-translated from English, but you can customize it anytime.</span>
+          <span><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>Language-specific override:</strong> Editing {selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"}. Auto-translated from English, but you can customize it anytime.</span>
         )}
       </div>
 
@@ -3553,7 +3554,7 @@ function FormsContent({ module, defaultFormKey }) {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : forms.length === 0 ? (
-          <EmptyState emoji="🧾" title={t("content.no_forms", "No forms yet")} subtitle={t("content.forms_seed_hint", "The contact form is seeded automatically the first time the backend starts.")} />
+          <EmptyState icon={ClipboardList} title={t("content.no_forms", "No forms yet")} subtitle={t("content.forms_seed_hint", "The contact form is seeded automatically the first time the backend starts.")} />
         ) : forms.map(f => (
           <div key={f.form_key} onClick={() => admin && openFormEditor(f.form_key)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{f.title || f.form_key}</div>
@@ -3828,7 +3829,7 @@ function PostsContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : visible.length === 0 ? (
-          <EmptyState emoji="📝" title="No blog posts found" subtitle={admin ? "Create a post or change the search." : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={Newspaper} title="No blog posts found" subtitle={admin ? "Create a post or change the search." : t("content.check_back_later", "Check back later.")} />
         ) : visible.map(p => (
           <div key={p.slug} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "10px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 0.8 }}>
@@ -3867,7 +3868,7 @@ function PostsContent() {
             {form.cities.length === 0 && <span style={{ fontSize: "0.78rem", color: C.subtle }}>No city selected</span>}
             {form.cities.map(slug => (
               <button key={slug} type="button" onClick={() => toggleCity(slug)} style={{ border: `1px solid ${C.border}`, background: "#EFF6FF", color: "#1D4ED8", borderRadius: 999, padding: "3px 10px", fontSize: "0.76rem", cursor: "pointer" }}>
-                {cityBySlug.get(slug)?.name || slug} ✕
+                {cityBySlug.get(slug)?.name || slug} <X size={12} style={{ verticalAlign: "-2px" }} />
               </button>
             ))}
           </div>
@@ -4006,7 +4007,7 @@ function PackagesContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : packages.length === 0 ? (
-          <EmptyState emoji="📦" title={t("content.no_packages", "No tour packages yet")} subtitle={admin ? t("content.create_first_package", "Create your first package to get started.") : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={Package} title={t("content.no_packages", "No tour packages yet")} subtitle={admin ? t("content.create_first_package", "Create your first package to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : packages.map(p => (
           <div key={p.id} onClick={() => openEdit(p)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1.5, fontWeight: 700, color: C.primary, fontSize: "0.875rem", fontFamily: "inherit" }}>{p.duration}</div>
@@ -4142,7 +4143,7 @@ function ToursReviewsContent() {
         {toursLoading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : toursReviews.length === 0 ? (
-          <EmptyState emoji="⭐" title={t("content.no_tours_reviews", "No tour reviews yet")} subtitle={admin ? t("content.create_first_tour_review", "Create your first tour review to get started.") : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={Star} title={t("content.no_tours_reviews", "No tour reviews yet")} subtitle={admin ? t("content.create_first_tour_review", "Create your first tour review to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : toursReviews.map(r => (
           <div key={r.id} onClick={() => openEditTours(r)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{r.authorName}</div>
@@ -4260,7 +4261,7 @@ function TestimonialsContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : testimonials.length === 0 ? (
-          <EmptyState emoji="💬" title={t("content.no_testimonials", "No testimonials yet")} subtitle={admin ? t("content.create_first_quote", "Create your first quote to get started.") : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={MessageSquareQuote} title={t("content.no_testimonials", "No testimonials yet")} subtitle={admin ? t("content.create_first_quote", "Create your first quote to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : testimonials.map(item => (
           <div key={item.id} onClick={() => openEdit(item)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 2 }}><Badge label={item.tag} color={item.tag === "workshops" ? "purple" : item.tag === "talks" ? "blue" : "events"} /></div>
@@ -4370,7 +4371,7 @@ function EventCategoriesContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : categories.length === 0 ? (
-          <EmptyState emoji="📂" title={t("content.no_categories", "No categories yet")} subtitle={admin ? t("content.create_first_category", "Create your first category to get started.") : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={FolderOpen} title={t("content.no_categories", "No categories yet")} subtitle={admin ? t("content.create_first_category", "Create your first category to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : categories.map(c => (
           <div key={c.id} onClick={() => openEdit(c)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{c.sort_order}</div>
@@ -4490,7 +4491,7 @@ function EventOffersContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : offers.length === 0 ? (
-          <EmptyState emoji="🎁" title={t("content.no_offers", "No offers yet")} subtitle={admin ? t("content.create_first_offer", "Create your first offer to get started.") : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={Gift} title={t("content.no_offers", "No offers yet")} subtitle={admin ? t("content.create_first_offer", "Create your first offer to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : offers.map(o => (
           <div key={o.id} onClick={() => openEdit(o)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{o.sort_order}</div>
@@ -4597,7 +4598,7 @@ function EventStepsContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : steps.length === 0 ? (
-          <EmptyState emoji="👣" title={t("content.no_steps", "No steps yet")} subtitle={admin ? t("content.create_first_step", "Create your first step to get started.") : t("content.check_back_later", "Check back later.")} />
+          <EmptyState icon={Footprints} title={t("content.no_steps", "No steps yet")} subtitle={admin ? t("content.create_first_step", "Create your first step to get started.") : t("content.check_back_later", "Check back later.")} />
         ) : steps.map(step => (
           <div key={step.id} onClick={() => openEdit(step)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
             <div style={{ flex: 1, color: C.muted, fontSize: "0.83rem", fontFamily: "inherit" }}>{step.sort_order}</div>
@@ -5078,7 +5079,7 @@ function DiscountCreateModal({ show, onClose, onSave }) {
               gap: 2
             }}
           >
-            <span>🏷️ Discount Code</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Tag size={14} /> Discount Code</span>
             <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Public voucher / campaign</span>
           </button>
 
@@ -5101,7 +5102,7 @@ function DiscountCreateModal({ show, onClose, onSave }) {
               gap: 2
             }}
           >
-            <span>🛡️ Promotion Password</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ShieldCheck size={14} /> Promotion Password</span>
             <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "#6B7280" }}>Institutional / Partner code</span>
           </button>
         </div>
@@ -5320,8 +5321,8 @@ function DiscountsContent() {
       <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
         {[
           { key: "all", label: `All (${discounts.length})` },
-          { key: "discount", label: `🏷️ Discount Codes (${discounts.filter(d => d.category !== "promotion_password").length})` },
-          { key: "promotion_password", label: `🛡️ Promotion Passwords (${discounts.filter(d => d.category === "promotion_password").length})` },
+          { key: "discount", icon: Tag, label: `Discount Codes (${discounts.filter(d => d.category !== "promotion_password").length})` },
+          { key: "promotion_password", icon: ShieldCheck, label: `Promotion Passwords (${discounts.filter(d => d.category === "promotion_password").length})` },
         ].map(tab => (
           <button
             key={tab.key}
@@ -5336,9 +5337,13 @@ function DiscountsContent() {
               fontSize: "0.8rem",
               fontFamily: "inherit",
               cursor: "pointer",
-              transition: "all 0.15s ease"
+              transition: "all 0.15s ease",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6
             }}
           >
+            {tab.icon && <tab.icon size={14} />}
             {tab.label}
           </button>
         ))}
@@ -5348,7 +5353,7 @@ function DiscountsContent() {
         {loading ? (
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
         ) : filtered.length === 0 ? (
-          <EmptyState emoji="🏷️" title="No codes found" subtitle="Create your first discount code or promotion password." />
+          <EmptyState icon={Tag} title="No codes found" subtitle="Create your first discount code or promotion password." />
         ) : (
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
@@ -5382,7 +5387,7 @@ function DiscountsContent() {
                           color: isPromo ? "#92400E" : "#1E40AF",
                           border: isPromo ? "1px solid #FDE68A" : "1px solid #DBEAFE",
                         }}>
-                          {isPromo ? "🛡️ Promo Password" : "🏷️ Discount Code"}
+                          {isPromo ? <><ShieldCheck size={12} /> Promo Password</> : <><Tag size={12} /> Discount Code</>}
                         </span>
                         <span style={{
                           display: "inline-block",
