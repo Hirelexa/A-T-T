@@ -828,6 +828,22 @@ function tripInquiryToInquiry(i) {
     createdAt: i.createdAt,
     brevoContactId: i.brevoContactId,
     formFields: i.formFields || null,
+    // Form fields 01/12: every form field has its own trip.inquiries column.
+    destination: i.destination || null,
+    favoriteDestinations: i.favorite_destinations || null,
+    addressStreet: i.addressStreet || null,
+    addressNumber: i.addressNumber || null,
+    addressFloor: i.addressFloor || null,
+    postalCode: i.postalCode || null,
+    province: i.province || null,
+    dateOfBirth: i.dateOfBirth || null,
+    nationality: i.nationality || null,
+    passportNumber: i.passportNumber || null,
+    vatNumber: i.vatNumber || null,
+    company: i.company || null,
+    profession: i.profession || null,
+    privacyConsent: i.privacyConsent ?? null,
+    privacyConsentAt: i.privacyConsentAt || null,
   }
 }
 

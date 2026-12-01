@@ -19,6 +19,7 @@ import {
   Upload
 } from "lucide-react"
 import { useLanguage } from "../../i18n"
+import FormFieldDetails, { addressFrom, consentText, dobWithAge, formatAddress } from "../../components/FormFieldDetails"
 import { crmApi, inquiriesApi } from "../../lib/api"
 import { brevoContactsApi } from "../../lib/brevoApi"
 import { subscribeRealtime } from "../../lib/realtime"
@@ -184,7 +185,8 @@ export default function BrevoInquiriesPage() {
       lastName: editingInquiry.lastName,
       email: editingInquiry.email,
       phone: editingInquiry.phone,
-      destination: editingInquiry.city,
+      // Form fields 01/12: city and destination are separate columns now.
+      city: editingInquiry.city,
       groupSize: editingInquiry.groupSize,
       inquiryType: editingInquiry.formType,
       message: editingInquiry.message,
@@ -543,6 +545,23 @@ export default function BrevoInquiriesPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Form fields 01/12: the other form fields, each stored in its own column */}
+              <FormFieldDetails
+                title={t("inquiries.more_details", "More details from the form")}
+                rows={[
+                  [t("inquiries.destination", "Destination"), selectedInquiry.destination !== selectedInquiry.city ? selectedInquiry.destination : ""],
+                  [t("form.address", "Address"), formatAddress({ ...addressFrom(selectedInquiry), city: selectedInquiry.addressStreet || selectedInquiry.postalCode ? selectedInquiry.city : "", country: "" })],
+                  [t("form.date_of_birth", "Date of birth (age)"), dobWithAge(selectedInquiry.dateOfBirth)],
+                  [t("form.nationality", "Nationality"), selectedInquiry.nationality],
+                  [t("form.passport", "Passport / ID"), selectedInquiry.passportNumber],
+                  [t("form.vat_number", "VAT / Tax ID"), selectedInquiry.vatNumber],
+                  [t("form.company", "Company"), selectedInquiry.company],
+                  [t("form.profession", "Profession"), selectedInquiry.profession],
+                  [t("inquiries.favorite_destinations", "Favourite destinations"), selectedInquiry.favoriteDestinations],
+                  [t("form.privacy_consent", "Privacy policy accepted"), consentText(selectedInquiry.privacyConsent, selectedInquiry.privacyConsentAt, t)],
+                ]}
+              />
 
               {selectedInquiry.interests && (
                 <div>

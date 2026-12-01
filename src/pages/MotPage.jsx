@@ -5,6 +5,7 @@ import { DashboardShell } from "../components/DashboardShell"
 import { motApi, toursApi, uploadsApi, siteSettingsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { formatDate } from "../utils/dates"
+import FormFieldDetails, { addressFrom, consentText, formatAddress, participantExtras } from "../components/FormFieldDetails"
 
 /* ───────────────────────── constants ───────────────────────── */
 const MONTHS = ["January", "February", "March", "April", "May", "June",
@@ -470,9 +471,58 @@ function MotList({ showToast }) {
 
             <div style={card}>
               <h3 style={sectionTitle}>{t("mot.travellers", "Travellers")}</h3>
-              {(detail.passengers || []).map((p, i) => (
-                <div key={i} style={{ fontSize: "0.82rem", padding: "3px 0" }}>{p.first_name} {p.last_name} {p.email ? `· ${p.email}` : ""}</div>
-              ))}
+              {/* Form fields 01/12: every checkout field of each traveller */}
+              {(detail.passengers || []).map((p, i) => {
+                const x = participantExtras(p, detail.start_date)
+                const bits = [
+                  p.email, p.phone,
+                  p.passport_number && `${t("form.passport", "Passport / ID")} ${p.passport_number}`,
+                  x.dob && `${t("form.born", "Born")} ${x.dob}`,
+                  p.nationality, x.address,
+                ].filter(Boolean)
+                return (
+                  <div key={i} style={{ fontSize: "0.82rem", padding: "4px 0", borderBottom: "1px solid #f1f1f1" }}>
+                    <div style={{ fontWeight: 600 }}>
+                      {p.first_name} {p.last_name}
+                      {p.is_lead ? <span style={{ marginLeft: 6, fontSize: "0.7rem", color: C.primary }}>LEAD</span> : null}
+                    </div>
+                    {bits.length > 0 && <div style={{ color: C.muted, fontSize: "0.76rem" }}>{bits.join(" · ")}</div>}
+                  </div>
+                )
+              })}
+            </div>
+
+            <div style={card}>
+              <FormFieldDetails
+                title={t("booking.invoice_details", "Invoice details")}
+                rows={[
+                  [t("booking.billing_name", "Name / company"), detail.billing?.billing_name],
+                  [t("form.vat_number", "VAT / Tax ID"), detail.billing?.billing_vat_number],
+                  [t("form.address", "Address"), formatAddress(addressFrom(detail.billing, "billing"))],
+                ]}
+              />
+              <FormFieldDetails
+                className="mt-3"
+                title={t("booking.checkout", "Checkout")}
+                rows={[
+                  [t("booking.payment_method", "Payment method"), detail.payment_method],
+                  [t("mot.discount_code", "Discount code"), detail.discount_code],
+                  [t("form.language", "Language"), detail.source_language],
+                  [t("booking.terms_accepted", "Booking conditions"), consentText(null, detail.terms_accepted_at, t)],
+                  [t("form.privacy_consent", "Privacy policy"), consentText(null, detail.privacy_consent_at, t)],
+                  [t("form.newsletter", "Newsletter"), detail.newsletter_opt_in === null || detail.newsletter_opt_in === undefined ? "" : detail.newsletter_opt_in],
+                ]}
+              />
+              {(detail.addon_lines || []).length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1.5">{t("booking.addons", "Add-ons")}</span>
+                  {detail.addon_lines.map((a, i) => (
+                    <div key={i} style={{ fontSize: "0.82rem", padding: "2px 0" }}>
+                      {a.title} × {a.quantity} — {money(a.line_total, detail.currency)}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
