@@ -595,16 +595,29 @@ function DestinationsTab({ showToast }) {
           />
         </div>
         <div style={s.fieldWrap}>
-          <label style={s.label}>{t("form.destination_type", "Destination Type")}</label>
+          {/* Client item 8.2: Tours and Trips destinations are managed independently —
+              one website per record, same as /create-destination. */}
+          <label style={s.label}>{t("form.site", "Website")} *</label>
           <select style={s.select} value={form.destination_type} onChange={e => setForm(p => ({ ...p, destination_type: e.target.value }))}>
-            <option value="tours">{t("nav.tours", "Tours")}</option>
-            <option value="trips">{t("nav.trips", "Trips")}</option>
-            <option value="both">{t("table.both", "Both")}</option>
+            <option value="tours">Tours website</option>
+            <option value="trips">Trips website</option>
+            {form.destination_type === "both" && <option value="both">Both (legacy shared record)</option>}
           </select>
+          {form.destination_type === "both" ? (
+            <div data-testid="dest-both-warning" style={{ marginTop: 8, padding: "10px 12px", borderRadius: 6, background: "#FEF2F2", border: `1px solid #FECACA`, color: "#991B1B", fontSize: "0.78rem", lineHeight: 1.5 }}>
+              <strong>Shared record — must be split.</strong> This destination is used by both websites, so its text and Featured status cannot differ per site. The backend script <code>fix_destination_hierarchy.py</code> splits it into one Tours and one Trips record. Saving keeps it shared unless you choose one website above.
+            </div>
+          ) : (
+            <p style={{ fontSize: "0.75rem", color: C.subtle, margin: "6px 0 0" }}>
+              Tours and Trips destinations are separate: each website shows only its own destinations, with its own text and Featured status. Create one record per website if a city is on both.
+            </p>
+          )}
         </div>
         <div style={{ ...s.fieldWrap, display: "flex", gap: 12, alignItems: "center" }}>
           <input type="checkbox" id="dest-featured" checked={form.is_featured} onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))} />
-          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>{t("form.featured_destination", "Featured Destination")}</label>
+          <label htmlFor="dest-featured" style={{ fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer", margin: 0 }}>
+            {form.destination_type === "trips" ? "Featured on the Trips website" : form.destination_type === "both" ? "Featured (shared record: applies to both websites)" : "Featured on the Tours website"}
+          </label>
         </div>
         <div style={s.fieldWrap}>
           <label style={s.label}>{t("form.cover_image", "Cover Image *")}</label>

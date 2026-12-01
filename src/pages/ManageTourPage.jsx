@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { useLanguage } from "../i18n"
 import { tripsApi, bookingsApi, crmApi, inquiriesApi, translationsApi } from "../lib/api"
-import { translateTour, SUPPORTED_LANGUAGES } from "../lib/translator"
+import { translateTour, SUPPORTED_LANGUAGES, translationSource, translationSourceNote } from "../lib/translator"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
 import {
@@ -35,6 +35,12 @@ const C = {
   white: "#fff",
   green: "#10B981",
   red: "#EF4444",
+}
+
+const SOURCE_NOTE_TONES = {
+  original: { background: "#F0FDF4", border: "1px solid #86EFAC", color: "#166534" },
+  draft: { background: "#FFFBEB", border: "1px solid #FCD34D", color: "#92400E" },
+  manual: { background: "#EFF6FF", border: "1px solid #BFDBFE", color: "#1E40AF" },
 }
 
 const s = {
@@ -102,6 +108,10 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
   const [destTrans, setDestTrans] = useState("")
   const [descTrans, setDescTrans] = useState("")
   const [highlightsTrans, setHighlightsTrans] = useState("")
+  // Source of the text in the editor: the stored entry's source ("wp:<domain>", "manual", "mt",
+  // "" = legacy) or "mt-new" for a machine translation generated here and not saved yet.
+  const [entrySource, setEntrySource] = useState("")
+  const sourceNote = translationSourceNote(entrySource)
 
   const loadTranslations = useCallback(async (langToLoad) => {
     if (!trip) return
@@ -122,6 +132,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         setDestTrans(saved.city || saved.destination || "")
         setDescTrans(Array.isArray(saved.description) ? saved.description.join("\n\n") : (saved.description || ""))
         setHighlightsTrans(Array.isArray(saved.highlights) ? saved.highlights.join("\n") : (saved.highlights || ""))
+        setEntrySource(translationSource(saved))
         setLoading(false)
         return
       }
@@ -139,6 +150,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       setDestTrans(translated.city || "")
       setDescTrans(translated.description || "")
       setHighlightsTrans(Array.isArray(translated.highlights) ? translated.highlights.join("\n") : "")
+      setEntrySource("mt-new")
     } catch (e) {
       showToast(e.message || "Failed to load translations", "error")
     } finally {
@@ -152,6 +164,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
   const handleRegenerate = async () => {
     if (!trip) return
+    if (entrySource.startsWith("wp:") && !window.confirm(`This replaces the original text from ${entrySource.slice(3)} in the editor with a machine translation of the English text. Continue?`)) return
     setLoading(true)
     try {
       let meta = {}
@@ -172,6 +185,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       setDestTrans(translated.city || "")
       setDescTrans(translated.description || "")
       setHighlightsTrans(Array.isArray(translated.highlights) ? translated.highlights.join("\n") : "")
+      setEntrySource("mt-new")
       showToast(`Regenerated ${SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} translation preview`)
     } catch (e) {
       showToast(e.message || "Failed to regenerate translation", "error")
@@ -197,12 +211,16 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         .filter(Boolean)
 
       meta.translations = meta.translations || {}
+      // Staff-reviewed text: shown on the website and never replaced by save-time
+      // machine translation. Other keys (source_url, imported_at…) are kept.
       meta.translations[targetLang] = {
+        ...(meta.translations[targetLang] || {}),
         title: titleTrans.trim(),
         city: destTrans.trim(),
         destination: destTrans.trim(),
         description: descTrans.trim(),
         highlights: highlightsArr,
+        source: "manual",
       }
 
       const updatedMetaStr = JSON.stringify(meta)
@@ -239,7 +257,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       width={720}
     >
       <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.82rem", color: "#03543F" }}>
-        <strong><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish, French, Portuguese, and Catalan</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
+        <strong><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Multilingual Tour Content:</strong> Each language shows the original text from its own website when one was imported. Machine translations are drafts and are <strong>not shown on the website</strong>; the text you save here is what the website shows in that language.
       </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
@@ -270,6 +288,11 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {sourceNote && (
+            <div style={{ padding: "10px 14px", borderRadius: 8, fontSize: "0.8rem", lineHeight: 1.45, ...SOURCE_NOTE_TONES[sourceNote.tone] }}>
+              {sourceNote.text}
+            </div>
+          )}
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: C.mid, textTransform: "uppercase" }}>

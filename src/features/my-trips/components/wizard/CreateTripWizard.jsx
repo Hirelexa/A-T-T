@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  MapPin, Lightbulb, Pencil, Trash2, ClipboardList, Bell,
+  MapPin, Lightbulb, Pencil, Trash2, Bell,
   GripVertical, List, ListOrdered, Link as LinkIcon, Smile,
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
   Folder, FolderOpen, ChevronRight, Activity, CreditCard, UserCheck, Plane, CheckCircle, AlertCircle,
@@ -13,7 +13,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, useSortable, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs, DEFAULT_BOOKING_SETTINGS } from '../../store/useTripsStore'
+import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs, DEFAULT_BOOKING_SETTINGS, DEFAULT_CHECKOUT_QUESTIONS, DEFAULT_POST_BOOKING_TASKS } from '../../store/useTripsStore'
 import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl, normalizeGalleryItems, isPastTrip } from '../../utils/tripUtils'
 import { plainTextToRichHtml, richHtmlToPlainText } from '../../utils/richText'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi, tripsApi, siteSettingsApi } from '../../../../lib/api'
@@ -1745,170 +1745,6 @@ function AddonRow({ addon, onChange, onDelete, handle, isDragging }) {
   )
 }
 
-function AddQuestionModal({ initialData, onSave, onClose }) {
-  const [type, setType] = useState(initialData?.type || 'text')
-  const [text, setText] = useState(initialData?.label || '')
-  const [required, setRequired] = useState(initialData?.required ?? true)
-  const [optionsText, setOptionsText] = useState((initialData?.options || []).join('\n'))
-
-  const hasOptions = ['radio', 'checkbox', 'dropdown'].includes(type)
-
-  return (
-    <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 900 }} onClick={onClose} />
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} onClick={e => e.stopPropagation()} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 901, background: '#fff', borderRadius: 8, padding: 24, width: 440, maxWidth: '90vw', fontFamily: 'inherit', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#374151' }}>{initialData ? 'Edit Question' : 'Add Question'}</h3>
-          <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '1.2rem' }}>×</button>
-        </div>
-        <div style={{ display: 'flex', gap: 14, marginBottom: 16 }}>
-          <div style={{ flex: 1, position: 'relative' }}>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Question Type</label>
-            <select value={type} onChange={e => setType(e.target.value)} style={{ ...baseSelect, width: '100%' }}>
-              <option value="text">Text Answer</option>
-              <option value="textarea">Long Text</option>
-              <option value="radio">Single Choice</option>
-              <option value="checkbox">Multi Choice</option>
-              <option value="dropdown">Dropdown</option>
-              <option value="file">File Upload</option>
-            </select>
-            <span style={{ position: 'absolute', right: 10, top: 34, color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
-          </div>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>Required?</label>
-            <YesNo value={required} onChange={setRequired} />
-          </div>
-        </div>
-        <div style={{ marginBottom: hasOptions ? 16 : 24 }}>
-          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 6 }}>Question Label</label>
-          <input value={text} onChange={e => setText(e.target.value)} placeholder="Your question..." style={{ ...baseInput, width: '100%', boxSizing: 'border-box' }} autoFocus />
-        </div>
-        {hasOptions && (
-          <div style={{ marginBottom: 24 }}>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 6 }}>Options (one per line)</label>
-            <textarea
-              rows={3}
-              value={optionsText}
-              onChange={e => setOptionsText(e.target.value)}
-              placeholder="Option 1&#10;Option 2&#10;Option 3"
-              style={{ ...baseInput, width: '100%', boxSizing: 'border-box', height: 'auto', padding: '8px 12px' }}
-            />
-          </div>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
-          <button onClick={onClose} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: '1.5px solid #2563EB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#2563EB' }}>Cancel</button>
-          <button onClick={() => {
-            if (text.trim()) {
-              const opts = hasOptions ? optionsText.split('\n').map(s => s.trim()).filter(Boolean) : undefined
-              onSave({
-                id: initialData?.id || `q-${Date.now()}`,
-                type,
-                label: text.trim(),
-                required,
-                editable: true,
-                ...(opts && opts.length ? { options: opts } : {})
-              })
-              onClose()
-            }
-          }} style={{ height: 40, padding: '0 24px', borderRadius: 6, border: 'none', background: '#22C55E', cursor: text.trim() ? 'pointer' : 'not-allowed', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600, color: '#fff', opacity: text.trim() ? 1 : 0.6 }}>{initialData ? 'Update Question' : 'Save Question'}</button>
-        </div>
-      </motion.div>
-    </>
-  )
-}
-
-function TaskBlock({ isCheckout, task, questions, onAddQ, onEditQ, onReorderQ, onUpdateTask, onDeleteTask, onDeleteQ, handle, isDragging }) {
-  const [expanded, setExpanded] = useState(true)
-  const title = isCheckout ? 'Checkout Info' : task?.title
-  const subtitle = isCheckout ? 'Information collected at checkout' : (task?.subtitle || 'Information collected after checkout')
-  const dueText = isCheckout ? 'At checkout' : (task?.dueText || 'Right after checkout')
-
-  return (
-    <div style={{ padding: 24, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', marginBottom: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, gap: 10 }}>
-        {handle && (
-          <div style={{ paddingTop: 2 }}>
-            <DragHandle handle={handle} isDragging={isDragging} label={`Drag the task "${title || 'task'}" to reorder`} />
-          </div>
-        )}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {isCheckout ? (
-            <h4 style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>{title}</h4>
-          ) : (
-            <input value={title || ''} onChange={e => onUpdateTask({ ...task, title: e.target.value })} style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 600, color: '#374151', border: 'none', background: 'transparent', outline: 'none', fontFamily: 'inherit', width: '100%' }} placeholder="Task title..." />
-          )}
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280' }}>{subtitle}</p>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-          <div style={{ display: 'flex', gap: 10 }}>
-            {!isCheckout && (
-              <>
-                <button onClick={onDeleteTask} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}><Trash2 size={16} /></button>
-              </>
-            )}
-            <button onClick={() => setExpanded(!expanded)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex' }}>
-              {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
-          </div>
-          {dueText && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: isCheckout ? '#9CA3AF' : '#0284C7' }}>
-              <Clock size={13} /> Due: {dueText}
-            </div>
-          )}
-          {!isCheckout && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 600, color: '#0284C7', cursor: 'pointer' }} title="Lock date configuration">
-              <Lock size={13} /> Set lock date (optional)
-            </div>
-          )}
-        </div>
-      </div>
-      {expanded && (
-        <>
-          <div>
-            {/* Questions: drag the grip to reorder (saved in the same list). */}
-            <SortableList items={questions || []} getId={(q) => q.id} onReorder={(next) => onReorderQ && onReorderQ(next)}>
-              {(q, i, { handle: qHandle, isDragging: qDragging }) => (
-              <div style={{ padding: '12px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none', background: qDragging ? '#EFF6FF' : '#fff' }}>
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <div style={{ marginRight: 10 }}>
-                    <DragHandle handle={qHandle} isDragging={qDragging} size={15} label={`Drag the question "${q.label}" to reorder`} />
-                  </div>
-                  <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#4B5563' }}>
-                    {q.label} {q.required && <span style={{ color: '#F97316' }}>*</span>}
-                  </span>
-                  <div style={{ display: 'flex', gap: 14, alignItems: 'center', color: '#9CA3AF' }}>
-                    <button type="button" style={{ cursor: 'pointer', display: 'flex', background: 'none', border: 'none', padding: 0, color: 'inherit' }} title="Edit question" aria-label={`Edit the question "${q.label}"`} onClick={() => onEditQ && onEditQ(q)}><Pencil size={13} /></button>
-                    <button type="button" style={{ cursor: 'pointer', display: 'flex', background: 'none', border: 'none', padding: 0, color: 'inherit' }} title="Delete question" aria-label={`Delete the question "${q.label}"`} onClick={() => onDeleteQ && onDeleteQ(q.id)}><Trash2 size={13} /></button>
-                  </div>
-                </div>
-                {Array.isArray(q.options) && q.options.length > 0 && (
-                  <div style={{ marginLeft: 29, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    {q.options.map((opt, oi) => (
-                      <span key={oi} style={{ fontSize: '0.75rem', color: '#4B5563', lineHeight: 1.4 }}>{opt}</span>
-                    ))}
-                  </div>
-                )}
-                {q.type === 'file' && (
-                  <div style={{ marginLeft: 29, marginTop: 8 }}>
-                    <button type="button" disabled style={{ padding: '5px 16px', border: '1px solid #D1D5DB', borderRadius: 4, background: '#F9FAFB', fontSize: '0.75rem', color: '#374151', cursor: 'default' }}>
-                      Upload
-                    </button>
-                  </div>
-                )}
-              </div>
-              )}
-            </SortableList>
-          </div>
-          <button onClick={onAddQ} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: 0, marginTop: 20 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0284C7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
-            <span style={{ fontSize: '0.8rem', color: '#0284C7', fontWeight: 600 }}>Add question</span>
-          </button>
-        </>
-      )}
-    </div>
-  )
-}
-
 function TripPackagesSection({ tripId }) {
   const { wizardData, addTripPackage } = useTripsStore()
   const [items, setItems] = useState([])
@@ -2904,99 +2740,173 @@ function Step4AddonsContent() {
   )
 }
 
+// Client item T4: questions for participants are collected ONLY through
+// Participant Tasks (step 3 → ParticipantTask rows; when a stage unlocks the
+// booking contact gets a private "My trip tasks" link by email). The former
+// "Checkout Info" / post-booking blocks editor (trip_metadata.checkoutQuestions
+// and .postBookingTasks) was never rendered or collected by the websites, so it
+// is gone. The stored lists are left untouched; custom entries (anything that is
+// not a built-in default) are listed read-only and can be moved into
+// Registration-stage participant tasks in one click.
+const normLabel = (s) => String(s || '').trim().toLowerCase()
+
+function isDefaultQuestion(q, defaults) {
+  return defaults.some(d => d.id === q?.id || (normLabel(d.label) !== '' && normLabel(d.label) === normLabel(q?.label)))
+}
+
+function defaultBlockFor(block) {
+  return DEFAULT_POST_BOOKING_TASKS.find(d => d.id === block?.id || normLabel(d.title) === normLabel(block?.title)) || null
+}
+
+// Custom (non-default) checkout questions, and post-booking blocks that are
+// custom or have custom questions added to a built-in block.
+function legacyCustomEntries(checkoutQuestions, postBookingTasks) {
+  const checkout = (checkoutQuestions || []).filter(q => q && !isDefaultQuestion(q, DEFAULT_CHECKOUT_QUESTIONS))
+  const blocks = []
+  for (const block of postBookingTasks || []) {
+    if (!block) continue
+    const def = defaultBlockFor(block)
+    const questions = (block.questions || []).filter(q => q && !(def && isDefaultQuestion(q, def.questions || [])))
+    if (!def || questions.length) blocks.push({ block, isDefault: !!def, questions })
+  }
+  return { checkout, blocks, questionCount: checkout.length + blocks.reduce((n, b) => n + b.questions.length, 0) }
+}
+
+const LEGACY_QUESTION_TYPES = { text: 'Text answer', textarea: 'Long text', radio: 'Single choice', checkbox: 'Multi choice', dropdown: 'Dropdown', file: 'File upload' }
+
+// Old checkout question → ParticipantTask payload (POST /trips/{id}/tasks).
+function legacyQuestionToTask(q, blockTitle) {
+  const options = Array.isArray(q.options) ? q.options.map(o => String(o).trim()).filter(Boolean) : []
+  let taskType = 'text'
+  let description = blockTitle ? String(blockTitle).trim() : ''
+  if (q.type === 'textarea') taskType = 'textarea'
+  else if (q.type === 'file') taskType = 'file'
+  else if ((q.type === 'radio' || q.type === 'dropdown') && options.length) taskType = 'select'
+  else if (q.type === 'checkbox' && options.length) {
+    // Participant tasks have no multi-choice type: ask for a written answer listing the choices.
+    taskType = 'textarea'
+    description = [description, `Choose one or more: ${options.join(', ')}`].filter(Boolean).join(' — ')
+  }
+  return {
+    title: String(q.label || '').trim() || 'Question',
+    description: description || null,
+    is_mandatory: !!q.required,
+    stage: 'registration',
+    task_type: taskType,
+    options: taskType === 'select' ? options : [],
+  }
+}
+
 function Step5ParticipantInfoContent() {
-  const { wizardData, updateWizardData } = useTripsStore()
-  const d = wizardData
+  const { wizardData, updateWizardData, editingTripId, setWizardStep, addToast, isWizardDirty, markWizardClean } = useTripsStore()
+  const [moving, setMoving] = useState(false)
+  const custom = legacyCustomEntries(wizardData.checkoutQuestions, wizardData.postBookingTasks)
+  const hasCustom = custom.checkout.length > 0 || custom.blocks.length > 0
 
-  const checkoutQs = d.checkoutQuestions || []
-  const tasks = d.postBookingTasks || []
-
-  const [activeTask, setActiveTask] = useState(null)
-  const [editingQuestion, setEditingQuestion] = useState(null)
-
-  const setCheckoutQs = qs => updateWizardData({ checkoutQuestions: qs })
-  const setTasks = t => updateWizardData({ postBookingTasks: t })
-
-  const handleAddQ = (q) => {
-    if (activeTask === 'checkout') setCheckoutQs([...checkoutQs, q])
-    else setTasks(tasks.map(t => t.id === activeTask ? { ...t, questions: [...(t.questions || []), q] } : t))
-  }
-
-  const handleEditQ = (q) => {
-    setEditingQuestion(q)
-  }
-
-  const handleSaveEditQ = (updated) => {
-    if (checkoutQs.some(q => q.id === updated.id)) {
-      setCheckoutQs(checkoutQs.map(q => q.id === updated.id ? updated : q))
-    } else {
-      setTasks(tasks.map(t => ({
-        ...t,
-        questions: (t.questions || []).map(q => q.id === updated.id ? updated : q)
-      })))
+  const handleMove = async () => {
+    if (!editingTripId || moving) return
+    const items = [
+      ...custom.checkout.map(q => ({ q, task: legacyQuestionToTask(q, null) })),
+      ...custom.blocks.flatMap(({ block, questions }) => questions.map(q => ({ q, task: legacyQuestionToTask(q, block.title) }))),
+    ]
+    const question = items.length
+      ? `Create ${items.length} participant task${items.length === 1 ? '' : 's'} in the Registration stage from these questions, and remove them from this trip's old checkout settings?\n\nParticipants who book will receive the new tasks.`
+      : "Remove the empty old post-booking blocks from this trip's checkout settings?"
+    if (!window.confirm(question)) return
+    setMoving(true)
+    const wasDirty = isWizardDirty()
+    const moved = new Set()
+    const created = []
+    for (const it of items) {
+      try {
+        const task = await tripsApi.addTask(editingTripId, it.task)
+        if (task) { moved.add(it.q); created.push({ ...it.task, ...task }) }
+      } catch (err) {
+        console.warn('Move to participant tasks: task not added', it.task.title, err)
+      }
     }
-    setEditingQuestion(null)
+    // Remove what was moved (and custom blocks left without questions); a
+    // question whose task could not be created stays listed here.
+    const latest = useTripsStore.getState().wizardData
+    const checkoutQuestions = (latest.checkoutQuestions || []).filter(q => !moved.has(q))
+    const postBookingTasks = (latest.postBookingTasks || [])
+      .map(b => (b && (b.questions || []).some(q => moved.has(q)) ? { ...b, questions: b.questions.filter(q => !moved.has(q)) } : b))
+      .filter(b => !b || defaultBlockFor(b) || (b.questions || []).length > 0)
+    try {
+      const fresh = await tripsApi.get(editingTripId)
+      const meta = typeof fresh?.trip_metadata === 'string' ? JSON.parse(fresh.trip_metadata || '{}') : (fresh?.trip_metadata || {})
+      await tripsApi.update(editingTripId, { trip_metadata: JSON.stringify({ ...meta, checkoutQuestions, postBookingTasks }) })
+      updateWizardData({ checkoutQuestions, postBookingTasks, tasks: [...(latest.tasks || []), ...created] })
+      if (!wasDirty) markWizardClean()
+    } catch (err) {
+      updateWizardData({ tasks: [...(latest.tasks || []), ...created] })
+      addToast({ type: 'error', message: `${created.length} task${created.length === 1 ? '' : 's'} created, but the old checkout questions could not be removed: ${err?.message || 'save failed'}. Delete them before moving again.` })
+      setMoving(false)
+      return
+    }
+    addToast(created.length === items.length
+      ? { type: 'success', message: `${created.length} participant task${created.length === 1 ? '' : 's'} created in the Registration stage.` }
+      : { type: 'error', message: `Only ${created.length} of ${items.length} questions could be moved; the others are still listed here.` })
+    setMoving(false)
   }
 
-  // Questions (and question ids) need stable ids for drag & drop.
-  useEffect(() => {
-    const qs = ensureItemIds(checkoutQs, 'q')
-    let tasksChanged = false
-    const blocks = ensureItemIds(tasks, 'task')
-    const nextTasks = blocks.list.map(t => {
-      const inner = ensureItemIds(t.questions || [], 'q')
-      if (inner.changed) { tasksChanged = true; return { ...t, questions: inner.list } }
-      return t
-    })
-    if (qs.changed || blocks.changed || tasksChanged) {
-      updateWizardData({
-        ...(qs.changed ? { checkoutQuestions: qs.list } : {}),
-        ...(blocks.changed || tasksChanged ? { postBookingTasks: nextTasks } : {}),
-      })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const questionLine = (q) => (
+    <li key={q.id || q.label} style={{ fontSize: '0.78rem', color: '#374151', lineHeight: 1.6 }}>
+      {q.label || 'Untitled question'}{q.required && <span style={{ color: '#F97316' }}> *</span>}
+      <span style={{ color: '#9CA3AF' }}> · {LEGACY_QUESTION_TYPES[q.type] || 'Text answer'}{Array.isArray(q.options) && q.options.length ? `: ${q.options.join(', ')}` : ''}</span>
+    </li>
+  )
 
   return (
     <div>
-      <TaskBlock
-        isCheckout
-        questions={checkoutQs}
-        onAddQ={() => setActiveTask('checkout')}
-        onEditQ={handleEditQ}
-        onReorderQ={setCheckoutQs}
-        onDeleteQ={id => setCheckoutQs(checkoutQs.filter(q => q.id !== id))}
-      />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: '#9CA3AF', marginBottom: 20 }}>
-        <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
-        <span style={{ padding: '0 12px' }}>After booking is confirmed</span>
-        <span style={{ flex: 1, height: 1, background: '#F3F4F6' }} />
+      <h4 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Questions for participants</h4>
+      <div style={{ fontSize: '0.78rem', color: '#1E40AF', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: '12px 14px', display: 'flex', gap: 10, lineHeight: 1.6 }}>
+        <Info size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+        <div>
+          <p style={{ margin: '0 0 6px' }}>
+            Passport details, health, dietary needs, documents and any other question for participants are set up as <strong>Participant Tasks</strong> in step 3 (Itinerary &amp; Tasks). Each task belongs to a stage, which unlocks:
+          </p>
+          <ul style={{ margin: '0 0 6px', paddingLeft: 18 }}>
+            {TASK_SUBFOLDERS.map(f => <li key={f.key}><strong>{f.title}</strong>: {f.unlock.toLowerCase()}</li>)}
+          </ul>
+          <p style={{ margin: 0 }}>
+            When a stage unlocks, the booking contact receives an email with a private link to the &apos;My trip tasks&apos; page, where participants answer or upload files. Answers appear in <strong>Manage trip → Participant tasks</strong>.
+          </p>
+          <button type="button" onClick={() => setWizardStep(3)} style={{ marginTop: 10, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#2563EB', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            Go to Participant Tasks <ChevronRight size={14} />
+          </button>
+        </div>
       </div>
-      {/* Post-booking task blocks: drag the grip to reorder (saved in postBookingTasks). */}
-      <SortableList items={tasks} getId={(t) => t.id} onReorder={setTasks}>
-        {(task, _i, { handle, isDragging }) => (
-          <TaskBlock
-            task={task}
-            handle={handle}
-            isDragging={isDragging}
-            questions={task.questions || []}
-            onUpdateTask={t => setTasks(tasks.map(x => x.id === t.id ? t : x))}
-            onDeleteTask={() => setTasks(tasks.filter(t => t.id !== task.id))}
-            onEditQ={handleEditQ}
-            onReorderQ={qs => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: qs } : t))}
-            onDeleteQ={id => setTasks(tasks.map(t => t.id === task.id ? { ...t, questions: (t.questions || []).filter(q => q.id !== id) } : t))}
-            onAddQ={() => setActiveTask(task.id)}
-          />
-        )}
-      </SortableList>
-      <button onClick={() => setTasks([...tasks, { id: `task-${Date.now()}`, title: 'New Task', subtitle: 'Information collected after checkout', dueText: 'Specify date', remindersText: 'Auto-reminders inactive', questions: [] }])} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 20px', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>
-        <span style={{ width: 22, height: 22, borderRadius: 4, background: '#E0F2FE', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ClipboardList size={13} /></span>
-        <span style={{ fontSize: '0.85rem', color: '#2563EB', fontWeight: 600 }}>Add another task</span>
-      </button>
-      <AnimatePresence>
-        {activeTask && <AddQuestionModal onSave={handleAddQ} onClose={() => setActiveTask(null)} />}
-        {editingQuestion && <AddQuestionModal initialData={editingQuestion} onSave={handleSaveEditQ} onClose={() => setEditingQuestion(null)} />}
-      </AnimatePresence>
+
+      {hasCustom && (
+        <div style={{ marginTop: 20, padding: '14px 16px', border: '1px solid #FDE68A', background: '#FFFBEB', borderRadius: 8 }}>
+          <p style={{ margin: '0 0 10px', fontSize: '0.8rem', color: '#92400E', lineHeight: 1.6 }}>
+            <strong>Old checkout questions on this trip.</strong> They were added in a previous version of this step and are <strong>not shown to participants</strong> on the website. Move them to Participant tasks (Registration stage) so participants receive them.
+          </p>
+          {custom.checkout.length > 0 && (
+            <div style={{ marginBottom: 8 }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>At checkout</span>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{custom.checkout.map(questionLine)}</ul>
+            </div>
+          )}
+          {custom.blocks.map(({ block, questions }, i) => (
+            <div key={block.id || i} style={{ marginBottom: 8 }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>{block.title || 'Untitled block'} (after checkout)</span>
+              {questions.length > 0
+                ? <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{questions.map(questionLine)}</ul>
+                : <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#9CA3AF' }}>No questions — removed when the others are moved.</p>}
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={handleMove}
+            disabled={moving || !editingTripId}
+            style={{ marginTop: 6, height: 36, padding: '0 16px', borderRadius: 6, border: 'none', background: moving ? '#9CA3AF' : '#2563EB', color: '#fff', cursor: moving ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 600 }}
+          >
+            {moving ? 'Moving…' : 'Move to Participant tasks'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -3436,7 +3346,7 @@ function Step5CheckoutSettings() {
         </div>
       </div>
       <SideCard title="Checkout & Settings">
-        <p style={{ marginBottom: 12 }}>Finalize the booking page: configure checkout questions, digital sign-offs, welcome messages, fee structures, and discount codes.</p>
+        <p style={{ marginBottom: 12 }}>Finalize the booking page: digital sign-offs, welcome messages, fee structures, and discount codes. Questions for participants are Participant Tasks (step 3).</p>
       </SideCard>
     </div>
   )

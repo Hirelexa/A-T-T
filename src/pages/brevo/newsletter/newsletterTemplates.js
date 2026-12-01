@@ -36,7 +36,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "lux_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 38,
         alignment: "center",
         backgroundColor: "#FFFFFF",
@@ -221,7 +221,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "nordic_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 38,
         alignment: "center",
         backgroundColor: "#FFFFFF",
@@ -314,7 +314,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "block_header_1",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 42,
         alignment: "center",
         backgroundColor: "#FFFFFF",
@@ -480,7 +480,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "digest_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 40,
         alignment: "center",
         backgroundColor: "#FFFFFF",
@@ -573,7 +573,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "promo_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 42,
         alignment: "center",
         backgroundColor: "#FFFFFF",
@@ -674,7 +674,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "welcome_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 42,
         alignment: "center",
         backgroundColor: "#FFFFFF",
@@ -751,7 +751,7 @@ export const PREDEFINED_TEMPLATES = [
       {
         id: "blank_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 40,
         alignment: "center",
         backgroundColor: "#FFFFFF",

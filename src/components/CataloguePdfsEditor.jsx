@@ -150,7 +150,7 @@ export default function CataloguePdfsEditor({ section, pageSlug = "home", sectio
             onUpload={(file) => handleUpload(lang.code, file)}
             onRemove={() => handleRemove(lang.code)}
             fallbackNote={lang.code === "ENG"
-              ? (hasAny ? "No English PDF — add one: it is the fallback for languages without their own file." : "No PDF uploaded — the download button sends visitors to the catalogue page instead.")
+              ? (hasAny ? "No English PDF — add one: it is the fallback for languages without their own file." : "No PDF uploaded — visitors still give their email, and the email contains a link to the catalogue page instead.")
               : (state.pdfs.ENG ? "No PDF — the English one is sent." : "No PDF.")}
           />
         ))}

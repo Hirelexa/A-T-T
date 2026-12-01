@@ -63,7 +63,7 @@ function renderBlock(block, globalStyles) {
         <tr>
           <td align="${align}" style="background-color: ${bg}; padding: ${padding};">
             <a href="${link}" target="_blank" style="text-decoration: none; display: inline-block;">
-              <img src="${block.logoUrl || "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png"}" 
+              <img src="${block.logoUrl || "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png"}" 
                    alt="Artchitectours" 
                    height="${height}" 
                    style="height: ${height}px; max-height: ${height}px; width: auto; border: 0; display: block; outline: none;" />
@@ -382,7 +382,7 @@ export function parseEmailHtml(htmlString) {
       {
         id: "block_legacy_header",
         type: "header",
-        logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+        logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
         logoHeight: 40,
         alignment: "center",
         backgroundColor: "#FFFFFF",

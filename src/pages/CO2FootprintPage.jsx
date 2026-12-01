@@ -12,8 +12,8 @@ const sectionHead = {
 const bodyText = { fontSize: "0.95rem", color: "#333", lineHeight: 1.9, fontFamily: "inherit", marginBottom: "12px" }
 
 const CO2_TABLE = [
-  { no: 1, date: "13/09/2025", trip: "Programmed trip to Finland", days: 8,  destination: "Finland",   client: "Artchitectours", co2: "15.625 MT", amount: "212,74", certUrl: "https://artchitectourstravel.com/wp-content/uploads/2025/10/CERTIFICATE-Artchitectours-0210251048526030-Finland-25.pdf" },
-  { no: 2, date: "7/09/2025",  trip: "Legacy Architecture",        days: 7,  destination: "Barcelona", client: "Artchitectours", co2: "26.25 MT",  amount: "360",    certUrl: "https://artchitectourstravel.com/wp-content/uploads/2025/10/Certificate-Artchitectours-0210250149296688-Legacy-BCN-25.pdf" },
+  { no: 1, date: "13/09/2025", trip: "Programmed trip to Finland", days: 8,  destination: "Finland",   client: "Artchitectours", co2: "15.625 MT", amount: "212,74", certUrl: "/documents/co2/CERTIFICATE-Artchitectours-0210251048526030-Finland-25.pdf" },
+  { no: 2, date: "7/09/2025",  trip: "Legacy Architecture",        days: 7,  destination: "Barcelona", client: "Artchitectours", co2: "26.25 MT",  amount: "360",    certUrl: "/documents/co2/Certificate-Artchitectours-0210250149296688-Legacy-BCN-25.pdf" },
   { no: 3, date: "15/04/2025", trip: "Programmed trip to Japan",   days: 15, destination: "Japan",     client: "Artchitectours", co2: "580 MTns", amount: "300",    certUrl: null },
 ]
 

@@ -165,7 +165,7 @@ export default function NewsletterBuilder({
       case "header":
         newBlock = {
           ...newBlock,
-          logoUrl: "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png",
+          logoUrl: "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png",
           logoHeight: 40,
           alignment: "center",
           backgroundColor: "#FFFFFF",
@@ -1083,7 +1083,7 @@ function CanvasBlockRenderer({ block, globalStyles, previewDevice = "desktop" })
           }}
         >
           <img
-            src={block.logoUrl || "https://artchitectourstravel.com/wp-content/uploads/2021/04/Logo_Artchitectours_negre.png"}
+            src={block.logoUrl || "https://res.cloudinary.com/dxr2sv2qp/image/upload/v1785489674/artchitectours/email-logo-blue.png"}
             alt="Logo"
             style={{ 
               height: `${isMobile ? Math.min(block.logoHeight || 40, 32) : (block.logoHeight || 40)}px`, 
