@@ -960,12 +960,15 @@ function TravelersReport({ trips, refreshKey }) {
 
   const headers = [
     t("reports.first_name", "First Name"), t("reports.last_name", "Last Name"), t("reports.email", "Email"), t("reports.phone", "Phone"),
-    t("reports.date_of_birth", "Date of birth"), t("reports.nationality", "Nationality"), t("reports.passport_id", "Passport / ID"),
+    t("reports.date_of_birth", "Date of birth"), t("reports.age", "Age"), t("reports.nationality", "Nationality"), t("reports.passport_id", "Passport / ID"),
+    t("reports.vat", "VAT / Tax ID"), t("reports.address", "Address"), t("reports.postal_code", "Postal code"), t("reports.city", "City"), t("reports.country", "Country"),
     t("reports.trip", "Trip"), t("reports.departure", "Departure"), t("reports.booking_ref", "Booking ref"), t("form.status", "Status"),
     t("reports.booking_customer", "Booking customer"), t("reports.source", "Source"), t("reports.note", "Note"),
   ]
   const toRow = (r) => [
-    r.first_name || "", r.last_name || "", r.email || "", r.phone || "", fmtDate(r.dob), r.nationality || "", r.passport_number || "",
+    r.first_name || "", r.last_name || "", r.email || "", r.phone || "", fmtDate(r.dob), r.age ?? "", r.nationality || "", r.passport_number || "",
+    // Form fields 01/12: the booking form's address and VAT columns.
+    r.vat_number || "", r.address || "", r.postal_code || "", r.city || "", r.country || "",
     r.trip || "", fmtDate(r.departure_date), r.booking_ref || "", r.booking_status || "", r.customer_name || "", sourceLabel(r.source),
     r.details_missing ? leadNote : "",
   ]
@@ -996,12 +999,13 @@ function TravelersReport({ trips, refreshKey }) {
         <SummaryCard label={t("reports.details_missing", "Without traveller details")} value={data ? (totals.details_missing ?? 0) : "—"} color="#F97316" />
       </div>
       <ServerTable
-        loading={loading} error={error} total={data?.total || 0} page={page} onPage={setPage} colCount={10}
+        loading={loading} error={error} total={data?.total || 0} page={page} onPage={setPage} colCount={11}
         headers={<>
           <SortTh label={t("reports.traveler", "Traveller")} sortKey="last_name" {...sortProps} />
           <SortTh label={t("reports.date_of_birth", "Date of birth")} sortKey="dob" {...sortProps} />
           <SortTh label={t("reports.nationality", "Nationality")} sortKey="nationality" {...sortProps} />
           <SortTh label={t("reports.passport_id", "Passport / ID")} />
+          <SortTh label={t("reports.address", "Address")} />
           <SortTh label={t("reports.phone", "Phone")} />
           <SortTh label={t("reports.trip", "Trip")} sortKey="trip" {...sortProps} />
           <SortTh label={t("reports.departure", "Departure")} sortKey="departure_date" {...sortProps} />
@@ -1012,9 +1016,10 @@ function TravelersReport({ trips, refreshKey }) {
         rows={items.map(r => (
           <tr key={r.id} style={{ borderBottom: "1px solid #F3F4F6" }}>
             <CustomerCell name={[r.first_name, r.last_name].filter(Boolean).join(" ")} email={r.email} note={r.details_missing ? `${leadNote}${r.booking_pax ? ` (${r.booking_pax} pax)` : ""}` : ""} />
-            <Td>{fmtDate(r.dob)}</Td>
+            <Td>{fmtDate(r.dob)}{r.age !== null && r.age !== undefined ? ` (${r.age})` : ""}</Td>
             <Td>{r.nationality}</Td>
             <Td>{r.passport_number}</Td>
+            <Td>{r.address}</Td>
             <Td>{r.phone}</Td>
             <Td>{r.trip}</Td>
             <Td>{fmtDate(r.departure_date)}</Td>

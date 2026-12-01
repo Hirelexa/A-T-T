@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { useLanguage } from "../i18n"
+import { BookingFormDetails, participantExtras } from "../components/FormFieldDetails"
 import { tripsApi, bookingsApi, crmApi, inquiriesApi, translationsApi } from "../lib/api"
 import { translateTour, SUPPORTED_LANGUAGES, translationSource, translationSourceNote } from "../lib/translator"
 import { brevoTransactionalApi } from "../lib/brevoApi"
@@ -626,6 +627,13 @@ function BookingDetailDrawer({ booking, onClose, onStatusChange }) {
         </select>
       </div>
 
+      {/* Form fields 01/12: everything the customer entered on the booking form */}
+      {!String(booking.id || "").startsWith("p_") && (
+        <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 16, marginTop: 16 }}>
+          <BookingFormDetails booking={booking} />
+        </div>
+      )}
+
       {booking.notes && (
         <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 16, marginTop: 16 }}>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 8 }}>Guide Comments / Notes</div>
@@ -818,9 +826,12 @@ function TourParticipantsTab({ tourId, tourTitle, tourCity }) {
             <div style={{ flex: 1.5, color: C.mid }}>
               <div>{p.passport_number || "—"}</div>
               <div style={{ color: C.muted, fontSize: "0.76rem" }}>{p.nationality || ""}</div>
+              {/* Form fields 01/12 */}
+              {p.vat_number && <div style={{ color: C.muted, fontSize: "0.76rem" }}>VAT {p.vat_number}</div>}
+              {participantExtras(p).address && <div style={{ color: C.muted, fontSize: "0.76rem" }}>{participantExtras(p).address}</div>}
             </div>
             <div style={{ flex: 2, color: C.mid, fontSize: "0.78rem" }}>
-              {p.comments || "—"}
+              {p.comments || p.notes || "—"}
             </div>
             <div style={{ flex: 1.5 }}>
               {p.booking_status ? <span style={s.badge(BOOKING_STATUS_COLOR[p.booking_status] || "gray")}>{p.booking_status}</span> : "—"}

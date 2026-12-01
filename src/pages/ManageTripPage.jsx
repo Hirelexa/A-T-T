@@ -5,6 +5,7 @@ import { useLanguage } from "../i18n"
 import { tripsApi, bookingsApi, crmApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import TripTaskResponsesTab from "../components/TripTaskResponsesTab"
+import { BookingFormDetails, participantExtras } from "../components/FormFieldDetails"
 import { getEffectiveTripStatus, TRIP_BADGE_LABEL, isCatalogueTrip, getPublishedTripUrl } from "../features/my-trips/utils/tripUtils"
 import { formatDate, formatDateTime } from "../utils/dates"
 import * as XLSX from "xlsx"
@@ -240,6 +241,11 @@ function BookingDetailDrawer({ booking, onClose, onStatusChange }) {
         </div>
       </div>
 
+      {/* Form fields 01/12: everything the customer entered on the booking form */}
+      <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 16, marginTop: 16 }}>
+        <BookingFormDetails booking={booking} />
+      </div>
+
       {booking.notes && (
         <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 16, marginTop: 16 }}>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", marginBottom: 8 }}>Notes</div>
@@ -360,6 +366,12 @@ function TripParticipantsTab({ tripId, tripTitle }) {
       [p.email, p.phone].filter(Boolean).join(" / ") || "—",
       p.package_name || "—",
       [p.passport_number, p.nationality].filter(Boolean).join(" / ") || "—",
+      // Form fields 01/12
+      participantExtras(p).dob || "—",
+      participantExtras(p).address || "—",
+      p.vat_number || "—",
+      p.preferred_language || "—",
+      p.notes || "—",
       [
         (p.addons && p.addons.length > 0 ? p.addons.join(", ") : ""),
         (p.insurance ? "Insurance: yes" : ""),
@@ -375,7 +387,7 @@ function TripParticipantsTab({ tripId, tripTitle }) {
       ? nameToUse.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
       : tripId
 
-    downloadXLSX(rows, ["Name", "Contact", "Package", "Passport", "Add-ons", "Booking Status", "Payment"], `participants-${slug}.xlsx`)
+    downloadXLSX(rows, ["Name", "Contact", "Package", "Passport / Nationality", "Date of birth (age)", "Address", "VAT / Tax ID", "Preferred language", "Notes", "Add-ons", "Booking Status", "Payment"], `participants-${slug}.xlsx`)
   }
 
   return (
@@ -408,7 +420,18 @@ function TripParticipantsTab({ tripId, tripTitle }) {
           <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{search ? "No participants match your search." : "No participants for this trip yet."}</div>
         ) : participants.map(p => (
           <div key={p.id} style={{ display: "flex", alignItems: "flex-start", padding: "14px 20px", borderBottom: `1px solid ${C.border}`, fontSize: "0.85rem" }}>
-            <div style={{ flex: 2, fontWeight: 600, color: C.dark }}>{p.first_name} {p.last_name}</div>
+            <div style={{ flex: 2, fontWeight: 600, color: C.dark }}>
+              {p.first_name} {p.last_name}
+              {p.is_lead && <span style={{ marginLeft: 6, fontSize: "0.7rem", color: C.primary, fontWeight: 700 }}>LEAD</span>}
+              {/* Form fields 01/12 */}
+              {(() => {
+                const x = participantExtras(p)
+                const bits = [x.dob && `Born ${x.dob}`, x.address, p.vat_number && `VAT ${p.vat_number}`, p.preferred_language, p.notes && `Notes: ${p.notes}`].filter(Boolean)
+                return bits.length ? (
+                  <div style={{ fontWeight: 400, color: C.muted, fontSize: "0.74rem", marginTop: 3, lineHeight: 1.35 }}>{bits.join(" · ")}</div>
+                ) : null
+              })()}
+            </div>
             <div style={{ flex: 2, color: C.mid }}>
               <div>{p.email || "—"}</div>
               <div style={{ color: C.muted, fontSize: "0.76rem" }}>{p.phone || ""}</div>
