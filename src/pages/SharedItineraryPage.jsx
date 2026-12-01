@@ -1168,10 +1168,12 @@ export default function SharedItineraryPage() {
         </div>
 
         {/* Center: Horizontal Scrollable Section Tabs with Active Underline */}
-        <nav 
+        <nav
           ref={navContainerRef}
+          className="tab-strip-fade"
           style={{
             flex: 1,
+            minWidth: 0,
             overflowX: "auto",
             scrollbarWidth: "none",
             msOverflowStyle: "none",
@@ -1179,6 +1181,7 @@ export default function SharedItineraryPage() {
             alignItems: "center",
             height: "100%",
             margin: "0 20px",
+            paddingRight: 40,
             whiteSpace: "nowrap"
           }}
         >

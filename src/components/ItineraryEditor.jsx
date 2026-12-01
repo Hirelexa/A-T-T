@@ -5134,21 +5134,22 @@ export default function ItineraryEditor({ itinerary, onClose, currentUser }) {
         }}
       >
         {/* Tabs */}
-        <div 
-          className="hide-scrollbar" 
-          style={{ 
-            display: "flex", 
-            gap: 22, 
-            overflowX: "auto", 
-            overflowY: "hidden", 
-            whiteSpace: "nowrap", 
-            height: "100%", 
+        <div
+          className="hide-scrollbar tab-strip-fade"
+          style={{
+            display: "flex",
+            gap: 22,
+            overflowX: "auto",
+            overflowY: "hidden",
+            whiteSpace: "nowrap",
+            height: "100%",
             alignItems: "center",
             flex: 1,
             minWidth: 0,
             scrollbarWidth: "none",
             msOverflowStyle: "none",
-            paddingRight: 16
+            paddingRight: 48,
+            marginRight: 12
           }}
         >
           {sections.map(sec => {

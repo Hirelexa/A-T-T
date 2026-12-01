@@ -10,6 +10,16 @@
     scrollbar-width: none !important;
 }
 
+/* Horizontally scrolling tab strips with a hidden scrollbar (itinerary editor,
+   shared itinerary): the tab cut off at the right edge fades out instead of
+   being sliced in half against the action buttons next to the strip. The strip
+   itself carries ≥ 40px of end padding so the last tab is fully readable once
+   scrolled to the end. */
+.tab-strip-fade {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html {

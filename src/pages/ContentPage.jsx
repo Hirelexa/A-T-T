@@ -5566,7 +5566,19 @@ export default function ContentPage() {
   const { t } = useLanguage()
   const activeTab = tab === "hero-section" ? "home-page" : (tab || "home-page")
 
-  const [module, setModule] = useState(() => localStorage.getItem("artch.content_module") || "trips") // "trips" | "tours"
+  const [storedModule, setModule] = useState(() => localStorage.getItem("artch.content_module") || "trips") // "trips" | "tours"
+  // The tab in the URL wins over the remembered module: opening or refreshing a
+  // Tours-only tab (e.g. /content/blog-page) while "trips" was remembered — or
+  // the reverse — used to look the page up in the wrong config and crash to a
+  // blank screen.
+  const tabModules = TABS.find(tb => tb.id === activeTab)?.modules
+  const module = tabModules && !tabModules.includes(storedModule) ? tabModules[0] : storedModule
+  useEffect(() => {
+    if (module !== storedModule) {
+      setModule(module)
+      localStorage.setItem("artch.content_module", module)
+    }
+  }, [module, storedModule])
 
   const visibleTabs = TABS.filter(tb => tb.modules.includes(module))
 
