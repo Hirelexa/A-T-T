@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { X, Sparkles, Layout, Check, Eye } from "lucide-react"
 import { PREDEFINED_TEMPLATES } from "./newsletterTemplates"
+import { useLanguage } from "../../../i18n"
 
 export default function TemplateGalleryModal({ isOpen, onClose, onSelectTemplate }) {
   const { t } = useLanguage()

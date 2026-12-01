@@ -3,16 +3,23 @@ import { X, Calendar as CalendarIcon } from 'lucide-react'
 import DateInput from '../../../../components/DateInput'
 import { addDaysISO, todayISO } from '../../../../utils/dates'
 
-export function PaymentPlanModal({
-  isOpen,
+// The modal stays mounted in the wizard and toggles `isOpen`, so the hooks live
+// in the body component: returning early before them made React throw
+// ("Rendered more hooks than during the previous render") the moment the
+// "Configure Payment Plan" button opened it. Mounting the body on open also
+// re-reads `initialPlan` every time the modal is opened.
+export function PaymentPlanModal({ isOpen, ...props }) {
+  if (!isOpen) return null
+  return <PaymentPlanModalBody {...props} />
+}
+
+function PaymentPlanModalBody({
   onClose,
   onSave,
   initialPlan,
   packagePrice = 0,
   currency = 'EUR',
 }) {
-  if (!isOpen) return null
-
   const currencySymbol = currency === 'USD' ? '$' : currency === 'GBP' ? '£' : '€'
 
   // Default payments count: 3 (or initialPlan.numberOfPayments)

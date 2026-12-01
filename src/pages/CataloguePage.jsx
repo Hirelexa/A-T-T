@@ -2409,12 +2409,14 @@ export default function CataloguePage() {
   const { tab } = useParams()
   const { t } = useLanguage()
 
-  const activeTab = tab === "destinations" || tab === "destinitions" ? "destinations" : tab || "destinations"
+  // "/catalogue/destinitions" (old misspelt URL) still opens Destinations for
+  // existing bookmarks; an unknown tab falls back to it instead of an empty panel.
+  const activeTab = ["trips", "tours"].includes(tab) ? tab : "destinations"
   const [toast, setToast] = useState(null)
 
   useEffect(() => {
     if (!tab) {
-      navigate("/catalogue/destinitions", { replace: true })
+      navigate("/catalogue/destinations", { replace: true })
     }
   }, [tab, navigate])
 
@@ -2441,7 +2443,7 @@ export default function CataloguePage() {
           {/* Left Sidebar Menu */}
           <aside style={s.sidebar}>
             <button 
-              onClick={() => navigate("/catalogue/destinitions")} 
+              onClick={() => navigate("/catalogue/destinations")} 
               style={s.sidebarBtn(activeTab === "destinations")}
             >
               <MapPin size={16} /> {t("nav.destinations", "Destinations")}
