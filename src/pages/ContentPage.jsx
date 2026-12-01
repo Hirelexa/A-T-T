@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useId, useMemo } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteStatsApi, reviewsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
@@ -145,9 +145,9 @@ const TRIPS_PAGE_CONFIGS = {
       ], hasItems: true, itemsLabel: "The 4 boxes",
         itemsHelp: "The 4 boxes: See our trips catalogue · CO₂ commitment · Travel CLUB · Reviews (the website shows Travel CLUB as the first big box and the catalogue as the small box on the bottom row, whatever the order here). Use real Artchitectours trip photos — upload one or click “Choose from trip photos”. Recommended links: catalogue → /trips?type=catalog · CO₂ → /about#csr · Club → /club · Reviews → /about#reviews.",
         itemFields: ["title", "subtitle", "link_url", "image_url"], itemFieldLabels: { title: "Box title", subtitle: "Small label above the title (e.g. Catalogue)", link_url: "Link (e.g. /club or /trips?type=catalog)", image_url: "Image" }, itemFieldTypes: { image_url: "tripPhoto" } },
-      { key: "catalogue_download", label: "Trips Catalogue PDF (download on the “See our trips catalogue” box)", autoSaves: true, fields: [
+      { key: "catalogue_download", label: "Trips Catalogue PDF (homepage “See our trips catalogue” tile + “Download the catalogue (PDF)” button)", autoSaves: true, fields: [
         // Per-language PDFs live in media_json ({"pdfs":{"ENG","ESP","FRA"}}); image_url keeps the English one (legacy).
-        { name: "media_json", label: "Catalogue PDF — visitors leave their email to download it; a lead is created and the link is emailed automatically.", type: "cataloguePdfs", help: "Visitors get the PDF in the site's language after leaving their email; if a language has no PDF the English one is sent." },
+        { name: "media_json", label: "Catalogue PDF — visitors download it from the homepage “See our trips catalogue” tile and from the “Download the catalogue (PDF)” button in the “Architecture Trips Catalogue” section. They must give their email first: a lead is created and the PDF is emailed to them.", type: "cataloguePdfs", help: "The email has the PDF in the site's language; if a language has no PDF the English one is sent. With no PDF uploaded at all, the email contains a link to the catalogue page instead." },
       ] },
       { key: "faq", label: "FAQ Section", fields: [
         { name: "subtitle", label: "Eyebrow / Tag (e.g. FAQ)", type: "text" },
@@ -478,7 +478,7 @@ const CITY_PAGE_SECTIONS = [
     { name: "body", label: "Country label", type: "text", help: "Small line above the city name, e.g. \"Spain\" / \"España\". Empty = the destination's country in the page language." },
     { name: "title", label: "City name (large display text)", type: "text", help: "e.g. \"Barcelona\", \"Sevilla\", \"Londres\". Empty = the destination name." },
     { name: "subtitle", label: "Tagline", type: "text", help: "Short line under the city name, e.g. \"Benchmark Urbanism & Smart City\"." },
-    { name: "image_url", label: "Hero image (optional)", type: "image", help: "Full-resolution photo. Empty = the destination's cover image (Content → Destinations)." },
+    { name: "image_url", label: "Hero image (optional)", type: "image", help: "Full-resolution photo. Empty = the destination's cover image (sidebar Destinations → Destinations tab)." },
   ] },
   { key: "intro", label: "2 · H1 title + introduction (main city text)", help: "The page's only H1 and the main description of the city — separate from the hero titles.", fields: [
     { name: "title", label: "H1 title", type: "text", help: "Exactly as in the editorial document, e.g. \"Tours de Arquitectura en Sevilla\". Empty = \"Architecture tours in <city> with local architects\"." },
@@ -2085,7 +2085,7 @@ function CityPagesContent() {
         {selected && (
           <p style={{ fontSize: "0.78rem", color: C.subtle, margin: "10px 0 0" }}>
             Page: <a href={`${siteOrigin}/destinations/${slug}`} target="_blank" rel="noreferrer">/destinations/{slug}</a>
-            {" · "}Cover image, country and Featured status are edited in Content → Destinations.
+            {" · "}Cover image, country and Featured status are edited in the sidebar <Link to="/catalogue/destinations">Destinations → Destinations tab</Link> (or <Link to="/create-destination">Create Destination</Link>).
           </p>
         )}
       </div>
@@ -2138,6 +2138,14 @@ function selectValue(f, form) {
 
 const itemLabelStyle = { display: "block", fontSize: "0.68rem", fontWeight: 600, color: C.muted, margin: "0 0 3px", fontFamily: "inherit" }
 
+const CMS_LANG_NAMES = { ENG: "English", ESP: "Spanish", FRA: "French", PORT: "Portuguese", CAT: "Catalan" }
+const FALLBACK_TEXT_FIELDS = ["title", "subtitle", "body"]
+const englishHint = (text) => {
+  const v = String(text || "").replace(/\s+/g, " ").trim()
+  return v.length > 220 ? `${v.slice(0, 220)}…` : v
+}
+const fallbackHintStyle = { fontSize: "0.7rem", color: "#875f10", marginTop: 4, lineHeight: 1.4 }
+
 function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro }) {
   const { t } = useLanguage()
   const admin = isAdmin()
@@ -2159,6 +2167,13 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const [uploadingHeroSlot, setUploadingHeroSlot] = useState(null)
   // "Choose from trip photos" target: { sectionKey, itemId } | null
   const [photoPickerFor, setPhotoPickerFor] = useState(null)
+  // City pages (§3.1, audit 30/11 A6): a section/item with no text of its own in
+  // the selected language comes back with the English text and is_fallback.
+  // Its text fields are shown EMPTY with the English text as a hint, and only
+  // the fields the editor actually typed are saved — so saving a language never
+  // writes the English text into it. Keys: `s:<section_key>` / `i:<item id>`.
+  const [fallbackText, setFallbackText] = useState({})
+  const [touched, setTouched] = useState({})
   const [toast, showToast, closeToast] = useToast()
 
   // Reset language selection when module switches to prevent cross-module leaks
@@ -2173,6 +2188,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         setPage(full)
         const forms = {}
         const iForms = {}
+        const fallbacks = {}
         for (const sec of full.sections || []) {
           // Back-compat: a hero seeded before the media picker has only `image_url`.
           // Surface it in the new editor as a single-image config so it's visible/editable.
@@ -2209,12 +2225,22 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
             image_url: sec.image_url || "",
             media_json: mediaJson || ""
           }
+          if (sec.is_fallback) {
+            fallbacks[`s:${sec.section_key}`] = { title: sec.title || "", subtitle: sec.subtitle || "", body: bodyVal }
+            Object.assign(forms[sec.section_key], { title: "", subtitle: "", body: "" })
+          }
           for (const item of sec.items || []) {
             iForms[item.id] = { title: item.title || "", subtitle: item.subtitle || "", body: item.body || "", image_url: item.image_url || "", link_url: item.link_url || "" }
+            if (item.is_fallback) {
+              fallbacks[`i:${item.id}`] = { title: item.title || "", subtitle: item.subtitle || "", body: item.body || "" }
+              Object.assign(iForms[item.id], { title: "", subtitle: "", body: "" })
+            }
           }
         }
         setSectionForms(forms)
         setItemForms(iForms)
+        setFallbackText(fallbacks)
+        setTouched({})
       })
       .catch((err) => {
         console.error("Failed to load CMS page:", config.slug, err)
@@ -2235,8 +2261,19 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
     // columns this section never shows an editor for.
     const cfgSec = config.sections.find(cs => cs.key === sectionKey)
     const allowedNames = cfgSec ? cfgSec.fields.map(f => f.name) : Object.keys(form)
+    // Section showing the English fallback: send only what the editor changed.
+    const isFallback = !!fallbackText[`s:${sectionKey}`]
+    const changed = touched[`s:${sectionKey}`] || {}
     const payload = {}
-    for (const name of allowedNames) payload[name] = form[name]
+    for (const name of allowedNames) {
+      if (isFallback && !changed[name]) continue
+      payload[name] = form[name]
+    }
+    if (isFallback && Object.keys(payload).length === 0) {
+      setSavingKey(null)
+      showToast(`Nothing typed — the website keeps showing the English text in ${CMS_LANG_NAMES[selectedLang] || selectedLang}.`, false)
+      return
+    }
     // A select with `jsonMirror` also keeps its value in media_json, which is
     // language-independent (the text columns get machine-translated).
     const mirrored = (cfgSec?.fields || []).filter(f => f.jsonMirror)
@@ -2260,12 +2297,25 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
       .finally(() => setSavingKey(null))
   }
 
+  const markTouched = (key, field) => setTouched(p => ({ ...p, [key]: { ...(p[key] || {}), [field]: true } }))
+  // English text of a fallback section/item field ("" when the field has text of its own).
+  const englishOf = (key, field) => {
+    const fb = fallbackText[key]
+    return fb && FALLBACK_TEXT_FIELDS.includes(field) ? String(fb[field] || "") : ""
+  }
+  const fallbackPlaceholder = (key, field, otherwise) => {
+    const en = englishOf(key, field).trim()
+    return en ? `English: ${en}` : otherwise
+  }
+
   const updateSectionField = (sectionKey, field, value) => {
     setSectionForms(p => ({ ...p, [sectionKey]: { ...(p[sectionKey] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }), [field]: value } }))
+    markTouched(`s:${sectionKey}`, field)
   }
 
   const updateItemField = (itemId, field, value) => {
     setItemForms(p => ({ ...p, [itemId]: { ...p[itemId], [field]: value } }))
+    markTouched(`i:${itemId}`, field)
   }
 
   const handleAddItem = (sectionKey, items = []) => {
@@ -2283,9 +2333,26 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   }
 
   const handleSaveItem = (sectionKey, itemId) => {
+    // Item showing the English fallback: send only what the editor changed.
+    const isFallback = !!fallbackText[`i:${itemId}`]
+    let payload = itemForms[itemId]
+    if (isFallback) {
+      const changed = touched[`i:${itemId}`] || {}
+      payload = Object.fromEntries(Object.entries(itemForms[itemId] || {}).filter(([name]) => changed[name]))
+      if (Object.keys(payload).length === 0) {
+        showToast(`Nothing typed — the website keeps showing the English text in ${CMS_LANG_NAMES[selectedLang] || selectedLang}.`, false)
+        return
+      }
+    }
     setSavingItemId(itemId)
-    api.updateItem(config.slug, sectionKey, itemId, itemForms[itemId], selectedLang)
-      .then(() => showToast(selectedLang === "ENG" ? "Item saved & auto-translated" : "Item saved"))
+    api.updateItem(config.slug, sectionKey, itemId, payload, selectedLang)
+      .then(() => {
+        showToast(selectedLang === "ENG" && !isCityPage ? "Item saved & auto-translated" : "Item saved")
+        // The item now has text of its own in this language: fields left empty stay empty.
+        if (isFallback && FALLBACK_TEXT_FIELDS.some(n => String(payload[n] || "").trim())) {
+          setFallbackText(p => { const next = { ...p }; delete next[`i:${itemId}`]; return next })
+        }
+      })
       .catch(e => showToast(e.message, false))
       .finally(() => setSavingItemId(null))
   }
@@ -2411,10 +2478,17 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         const sec = findSection(cfgSec.key) || { section_key: cfgSec.key, items: [] }
         const form = sectionForms[cfgSec.key] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }
         const items = sec.items || []
+        const secKey = `s:${cfgSec.key}`
+        const showFallbackNote = cfgSec.fields.some(f => englishOf(secKey, f.name).trim())
         return (
           <div key={cfgSec.key} style={{ ...s.card, marginBottom: 20 }}>
             <div style={{ fontWeight: 700, fontSize: "0.9rem", color: C.dark, marginBottom: cfgSec.help ? 4 : 16 }}>{cfgSec.label}</div>
             {cfgSec.help && <div style={{ fontSize: "0.75rem", color: C.subtle, marginBottom: 16, lineHeight: 1.45 }}>{cfgSec.help}</div>}
+            {showFallbackNote && (
+              <div data-testid="cms-fallback-note" style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16, lineHeight: 1.45 }}>
+                No {CMS_LANG_NAMES[selectedLang] || selectedLang} text yet — the website shows the English text here. The fields are empty, with the English text as a hint; saving sends only the fields you type (fields left empty then stay empty in {CMS_LANG_NAMES[selectedLang] || selectedLang}).
+              </div>
+            )}
             {cfgSec.fixedLang && cfgSec.fixedLang !== selectedLang && (
               <div style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16 }}>
                 This setting is the same in every language — saving it here saves the English value.
@@ -2525,7 +2599,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                         </button>
                       </div>
                     ) : (
-                      <div style={{ fontSize: "0.75rem", color: C.subtle }}>No PDF uploaded — the download button sends visitors to the catalogue page instead.</div>
+                      <div style={{ fontSize: "0.75rem", color: C.subtle }}>No PDF uploaded — visitors still give their email, and the email contains a link to the catalogue page instead.</div>
                     )}
                     <input
                       type="file"
@@ -2604,10 +2678,11 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                     ))}
                   </select>
                 ) : f.type === "textarea" ? (
-                  <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                  <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                 ) : (
-                  <input type="text" style={s.input} value={form[f.name]} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                  <input type="text" style={s.input} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                 )}
+                {form[f.name] && englishOf(secKey, f.name).trim() && <div style={fallbackHintStyle}>English: {englishHint(englishOf(secKey, f.name))}</div>}
                 {f.help && <div style={{ fontSize: "0.72rem", color: C.subtle, marginTop: 4, lineHeight: 1.4 }}>{f.help}</div>}
               </Field>
             ))}
@@ -2643,30 +2718,44 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                   const imageType = cfgSec.itemFieldTypes?.image_url || "image"
                   // Visible label above each field (placeholders disappear once a field is filled).
                   const itemLabel = (name, fallback) => <span style={itemLabelStyle}>{fieldLabel(name, fallback)}</span>
+                  // Item showing the English fallback (city pages): empty fields, English as a hint.
+                  const itemKey = `i:${item.id}`
+                  const itemIsFallback = FALLBACK_TEXT_FIELDS.some(n => itemFields.includes(n) && englishOf(itemKey, n).trim())
+                  const itemEnglishHint = (name) => (iform[name] && englishOf(itemKey, name).trim()
+                    ? <div style={{ ...fallbackHintStyle, marginTop: 2, marginBottom: 4 }}>English: {englishHint(englishOf(itemKey, name))}</div>
+                    : null)
                   return (
-                    <div key={item.id} style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                    <div key={item.id} style={{ background: C.white, border: `1px solid ${itemIsFallback ? "#fae6b8" : C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                      {itemIsFallback && (
+                        <div style={{ fontSize: "0.7rem", color: "#875f10", marginBottom: 6 }}>
+                          No {CMS_LANG_NAMES[selectedLang] || selectedLang} text yet — the website shows the English text. Only the fields you type are saved.
+                        </div>
+                      )}
                       <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "flex-end" }}>
                         {(!itemFields.includes("title") && module === "tours") ? (
                           <span style={{ flex: 1, fontSize: "0.74rem", fontWeight: 600, color: C.subtle, paddingLeft: 4, alignSelf: "center" }}>Item #{idx + 1}</span>
                         ) : (
                           <label style={{ flex: 1, minWidth: 0, margin: 0 }}>
                             {itemLabel("title", "Title")}
-                            <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fieldLabel("title", "Title")} />
+                            <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "title", fieldLabel("title", "Title"))} />
                           </label>
                         )}
                         <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={{ ...s.btnIcon, height: 34 }} title="Move up" aria-label="Move up">↑</button>
                         <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={{ ...s.btnIcon, height: 34 }} title="Move down" aria-label="Move down">↓</button>
                       </div>
+                      {itemFields.includes("title") && itemEnglishHint("title")}
                       {itemFields.includes("subtitle") && (
                         <label style={{ display: "block", margin: "0 0 8px" }}>
                           {itemLabel("subtitle", "Subtitle (optional)")}
-                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fieldLabel("subtitle", "Subtitle (optional)")} />
+                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "subtitle", fieldLabel("subtitle", "Subtitle (optional)"))} />
+                          {itemEnglishHint("subtitle")}
                         </label>
                       )}
                       {itemFields.includes("body") && (
                         <label style={{ display: "block", margin: "0 0 8px" }}>
                           {itemLabel("body", "Body (optional)")}
-                          <textarea style={{ ...s.textarea, minHeight: 50, display: "block" }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fieldLabel("body", "Body (optional)")} />
+                          <textarea style={{ ...s.textarea, minHeight: 50, display: "block" }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "body", fieldLabel("body", "Body (optional)"))} />
+                          {itemEnglishHint("body")}
                         </label>
                       )}
                       {itemFields.includes("link_url") && (
@@ -3728,7 +3817,7 @@ function PostsContent() {
 
   useEffect(() => {
     load()
-    // City tags are linked to the Tours city records (Content → Destinations).
+    // City tags are linked to the Tours city records (sidebar Destinations → Destinations tab).
     toursApi.listDestinations()
       .then(list => setCities((list || [])
         .filter(d => d.slug && (d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type))

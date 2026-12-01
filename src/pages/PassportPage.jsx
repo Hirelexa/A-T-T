@@ -80,7 +80,7 @@ export default function PassportPage() {
         {/* Hero */}
         <div style={{ position: "relative", flexShrink: 0 }}>
           <motion.img
-            src="https://artchitectourstravel.com/wp-content/uploads/2025/05/Cover-passport-ENG2.png"
+            src="/images/passport/Cover-passport-ENG2.png"
             alt="Passport Artchitectours"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }}
             style={{ width: "100%", display: "block" }}

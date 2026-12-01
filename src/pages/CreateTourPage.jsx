@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { tripsApi, toursApi, uploadsApi, translationsApi } from "../lib/api"
-import { translateTourAllLanguages, translateTour, SUPPORTED_LANGUAGES } from "../lib/translator"
+import { translateTourAllLanguages, translateTour, SUPPORTED_LANGUAGES, canMachineTranslate, mergeMachineTranslations, translationSource, translationSourceNote } from "../lib/translator"
 import { Star, Tag, Sparkles, Globe, DollarSign, Search, Eye, X, Settings, RefreshCw, ExternalLink } from "lucide-react"
 
 const C = {
@@ -23,6 +23,11 @@ const submitBtn = (disabled) => ({ height: 42, padding: "0 24px", borderRadius: 
 const cancelBtn = { height: 42, padding: "0 24px", borderRadius: 6, background: "#fff", color: C.dark, fontFamily: "inherit", fontSize: "0.9rem", fontWeight: 600, border: `1px solid ${C.border}`, cursor: "pointer" }
 const linkBtn = { background: "none", border: "none", color: C.primary, fontFamily: "inherit", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", padding: "6px 10px" }
 const dangerLinkBtn = { ...linkBtn, color: C.red }
+const SOURCE_NOTE_TONES = {
+  original: { background: "#F0FDF4", border: "1px solid #86EFAC", color: "#166534" },
+  draft: { background: "#FFFBEB", border: "1px solid #FCD34D", color: "#92400E" },
+  manual: { background: "#EFF6FF", border: "1px solid #BFDBFE", color: "#1E40AF" },
+}
 
 function Modal({ show, onClose, title, children, width = 640 }) {
   if (!show) return null
@@ -48,6 +53,10 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
   const [destTrans, setDestTrans] = useState("")
   const [descTrans, setDescTrans] = useState("")
   const [highlightsTrans, setHighlightsTrans] = useState("")
+  // Source of the text in the editor: the stored entry's source ("wp:<domain>", "manual", "mt",
+  // "" = legacy) or "mt-new" for a machine translation generated here and not saved yet.
+  const [entrySource, setEntrySource] = useState("")
+  const sourceNote = translationSourceNote(entrySource)
 
   const loadTranslations = useCallback(async (langToLoad) => {
     if (!trip) return
@@ -68,6 +77,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         setDestTrans(saved.city || saved.destination || "")
         setDescTrans(Array.isArray(saved.description) ? saved.description.join("\n\n") : (saved.description || ""))
         setHighlightsTrans(Array.isArray(saved.highlights) ? saved.highlights.join("\n") : (saved.highlights || ""))
+        setEntrySource(translationSource(saved))
         setLoading(false)
         return
       }
@@ -85,6 +95,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       setDestTrans(translated.city || "")
       setDescTrans(translated.description || "")
       setHighlightsTrans(Array.isArray(translated.highlights) ? translated.highlights.join("\n") : "")
+      setEntrySource("mt-new")
     } catch (e) {
       showToast(e.message || "Failed to load translations", "error")
     } finally {
@@ -98,6 +109,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
 
   const handleRegenerate = async () => {
     if (!trip) return
+    if (entrySource.startsWith("wp:") && !window.confirm(`This replaces the original text from ${entrySource.slice(3)} in the editor with a machine translation of the English text. Continue?`)) return
     setLoading(true)
     try {
       let meta = {}
@@ -118,6 +130,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       setDestTrans(translated.city || "")
       setDescTrans(translated.description || "")
       setHighlightsTrans(Array.isArray(translated.highlights) ? translated.highlights.join("\n") : "")
+      setEntrySource("mt-new")
       showToast(`Regenerated ${SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.label} translation preview`)
     } catch (e) {
       showToast(e.message || "Failed to regenerate translation", "error")
@@ -143,17 +156,23 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         .filter(Boolean)
 
       meta.translations = meta.translations || {}
+      // Staff-reviewed text: shown on the website and never replaced by save-time
+      // machine translation. Other keys (source_url, imported_at…) are kept.
       meta.translations[targetLang] = {
+        ...(meta.translations[targetLang] || {}),
         title: titleTrans.trim(),
         city: destTrans.trim(),
         destination: destTrans.trim(),
         description: descTrans.trim(),
         highlights: highlightsArr,
+        source: "manual",
       }
 
+      const updatedMetaStr = JSON.stringify(meta)
       await tripsApi.update(trip.id, {
-        trip_metadata: JSON.stringify(meta),
+        trip_metadata: updatedMetaStr,
       })
+      trip.trip_metadata = updatedMetaStr
 
       const langObj = SUPPORTED_LANGUAGES.find(l => l.code === targetLang)
       showToast(`Translations saved for ${langObj?.label || targetLang} in database.`)
@@ -175,7 +194,7 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
       width={720}
     >
       <div style={{ marginBottom: 16, padding: "12px 16px", background: "#F0FDFA", border: "1px solid #2563EB", borderRadius: 8, fontSize: "0.82rem", color: "#03543F" }}>
-        <strong><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Multilingual Tour Content:</strong> This tour is authored in English and translated into <strong>Spanish, French, Portuguese, and Catalan</strong>. Review or edit any translation below; saved changes are persisted directly to the database and will display when users switch to that language on the website.
+        <strong><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />Multilingual Tour Content:</strong> Each language shows the original text from its own website when one was imported. Machine translations are drafts and are <strong>not shown on the website</strong>; the text you save here is what the website shows in that language.
       </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
@@ -206,6 +225,11 @@ function TripTranslationsModal({ trip, onClose, showToast }) {
         </div>
       ) : (
         <>
+          {sourceNote && (
+            <div style={{ ...fieldWrap, padding: "10px 14px", borderRadius: 8, fontSize: "0.8rem", lineHeight: 1.45, ...SOURCE_NOTE_TONES[sourceNote.tone] }}>
+              {sourceNote.text}
+            </div>
+          )}
           <div style={fieldWrap}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <label style={{ ...label, marginBottom: 0 }}>
@@ -819,7 +843,7 @@ export default function CreateTourPage() {
   const handleSubmit = async () => {
     if (!form.title.trim()) { setError("Please enter a tour title."); return }
     if (!form.city.trim() || !form.destination_id) { setError("Please select the tour's city from the list (Country → City → Tour)."); return }
-    if (!form.country.trim()) { setError("The selected city has no country. Set the country on the destination (Content → Destinations) first."); return }
+    if (!form.country.trim()) { setError("The selected city has no country. Set the country on the destination (sidebar Destinations → Destinations tab) first."); return }
     if (!form.cover_image) { setError("Please provide a hero image or image URL."); return }
     if (!form.description.trim()) { setError("Please enter a description."); return }
 
@@ -827,19 +851,34 @@ export default function CreateTourPage() {
     setError("")
 
     try {
-      showToast("Translating tour content into Spanish, French, Portuguese, and Catalan...", "info")
-
       const existingMeta = form.existingMeta || {}
+      // Merge against the latest stored translations (an import script or the
+      // Translate modal may have written them since this form was opened).
+      let storedTranslations = existingMeta.translations
+      if (editingId) {
+        try {
+          const fresh = await tripsApi.get(editingId)
+          const freshMeta = typeof fresh?.trip_metadata === "string" ? JSON.parse(fresh.trip_metadata || "{}") : (fresh?.trip_metadata || {})
+          if (freshMeta.translations) storedTranslations = freshMeta.translations
+        } catch {}
+      }
 
-      // Automatically translate tour content into Spanish, French, Portuguese, and Catalan
-      const translations = await translateTourAllLanguages({
+      // Client item 3.1: each language keeps the ORIGINAL text of its legacy website
+      // (source "wp:<domain>") or the text staff saved in Translate ("manual"); legacy
+      // entries without a source are kept too. Only missing languages and earlier
+      // machine drafts are (re)translated, and the result is a draft (source "mt")
+      // that the websites never display until staff review and save it.
+      const mtLanguages = SUPPORTED_LANGUAGES.map(l => l.code)
+        .filter(code => canMachineTranslate(storedTranslations?.[code]))
+      if (mtLanguages.length) showToast("Preparing machine-translation drafts for the languages without an original text...", "info")
+      const machineDrafts = mtLanguages.length ? await translateTourAllLanguages({
         title: form.title.trim(),
         city: form.city.trim(),
         destination: form.city.trim(),
         description: form.description.trim(),
         seo_title: form.seo_title ? form.seo_title.trim() : null,
         seo_description: form.seo_description ? form.seo_description.trim() : null,
-      })
+      }, null, mtLanguages) : {}
 
       const metaPayload = {
         ...existingMeta,
@@ -859,10 +898,7 @@ export default function CreateTourPage() {
         seo_title: form.seo_title ? form.seo_title.trim() : null,
         seo_description: form.seo_description ? form.seo_description.trim() : null,
         seo_keywords: form.seo_keywords ? form.seo_keywords.trim() : null,
-        translations: {
-          ...(existingMeta.translations || {}),
-          ...translations,
-        },
+        translations: mergeMachineTranslations(storedTranslations, machineDrafts),
         ...(form.new_tag_override === "always" ? { is_new: true } : form.new_tag_override === "never" ? { is_new: false } : {})
       }
 
@@ -890,7 +926,10 @@ export default function CreateTourPage() {
       }
 
       resetForm()
-      showToast(editingId ? "Tour updated with Spanish, French, Portuguese, and Catalan translations." : "Tour created with automatic translations in ES, FR, PT, and CA — now live on the tours website.")
+      const draftNote = Object.keys(machineDrafts).length
+        ? ` Machine-translation drafts (${Object.keys(machineDrafts).map(c => c.toUpperCase()).join(", ")}) are not shown on the website until you review and save them in Translate.`
+        : ""
+      showToast(`${editingId ? "Tour updated." : "Tour created — now live on the tours website in English."}${draftNote}`)
       fetchTours()
     } catch (err) {
       setError(err.message || "Failed to save tour.")
@@ -940,12 +979,12 @@ export default function CreateTourPage() {
           {/* Multilingual Notice (Requirement 2) */}
           <div style={{ marginBottom: 24, padding: "14px 18px", background: "#F0F9FF", border: "1.5px solid #BAE6FD", borderRadius: 8, fontSize: "0.82rem", color: "#0369A1", lineHeight: 1.5 }}>
             <div style={{ fontWeight: 700, fontSize: "0.86rem", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, color: "#0284C7" }}>
-              <Globe size={16} /> Multilingual Tour Creation & Translation Workflow (EN / ES / FR)
+              <Globe size={16} /> Multilingual Tour Texts (EN / ES / FR / PT / CA)
             </div>
             <div>
-              <strong>1. Master Language:</strong> When adding or editing a tour, enter Title, City, and Description in <strong>English</strong> as the primary master language.<br />
-              <strong>2. Automatic Translations:</strong> Our translation engine automatically translates English tour content into <strong>Spanish</strong> and <strong>French</strong> for the public localized websites.<br />
-              <strong>3. Manual Overrides:</strong> Click the <strong>Translate <Globe size={12} style={{ verticalAlign: "-2px" }} /></strong> button on any tour in the table below to review or customize Spanish and French translations at any time.
+              <strong>1. English:</strong> When adding or editing a tour, enter Title, City, and Description in <strong>English</strong>.<br />
+              <strong>2. Other languages:</strong> each language shows the <strong>original text from its own website</strong> (artchitectours.es, .fr, .com.br, .cat) when one was imported; saving the tour never overwrites it. For languages without an original, saving prepares a <strong>machine-translation draft</strong> that is <strong>not shown on the website</strong> until it is reviewed.<br />
+              <strong>3. Review &amp; edit:</strong> Click the <strong>Translate <Globe size={12} style={{ verticalAlign: "-2px" }} /></strong> button on any tour in the table below to review a language; the text you save there is what the website shows.
             </div>
           </div>
 
