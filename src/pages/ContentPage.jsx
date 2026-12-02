@@ -209,11 +209,11 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Section Eyebrow (e.g. Privileges & Benefits)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Why Join the Club)", type: "text" },
         { name: "body", label: "Intro Narrative / Description", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon. The extra Passport card is set in “Passport benefit card” below.", itemFields: ["subtitle", "title", "body", "image_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon" }, itemFieldTypes: { image_url: "icon" } },
-      { key: "passport_benefit", label: "Passport benefit card (Why join the club)", help: "Shown as an extra card in 'Why join the club', linking to the Passport section on the Contact page.", fields: [
+      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon. The Passport benefit (always shown, under these cards) is set in “Passport — Club benefit” below.", itemFields: ["subtitle", "title", "body", "image_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon" }, itemFieldTypes: { image_url: "icon" } },
+      { key: "passport_benefit", label: "Passport — Club benefit (included with membership)", help: "The Artchitectours Passport is part of the Club membership: there is no separate passport registration or form. It is shown as its own block in 'Why join the club' with an 'Included with Club membership' badge, the discount tiers and the picture (Contact Page → Passport sections), and a button to the membership application form below. Empty fields use the default texts.", fields: [
         { name: "subtitle", label: "Card number / tag (e.g. 05)", type: "text" },
-        { name: "title", label: "Title", type: "text" },
-        { name: "body", label: "Text", type: "textarea" },
+        { name: "title", label: "Title (default: Your Artchitectours Passport)", type: "text" },
+        { name: "body", label: "Text — say it comes with the membership (default: As a club member, you'll receive your own Passport…)", type: "textarea" },
         { name: "image_url", label: "Icon", type: "icon" },
       ] },
       { key: "membership_cta", label: "Membership Application — Header & Intro", fields: [
@@ -224,7 +224,7 @@ const TRIPS_PAGE_CONFIGS = {
       { key: "membership_form", label: "Membership Application — Form Buttons & Confirmations", fields: [
         { name: "title", label: "Submit Button Text (default: Submit Membership Application)", type: "text" },
         { name: "subtitle", label: "Success Confirmation Heading (default: Application Received)", type: "text" },
-        { name: "body", label: "Success Confirmation Message (supports {name} and {email})", type: "textarea" },
+        { name: "body", label: "Success Confirmation Message (supports {name} and {email}). Unless it already mentions the Passport, the website adds a line saying the Passport is included with the membership.", type: "textarea" },
         { name: "image_url", label: "Reset Button Text (default: Submit Another Inquiry)", type: "text" },
       ] },
     ],
@@ -403,18 +403,18 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "title", label: "Heading", type: "text" },
         { name: "image_url", label: "Image", type: "image" },
       ], hasItems: true, itemsLabel: "Local Site Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Link Title", link_url: "Link URL" } },
-      { key: "passport", label: "Passport Intro", fields: [
-        { name: "subtitle", label: "Title (e.g. \"Loyalty Program\")", type: "text" },
-        { name: "title", label: "Heading", type: "text" },
-        { name: "body", label: "Content / Body", type: "textarea" },
-        { name: "image_url", label: "Image", type: "image" },
+      { key: "passport", label: "Passport picture (shown on the Club page)", help: "The Passport is now presented on the Club page, as a benefit included with the Club membership; the Contact page no longer has a Passport section or form. Only the Image is used (in the Club page Passport block); the texts are kept for reference.", fields: [
+        { name: "subtitle", label: "Title (not shown any more)", type: "text" },
+        { name: "title", label: "Heading (not shown any more)", type: "text" },
+        { name: "body", label: "Content / Body (not shown any more — edit the text in Club Page → Passport — Club benefit)", type: "textarea" },
+        { name: "image_url", label: "Image (Club page → Passport block)", type: "image" },
       ] },
-      { key: "passport_trips", label: "Passport — Full Trips & Tours Discounts", fields: [
+      { key: "passport_trips", label: "Passport — Full Trips & Tours Discounts (shown on the Club page)", fields: [
         { name: "title", label: "Column heading (e.g. \"Full trips & tours\")", type: "text" },
       ], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
-      { key: "passport_visits", label: "Passport — Guided Visits Discounts", help: "Check the tiers go up: today 5–6 visits (15%) is lower than 3–4 visits (20%).", fields: [
+      { key: "passport_visits", label: "Passport — Guided Visits Discounts (shown on the Club page)", help: "Shown in the Club page Passport block. Check the tiers go up: today 5–6 visits (15%) is lower than 3–4 visits (20%).", fields: [
         { name: "title", label: "Column heading (e.g. \"Guided visits (4h / 8h)\")", type: "text" },
-        { name: "body", label: "Note under the tables", type: "textarea" },
+        { name: "body", label: "Note under the tables (Club page)", type: "textarea" },
       ], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
       { key: "newsletter", label: "Newsletter Subscription", fields: [
         { name: "title", label: "Heading", type: "text" },
@@ -1832,17 +1832,17 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
       icon: f.image_url || it.image_url || "Building2"
     }
   })
-  // Extra "Passport" card (section passport_benefit), shown last when filled in.
+  // "Passport" benefit (section passport_benefit): always shown last on the
+  // website (default texts when empty) — included with the Club membership,
+  // its button opens the membership form (client 02/12 §1.3).
   const passport = sectionForms.passport_benefit || {}
-  if (passport.title || passport.body) {
-    displayItems.push({
-      num: passport.subtitle || `0${displayItems.length + 1}`,
-      title: passport.title || "Passport",
-      body: passport.body || "",
-      icon: passport.image_url || "Stamp",
-      passport: true,
-    })
-  }
+  displayItems.push({
+    num: passport.subtitle || `0${displayItems.length + 1}`,
+    title: passport.title || "Your Artchitectours Passport",
+    body: passport.body || "As a club member, you'll receive your own Passport. Each time you travel with us, you can collect a new stamp in your Passport and unlock discounts on future trips.",
+    icon: passport.image_url || "Stamp",
+    passport: true,
+  })
 
   const previewUrls = {
     ENG: { label: "English App", url: "http://localhost:8080/club", prod: "https://artchitectours-grid-journey.vercel.app/club" },
@@ -2026,7 +2026,7 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
               <div key={idx} style={{ background: "#ffffff", border: "1px solid #e5e5ea", borderRadius: 6, padding: 12 }}>
                 <div style={{ fontSize: "0.65rem", fontWeight: 800, color: "#f05d3b", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
                   <IconGlyph value={card.icon} size={16} color="#f05d3b" />
-                  <span>{card.num}{card.passport ? " · Passport → Contact page" : ""}</span>
+                  <span>{card.num}{card.passport ? " · Included with membership → membership form" : ""}</span>
                 </div>
                 <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#1c1c1e", marginBottom: 4, textTransform: "uppercase" }}>
                   {card.title}
@@ -2900,6 +2900,19 @@ function contactFieldKey(name) {
 
 // The key a website form uses for a dictionary field (camelCase, like the
 // fields the sites already know: firstName, groupSize, subscribeNewsletter).
+// Forms the websites no longer show (kept for history / translations).
+// Client 02/12 §1.3: the Passport comes with the Club membership — the old
+// "passport" registration form is retired; people join through the Club form.
+function retiredFormNote(formKey, t) {
+  if (formKey === "passport") {
+    return t(
+      "content.passport_form_retired",
+      "Retired — not shown on the website. The Artchitectours Passport is included with the Architecture Trips Club membership: people join through the Club membership form (Content → Architecture Trips CLUB Page). There is no separate passport registration."
+    )
+  }
+  return null
+}
+
 function formKeyForContactField(key) {
   if (key === "marketing_opt_in") return "subscribeNewsletter"
   return key.replace(/_([a-z])/g, (_, c) => c.toUpperCase())
@@ -3234,7 +3247,17 @@ function FormsContent({ module, defaultFormKey }) {
           <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "2px 8px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, color: C.muted, textTransform: "uppercase" }}>
             {openForm.form_key}
           </span>
+          {retiredFormNote(openForm.form_key, t) && (
+            <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "2px 8px", background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 12, color: "#92400E", textTransform: "uppercase" }}>
+              {t("content.form_retired", "Retired")}
+            </span>
+          )}
         </div>
+        {retiredFormNote(openForm.form_key, t) && (
+          <div role="note" style={{ marginBottom: 20, padding: "10px 14px", background: "#FFFBEB", border: "1px solid #F59E0B", borderRadius: 8, color: "#92400E", fontSize: "0.8rem", lineHeight: 1.5 }}>
+            {retiredFormNote(openForm.form_key, t)}
+          </div>
+        )}
 
         <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 20 }}>
           <span style={{ fontSize: "0.7rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Editing Language:</span>
@@ -3646,7 +3669,14 @@ function FormsContent({ module, defaultFormKey }) {
           <EmptyState icon={ClipboardList} title={t("content.no_forms", "No forms yet")} subtitle={t("content.forms_seed_hint", "The contact form is seeded automatically the first time the backend starts.")} />
         ) : forms.map(f => (
           <div key={f.form_key} onClick={() => admin && openFormEditor(f.form_key)} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${C.bg}`, cursor: admin ? "pointer" : "default" }}>
-            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>{f.title || f.form_key}</div>
+            <div style={{ flex: 3, fontWeight: 600, color: C.dark, fontSize: "0.875rem", fontFamily: "inherit" }}>
+              {f.title || f.form_key}
+              {retiredFormNote(f.form_key, t) && (
+                <span title={retiredFormNote(f.form_key, t)} style={{ marginLeft: 8, fontSize: "0.64rem", fontWeight: 700, padding: "1px 7px", background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 10, color: "#92400E", textTransform: "uppercase", verticalAlign: "middle" }}>
+                  {t("content.form_retired", "Retired")}
+                </span>
+              )}
+            </div>
             <div style={{ flex: 2, fontSize: "0.83rem", color: C.muted, fontFamily: "inherit" }}>{(f.fields || []).length} {t("content.fields", "fields")}</div>
           </div>
         ))}

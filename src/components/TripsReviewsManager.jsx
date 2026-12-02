@@ -560,6 +560,38 @@ function toPayload(r) {
   }
 }
 
+// Is the website showing Google's reviews next to these, from which Google API,
+// and if not, why (GET /site-reviews/google-status).
+function GoogleReviewsNotice({ status }) {
+  const { configured = {}, active, reviews_listed: listed = 0, rating_only: starsOnly = 0, rating, total, error } = status
+  const anyConfigured = configured.business_profile || configured.places
+  if (active) {
+    const api = active === "business_profile"
+      ? "Google Business Profile API (all reviews)"
+      : "Google Places API (Google gives at most 5 reviews per request, so up to 10)"
+    return (
+      <Notice tone="info">
+        <strong>Google reviews: connected</strong> via {api}. The website shows {listed} Google review{listed === 1 ? "" : "s"} together with the reviews below, newest first by review date
+        {starsOnly ? ` (${starsOnly} star-only rating${starsOnly === 1 ? "" : "s"} without text not shown)` : ""}.
+        {total ? ` Google total: ${total} reviews${rating ? `, rating ${Number(rating).toFixed(1)}` : ""}.` : ""}
+        {error ? ` Last refresh failed (${error}); showing the last copy received.` : ""}
+      </Notice>
+    )
+  }
+  if (anyConfigured) {
+    return (
+      <Notice tone="error">
+        <strong>Google reviews are configured but Google did not answer</strong>{error ? `: ${error}` : ""}. The website shows only the reviews below until it does.
+      </Notice>
+    )
+  }
+  return (
+    <Notice tone="warn">
+      <strong>Google reviews are not connected.</strong> The website shows only the reviews below. To show Google&apos;s reviews the server needs either a Google Business Profile API connection (all reviews) or a Google Places API key + Place ID (Google returns at most 5–10 reviews).
+    </Notice>
+  )
+}
+
 export default function TripsReviewsManager() {
   const { t } = useLanguage()
   const navigate = useNavigate()
@@ -575,6 +607,17 @@ export default function TripsReviewsManager() {
     siteSettingsApi.get("reviews")
       .then(res => { if (alive) setOrderMode(res?.value?.order === "manual" ? "manual" : "newest") })
       .catch(() => { if (alive) setOrderMode(null) })
+    return () => { alive = false }
+  }, [])
+
+  // Google reviews connection (client feedback 02/12 §1.2): null while unknown
+  // or when the server doesn't have the endpoint yet (then nothing is shown).
+  const [google, setGoogle] = useState(null)
+  useEffect(() => {
+    let alive = true
+    siteReviewsApi.googleStatus()
+      .then(res => { if (alive && res?.configured) setGoogle(res) })
+      .catch(() => { if (alive) setGoogle(null) })
     return () => { alive = false }
   }, [])
 
@@ -755,6 +798,8 @@ export default function TripsReviewsManager() {
           )}
         </Notice>
       )}
+
+      {google && <GoogleReviewsNotice status={google} />}
 
       {loadError && (
         <Notice tone="error" action={<button type="button" onClick={load} style={s.btnGhost}>Retry</button>}>
