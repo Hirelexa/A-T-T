@@ -134,6 +134,11 @@ const inRange = (value, from, to) => {
   return true
 }
 
+// Client feedback 02/12 §1.6: form values are sent the way the database stores
+// and compares them (trimmed strings; emails unique ignoring case and blanks).
+const trimValues = (data) =>
+  Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]))
+
 export default function CRMPage({ embed = false, embeddedTab = null }) {
   const navigate = useNavigate()
   const { tab } = useParams()
@@ -722,7 +727,9 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
     setContactErrors(errors)
     if (errors.first_name || errors.last_name || errors.email) return
     try {
-      await crmApi.createContact(newContactData)
+      // 02/12: stored trimmed — the database keeps one contact per email
+      // ignoring case and surrounding blanks (409 when it already exists).
+      await crmApi.createContact(trimValues(newContactData))
       setIsCreateContactModalOpen(false)
       setNewContactData({ first_name: "", last_name: "", email: "", phone: "", status: "Lead", source: "" })
       setContactErrors({ first_name: false, last_name: false, email: false })
@@ -791,7 +798,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
     setEditContactErrors(errors)
     if (errors.first_name || errors.last_name || errors.email) return
     try {
-      await crmApi.updateContact(editContactId || selectedContactId, editContactData)
+      await crmApi.updateContact(editContactId || selectedContactId, trimValues(editContactData))
       setIsEditContactModalOpen(false)
       notify("Contact saved")
       fetchData()

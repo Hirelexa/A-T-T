@@ -340,6 +340,8 @@ export const siteReviewsApi = {
   bulk:    (reviews)    => json("/site-reviews/bulk",          { method: "POST", body: JSON.stringify({ reviews }) }),
   // ids in display order → { ok: true }
   reorder: (ids)        => json("/site-reviews/reorder",       { method: "PUT",  body: JSON.stringify({ ids }) }),
+  // { configured: {business_profile, places}, active, reviews_listed, rating_only, rating, total, fetched_at, error }
+  googleStatus: ()      => json("/site-reviews/google-status"),
 }
 
 // ── Leads (email-gated PDF downloads: trips catalogue / trip programme) ──
