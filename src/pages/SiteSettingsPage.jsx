@@ -48,7 +48,7 @@ const NORMALIZE = {
     return { teamEmails: list && list.length ? list : (v && Array.isArray(v.teamEmails) ? [] : [DEFAULT_TEAM_EMAIL]) }
   },
   reminders: (v) => ({ paymentEnabled: v?.paymentEnabled === true, departureEnabled: v?.departureEnabled === true }),
-  reviews: (v) => ({ order: v?.order === "manual" ? "manual" : "newest" }),
+  reviews: (v) => ({ order: v?.order === "manual" ? "manual" : "newest", includeTourReviews: v?.includeTourReviews !== false }),
   // Booking defaults (platform tests 25/11 #2.15): lead time + cancellation
   // table used for new trips / "Make your own trip" and on trip pages.
   booking: (v) => ({
@@ -283,7 +283,7 @@ export default function SiteSettingsPage() {
 
   // ── d) Reviews order ──
   const saveReviews = () => {
-    reviews.save({ order: reviews.draft.order })
+    reviews.save({ order: reviews.draft.order, includeTourReviews: reviews.draft.includeTourReviews !== false })
       .then(v => showToast(v.order === "manual" ? "Reviews now follow your manual order" : "Reviews now show newest first"))
       .catch(e => showToast(errorText(e), false))
   }
@@ -560,7 +560,7 @@ export default function SiteSettingsPage() {
               const checked = reviews.draft.order === opt.value
               return (
                 <label key={opt.value} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", border: `1px solid ${checked ? C.primary : C.border}`, background: checked ? "#EEF6FF" : C.white, borderRadius: 8, cursor: "pointer" }}>
-                  <input type="radio" name="reviews-order" value={opt.value} checked={checked} onChange={() => reviews.setDraft({ order: opt.value })} style={{ marginTop: 3 }} />
+                  <input type="radio" name="reviews-order" value={opt.value} checked={checked} onChange={() => reviews.setDraft(d => ({ ...d, order: opt.value }))} style={{ marginTop: 3 }} />
                   <span>
                     <span style={{ display: "block", fontSize: "0.84rem", fontWeight: 600, color: C.dark }}>{opt.label}</span>
                     <span style={{ display: "block", fontSize: "0.74rem", color: C.muted, marginTop: 2 }}>{opt.help}</span>
@@ -569,6 +569,19 @@ export default function SiteSettingsPage() {
               )
             })}
           </div>
+          {/* 03/12: the Tours site testimonials can also appear on the trips website. */}
+          <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", border: `1px solid ${C.border}`, background: C.white, borderRadius: 8, cursor: "pointer", marginBottom: 8 }}>
+            <input
+              type="checkbox"
+              checked={reviews.draft.includeTourReviews !== false}
+              onChange={e => reviews.setDraft(d => ({ ...d, includeTourReviews: e.target.checked }))}
+              style={{ marginTop: 3 }}
+            />
+            <span>
+              <span style={{ display: "block", fontSize: "0.84rem", fontWeight: 600, color: C.dark }}>Also show the Tours reviews</span>
+              <span style={{ display: "block", fontSize: "0.74rem", color: C.muted, marginTop: 2 }}>The testimonials entered for the Tours website are shown in the trips Reviews section too, ordered by the date they were entered (no date is displayed). A Tours testimonial that is also a trips review is shown once.</span>
+            </span>
+          </label>
           <SaveBar
             setting={reviews}
             onSave={saveReviews}
