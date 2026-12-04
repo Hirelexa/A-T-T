@@ -6,6 +6,7 @@ import { toursApi, tripsApi, uploadsApi, crmApi, inquiriesApi, translationsApi }
 import { subscribeRealtime } from "../lib/realtime"
 import TripCalendarModal from "../components/TripCalendarModal"
 import { getEffectiveTripStatus, resolveTripDates, TRIP_BADGE_LABEL, getToursOrigin } from "../features/my-trips/utils/tripUtils"
+import { isRichHtml, richHtmlToPlainText } from "../features/my-trips/utils/richText"
 import { formatDateRange } from "../utils/dates"
 import BrevoInquiriesPage from "./brevo/BrevoInquiriesPage"
 import {
@@ -276,8 +277,25 @@ function Toast({ message, type, onClose }) {
 // ════════════════════════════════════════
 //  TAB 1 — DESTINATIONS
 // ════════════════════════════════════════
+// Form values of a destination in the create/edit modal.
+const destinationToForm = (d) => ({
+  name: d.name || "",
+  country: d.country || "",
+  region: d.region || "",
+  description: d.description || "",
+  cover_image: d.cover_image || "",
+  is_featured: !!d.is_featured,
+  destination_type: d.destination_type || "tours"
+})
+
+// Client feedback 04/12: Tours city texts are edited in one place only,
+// Content → City Pages (they take precedence on the website); the destination's
+// old description is only shown while the City Page has no introduction.
+const isToursCityType = (type) => !type || type === "tours" || type === "both"
+
 function DestinationsTab({ showToast }) {
   const { t } = useLanguage()
+  const navigate = useNavigate()
   const [destinations, setDestinations] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -340,17 +358,23 @@ function DestinationsTab({ showToast }) {
   }
 
   const openEdit = (d) => {
-    setForm({
-      name: d.name || "",
-      country: d.country || "",
-      region: d.region || "",
-      description: d.description || "",
-      cover_image: d.cover_image || "",
-      is_featured: !!d.is_featured,
-      destination_type: d.destination_type || "tours"
-    })
+    setForm(destinationToForm(d))
     setEditingDest(d)
     setShowModal(true)
+  }
+
+  // "Edit city page texts →": open Content → City Pages with this city selected
+  // (CityPagesContent reads the selected destination id from artch.city_page).
+  const openCityPageEditor = () => {
+    if (!editingDest) return
+    const dirty = JSON.stringify(form) !== JSON.stringify(destinationToForm(editingDest))
+    if (dirty && !window.confirm("Leave without saving your changes to this destination?")) return
+    try {
+      localStorage.setItem("artch.city_page", String(editingDest.id))
+      localStorage.setItem("artch.content_module", "tours")
+    } catch { /* storage blocked — the city can be picked by hand */ }
+    setShowModal(false)
+    navigate("/content/city-pages")
   }
 
   const handleSave = () => {
@@ -588,11 +612,34 @@ function DestinationsTab({ showToast }) {
         </div>
         <div style={s.fieldWrap}>
           <label style={s.label}>{t("form.description", "Description")}</label>
-          <RichTextEditor
-            value={form.description}
-            onChange={val => setForm(p => ({ ...p, description: val }))}
-            placeholder="Brief summary description..."
-          />
+          {isToursCityType(form.destination_type) ? (
+            <div data-testid="dest-city-page-notice" style={{ padding: "12px 14px", borderRadius: 8, background: "#EFF6FF", border: "1px solid #BFDBFE", fontSize: "0.8rem", color: "#1E3A8A", lineHeight: 1.5 }}>
+              {editingDest ? (
+                <>
+                  The texts of this city's page are edited in <strong>Content → City Pages</strong> (they take precedence). The old description{form.description ? " below" : ""} is only shown while the City Page has no introduction.
+                  <div style={{ marginTop: 10 }}>
+                    <button type="button" onClick={openCityPageEditor} style={{ ...s.btnPrimary, height: 34 }}>Edit city page texts →</button>
+                  </div>
+                </>
+              ) : (
+                <>The texts of a Tours city page are edited in <strong>Content → City Pages</strong> once the destination is saved.</>
+              )}
+              {form.description && (
+                <details style={{ marginTop: 12 }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 600, color: C.mid }}>Old description (fallback)</summary>
+                  <div style={{ marginTop: 8, padding: "10px 12px", background: "#fff", border: `1px solid ${C.border}`, borderRadius: 6, color: C.mid, whiteSpace: "pre-wrap", maxHeight: 220, overflowY: "auto" }}>
+                    {isRichHtml(form.description) ? richHtmlToPlainText(form.description) : form.description}
+                  </div>
+                </details>
+              )}
+            </div>
+          ) : (
+            <RichTextEditor
+              value={form.description}
+              onChange={val => setForm(p => ({ ...p, description: val }))}
+              placeholder="Brief summary description..."
+            />
+          )}
         </div>
         <div style={s.fieldWrap}>
           {/* Client item 8.2: Tours and Trips destinations are managed independently —
