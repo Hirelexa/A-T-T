@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useId, useMemo } from "react"
+import { Fragment, useState, useEffect, useCallback, useId, useMemo, useRef } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
@@ -15,7 +15,9 @@ import IconPicker, { IconGlyph } from "../components/IconPicker"
 import TripPhotoPicker from "../components/TripPhotoPicker"
 import { formatDate } from "../utils/dates"
 import DateInput from "../components/DateInput"
-import { Globe, Sparkles, Tag, ShieldCheck, X, ExternalLink, Package, Gift, Star, ClipboardList, Newspaper, FolderOpen, Footprints, MessageSquareQuote } from "lucide-react"
+import { Globe, Sparkles, Tag, ShieldCheck, X, ExternalLink, Package, Gift, Star, ClipboardList, Newspaper, FolderOpen, Footprints, MessageSquareQuote, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ArrowLeft, ArrowRight, ImagePlus } from "lucide-react"
+import RichTextEditor from "../features/my-trips/components/RichTextEditor"
+import { toRichEditorHtml } from "../features/my-trips/utils/richText"
 
 // `modules` marks which Content Module(s) (Trips/Tours) a tab applies to.
 // The sidebar only shows tabs relevant to the module currently selected in
@@ -466,106 +468,144 @@ const TOURS_MARQUEE_FIELDS = [
   { name: "image_url", label: "Link URL (optional — e.g. /contact or https://…)", type: "text" },
 ]
 
-// City page template (client feedback 23/11 §9 + §12, follow-up 24/11 Part A).
+// City page template (client feedback 23/11 §9 + §12, follow-up 24/11 Part A,
+// 04/12: website order, rich text, shared blocks, hero slideshow).
 // One CMS page per Tours city: `destination-<public slug>` (the slug shown in
 // /destinations/<slug>). Every section is edited per language (language picker
 // above); a section with no text in a language is not shown in that language.
 // City pages are NEVER machine translated (§3.1).
+//
+// The sections are listed in the order they appear on the website.
+// `type: "richtext"` fields (and `itemFieldTypes: { body: "richtext" }`) store
+// sanitised HTML — see sanitizeRichHtml's extended profile in
+// src/features/my-trips/utils/richText.js. Rich text is opt-in per field: other
+// CMS pages render plain text and would show the tags.
+// Optional per-section display keys: `groupBefore` (heading above the card),
+// `autoBefore` / `autoAfter` (note for a part of the page filled automatically).
 const HIDE = { name: "media_json", label: "Visibility", type: "visibility", help: "Hides the whole section on the website without deleting its text." }
-const RICH_HELP = "Blank line = new paragraph · **bold** · *italic* · [link text](https://…) or [link text](/tour/…) · lines starting with \"- \" become a list."
+const RICH = "richtext"
+const CITY_SHARED_FALLBACK_HELP = "Leave empty (no text / no rows) to show the shared block from City Pages → Shared blocks; anything entered here replaces it on this city only."
 const CITY_PAGE_SECTIONS = [
-  { key: "hero", label: "1 · Hero — titles on the photo", help: "The large block at the top of the page. These are display titles; the page's H1 is the \"H1 title\" of the Introduction section.", fields: [
+  { key: "hero", label: "1 · Hero — photo slideshow and titles on the photo", help: "The large block at the top of the page. These are display titles; the page's H1 is in section 2.", fields: [
+    { name: "media_json", jsonKey: "images", label: "Hero images (slideshow)", type: "imageList", help: "The first image is the main one (also used when the page is shared). Two or more images rotate automatically. Empty = the destination's cover image." },
     { name: "body", label: "Country label", type: "text", help: "Small line above the city name, e.g. \"Spain\" / \"España\". Empty = the destination's country in the page language." },
     { name: "title", label: "City name (large display text)", type: "text", help: "e.g. \"Barcelona\", \"Sevilla\", \"Londres\". Empty = the destination name." },
     { name: "subtitle", label: "Tagline", type: "text", help: "Short line under the city name, e.g. \"Benchmark Urbanism & Smart City\"." },
-    { name: "image_url", label: "Hero image (optional)", type: "image", help: "Full-resolution photo. Empty = the destination's cover image (sidebar Destinations → Destinations tab)." },
   ] },
-  { key: "intro", label: "2 · H1 title + introduction (main city text)", help: "The page's only H1 and the main description of the city — separate from the hero titles.", fields: [
+  { key: "intro", label: "2 · H1 title + introduction (main city text)", help: "The page's only H1 and the main description of the city, with the \"Features of our tours\" panel (section 3) beside it.", fields: [
     { name: "title", label: "H1 title", type: "text", help: "Exactly as in the editorial document, e.g. \"Tours de Arquitectura en Sevilla\". Empty = \"Architecture tours in <city> with local architects\"." },
-    { name: "body", label: "Introduction text", type: "textarea", help: RICH_HELP },
+    { name: "body", label: "Introduction text", type: RICH },
   ] },
-  { key: "audience", label: "3 · Who are these tours for?", help: "Collapsible section (open on load when it is the first one).", fields: [
-    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Para quién son estos Tours?\" / \"Who are these Tours for?\"" },
-    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
-    HIDE,
-  ] },
-  { key: "unique", label: "4 · What makes them unique?", fields: [
-    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Qué los hace únicos?\" / \"What makes them different?\"" },
-    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
-    HIDE,
-  ] },
-  { key: "features", label: "5 · Features of our tours (panel beside the introduction)", help: "Any number of rows; each row becomes a numbered tile with an icon.", fields: [
+  { key: "features", label: "3 · Features of our tours (panel beside the introduction)", help: `Each row becomes a numbered tile with an icon. ${CITY_SHARED_FALLBACK_HELP}`, fields: [
     { name: "title", label: "Panel heading", type: "text", help: "e.g. \"Características de nuestros Tours\"." },
-    { name: "body", label: "Note under the table (optional)", type: "textarea", help: "e.g. \"Published route conditions.\"" },
+    { name: "body", label: "Note under the table (optional)", type: RICH, help: "e.g. \"Published route conditions.\"" },
     HIDE,
-  ], hasItems: true, itemsLabel: "Feature rows", itemsHelp: "One row per characteristic (Guides, Privacy, Flexibility, Languages…). Add, delete and reorder freely.", itemFields: ["title", "body"], itemFieldLabels: { title: "Characteristic (e.g. Guías)", body: "Description" } },
-  { key: "which_tour", label: "6 · Which tour is right for you?", help: "Shown after the city's tour cards. Link tour names to their pages with [Tour name](/tour/<tour-slug>).", fields: [
+  ], hasItems: true, itemsLabel: "Feature rows", itemsHelp: "One row per characteristic (Guides, Privacy, Flexibility, Languages…). Add, delete and reorder freely.", itemFields: ["title", "body"], itemFieldLabels: { title: "Characteristic (e.g. Guías)", body: "Description" }, itemFieldTypes: { body: RICH } },
+  { key: "audience", label: "4 · Who are these tours for?", help: "Collapsible block on the website (open on load when it is the first one).", fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Para quién son estos Tours?\" / \"Who are these Tours for?\"" },
+    { name: "body", label: "Text", type: RICH },
+    HIDE,
+  ] },
+  { key: "unique", label: "5 · What makes them different?", help: CITY_SHARED_FALLBACK_HELP, fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Qué los hace únicos?\" / \"What makes them different?\"" },
+    { name: "body", label: "Text", type: RICH },
+    HIDE,
+  ], autoAfter: "The city's tours are listed here automatically (from Catalogue → Tours)." },
+  { key: "which_tour", label: "6 · Which tour is right for you?", help: "Shown after the city's tours, which are listed automatically. To link a tour name to its page, select it and use the link button (e.g. /tour/<tour-slug>).", fields: [
     { name: "title", label: "Heading", type: "text", help: "e.g. \"¿Qué Tour por Barcelona es para ti?\"" },
     HIDE,
-  ], hasItems: true, itemsLabel: "Options", itemsHelp: "One option per row. \"Lead-in\" is shown in bold before the text (optional).", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold (optional)", body: "Option text — " + RICH_HELP } },
-  { key: "pros", label: "7a · Pros and cons — heading + Pros column", help: "Pros and cons are two separate lists, so they can have different lengths (no empty boxes).", fields: [
+  ], hasItems: true, itemsLabel: "Options", itemsHelp: "One option per row. The lead-in is shown in bold before the text (optional).", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold (optional)", body: "Option text" }, itemFieldTypes: { body: RICH } },
+  { key: "pros", label: "7a · Pros and cons — heading + Pros column", help: `Pros and cons are two separate lists, so they can have different lengths. ${CITY_SHARED_FALLBACK_HELP}`, fields: [
     { name: "title", label: "Section heading", type: "text", help: "e.g. \"Pros y contras de nuestros Tours\"." },
     { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Pros\"." },
     HIDE,
-  ], hasItems: true, itemsLabel: "Pros (a check mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Pro" } },
-  { key: "cons", label: "7b · Pros and cons — Cons column", fields: [
+  ], hasItems: true, itemsLabel: "Pros (a check mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Pro" }, itemFieldTypes: { title: RICH } },
+  { key: "cons", label: "7b · Pros and cons — Cons column", help: CITY_SHARED_FALLBACK_HELP, fields: [
     { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Contras\" / \"Cons\"." },
-  ], hasItems: true, itemsLabel: "Cons (a cross mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Con" } },
-  { key: "tips", label: "8 · Tips for enjoying your tour", fields: [
+  ], hasItems: true, itemsLabel: "Cons (a cross mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Con" }, itemFieldTypes: { title: RICH } },
+  { key: "tips", label: "8 · Tips for enjoying your tour", help: CITY_SHARED_FALLBACK_HELP, fields: [
     { name: "title", label: "Heading", type: "text", help: "e.g. \"Consejos para disfrutar de tu Tour\"." },
     HIDE,
-  ], hasItems: true, itemsLabel: "Tips (numbered automatically)", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold, e.g. \"Define tus intereses:\"", body: "Tip text" } },
-  { key: "guides", label: "9 · Our guides (optional — overrides the shared block)", help: "Leave empty to show the shared \"Our guides\" text (City Pages → Shared blocks).", fields: [
+  ], hasItems: true, itemsLabel: "Tips (numbered automatically)", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold, e.g. \"Define tus intereses:\"", body: "Tip text" }, itemFieldTypes: { body: RICH } },
+  { key: "guides", label: "9 · Our guides", help: CITY_SHARED_FALLBACK_HELP, fields: [
     { name: "title", label: "Heading", type: "text" },
-    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
+    { name: "body", label: "Text", type: RICH },
     HIDE,
   ] },
-  { key: "resources", label: "10 · Recommended resources", fields: [
+  { key: "resources", label: "10 · Recommended resources", help: "Books, websites, documentaries, places… each with an optional external link.", fields: [
     { name: "title", label: "Heading", type: "text", help: "e.g. \"Recursos recomendados\"." },
     HIDE,
-  ], hasItems: true, itemsLabel: "Resources", itemsHelp: "External links open in a new tab automatically.", itemFields: ["title", "body"], itemFieldLabels: { title: "Label (e.g. Libro, Web, Documental — or the resource name)", body: "Text with link — " + RICH_HELP } },
-  { key: "reviews", label: "11a · Client reviews", help: "Only real reviews. The section is hidden while there are none. Enter each review in the language it was written in (it only shows in that language version).", fields: [
+  ], hasItems: true, itemsLabel: "Resources", itemsHelp: "One resource per row: its name, a short description and the link (optional).", itemFields: ["title", "body", "link_url"], itemFieldLabels: { title: "Resource name (e.g. Aalto University — Campus architecture)", body: "Description", link_url: "Link (https://…) — opens in a new tab" }, itemFieldTypes: { body: RICH } },
+  { key: "faq", label: "11 · FAQ (optional — collapsed accordion)", fields: [
+    { name: "title", label: "Heading", type: "text" },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Questions", itemFields: ["title", "body"], itemFieldLabels: { title: "Question", body: "Answer" }, itemFieldTypes: { body: RICH } },
+  { key: "gallery", label: "12 · Photo gallery (optional)", fields: [HIDE], hasItems: true, itemsLabel: "Photos (open enlarged on click)", itemFields: ["image_url", "title"], itemFieldLabels: { image_url: "Photo", title: "Caption / alt text" } },
+  { key: "reviews", label: "13a · Client reviews", help: "Reviews from Content → Reviews whose tour or context is in this city (e.g. \"Architectural Tour Helsinki\") appear here automatically. Use the rows below only for extra reviews of this city. Only real reviews; the section is hidden while there are none. Enter each review in the language it was written in (it only shows in that language version).", fields: [
     { name: "title", label: "Heading", type: "text", help: "e.g. \"Reviews clientes\" / \"Client reviews\"." },
     HIDE,
-  ], hasItems: true, itemsLabel: "Reviews (carousel)", itemsHelp: "Quote, name + country and optional tour. To hide one review without deleting it, type hide in its last field.", itemFields: ["title", "subtitle", "body", "link_url"], itemFieldLabels: { title: "Quote (without quotation marks)", subtitle: "Name and country, e.g. \"James, from U.S.A.\"", body: "Tour (optional)", link_url: "Show/hide — leave empty to show, type hide to hide" } },
-  { key: "review_widgets", label: "11b · Review widgets (Trustpilot / Google)", help: "Shown inside the reviews section. Leave empty to show no widget.", fields: [
+  ], hasItems: true, itemsLabel: "Extra reviews for this city (carousel)", itemsHelp: "Quote, name + country and optional tour. To hide one review without deleting it, type hide in its last field.", itemFields: ["title", "subtitle", "body", "link_url"], itemFieldLabels: { title: "Quote (without quotation marks)", subtitle: "Name and country, e.g. \"James, from U.S.A.\"", body: "Tour (optional)", link_url: "Show/hide — leave empty to show, type hide to hide" } },
+  { key: "review_widgets", label: "13b · Review widgets (Trustpilot / Google)", help: `Shown inside the reviews section. ${CITY_SHARED_FALLBACK_HELP}`, fields: [
     { name: "title", label: "Trustpilot Business Unit ID", type: "text", help: "From Trustpilot Business → Integrations → TrustBox (the data-businessunit-id value)." },
     { name: "subtitle", label: "Trustpilot template ID (optional)", type: "text", help: "The data-template-id of the chosen TrustBox; empty = carousel." },
     { name: "body", label: "Google reviews embed URL (https://…)", type: "text", help: "URL of the review widget to embed (shown in a frame)." },
   ] },
-  { key: "related_posts", label: "12 · Related blog posts", help: "Shows up to 3 posts: the ones listed here first, then posts tagged with this city in Content → Blog Posts. Hidden when there are none.", fields: [
+  { key: "related_posts", label: "14 · Related blog posts", help: "Posts tagged with this city in Content → Blog Posts appear automatically, and so do posts whose title names the city. The list below is optional: posts listed here are shown first. The section is hidden when there are no posts.", fields: [
     { name: "title", label: "Heading", type: "text", help: "e.g. \"Artículos del blog relacionados\"." },
     HIDE,
-  ], hasItems: true, itemsLabel: "Listed posts (optional)", itemFields: ["link_url", "title", "body"], itemFieldLabels: { link_url: "Post address, e.g. /blog/oodi-library-in-helsinki", title: "Post title (for your reference)", body: "Short description shown under the card" } },
-  { key: "cta", label: "13 · Closing call to action", help: "The coral band at the end. The \"Contact us\" button always links to the contact form with the city pre-filled.", fields: [
+  ], hasItems: true, itemsLabel: "Pinned posts (optional)", itemFields: ["link_url", "title", "body"], itemFieldLabels: { link_url: "Post address, e.g. /blog/oodi-library-in-helsinki", title: "Post title (for your reference)", body: "Short description shown under the card" }, itemFieldTypes: { body: RICH } },
+  { key: "cta", label: "15 · Closing call to action", help: "The heading and the \"Contact us\" button at the end of the page. The button opens the contact form with the city pre-filled.", fields: [
     { name: "title", label: "Heading (optional)", type: "text", help: "Empty = \"Plan my architecture tour in <city>\"." },
-    { name: "body", label: "Text (optional)", type: "textarea", help: RICH_HELP + " Use [text](/contact) for the contact page." },
     { name: "subtitle", label: "Button label (optional)", type: "text", help: "Empty = \"Contact us\" in the page language." },
-  ] },
-  { key: "seo", label: "SEO — meta title, description and keywords (not shown on the page)", fields: [
+  ], autoAfter: "Other destinations are listed here automatically, at the end of the page." },
+  { key: "seo", groupBefore: "Not shown on the page", label: "SEO — meta title, description and keywords", fields: [
     { name: "title", label: "Meta title", type: "text", help: "≤ 60 characters. Shown in Google results and the browser tab." },
     { name: "subtitle", label: "Meta description", type: "textarea", help: "≤ 155 characters." },
     { name: "body", label: "SEO notes / keywords (internal)", type: "textarea", help: "Main and secondary keywords from the editorial brief. Not published." },
   ] },
-  { key: "editor_notes", label: "Editorial notes and sources (internal, not shown)", fields: [
+  { key: "editor_notes", label: "Editorial notes and sources (internal)", fields: [
     { name: "body", label: "Notes", type: "textarea", help: "Sources and notes from the editorial documents. Not published." },
   ] },
-  { key: "blog_ideas", label: "Blog ideas (internal, not shown)", fields: [
+  { key: "blog_ideas", label: "Blog ideas (internal)", fields: [
     { name: "body", label: "Proposed future articles", type: "textarea", help: "One per line. These posts do not exist yet; they are never linked on the website." },
   ] },
-  { key: "faq", label: "Optional · FAQ (collapsed accordion)", fields: [
-    { name: "title", label: "Heading", type: "text" },
-    HIDE,
-  ], hasItems: true, itemsLabel: "Questions", itemFields: ["title", "body"], itemFieldLabels: { title: "Question", body: "Answer" } },
-  { key: "gallery", label: "Optional · Photo gallery", fields: [HIDE], hasItems: true, itemsLabel: "Photos (open enlarged on click)", itemFields: ["image_url", "title"], itemFieldLabels: { image_url: "Photo", title: "Caption / alt text" } },
 ]
 
-// Blocks shared by every city page (page `city-pages-shared`), per language.
+// Blocks shared by every city page (page `city-pages-shared`), per language, in
+// website order. A city shows its own section instead when it has text or rows.
+const CITY_SHARED_HELP = "Used on every city page whose own section is empty."
 const CITY_SHARED_SECTIONS = [
-  { key: "guides", label: "Our guides (shown on every city page)", help: "A city can override it in its own \"Our guides\" section. Leave a language empty to hide the block in that language.", fields: [
-    { name: "title", label: "Heading", type: "text", help: "e.g. \"Our guides\" / \"Nuestros guías\"." },
-    { name: "body", label: "Text", type: "textarea", help: RICH_HELP },
+  { key: "features", label: "Features of our tours (panel beside the introduction)", help: CITY_SHARED_HELP, fields: [
+    { name: "title", label: "Panel heading", type: "text", help: "e.g. \"Features of our tours\" / \"Características de nuestros Tours\"." },
+    { name: "body", label: "Note under the table (optional)", type: RICH },
     HIDE,
+  ], hasItems: true, itemsLabel: "Feature rows", itemsHelp: "One row per characteristic. Add, delete and reorder freely.", itemFields: ["title", "body"], itemFieldLabels: { title: "Characteristic", body: "Description" }, itemFieldTypes: { body: RICH } },
+  { key: "unique", label: "What makes our tours different?", help: CITY_SHARED_HELP, fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"What makes our tours different?\"" },
+    { name: "body", label: "Text", type: RICH },
+    HIDE,
+  ] },
+  { key: "pros", label: "Pros and cons — heading + Pros column", help: CITY_SHARED_HELP, fields: [
+    { name: "title", label: "Section heading", type: "text", help: "e.g. \"Pros and cons of our tours\"." },
+    { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Pros\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Pros (a check mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Pro" }, itemFieldTypes: { title: RICH } },
+  { key: "cons", label: "Pros and cons — Cons column", help: CITY_SHARED_HELP, fields: [
+    { name: "subtitle", label: "Column label", type: "text", help: "e.g. \"Cons\"." },
+  ], hasItems: true, itemsLabel: "Cons (a cross mark is added automatically)", itemFields: ["title"], itemFieldLabels: { title: "Con" }, itemFieldTypes: { title: RICH } },
+  { key: "tips", label: "Tips for enjoying your tour", help: CITY_SHARED_HELP, fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Tips for enjoying your tour\"." },
+    HIDE,
+  ], hasItems: true, itemsLabel: "Tips (numbered automatically)", itemFields: ["title", "body"], itemFieldLabels: { title: "Lead-in in bold (optional)", body: "Tip text" }, itemFieldTypes: { body: RICH } },
+  { key: "guides", label: "Our guides", help: CITY_SHARED_HELP, fields: [
+    { name: "title", label: "Heading", type: "text", help: "e.g. \"Our guides\" / \"Nuestros guías\"." },
+    { name: "body", label: "Text", type: RICH },
+    HIDE,
+  ] },
+  { key: "review_widgets", label: "Review widgets (Trustpilot / Google)", help: `Shown inside the client reviews section. ${CITY_SHARED_HELP}`, fields: [
+    { name: "title", label: "Trustpilot Business Unit ID", type: "text", help: "From Trustpilot Business → Integrations → TrustBox (the data-businessunit-id value)." },
+    { name: "subtitle", label: "Trustpilot template ID (optional)", type: "text", help: "The data-template-id of the chosen TrustBox; empty = carousel." },
+    { name: "body", label: "Google reviews embed URL (https://…)", type: "text", help: "URL of the review widget to embed (shown in a frame)." },
   ] },
 ]
 
@@ -578,6 +618,11 @@ function publicCitySlug(dest, tourDestinations) {
   const takenAsDbSlug = tourDestinations.some(d => d.slug === base && d.id !== dest.id)
   return sameName === 1 && (base === dest.slug || !takenAsDbSlug) ? base : dest.slug
 }
+
+// Client feedback 04/12: the backend converts iPhone (HEVC/.mov) videos to a
+// web-playable MP4; a long video finishes converting after the upload returns.
+const VIDEO_CONVERTING_TOAST =
+  "Video uploaded and saved. It is being converted so every browser can play it — the site shows it within a few minutes."
 
 const TOURS_PAGE_CONFIGS = {
   home: {
@@ -950,10 +995,10 @@ function EmptyState({ icon: Icon, title, subtitle }) {
   )
 }
 
-function Field({ label, children }) {
+function Field({ label, children, top = false }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", marginBottom: 20 }}>
-      <label style={{ width: 160, flexShrink: 0, fontSize: "0.75rem", fontWeight: 600, color: C.mid, fontFamily: "inherit", margin: 0 }}>
+    <div style={{ display: "flex", alignItems: top ? "flex-start" : "center", marginBottom: 20 }}>
+      <label style={{ width: 160, flexShrink: 0, fontSize: "0.75rem", fontWeight: 600, color: C.mid, fontFamily: "inherit", margin: 0, paddingTop: top ? 8 : 0 }}>
         {label}
       </label>
       <div style={{ flex: 1, position: "relative" }}>
@@ -1106,7 +1151,7 @@ function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVi
             or <span style={{ color: C.primary, fontWeight: 700 }}>browse your device</span>
           </div>
           <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 8, letterSpacing: "0.02em" }}>
-            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB)" : "Supports JPG, PNG, WEBP (Max 20MB)"}
+            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB) · iPhone videos are converted so every browser can play them" : "Supports JPG, PNG, WEBP (Max 20MB)"}
           </div>
         </div>
       )}
@@ -2047,9 +2092,114 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
   )
 }
 
+// ─── City page editor helpers (client feedback 04/12) ───────────────────────
+
+// Rich text field of the CMS (opt-in per field: `type: "richtext"`, or
+// `itemFieldTypes: { body: "richtext" }`). Legacy plain/markdown-ish values
+// load as HTML; the editor emits HTML cleaned to the website's contract.
+function CmsRichTextField({ value, onChange, placeholder, ariaLabel, compact = false }) {
+  const html = useMemo(() => toRichEditorHtml(value), [value])
+  return (
+    <div style={{ border: `1px solid ${C.border}`, borderRadius: 6, overflow: "hidden", background: C.white }}>
+      <RichTextEditor
+        extended
+        compact={compact}
+        value={html}
+        onChange={onChange}
+        placeholder={placeholder}
+        ariaLabel={ariaLabel}
+      />
+    </div>
+  )
+}
+
+// Ordered list of images (hero slideshow): thumbnails, add (several files at
+// once, or drop them here), remove, move left/right. The parent saves each
+// change immediately.
+function ImageListEditor({ images, busy, fromLegacy, onAdd, onRemove, onMove }) {
+  const inputRef = useRef(null)
+  const [dragOver, setDragOver] = useState(false)
+  const addFiles = (fileList) => {
+    const files = Array.from(fileList || []).filter(file => /^image\//.test(file.type) || /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name))
+    if (files.length) onAdd(files)
+  }
+  return (
+    <div
+      onDragOver={e => { e.preventDefault(); if (!busy) setDragOver(true) }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={e => { e.preventDefault(); setDragOver(false); if (!busy) addFiles(e.dataTransfer?.files) }}
+      style={{ border: `1px dashed ${dragOver ? C.primary : C.border}`, background: dragOver ? "#EFF6FF" : C.white, borderRadius: 8, padding: 12 }}
+    >
+      {images.length === 0 ? (
+        <div style={{ fontSize: "0.75rem", color: C.subtle, padding: "6px 2px 2px" }}>No images yet — the website shows the destination's cover image.</div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 }}>
+          {images.map((url, idx) => (
+            <div key={`${idx}:${url}`} style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", background: C.white }}>
+              <div style={{ position: "relative", aspectRatio: "4 / 3", background: C.bg }}>
+                <img src={url} alt={`Hero image ${idx + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                <span style={{ position: "absolute", top: 6, left: 6, background: idx === 0 ? C.primary : "rgba(17,24,39,0.72)", color: "#fff", fontSize: "0.64rem", fontWeight: 700, padding: "2px 8px", borderRadius: 10 }}>
+                  {idx === 0 ? "1 · Main" : idx + 1}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 4px" }}>
+                <div style={{ display: "flex" }}>
+                  <button type="button" onClick={() => onMove(idx, -1)} disabled={busy || idx === 0} title="Move left" aria-label={`Move image ${idx + 1} left`} style={{ ...s.btnIcon, opacity: busy || idx === 0 ? 0.35 : 1 }}><ArrowLeft size={14} /></button>
+                  <button type="button" onClick={() => onMove(idx, 1)} disabled={busy || idx === images.length - 1} title="Move right" aria-label={`Move image ${idx + 1} right`} style={{ ...s.btnIcon, opacity: busy || idx === images.length - 1 ? 0.35 : 1 }}><ArrowRight size={14} /></button>
+                </div>
+                <button type="button" onClick={() => onRemove(idx)} disabled={busy} title="Remove from the slideshow" aria-label={`Remove image ${idx + 1}`} style={{ ...s.btnIcon, color: C.red }}><X size={14} /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {fromLegacy && (
+        <div style={{ fontSize: "0.7rem", color: C.subtle, marginTop: 8 }}>This is the hero image saved before the slideshow existed. Add more images to make a slideshow.</div>
+      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+        <input ref={inputRef} type="file" accept="image/*" multiple style={{ display: "none" }} onChange={e => { const files = e.target.files; addFiles(files); e.target.value = "" }} />
+        <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} style={{ ...s.btnGhost, height: 32, display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <ImagePlus size={14} /> {busy ? "Saving…" : "Add images"}
+        </button>
+        <span style={{ fontSize: "0.7rem", color: C.subtle }}>JPG, PNG or WEBP (max 20MB each) · select or drop several at once · saved immediately</span>
+      </div>
+    </div>
+  )
+}
+
+// Images of an `imageList` field: media_json[jsonKey], else the section's
+// legacy image_url as the only slide.
+function imageListOf(form, f) {
+  const raw = parseJsonObject(form?.media_json)[f.jsonKey || "images"]
+  const list = Array.isArray(raw) ? raw.filter(u => typeof u === "string" && u.trim()) : []
+  if (list.length) return { images: list, fromLegacy: false }
+  return form?.image_url ? { images: [form.image_url], fromLegacy: true } : { images: [], fromLegacy: false }
+}
+
+// Collapsed/expanded section cards, remembered per CMS page.
+function readCollapseMap(storageKey) {
+  try {
+    const v = JSON.parse(localStorage.getItem(storageKey) || "null")
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+// A part of the website page that is filled automatically (no fields).
+function AutoPartNote({ text }) {
+  return (
+    <div style={{ border: `1px dashed ${C.border}`, borderRadius: 8, padding: "8px 14px", margin: "-4px 0 14px", fontSize: "0.74rem", color: C.muted, background: "transparent" }}>
+      ↳ {text}
+    </div>
+  )
+}
+
 function CityPagesContent() {
   const [cities, setCities] = useState([])
-  const [selectedId, setSelectedId] = useState(() => localStorage.getItem("artch.city_page") || "")
+  const [selectedId, setSelectedId] = useState(() => {
+    try { return localStorage.getItem("artch.city_page") || "" } catch { return "" }
+  })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -2069,13 +2219,32 @@ function CityPagesContent() {
     <div style={{ maxWidth: 900 }}>
       <PageHeader
         title="City Pages"
-        subtitle="Choose a city to edit its page on the Tours website: the hero titles (country label, city title, tagline), the main description, SEO texts and the long-form sections. Each part is a separate field and is edited per language."
+        subtitle="The only place to edit the texts of the city pages on the Tours website (they take precedence over the old destination description). Choose a city: its sections are listed in the order they appear on the page, each edited per language. Text fields have a formatting toolbar (bold, italic, underline, strikethrough, UPPERCASE, alignment, lists, links)."
       />
+      <details style={{ ...s.card, padding: "18px 24px", marginBottom: 20, borderLeft: `4px solid ${C.primary}` }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: "0.88rem", color: C.dark }}>
+          Shared blocks — used on every city page
+          <span style={{ display: "block", fontWeight: 400, fontSize: "0.76rem", color: C.muted, marginTop: 4, lineHeight: 1.45 }}>
+            Features of our tours, What makes our tours different, Pros and cons, Tips, Our guides and the review widgets: written once here, shown on every city page whose own section is empty.
+          </span>
+        </summary>
+        <div style={{ marginTop: 16 }}>
+          <GenericPageContent
+            module="tours"
+            pageKey="city:shared"
+            pageLabel="City pages — shared blocks"
+            configOverride={{ slug: "city-pages-shared", sections: CITY_SHARED_SECTIONS }}
+          />
+        </div>
+      </details>
       <div style={{ ...s.card, marginBottom: 20 }}>
         <label style={s.label}>City</label>
         <select
           value={selectedId}
-          onChange={e => { setSelectedId(e.target.value); localStorage.setItem("artch.city_page", e.target.value) }}
+          onChange={e => {
+            setSelectedId(e.target.value)
+            try { localStorage.setItem("artch.city_page", e.target.value) } catch { /* storage blocked */ }
+          }}
           style={{ ...s.input, cursor: "pointer" }}
           disabled={loading}
         >
@@ -2089,17 +2258,6 @@ function CityPagesContent() {
           </p>
         )}
       </div>
-      <details style={{ ...s.card, marginBottom: 20 }}>
-        <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: "0.88rem", color: C.dark }}>Shared blocks (same on every city page)</summary>
-        <div style={{ marginTop: 16 }}>
-          <GenericPageContent
-            module="tours"
-            pageKey="city:shared"
-            pageLabel="City pages — shared blocks"
-            configOverride={{ slug: "city-pages-shared", sections: CITY_SHARED_SECTIONS }}
-          />
-        </div>
-      </details>
       {selected && (
         <GenericPageContent
           key={slug}
@@ -2141,7 +2299,12 @@ const itemLabelStyle = { display: "block", fontSize: "0.68rem", fontWeight: 600,
 const CMS_LANG_NAMES = { ENG: "English", ESP: "Spanish", FRA: "French", PORT: "Portuguese", CAT: "Catalan" }
 const FALLBACK_TEXT_FIELDS = ["title", "subtitle", "body"]
 const englishHint = (text) => {
-  const v = String(text || "").replace(/\s+/g, " ").trim()
+  // Rich text values are HTML: show their text only.
+  const v = String(text || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim()
   return v.length > 220 ? `${v.slice(0, 220)}…` : v
 }
 const fallbackHintStyle = { fontSize: "0.7rem", color: "#875f10", marginTop: 4, lineHeight: 1.4 }
@@ -2175,6 +2338,25 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const [fallbackText, setFallbackText] = useState({})
   const [touched, setTouched] = useState({})
   const [toast, showToast, closeToast] = useToast()
+  // Latest section forms for async callbacks (image uploads finish later).
+  const sectionFormsRef = useRef(sectionForms)
+  useEffect(() => { sectionFormsRef.current = sectionForms }, [sectionForms])
+
+  // Collapsible section cards (client feedback 04/12), remembered per page in
+  // localStorage (`artch.cms_collapsed.<page slug>` → { [sectionKey]: bool }).
+  // City pages start with every section collapsed; other pages expanded.
+  // Collapsing only hides the card body: typed text stays in sectionForms/itemForms.
+  const collapseStorageKey = `artch.cms_collapsed.${config?.slug || pageKey}`
+  const [collapseMaps, setCollapseMaps] = useState({})
+  const storedCollapseMap = useMemo(() => readCollapseMap(collapseStorageKey), [collapseStorageKey])
+  const collapseMap = collapseMaps[collapseStorageKey] || storedCollapseMap
+  const isCollapsed = (key) => (Object.prototype.hasOwnProperty.call(collapseMap, key) ? !!collapseMap[key] : isCityPage)
+  const writeCollapseMap = (next) => {
+    setCollapseMaps(p => ({ ...p, [collapseStorageKey]: next }))
+    try { localStorage.setItem(collapseStorageKey, JSON.stringify(next)) } catch { /* storage blocked — state only */ }
+  }
+  const toggleSection = (key) => writeCollapseMap({ ...collapseMap, [key]: !isCollapsed(key) })
+  const setAllCollapsed = (value) => writeCollapseMap(Object.fromEntries((config?.sections || []).map(cs => [cs.key, value])))
 
   // Reset language selection when module switches to prevent cross-module leaks
   useEffect(() => {
@@ -2192,9 +2374,13 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         for (const sec of full.sections || []) {
           // Back-compat: a hero seeded before the media picker has only `image_url`.
           // Surface it in the new editor as a single-image config so it's visible/editable.
+          // Only for sections edited with the hero media picker: elsewhere media_json
+          // holds other settings (visibility, marquee mode, city hero slideshow…)
+          // that this rewrite would drop on the next save.
           let mediaJson = sec.media_json
+          const usesHeroMedia = (config.sections || []).some(cs => cs.key === sec.section_key && cs.fields.some(f => f.type === "heroMedia"))
           const isHeroSection = sec.section_key === "hero" || sec.section_key === "architecture_trips_club"
-          if (mediaJson && isHeroSection) {
+          if (usesHeroMedia && mediaJson && isHeroSection) {
             try {
               const parsed = JSON.parse(mediaJson)
               const hasItems = Array.isArray(parsed.items) && parsed.items.some(u => typeof u === "string" && u.trim().length > 0)
@@ -2206,7 +2392,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                 mediaJson = JSON.stringify({ mode: "image", items: [sec.image_url] })
               }
             }
-          } else if (sec.image_url) {
+          } else if (usesHeroMedia && sec.image_url) {
             mediaJson = JSON.stringify({ mode: "image", items: [sec.image_url] })
           }
 
@@ -2307,6 +2493,11 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
     const en = englishOf(key, field).trim()
     return en ? `English: ${en}` : otherwise
   }
+  // Same for rich text fields: the English text without its tags, shortened.
+  const richFallbackPlaceholder = (key, field, otherwise = "") => {
+    const en = englishHint(englishOf(key, field))
+    return en ? `English: ${en}` : otherwise
+  }
 
   const updateSectionField = (sectionKey, field, value) => {
     setSectionForms(p => ({ ...p, [sectionKey]: { ...(p[sectionKey] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }), [field]: value } }))
@@ -2393,6 +2584,51 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
       .finally(() => setUploadingItemId(null))
   }
 
+  // Hero slideshow (`type: "imageList"`): the ordered image URLs live in the
+  // section's language-independent media_json under f.jsonKey ("images"),
+  // merged with its other keys (e.g. hidden) — never replacing them. Every
+  // change is saved straight away, like image uploads. image_url keeps the
+  // first image (the main / share image, and what older readers use).
+  const saveImageList = (sectionKey, f, update, message) => {
+    const form = sectionFormsRef.current[sectionKey] || { title: "", subtitle: "", body: "", image_url: "", media_json: "" }
+    const nextList = update(imageListOf(form, f).images)
+    const cfg = parseJsonObject(form.media_json)
+    cfg[f.jsonKey || "images"] = nextList
+    const nextJson = JSON.stringify(cfg)
+    const imageUrl = nextList[0] || ""
+    sectionFormsRef.current = { ...sectionFormsRef.current, [sectionKey]: { ...form, [f.name]: nextJson, image_url: imageUrl } }
+    updateSectionField(sectionKey, f.name, nextJson)
+    updateSectionField(sectionKey, "image_url", imageUrl)
+    setUploadingKey(sectionKey)
+    return api.updateSection(config.slug, sectionKey, { [f.name]: nextJson, image_url: imageUrl }, selectedLang)
+      .then(() => { showToast(message); load() })
+      .catch(err => showToast(err.message || "Save failed", false))
+      .finally(() => setUploadingKey(null))
+  }
+
+  const uploadImageList = async (sectionKey, f, files) => {
+    setUploadingKey(sectionKey)
+    const urls = []
+    let failed = 0
+    for (const file of files) {
+      try {
+        const res = await uploadsApi.upload(file)
+        if (res?.url) urls.push(res.url)
+        else failed += 1
+      } catch (err) {
+        console.error("Hero image upload failed:", file?.name, err)
+        failed += 1
+      }
+    }
+    if (!urls.length) {
+      setUploadingKey(null)
+      showToast(failed > 1 ? `${failed} uploads failed` : "Upload failed", false)
+      return
+    }
+    const done = urls.length === 1 ? "Image uploaded and saved" : `${urls.length} images uploaded and saved`
+    saveImageList(sectionKey, f, current => [...current, ...urls], failed ? `${done} — ${failed} failed` : done)
+  }
+
   const saveSectionIcon = (sectionKey, fieldName, value) => {
     updateSectionField(sectionKey, fieldName, value)
     setUploadingKey(sectionKey)
@@ -2472,6 +2708,22 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         />
       )}
 
+      {!loading && config.sections.length > 1 && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "0 0 12px" }}>
+          <span style={{ fontSize: "0.75rem", color: C.subtle }}>
+            {config.sections.length} sections{isCityPage ? ", in the order they appear on the website" : ""} — click a title to open or close a section.
+          </span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" onClick={() => setAllCollapsed(false)} style={{ ...s.btnGhost, height: 30, padding: "0 12px", display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <ChevronsUpDown size={14} /> Expand all
+            </button>
+            <button type="button" onClick={() => setAllCollapsed(true)} style={{ ...s.btnGhost, height: 30, padding: "0 12px", display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <ChevronsDownUp size={14} /> Collapse all
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: C.subtle }}>{t("actions.loading", "Loading…")}</div>
       ) : config.sections.map(cfgSec => {
@@ -2480,353 +2732,442 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         const items = sec.items || []
         const secKey = `s:${cfgSec.key}`
         const showFallbackNote = cfgSec.fields.some(f => englishOf(secKey, f.name).trim())
+        const collapsed = isCollapsed(cfgSec.key)
+        const hiddenOnSite = cfgSec.fields.some(f => f.type === "visibility") && !!parseJsonObject(form.media_json).hidden
+        const bodyId = `cms-section-${config.slug}-${cfgSec.key}`
         return (
-          <div key={cfgSec.key} style={{ ...s.card, marginBottom: 20 }}>
-            <div style={{ fontWeight: 700, fontSize: "0.9rem", color: C.dark, marginBottom: cfgSec.help ? 4 : 16 }}>{cfgSec.label}</div>
-            {cfgSec.help && <div style={{ fontSize: "0.75rem", color: C.subtle, marginBottom: 16, lineHeight: 1.45 }}>{cfgSec.help}</div>}
-            {showFallbackNote && (
-              <div data-testid="cms-fallback-note" style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16, lineHeight: 1.45 }}>
-                No {CMS_LANG_NAMES[selectedLang] || selectedLang} text yet — the website shows the English text here. The fields are empty, with the English text as a hint; saving sends only the fields you type (fields left empty then stay empty in {CMS_LANG_NAMES[selectedLang] || selectedLang}).
+          <Fragment key={cfgSec.key}>
+            {cfgSec.groupBefore && (
+              <div style={{ fontSize: "0.72rem", fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.06em", margin: "28px 0 10px", paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+                {cfgSec.groupBefore}
               </div>
             )}
-            {cfgSec.fixedLang && cfgSec.fixedLang !== selectedLang && (
-              <div style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16 }}>
-                This setting is the same in every language — saving it here saves the English value.
-              </div>
-            )}
+            {cfgSec.autoBefore && <AutoPartNote text={cfgSec.autoBefore} />}
+            <div style={{ ...s.card, marginBottom: collapsed ? 10 : 20, padding: collapsed ? "14px 24px" : s.card.padding }}>
+              <button
+                type="button"
+                onClick={() => toggleSection(cfgSec.key)}
+                aria-expanded={!collapsed}
+                aria-controls={bodyId}
+                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: "none", border: "none", padding: 0, margin: 0, cursor: "pointer", textAlign: "left", fontFamily: "inherit", color: C.dark }}
+              >
+                {collapsed ? <ChevronRight size={18} color={C.muted} style={{ flexShrink: 0 }} /> : <ChevronDown size={18} color={C.muted} style={{ flexShrink: 0 }} />}
+                <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "0.9rem" }}>{cfgSec.label}</span>
+                {hiddenOnSite && <Badge label="Hidden" color="yellow" />}
+                {cfgSec.hasItems && <span style={{ fontSize: "0.72rem", color: C.subtle, whiteSpace: "nowrap" }}>{items.length} {items.length === 1 ? "item" : "items"}</span>}
+              </button>
+              {!collapsed && (
+                <div id={bodyId} style={{ marginTop: 16 }}>
+                  {cfgSec.help && <div style={{ fontSize: "0.75rem", color: C.subtle, margin: "-8px 0 16px 28px", lineHeight: 1.45 }}>{cfgSec.help}</div>}
+                  {showFallbackNote && (
+                    <div data-testid="cms-fallback-note" style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16, lineHeight: 1.45 }}>
+                      No {CMS_LANG_NAMES[selectedLang] || selectedLang} text yet — the website shows the English text here. The fields are empty, with the English text as a hint; saving sends only the fields you type (fields left empty then stay empty in {CMS_LANG_NAMES[selectedLang] || selectedLang}).
+                    </div>
+                  )}
+                  {cfgSec.fixedLang && cfgSec.fixedLang !== selectedLang && (
+                    <div style={{ fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", marginBottom: 16 }}>
+                      This setting is the same in every language — saving it here saves the English value.
+                    </div>
+                  )}
 
-            {cfgSec.fields.map(f => (
-              <Field key={f.name} label={f.label}>
-                {f.type === "icon" ? (
-                  <IconPicker
-                    value={form[f.name]}
-                    busy={uploadingKey === cfgSec.key}
-                    onChange={(val) => saveSectionIcon(cfgSec.key, f.name, val)}
-                  />
-                ) : f.type === "heroMedia" ? (
-                  <HeroMediaEditor
-                    value={form[f.name]}
-                    module={module}
-                    uploadingSlot={
-                      uploadingHeroSlot && uploadingHeroSlot.startsWith(`${cfgSec.key}:`)
-                        ? Number(uploadingHeroSlot.split(":")[1])
-                        : null
-                    }
-                    onChange={(nextJson) => {
-                      updateSectionField(cfgSec.key, f.name, nextJson)
-                      api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
-                        .then(() => { showToast("Hero media saved"); load() })
-                        .catch(err => showToast(err.message || "Save failed", false))
-                    }}
-                    onUploadFile={(slot, file, mode, items, links = []) => {
-                      setUploadingHeroSlot(`${cfgSec.key}:${slot}`)
-                      uploadsApi.upload(file)
-                        .then(res => {
-                          const nextItems = [...items]
-                          nextItems[slot] = res.url
-                          const nextJson = JSON.stringify({ mode, items: nextItems, links })
-                          updateSectionField(cfgSec.key, f.name, nextJson)
-                          return api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
-                        })
-                        .then(() => { showToast("Hero media uploaded and saved"); load() })
-                        .catch(err => showToast(err.message || "Upload failed", false))
-                        .finally(() => setUploadingHeroSlot(null))
-                    }}
-                    onClearSlot={(slot, mode, items, links = []) => {
-                      const nextItems = [...items]
-                      nextItems[slot] = ""
-                      const nextJson = JSON.stringify({ mode, items: nextItems, links })
-                      updateSectionField(cfgSec.key, f.name, nextJson)
-                      api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
-                        .then(() => { showToast("Hero media cleared"); load() })
-                        .catch(err => showToast(err.message || "Clear failed", false))
-                    }}
-                  />
-                ) : (f.type === "image" || f.type === "video") ? (
-                  <ImageDropzone
-                    value={form[f.name]}
-                    module={module}
-                    onChange={(val) => {
-                      if (val instanceof File) {
-                        setUploadingKey(cfgSec.key)
-                        uploadsApi.upload(val)
-                          .then(res => {
-                            updateSectionField(cfgSec.key, f.name, res.url)
-                            // Images/videos save immediately on upload — no separate "Save" click
-                            // needed, so a selected image/video can never be lost by forgetting it.
-                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, selectedLang)
-                          })
-                          .then(() => { showToast(f.type === "video" ? "Video uploaded and saved" : "Image uploaded and saved"); load() })
-                          .catch(err => showToast(err.message || "Upload failed", false))
-                          .finally(() => setUploadingKey(null))
-                      } else {
-                        updateSectionField(cfgSec.key, f.name, "")
-                        api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, selectedLang).then(load).catch(() => {})
-                      }
-                    }}
-                    uploading={uploadingKey === cfgSec.key}
-                    label={f.label}
-                    isVideo={f.type === "video"}
-                  />
-                ) : f.type === "cataloguePdfs" ? (
-                  <CataloguePdfsEditor
-                    section={findSection(cfgSec.key)}
-                    pageSlug={config.slug}
-                    sectionKey={cfgSec.key}
-                    api={api}
-                    onSaved={load}
-                    showToast={showToast}
-                  />
-                ) : f.type === "pdf" ? (
-                  <div style={{ display: "grid", gap: 8 }}>
-                    {form[f.name] ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", border: "1px solid #e5e5ea", borderRadius: 6, background: "#fafafa" }}>
-                        <span style={{ fontSize: "0.72rem", fontWeight: 800, color: "#B91C1C" }}>PDF</span>
-                        <a href={form[f.name]} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {decodeURIComponent(String(form[f.name]).split("/").pop() || "catalogue.pdf")}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updateSectionField(cfgSec.key, f.name, "")
-                            api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, selectedLang)
-                              .then(() => { showToast("PDF removed"); load() })
-                              .catch(err => showToast(err.message || "Remove failed", false))
-                          }}
-                          style={{ border: "none", background: "none", cursor: "pointer", fontSize: "0.75rem", color: "#6b7280" }}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: "0.75rem", color: C.subtle }}>No PDF uploaded — visitors still give their email, and the email contains a link to the catalogue page instead.</div>
-                    )}
-                    <input
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      disabled={uploadingKey === cfgSec.key}
-                      onChange={e => {
-                        const file = e.target.files?.[0]
-                        e.target.value = ""
-                        if (!file) return
-                        setUploadingKey(cfgSec.key)
-                        itineraryDocsApi.upload(file)
-                          .then(res => {
-                            updateSectionField(cfgSec.key, f.name, res.url)
-                            return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, selectedLang)
-                          })
-                          .then(() => { showToast("PDF uploaded and saved"); load() })
-                          .catch(err => showToast(err.message || "Upload failed", false))
-                          .finally(() => setUploadingKey(null))
-                      }}
-                    />
-                    {uploadingKey === cfgSec.key && <div style={{ fontSize: "0.75rem", color: C.subtle }}>Uploading…</div>}
-                  </div>
-                ) : f.type === "heroStyling" ? (
-                  <HeroStylingEditor
-                    value={form[f.name]}
-                    onChange={(nextJson) => updateSectionField(cfgSec.key, f.name, nextJson)}
-                    previewHeading={form.title}
-                    previewSubtitle={form.subtitle}
-                  />
-                ) : f.type === "mapColors" ? (
-                  <MapColorsEditor
-                    value={form[f.name]}
-                    onChange={(nextJson) => updateSectionField(cfgSec.key, f.name, nextJson)}
-                  />
-                ) : f.type === "jsonSelect" ? (
-                  (() => {
-                    let cfg = {}
-                    try { cfg = form.media_json ? JSON.parse(form.media_json) : {} } catch { cfg = {} }
-                    return (
-                      <select
-                        style={{ ...s.input, cursor: "pointer" }}
-                        value={cfg[f.jsonKey] || (f.options?.[0]?.value ?? "")}
-                        onChange={e => updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...cfg, [f.jsonKey]: e.target.value }))}
-                      >
-                        {(f.options || []).map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                      </select>
-                    )
-                  })()
-                ) : f.type === "visibility" ? (
-                  // Show/hide switch stored in the section's language-independent media_json.
-                  (() => {
-                    let cfg = {}
-                    try { cfg = form.media_json ? JSON.parse(form.media_json) : {} } catch { cfg = {} }
-                    return (
-                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.82rem", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={!!cfg.hidden}
-                          onChange={e => updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...cfg, hidden: e.target.checked }))}
+                  {cfgSec.fields.map(f => (
+                    <Field key={f.name} label={f.label} top={f.type === "richtext" || f.type === "imageList"}>
+                      {f.type === "icon" ? (
+                        <IconPicker
+                          value={form[f.name]}
+                          busy={uploadingKey === cfgSec.key}
+                          onChange={(val) => saveSectionIcon(cfgSec.key, f.name, val)}
                         />
-                        Hide this section on the website (all languages)
-                      </label>
-                    )
-                  })()
-                ) : f.type === "select" ? (
-                  <select
-                    style={{ ...s.input, cursor: "pointer" }}
-                    value={f.jsonMirror ? selectValue(f, form) : (form[f.name] || (f.options?.[0]?.value ?? ""))}
-                    onChange={e => {
-                      updateSectionField(cfgSec.key, f.name, e.target.value)
-                      if (f.jsonMirror) updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...parseJsonObject(form.media_json), [f.jsonMirror]: e.target.value }))
-                    }}
-                  >
-                    {(f.options || []).map(opt => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                ) : f.type === "textarea" ? (
-                  <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
-                ) : (
-                  <input type="text" style={s.input} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
-                )}
-                {form[f.name] && englishOf(secKey, f.name).trim() && <div style={fallbackHintStyle}>English: {englishHint(englishOf(secKey, f.name))}</div>}
-                {f.help && <div style={{ fontSize: "0.72rem", color: C.subtle, marginTop: 4, lineHeight: 1.4 }}>{f.help}</div>}
-              </Field>
-            ))}
-
-            {cfgSec.fields.length > 0 && !cfgSec.autoSaves && (
-              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: cfgSec.hasItems ? 20 : 0 }}>
-                <button onClick={() => handleSaveSection(cfgSec.key)} disabled={savingKey === cfgSec.key} style={s.btnPrimary}>
-                  {savingKey === cfgSec.key ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
-                </button>
-              </div>
-            )}
-
-            {cfgSec.hasItems && (
-              <div style={{ background: C.bg, borderRadius: 8, padding: 16 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid }}>{cfgSec.itemsLabel} ({items.length})</span>
-                  <button onClick={() => handleAddItem(cfgSec.key, items)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
-                    {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
-                  </button>
-                </div>
-                <div style={{ fontSize: "0.7rem", color: C.subtle, marginBottom: 12 }}>{cfgSec.itemsHelp || cfgSec.itemsLabel}</div>
-
-                {items.length === 0 ? (
-                  <div style={{ fontSize: "0.78rem", color: C.subtle, padding: "8px 0" }}>{t("content.no_items", "No items yet.")}</div>
-                ) : items.map((item, idx) => {
-                  const iform = itemForms[item.id] || { title: "", subtitle: "", image_url: "", link_url: "" }
-                  // Which sub-fields this item type actually needs — e.g. a
-                  // plain bullet only needs Title; a discount tier needs
-                  // Title+Body; a link needs Title+Link URL. Defaults to the
-                  // full set for backward compatibility.
-                  const itemFields = cfgSec.itemFields || ["title", "subtitle", "body", "link_url", "image_url"]
-                  const fieldLabel = (name, fallback) => (cfgSec.itemFieldLabels && cfgSec.itemFieldLabels[name]) || fallback
-                  const imageType = cfgSec.itemFieldTypes?.image_url || "image"
-                  // Visible label above each field (placeholders disappear once a field is filled).
-                  const itemLabel = (name, fallback) => <span style={itemLabelStyle}>{fieldLabel(name, fallback)}</span>
-                  // Item showing the English fallback (city pages): empty fields, English as a hint.
-                  const itemKey = `i:${item.id}`
-                  const itemIsFallback = FALLBACK_TEXT_FIELDS.some(n => itemFields.includes(n) && englishOf(itemKey, n).trim())
-                  const itemEnglishHint = (name) => (iform[name] && englishOf(itemKey, name).trim()
-                    ? <div style={{ ...fallbackHintStyle, marginTop: 2, marginBottom: 4 }}>English: {englishHint(englishOf(itemKey, name))}</div>
-                    : null)
-                  return (
-                    <div key={item.id} style={{ background: C.white, border: `1px solid ${itemIsFallback ? "#fae6b8" : C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
-                      {itemIsFallback && (
-                        <div style={{ fontSize: "0.7rem", color: "#875f10", marginBottom: 6 }}>
-                          No {CMS_LANG_NAMES[selectedLang] || selectedLang} text yet — the website shows the English text. Only the fields you type are saved.
-                        </div>
-                      )}
-                      <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "flex-end" }}>
-                        {(!itemFields.includes("title") && module === "tours") ? (
-                          <span style={{ flex: 1, fontSize: "0.74rem", fontWeight: 600, color: C.subtle, paddingLeft: 4, alignSelf: "center" }}>Item #{idx + 1}</span>
-                        ) : (
-                          <label style={{ flex: 1, minWidth: 0, margin: 0 }}>
-                            {itemLabel("title", "Title")}
-                            <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "title", fieldLabel("title", "Title"))} />
-                          </label>
-                        )}
-                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={{ ...s.btnIcon, height: 34 }} title="Move up" aria-label="Move up">↑</button>
-                        <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={{ ...s.btnIcon, height: 34 }} title="Move down" aria-label="Move down">↓</button>
-                      </div>
-                      {itemFields.includes("title") && itemEnglishHint("title")}
-                      {itemFields.includes("subtitle") && (
-                        <label style={{ display: "block", margin: "0 0 8px" }}>
-                          {itemLabel("subtitle", "Subtitle (optional)")}
-                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "subtitle", fieldLabel("subtitle", "Subtitle (optional)"))} />
-                          {itemEnglishHint("subtitle")}
-                        </label>
-                      )}
-                      {itemFields.includes("body") && (
-                        <label style={{ display: "block", margin: "0 0 8px" }}>
-                          {itemLabel("body", "Body (optional)")}
-                          <textarea style={{ ...s.textarea, minHeight: 50, display: "block" }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "body", fieldLabel("body", "Body (optional)"))} />
-                          {itemEnglishHint("body")}
-                        </label>
-                      )}
-                      {itemFields.includes("link_url") && (
-                        <label style={{ display: "block", margin: "0 0 8px" }}>
-                          {itemLabel("link_url", "Link URL (optional)")}
-                          <input type="text" style={{ ...s.input, height: 34 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
-                        </label>
-                      )}
-                      {itemFields.includes("image_url") && imageType === "icon" && (
-                        <div style={{ marginBottom: 8 }}>
-                          {itemLabel("image_url", "Icon")}
-                          <IconPicker
-                            value={iform.image_url}
-                            busy={uploadingItemId === item.id}
-                            onChange={(val) => saveItemImage(cfgSec.key, item.id, val, val ? "Icon saved" : "Icon removed")}
-                          />
-                        </div>
-                      )}
-                      {itemFields.includes("image_url") && imageType !== "icon" && (
-                        <div style={{ marginBottom: 8 }}>
-                          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                            {itemLabel("image_url", "Image")}
-                            {imageType === "tripPhoto" && (
+                      ) : f.type === "heroMedia" ? (
+                        <HeroMediaEditor
+                          value={form[f.name]}
+                          module={module}
+                          uploadingSlot={
+                            uploadingHeroSlot && uploadingHeroSlot.startsWith(`${cfgSec.key}:`)
+                              ? Number(uploadingHeroSlot.split(":")[1])
+                              : null
+                          }
+                          onChange={(nextJson) => {
+                            updateSectionField(cfgSec.key, f.name, nextJson)
+                            api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
+                              .then(() => { showToast("Hero media saved"); load() })
+                              .catch(err => showToast(err.message || "Save failed", false))
+                          }}
+                          onUploadFile={(slot, file, mode, items, links = []) => {
+                            setUploadingHeroSlot(`${cfgSec.key}:${slot}`)
+                            let converting = false
+                            uploadsApi.upload(file)
+                              .then(res => {
+                                converting = Boolean(res.processing)
+                                const nextItems = [...items]
+                                nextItems[slot] = res.url
+                                const nextJson = JSON.stringify({ mode, items: nextItems, links })
+                                updateSectionField(cfgSec.key, f.name, nextJson)
+                                return api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
+                              })
+                              .then(() => { showToast(converting ? VIDEO_CONVERTING_TOAST : "Hero media uploaded and saved"); load() })
+                              .catch(err => showToast(err.message || "Upload failed", false))
+                              .finally(() => setUploadingHeroSlot(null))
+                          }}
+                          onClearSlot={(slot, mode, items, links = []) => {
+                            const nextItems = [...items]
+                            nextItems[slot] = ""
+                            const nextJson = JSON.stringify({ mode, items: nextItems, links })
+                            updateSectionField(cfgSec.key, f.name, nextJson)
+                            api.updateSection(config.slug, cfgSec.key, { [f.name]: nextJson }, selectedLang)
+                              .then(() => { showToast("Hero media cleared"); load() })
+                              .catch(err => showToast(err.message || "Clear failed", false))
+                          }}
+                        />
+                      ) : (f.type === "image" || f.type === "video") ? (
+                        <ImageDropzone
+                          value={form[f.name]}
+                          module={module}
+                          onChange={(val) => {
+                            if (val instanceof File) {
+                              setUploadingKey(cfgSec.key)
+                              let converting = false
+                              uploadsApi.upload(val)
+                                .then(res => {
+                                  converting = Boolean(res.processing)
+                                  updateSectionField(cfgSec.key, f.name, res.url)
+                                  // Images/videos save immediately on upload — no separate "Save" click
+                                  // needed, so a selected image/video can never be lost by forgetting it.
+                                  return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, selectedLang)
+                                })
+                                .then(() => { showToast(converting ? VIDEO_CONVERTING_TOAST : f.type === "video" ? "Video uploaded and saved" : "Image uploaded and saved"); load() })
+                                .catch(err => showToast(err.message || "Upload failed", false))
+                                .finally(() => setUploadingKey(null))
+                            } else {
+                              updateSectionField(cfgSec.key, f.name, "")
+                              api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, selectedLang).then(load).catch(() => {})
+                            }
+                          }}
+                          uploading={uploadingKey === cfgSec.key}
+                          label={f.label}
+                          isVideo={f.type === "video"}
+                        />
+                      ) : f.type === "cataloguePdfs" ? (
+                        <CataloguePdfsEditor
+                          section={findSection(cfgSec.key)}
+                          pageSlug={config.slug}
+                          sectionKey={cfgSec.key}
+                          api={api}
+                          onSaved={load}
+                          showToast={showToast}
+                        />
+                      ) : f.type === "pdf" ? (
+                        <div style={{ display: "grid", gap: 8 }}>
+                          {form[f.name] ? (
+                            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", border: "1px solid #e5e5ea", borderRadius: 6, background: "#fafafa" }}>
+                              <span style={{ fontSize: "0.72rem", fontWeight: 800, color: "#B91C1C" }}>PDF</span>
+                              <a href={form[f.name]} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {decodeURIComponent(String(form[f.name]).split("/").pop() || "catalogue.pdf")}
+                              </a>
                               <button
                                 type="button"
-                                onClick={() => setPhotoPickerFor({ sectionKey: cfgSec.key, itemId: item.id })}
-                                disabled={uploadingItemId === item.id}
-                                style={{ ...s.btnGhost, height: 28, padding: "0 12px", fontSize: "0.7rem", marginBottom: 4 }}
+                                onClick={() => {
+                                  updateSectionField(cfgSec.key, f.name, "")
+                                  api.updateSection(config.slug, cfgSec.key, { [f.name]: "" }, selectedLang)
+                                    .then(() => { showToast("PDF removed"); load() })
+                                    .catch(err => showToast(err.message || "Remove failed", false))
+                                }}
+                                style={{ border: "none", background: "none", cursor: "pointer", fontSize: "0.75rem", color: "#6b7280" }}
                               >
-                                Choose from trip photos
+                                Remove
                               </button>
-                            )}
-                          </div>
-                          <ImageDropzone
-                            value={iform.image_url}
-                            module={module}
-                            onChange={(val) => {
-                              if (val instanceof File) {
-                                setUploadingItemId(item.id)
-                                uploadsApi.upload(val)
-                                  .then(res => {
-                                    updateItemField(item.id, "image_url", res.url)
-                                    // Images save immediately on upload — no separate "Save"
-                                    // click needed, so a selected image can never be lost.
-                                    return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url }, selectedLang)
-                                  })
-                                  .then(() => { showToast("Image uploaded and saved"); load() })
-                                  .catch(err => showToast(err.message || "Upload failed", false))
-                                  .finally(() => setUploadingItemId(null))
-                              } else {
-                                updateItemField(item.id, "image_url", "")
-                                api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }, selectedLang).then(load).catch(() => {})
-                              }
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: "0.75rem", color: C.subtle }}>No PDF uploaded — visitors still give their email, and the email contains a link to the catalogue page instead.</div>
+                          )}
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            disabled={uploadingKey === cfgSec.key}
+                            onChange={e => {
+                              const file = e.target.files?.[0]
+                              e.target.value = ""
+                              if (!file) return
+                              setUploadingKey(cfgSec.key)
+                              itineraryDocsApi.upload(file)
+                                .then(res => {
+                                  updateSectionField(cfgSec.key, f.name, res.url)
+                                  return api.updateSection(config.slug, cfgSec.key, { [f.name]: res.url }, selectedLang)
+                                })
+                                .then(() => { showToast("PDF uploaded and saved"); load() })
+                                .catch(err => showToast(err.message || "Upload failed", false))
+                                .finally(() => setUploadingKey(null))
                             }}
-                            uploading={uploadingItemId === item.id}
-                            label={fieldLabel("image_url", `Item Image`)}
                           />
+                          {uploadingKey === cfgSec.key && <div style={{ fontSize: "0.75rem", color: C.subtle }}>Uploading…</div>}
                         </div>
+                      ) : f.type === "heroStyling" ? (
+                        <HeroStylingEditor
+                          value={form[f.name]}
+                          onChange={(nextJson) => updateSectionField(cfgSec.key, f.name, nextJson)}
+                          previewHeading={form.title}
+                          previewSubtitle={form.subtitle}
+                        />
+                      ) : f.type === "mapColors" ? (
+                        <MapColorsEditor
+                          value={form[f.name]}
+                          onChange={(nextJson) => updateSectionField(cfgSec.key, f.name, nextJson)}
+                        />
+                      ) : f.type === "jsonSelect" ? (
+                        (() => {
+                          let cfg = {}
+                          try { cfg = form.media_json ? JSON.parse(form.media_json) : {} } catch { cfg = {} }
+                          return (
+                            <select
+                              style={{ ...s.input, cursor: "pointer" }}
+                              value={cfg[f.jsonKey] || (f.options?.[0]?.value ?? "")}
+                              onChange={e => updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...cfg, [f.jsonKey]: e.target.value }))}
+                            >
+                              {(f.options || []).map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                            </select>
+                          )
+                        })()
+                      ) : f.type === "visibility" ? (
+                        // Show/hide switch stored in the section's language-independent media_json.
+                        (() => {
+                          let cfg = {}
+                          try { cfg = form.media_json ? JSON.parse(form.media_json) : {} } catch { cfg = {} }
+                          return (
+                            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.82rem", cursor: "pointer" }}>
+                              <input
+                                type="checkbox"
+                                checked={!!cfg.hidden}
+                                onChange={e => updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...cfg, hidden: e.target.checked }))}
+                              />
+                              Hide this section on the website (all languages)
+                            </label>
+                          )
+                        })()
+                      ) : f.type === "select" ? (
+                        <select
+                          style={{ ...s.input, cursor: "pointer" }}
+                          value={f.jsonMirror ? selectValue(f, form) : (form[f.name] || (f.options?.[0]?.value ?? ""))}
+                          onChange={e => {
+                            updateSectionField(cfgSec.key, f.name, e.target.value)
+                            if (f.jsonMirror) updateSectionField(cfgSec.key, "media_json", JSON.stringify({ ...parseJsonObject(form.media_json), [f.jsonMirror]: e.target.value }))
+                          }}
+                        >
+                          {(f.options || []).map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
+                      ) : f.type === "richtext" ? (
+                        <CmsRichTextField
+                          value={form[f.name]}
+                          onChange={(val) => updateSectionField(cfgSec.key, f.name, val)}
+                          placeholder={richFallbackPlaceholder(secKey, f.name)}
+                          ariaLabel={f.label}
+                        />
+                      ) : f.type === "imageList" ? (
+                        (() => {
+                          const { images, fromLegacy } = imageListOf(form, f)
+                          return (
+                            <ImageListEditor
+                              images={images}
+                              fromLegacy={fromLegacy}
+                              busy={uploadingKey === cfgSec.key}
+                              onAdd={(files) => uploadImageList(cfgSec.key, f, files)}
+                              onRemove={(idx) => {
+                                if (!window.confirm("Remove this image from the slideshow?")) return
+                                saveImageList(cfgSec.key, f, list => list.filter((_, i) => i !== idx), "Image removed")
+                              }}
+                              onMove={(idx, dir) => saveImageList(cfgSec.key, f, list => {
+                                const next = [...list]
+                                const target = idx + dir
+                                if (target < 0 || target >= next.length) return next
+                                const [moved] = next.splice(idx, 1)
+                                next.splice(target, 0, moved)
+                                return next
+                              }, "Order saved")}
+                            />
+                          )
+                        })()
+                      ) : f.type === "textarea" ? (
+                        <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                      ) : (
+                        <input type="text" style={s.input} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                       )}
-                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                        <button onClick={() => handleDeleteItem(cfgSec.key, item.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
-                        <button onClick={() => handleSaveItem(cfgSec.key, item.id)} disabled={savingItemId === item.id} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
-                          {savingItemId === item.id ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
+                      {form[f.name] && englishOf(secKey, f.name).trim() && <div style={fallbackHintStyle}>English: {englishHint(englishOf(secKey, f.name))}</div>}
+                      {f.help && <div style={{ fontSize: "0.72rem", color: C.subtle, marginTop: 4, lineHeight: 1.4 }}>{f.help}</div>}
+                    </Field>
+                  ))}
+
+                  {cfgSec.fields.length > 0 && !cfgSec.autoSaves && (
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: cfgSec.hasItems ? 20 : 0 }}>
+                      <button onClick={() => handleSaveSection(cfgSec.key)} disabled={savingKey === cfgSec.key} style={s.btnPrimary}>
+                        {savingKey === cfgSec.key ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
+                      </button>
+                    </div>
+                  )}
+
+                  {cfgSec.hasItems && (
+                    <div style={{ background: C.bg, borderRadius: 8, padding: 16 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                        <span style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid }}>{cfgSec.itemsLabel} ({items.length})</span>
+                        <button onClick={() => handleAddItem(cfgSec.key, items)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
+                          {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
                         </button>
                       </div>
+                      <div style={{ fontSize: "0.7rem", color: C.subtle, marginBottom: 12 }}>{cfgSec.itemsHelp || cfgSec.itemsLabel}</div>
+
+                      {items.length === 0 ? (
+                        <div style={{ fontSize: "0.78rem", color: C.subtle, padding: "8px 0" }}>{t("content.no_items", "No items yet.")}</div>
+                      ) : items.map((item, idx) => {
+                        const iform = itemForms[item.id] || { title: "", subtitle: "", image_url: "", link_url: "" }
+                        // Which sub-fields this item type actually needs — e.g. a
+                        // plain bullet only needs Title; a discount tier needs
+                        // Title+Body; a link needs Title+Link URL. Defaults to the
+                        // full set for backward compatibility.
+                        const itemFields = cfgSec.itemFields || ["title", "subtitle", "body", "link_url", "image_url"]
+                        const fieldLabel = (name, fallback) => (cfgSec.itemFieldLabels && cfgSec.itemFieldLabels[name]) || fallback
+                        const imageType = cfgSec.itemFieldTypes?.image_url || "image"
+                        // Opt-in rich text per item field: itemFieldTypes { title|body: "richtext" }.
+                        const isRichItemField = (name) => cfgSec.itemFieldTypes?.[name] === "richtext"
+                        // Visible label above each field (placeholders disappear once a field is filled).
+                        const itemLabel = (name, fallback) => <span style={itemLabelStyle}>{fieldLabel(name, fallback)}</span>
+                        // Item showing the English fallback (city pages): empty fields, English as a hint.
+                        const itemKey = `i:${item.id}`
+                        const itemIsFallback = FALLBACK_TEXT_FIELDS.some(n => itemFields.includes(n) && englishOf(itemKey, n).trim())
+                        const itemEnglishHint = (name) => (iform[name] && englishOf(itemKey, name).trim()
+                          ? <div style={{ ...fallbackHintStyle, marginTop: 2, marginBottom: 4 }}>English: {englishHint(englishOf(itemKey, name))}</div>
+                          : null)
+                        return (
+                          <div key={item.id} style={{ background: C.white, border: `1px solid ${itemIsFallback ? "#fae6b8" : C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                            {itemIsFallback && (
+                              <div style={{ fontSize: "0.7rem", color: "#875f10", marginBottom: 6 }}>
+                                No {CMS_LANG_NAMES[selectedLang] || selectedLang} text yet — the website shows the English text. Only the fields you type are saved.
+                              </div>
+                            )}
+                            <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "flex-end" }}>
+                              {(!itemFields.includes("title") && module === "tours") ? (
+                                <span style={{ flex: 1, fontSize: "0.74rem", fontWeight: 600, color: C.subtle, paddingLeft: 4, alignSelf: "center" }}>Item #{idx + 1}</span>
+                              ) : isRichItemField("title") ? (
+                                // A <div>, not a <label>: a label would forward clicks to the toolbar buttons.
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  {itemLabel("title", "Title")}
+                                  <CmsRichTextField
+                                    compact
+                                    value={iform.title}
+                                    onChange={(val) => updateItemField(item.id, "title", val)}
+                                    placeholder={richFallbackPlaceholder(itemKey, "title")}
+                                    ariaLabel={fieldLabel("title", "Title")}
+                                  />
+                                </div>
+                              ) : (
+                                <label style={{ flex: 1, minWidth: 0, margin: 0 }}>
+                                  {itemLabel("title", "Title")}
+                                  <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "title", fieldLabel("title", "Title"))} />
+                                </label>
+                              )}
+                              <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={{ ...s.btnIcon, height: 34 }} title="Move up" aria-label="Move up">↑</button>
+                              <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={{ ...s.btnIcon, height: 34 }} title="Move down" aria-label="Move down">↓</button>
+                            </div>
+                            {itemFields.includes("title") && itemEnglishHint("title")}
+                            {itemFields.includes("subtitle") && (
+                              <label style={{ display: "block", margin: "0 0 8px" }}>
+                                {itemLabel("subtitle", "Subtitle (optional)")}
+                                <input type="text" style={{ ...s.input, height: 34 }} value={iform.subtitle} onChange={e => updateItemField(item.id, "subtitle", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "subtitle", fieldLabel("subtitle", "Subtitle (optional)"))} />
+                                {itemEnglishHint("subtitle")}
+                              </label>
+                            )}
+                            {itemFields.includes("body") && isRichItemField("body") && (
+                              <div style={{ margin: "0 0 8px" }}>
+                                {itemLabel("body", "Body (optional)")}
+                                <CmsRichTextField
+                                  compact
+                                  value={iform.body || ""}
+                                  onChange={(val) => updateItemField(item.id, "body", val)}
+                                  placeholder={richFallbackPlaceholder(itemKey, "body")}
+                                  ariaLabel={fieldLabel("body", "Body (optional)")}
+                                />
+                                {itemEnglishHint("body")}
+                              </div>
+                            )}
+                            {itemFields.includes("body") && !isRichItemField("body") && (
+                              <label style={{ display: "block", margin: "0 0 8px" }}>
+                                {itemLabel("body", "Body (optional)")}
+                                <textarea style={{ ...s.textarea, minHeight: 50, display: "block" }} value={iform.body || ""} onChange={e => updateItemField(item.id, "body", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "body", fieldLabel("body", "Body (optional)"))} />
+                                {itemEnglishHint("body")}
+                              </label>
+                            )}
+                            {itemFields.includes("link_url") && (
+                              <label style={{ display: "block", margin: "0 0 8px" }}>
+                                {itemLabel("link_url", "Link URL (optional)")}
+                                <input type="text" style={{ ...s.input, height: 34 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
+                              </label>
+                            )}
+                            {itemFields.includes("image_url") && imageType === "icon" && (
+                              <div style={{ marginBottom: 8 }}>
+                                {itemLabel("image_url", "Icon")}
+                                <IconPicker
+                                  value={iform.image_url}
+                                  busy={uploadingItemId === item.id}
+                                  onChange={(val) => saveItemImage(cfgSec.key, item.id, val, val ? "Icon saved" : "Icon removed")}
+                                />
+                              </div>
+                            )}
+                            {itemFields.includes("image_url") && imageType !== "icon" && (
+                              <div style={{ marginBottom: 8 }}>
+                                <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                                  {itemLabel("image_url", "Image")}
+                                  {imageType === "tripPhoto" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPhotoPickerFor({ sectionKey: cfgSec.key, itemId: item.id })}
+                                      disabled={uploadingItemId === item.id}
+                                      style={{ ...s.btnGhost, height: 28, padding: "0 12px", fontSize: "0.7rem", marginBottom: 4 }}
+                                    >
+                                      Choose from trip photos
+                                    </button>
+                                  )}
+                                </div>
+                                <ImageDropzone
+                                  value={iform.image_url}
+                                  module={module}
+                                  onChange={(val) => {
+                                    if (val instanceof File) {
+                                      setUploadingItemId(item.id)
+                                      uploadsApi.upload(val)
+                                        .then(res => {
+                                          updateItemField(item.id, "image_url", res.url)
+                                          // Images save immediately on upload — no separate "Save"
+                                          // click needed, so a selected image can never be lost.
+                                          return api.updateItem(config.slug, cfgSec.key, item.id, { image_url: res.url }, selectedLang)
+                                        })
+                                        .then(() => { showToast("Image uploaded and saved"); load() })
+                                        .catch(err => showToast(err.message || "Upload failed", false))
+                                        .finally(() => setUploadingItemId(null))
+                                    } else {
+                                      updateItemField(item.id, "image_url", "")
+                                      api.updateItem(config.slug, cfgSec.key, item.id, { image_url: "" }, selectedLang).then(load).catch(() => {})
+                                    }
+                                  }}
+                                  uploading={uploadingItemId === item.id}
+                                  label={fieldLabel("image_url", `Item Image`)}
+                                />
+                              </div>
+                            )}
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                              <button onClick={() => handleDeleteItem(cfgSec.key, item.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+                              <button onClick={() => handleSaveItem(cfgSec.key, item.id)} disabled={savingItemId === item.id} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
+                                {savingItemId === item.id ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {cfgSec.autoAfter && <AutoPartNote text={cfgSec.autoAfter} />}
+          </Fragment>
         )
       })}
 

@@ -7,6 +7,8 @@ import { tripsApi, bookingsApi, crmApi, inquiriesApi, translationsApi } from "..
 import { translateTour, SUPPORTED_LANGUAGES, translationSource, translationSourceNote } from "../lib/translator"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
+import { TourBookingCalendar } from "../features/tours/TourBookingCalendar"
+import { isoList, pruneForSave, toIsoDay } from "../features/tours/tourCalendar"
 import {
   ArrowLeft,
   Users,
@@ -1188,6 +1190,7 @@ function TourOpportunitiesTab({ tourId, showToast }) {
 //  SCHEDULE & DATES TAB FOR TOUR
 // ════════════════════════════════════════
 function TourScheduleTab({ tourId, tourSummary, showToast }) {
+  const { t } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [newDate, setNewDate] = useState("")
@@ -1195,6 +1198,11 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
   const [departures, setDepartures] = useState([])
   const [operatingDays, setOperatingDays] = useState([])
   const [tourBookings, setTourBookings] = useState([])
+  // Client feedback 04/12: dates opened / closed by hand in the booking calendar.
+  const [openDates, setOpenDates] = useState([])
+  const [closedDates, setClosedDates] = useState([])
+  const [bookingsByDay, setBookingsByDay] = useState({})
+  const [dirty, setDirty] = useState(false)
 
   const ALL_DAYS = [
     { key: "mon", label: "Monday" },
@@ -1218,6 +1226,21 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
         }
         setDepartures(meta.departures || [])
         setOperatingDays(meta.operating_days || [])
+        setOpenDates(isoList(meta.open_dates))
+        setClosedDates(isoList(meta.closed_dates))
+        setDirty(false)
+        // Online bookings per departure day (badge on the calendar).
+        tripsApi.getBookings(tourId)
+          .then(list => {
+            const counts = {}
+            for (const b of Array.isArray(list) ? list : []) {
+              const day = toIsoDay(b.departure_date)
+              if (!day || String(b.status || "").toLowerCase() === "cancelled") continue
+              counts[day] = (counts[day] || 0) + 1
+            }
+            setBookingsByDay(counts)
+          })
+          .catch(() => setBookingsByDay({}))
         try {
           const bList = await getInquiriesAndLocalBookingsForTour(tourId, t.title, t.destination)
           setTourBookings(bList)
@@ -1235,6 +1258,14 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
     setOperatingDays(prev =>
       prev.includes(dayKey) ? prev.filter(d => d !== dayKey) : [...prev, dayKey]
     )
+    setDirty(true)
+  }
+
+  const calendarRules = { operatingDays, departures, openDates, closedDates }
+  const handleCalendarChange = (next) => {
+    setOpenDates(next.openDates || [])
+    setClosedDates(next.closedDates || [])
+    setDirty(true)
   }
 
   const handleAddDeparture = () => {
@@ -1246,10 +1277,12 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
     const updated = [...departures, { date: newDate, capacity: Number(capacity || 10), booked: 0 }].sort((a, b) => a.date.localeCompare(b.date))
     setDepartures(updated)
     setNewDate("")
+    setDirty(true)
   }
 
   const handleRemoveDeparture = (targetDate) => {
     setDepartures(prev => prev.filter(d => d.date !== targetDate))
+    setDirty(true)
   }
 
   const handleSave = async () => {
@@ -1264,10 +1297,13 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
       }
       meta.departures = departures
       meta.operating_days = operatingDays
+      meta.open_dates = pruneForSave(openDates)
+      meta.closed_dates = pruneForSave(closedDates)
 
       await tripsApi.update(tourId, {
         trip_metadata: JSON.stringify(meta)
       })
+      setDirty(false)
       showToast("Tour schedule & departure dates saved successfully!")
     } catch (e) {
       showToast(e.message || "Failed to save schedule", "error")
@@ -1278,6 +1314,18 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div style={{ ...s.cardFlat, padding: 24 }}>
+        <h3 style={{ margin: "0 0 6px 0", fontSize: "0.95rem", color: C.dark }}>{t("tourCalendar.title", "Booking calendar")}</h3>
+        <p style={{ margin: "0 0 16px 0", fontSize: "0.8rem", color: C.muted, lineHeight: 1.5 }}>
+          {t("tourCalendar.intro", "Which dates visitors can choose under “Book Now” on the website. Click a green day to close it, or a grey day to open it; click a changed day again to undo. Shift+click applies the same change to every day since your previous click. Changes go live when you save.")}
+        </p>
+        {loading ? (
+          <div style={{ padding: 20, textAlign: "center", color: C.subtle }}>…</div>
+        ) : (
+          <TourBookingCalendar rules={calendarRules} onChange={handleCalendarChange} bookingsByDay={bookingsByDay} />
+        )}
+      </div>
+
       <div style={{ ...s.cardFlat, padding: 24 }}>
         <h3 style={{ margin: "0 0 16px 0", fontSize: "0.95rem", color: C.dark }}>Weekly Operating Days</h3>
         <p style={{ margin: "0 0 16px 0", fontSize: "0.8rem", color: C.muted }}>
@@ -1388,7 +1436,12 @@ function TourScheduleTab({ tourId, tourSummary, showToast }) {
         )}
       </div>
 
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12, position: "sticky", bottom: 0, padding: "12px 0", background: "linear-gradient(to top, #f5f5f5 70%, rgba(245,245,245,0))" }}>
+        {dirty && (
+          <span role="status" style={{ fontSize: "0.8rem", fontWeight: 600, color: "#B45309", background: "#FFFBEB", border: "1px solid #FCD34D", borderRadius: 999, padding: "4px 10px" }}>
+            {t("tourCalendar.unsaved", "Unsaved changes")}
+          </span>
+        )}
         <button type="button" onClick={handleSave} disabled={saving} style={s.btnPrimary}>
           {saving ? "Saving Schedule..." : "Save Schedule & Departure Dates"}
         </button>
