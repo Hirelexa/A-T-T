@@ -20,6 +20,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { GripVertical, ArrowUp, ArrowDown, ArrowLeftRight, Trash2 } from "lucide-react"
+import AutoGrowTextarea from "../../components/AutoGrowTextarea"
 
 /**
  * "What's included" editor (client 2.1): Included / Not included lists that can
@@ -45,10 +46,16 @@ const iconBtn = {
   cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#6B7280", flexShrink: 0, padding: 0,
 }
 
+// The item text wraps onto several lines instead of being cut off by a
+// one-line input in the narrow sidebar (client feedback 05/12 #5).
+function wrappingTextStyle(inputStyle) {
+  return { ...inputStyle, height: undefined, minHeight: 42, padding: "10px 12px", lineHeight: 1.45, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }
+}
+
 function Row({ item, listKey, index, count, inputStyle, onText, onMove, onSwap, onDelete, overlay = false }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, data: { listKey } })
   const style = {
-    display: "flex", gap: 6, alignItems: "center",
+    display: "flex", gap: 6, alignItems: "flex-start",
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging && !overlay ? 0.35 : 1,
@@ -66,20 +73,21 @@ function Row({ item, listKey, index, count, inputStyle, onText, onMove, onSwap, 
         aria-label={`Drag to reorder: ${item.text || "item"}`}
         title="Drag to reorder or move to the other list"
         className="incl-drag-handle"
-        style={{ ...iconBtn, border: "none", background: "transparent", cursor: overlay || isDragging ? "grabbing" : "grab", touchAction: "none" }}
+        style={{ ...iconBtn, marginTop: 7, border: "none", background: "transparent", cursor: overlay || isDragging ? "grabbing" : "grab", touchAction: "none" }}
       >
         <GripVertical size={16} />
       </button>
-      <input
+      <AutoGrowTextarea
+        singleLine
         value={item.text || ""}
         onChange={e => onText(e.target.value)}
-        style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+        style={{ ...wrappingTextStyle(inputStyle), flex: 1, minWidth: 0 }}
         aria-label={listKey === "inclusions" ? "Included item" : "Not included item"}
       />
-      <button type="button" style={{ ...iconBtn, opacity: index === 0 ? 0.35 : 1 }} disabled={index === 0} onClick={() => onMove(-1)} title="Move up" aria-label="Move up"><ArrowUp size={14} /></button>
-      <button type="button" style={{ ...iconBtn, opacity: index === count - 1 ? 0.35 : 1 }} disabled={index === count - 1} onClick={() => onMove(1)} title="Move down" aria-label="Move down"><ArrowDown size={14} /></button>
-      <button type="button" style={iconBtn} onClick={onSwap} title={listKey === "inclusions" ? "Move to Not included" : "Move to Included"} aria-label="Move to the other list"><ArrowLeftRight size={14} /></button>
-      <button type="button" style={{ ...iconBtn, color: "#EF4444" }} onClick={onDelete} title="Delete" aria-label="Delete"><Trash2 size={14} /></button>
+      <button type="button" style={{ ...iconBtn, marginTop: 7, opacity: index === 0 ? 0.35 : 1 }} disabled={index === 0} onClick={() => onMove(-1)} title="Move up" aria-label="Move up"><ArrowUp size={14} /></button>
+      <button type="button" style={{ ...iconBtn, marginTop: 7, opacity: index === count - 1 ? 0.35 : 1 }} disabled={index === count - 1} onClick={() => onMove(1)} title="Move down" aria-label="Move down"><ArrowDown size={14} /></button>
+      <button type="button" style={{ ...iconBtn, marginTop: 7 }} onClick={onSwap} title={listKey === "inclusions" ? "Move to Not included" : "Move to Included"} aria-label="Move to the other list"><ArrowLeftRight size={14} /></button>
+      <button type="button" style={{ ...iconBtn, marginTop: 7, color: "#EF4444" }} onClick={onDelete} title="Delete" aria-label="Delete"><Trash2 size={14} /></button>
     </div>
   )
 }
@@ -258,7 +266,7 @@ export default function InclusionsDnd({ inclusions, exclusions, onChange, inputS
           {activeItem ? (
             <div style={{ display: "flex", gap: 6, alignItems: "center", background: "#fff", borderRadius: 8, boxShadow: "0 12px 28px rgba(15,23,42,0.22)", padding: 4, cursor: "grabbing", fontFamily: "inherit" }}>
               <GripVertical size={16} color="#475569" />
-              <div style={{ ...inputStyle, flex: 1, display: "flex", alignItems: "center", background: "#fff" }}>{activeItem.text}</div>
+              <div style={{ ...wrappingTextStyle(inputStyle), flex: 1, background: "#fff" }}>{activeItem.text}</div>
             </div>
           ) : null}
         </DragOverlay>,
