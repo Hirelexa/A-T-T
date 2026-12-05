@@ -150,6 +150,8 @@ export const tripsApi = {
   addItineraryDay: (id, data)           => json(`/trips/${id}/itinerary`,            { method: "POST",   body: JSON.stringify(data) }),
   updateItineraryDay: (id, dayId, data) => json(`/trips/${id}/itinerary/${dayId}`,   { method: "PUT",    body: JSON.stringify(data) }),
   deleteItineraryDay: (id, dayId)       => json(`/trips/${id}/itinerary/${dayId}`,   { method: "DELETE" }),
+  // Every day id of the trip in the new order (drag & drop / ↑↓ in the wizard).
+  reorderItinerary: (id, ids)           => json(`/trips/${id}/itinerary/reorder`,    { method: "PUT",    body: JSON.stringify({ ids }) }),
   listCategories:  ()                   => json("/trips/categories"),
   getSummary:      (id)          => json(`/trips/${id}/summary`),
   getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),
@@ -616,6 +618,17 @@ export const cmsPagesApi = {
   createItem:    (slug, sectionKey, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items${lang ? `?lang=${lang}` : ""}`, { method: "POST", body: JSON.stringify(data) }),
   updateItem:    (slug, sectionKey, itemId, data, lang) => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}${lang ? `?lang=${lang}` : ""}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteItem:    (slug, sectionKey, itemId)  => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
+}
+
+// ── SEO per page (client feedback 05/12, contract C5) ───
+// Trips CMS page "seo", one section per site path: section_key "path:" + path
+// (e.g. "path:/trips"). Per language: title = meta title, subtitle = meta
+// description, image_url = social image, body = keywords; media_json
+// {"noindex": bool} is language-independent. The key contains "/", so it is
+// URL-encoded (the backend route takes the section key as a path parameter).
+export const seoApi = {
+  getAll:   (lang = "ENG")            => json(`/cms/pages/seo?lang=${lang}`),
+  savePath: (path, data, lang = "ENG") => json(`/cms/pages/seo/sections/${encodeURIComponent(`path:${path}`)}?lang=${lang}`, { method: "PUT", body: JSON.stringify(data) }),
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────

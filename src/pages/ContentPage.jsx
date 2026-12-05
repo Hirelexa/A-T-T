@@ -1,5 +1,5 @@
-import { Fragment, useState, useEffect, useCallback, useId, useMemo, useRef } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { contentApi, packagesApi, testimonialsApi, eventCategoriesApi, eventOffersApi, eventProcessStepsApi, statsApi, pageGalleriesApi, isAdmin, siteStatsApi, reviewsApi, uploadsApi, itineraryDocsApi, cmsPagesApi, toursCmsPagesApi, cmsFormsApi, tripsCmsFormsApi, websiteTripsApi, toursApi, paymentsApi } from "../lib/api"
@@ -12,6 +12,8 @@ import CustomPagesContent from "../components/CustomPagesContent"
 import CataloguePdfsEditor from "../components/CataloguePdfsEditor"
 import TripsReviewsManager from "../components/TripsReviewsManager"
 import IconPicker, { IconGlyph } from "../components/IconPicker"
+import ImageDropzone from "../components/ImageDropzone"
+import SeoEditor from "../components/SeoEditor"
 import TripPhotoPicker from "../components/TripPhotoPicker"
 import { formatDate } from "../utils/dates"
 import DateInput from "../components/DateInput"
@@ -39,7 +41,7 @@ const TABS = [
   { id: "tour-packages-page", label: "Tour Packages — Page Content", modules: ["tours"], pageKey: "tour-packages" },
   { id: "tours-display-page", label: "Tours Catalogue Page", modules: ["tours"], pageKey: "tours-display" },
   { id: "destinations-page", label: "Destinations Page", modules: ["tours"], pageKey: "destinations" },
-  { id: "city-pages", label: "City Pages (hero, texts, SEO)", modules: ["tours"] },
+  { id: "city-pages", label: "City Pages (city, texts, SEO)", modules: ["tours"] },
   { id: "blog-page", label: "Blog Listing Page", modules: ["tours"], pageKey: "blog" },
   { id: "reviews-page", label: "Reviews Listing Page", modules: ["tours"], pageKey: "reviews" },
   { id: "newsletter-page", label: "Newsletter Page", modules: ["tours"], pageKey: "newsletter" },
@@ -69,10 +71,16 @@ const TABS = [
 //
 // Optional per-section keys used by the generic editor (GenericPageContent):
 //   help / itemsHelp            — explanatory text under the section / item list
-//   itemFieldTypes              — { image_url: "icon" | "tripPhoto" } (default: image upload)
+//   itemFieldTypes              — { image_url: "icon" | "tripPhoto" } (default: image upload);
+//                                 { link_url: "image" } = link_url holds an uploaded picture
+//                                 (upload field, saved on upload, same in every language)
 //   fixedLang                   — always save the section in this language (e.g. "ENG")
 // Field-level: type "icon" (IconPicker); `jsonMirror` on a select also stores
 // the value in the section's language-independent media_json under that key.
+// Trips pages with an SEO card at the end of their editor (client feedback
+// 05/12, C5): page key → path on the trips website.
+const TRIPS_SEO_PATHS = { home: "/", trips: "/trips", club: "/club", services: "/services", about: "/about", contact: "/contact" }
+
 const PENALTY_ROWS_HELP = "Rows appear in this order; edit per language with the language selector. Adding, deleting or moving a row applies to every language."
 
 const TRIPS_PAGE_CONFIGS = {
@@ -211,7 +219,7 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Section Eyebrow (e.g. Privileges & Benefits)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Why Join the Club)", type: "text" },
         { name: "body", label: "Intro Narrative / Description", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon. The Passport benefit (always shown, under these cards) is set in “Passport — Club benefit” below.", itemFields: ["subtitle", "title", "body", "image_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon" }, itemFieldTypes: { image_url: "icon" } },
+      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon and an optional picture shown at the top of the card (landscape photos work best; cards without a picture show only the icon and text). The picture is saved as soon as it is uploaded and is the same in every language. The Passport benefit (always shown, under these cards) is set in “Passport — Club benefit” below.", itemFields: ["subtitle", "title", "body", "image_url", "link_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon", link_url: "Picture (optional)" }, itemFieldTypes: { image_url: "icon", link_url: "image" } },
       { key: "passport_benefit", label: "Passport — Club benefit (included with membership)", help: "The Artchitectours Passport is part of the Club membership: there is no separate passport registration or form. It is shown as its own block in 'Why join the club' with an 'Included with Club membership' badge, the discount tiers and the picture (Contact Page → Passport sections), and a button to the membership application form below. Empty fields use the default texts.", fields: [
         { name: "subtitle", label: "Card number / tag (e.g. 05)", type: "text" },
         { name: "title", label: "Title (default: Your Artchitectours Passport)", type: "text" },
@@ -1013,152 +1021,6 @@ function fmtDate(d) {
   return formatDate(d, "—")
 }
 
-function ImageDropzone({ value, onChange, uploading, label = "Cover Image", isVideo = false, module }) {
-  const [dragActive, setDragActive] = useState(false)
-  const { t } = useLanguage()
-
-  const resolvedValue = useMemo(() => {
-    if (!value) return "";
-    if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("data:")) {
-      return value;
-    }
-    // relative asset paths need to point to the correct frontend module port
-    const prefix = module === "tours" ? "http://localhost:5174" : "http://localhost:8080";
-    return `${prefix}${value.startsWith("/") ? "" : "/"}${value}`;
-  }, [value, module]);
-
-  // Must be unique per instance, not derived from `label` — multiple
-  // dropzones on one page (e.g. repeated items) commonly share the same
-  // label, and a duplicate DOM id makes getElementById always resolve to
-  // the FIRST matching input, silently redirecting every other dropzone's
-  // click/upload to that one field.
-  const inputId = `file-input-${useId()}`
-
-  const handleDrag = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true)
-    } else if (e.type === "dragleave") {
-      setDragActive(false)
-    }
-  }
-
-  const handleDrop = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setDragActive(false)
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      onChange(e.dataTransfer.files[0])
-    }
-  }
-
-  const handleChange = (e) => {
-    e.preventDefault()
-    if (e.target.files && e.target.files[0]) {
-      onChange(e.target.files[0])
-    }
-  }
-
-  const dropzoneStyle = {
-    width: "100%",
-    minHeight: 140,
-    border: dragActive ? `2.5px dashed ${C.primary}` : `2.5px dashed ${C.border}`,
-    borderRadius: 12,
-    background: dragActive ? "#EDFDFE" : C.bg,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    cursor: "pointer",
-    transition: "all 0.23s cubic-bezier(0.4, 0, 0.2, 1)",
-    padding: 24,
-    boxSizing: "border-box",
-    position: "relative",
-    overflow: "hidden",
-  }
-
-  return (
-    <div 
-      style={dropzoneStyle}
-      onDragEnter={handleDrag}
-      onDragOver={handleDrag}
-      onDragLeave={handleDrag}
-      onDrop={handleDrop}
-      onClick={() => document.getElementById(inputId).click()}
-      onMouseEnter={e => {
-        if (!dragActive && !value) {
-          e.currentTarget.style.borderColor = C.primary
-          e.currentTarget.style.background = "#F2FDFE"
-        }
-      }}
-      onMouseLeave={e => {
-        if (!dragActive && !value) {
-          e.currentTarget.style.borderColor = C.border
-          e.currentTarget.style.background = C.bg
-        }
-      }}
-    >
-      <input 
-        type="file" 
-        id={inputId}
-        accept={isVideo ? "video/*" : "image/*"}
-        style={{ display: "none" }} 
-        onChange={handleChange} 
-        disabled={uploading} 
-      />
-      {uploading ? (
-        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-          <div className="spinner-loader" style={{ width: 28, height: 28, border: `3px solid rgba(37, 99, 235, 0.15)`, borderTop: `3px solid ${C.primary}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-          <style dangerouslySetInnerHTML={{__html: `
-            @keyframes spin {
-              0% { transform: rotate(0deg); }
-              100% { transform: rotate(360deg); }
-            }
-          `}} />
-          <span style={{ fontSize: "0.8rem", color: C.muted, fontWeight: 600, fontFamily: "inherit" }}>
-            {isVideo ? "Uploading cover video..." : "Uploading cover image..."}
-          </span>
-        </div>
-      ) : resolvedValue ? (
-        <div style={{ width: "100%", position: "relative", borderRadius: 8, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center" }} onClick={e => e.stopPropagation()}>
-          {(isVideo || /\.(mp4|mov|webm|m4v|ogv)(\?|#|$)/i.test(resolvedValue)) ? (
-            <video src={resolvedValue} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: 8, display: "block" }} />
-          ) : (
-            <img src={resolvedValue} alt="Preview" style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 8, display: "block" }} />
-          )}
-          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, opacity: 0, transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
-            <button onClick={() => document.getElementById(inputId).click()} style={{ ...s.btnGhost, background: "#fff", color: C.dark, border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
-              {isVideo ? "Change Video" : "Change Image"}
-            </button>
-            <button onClick={() => onChange(null)} style={{ ...s.btnGhost, background: C.red, color: "#fff", border: "none", fontSize: "0.76rem", padding: "8px 16px", height: "auto", fontWeight: 700, borderRadius: 6 }}>
-              Remove
-            </button>
-          </div>
-        </div>
-
-      ) : (
-        <div style={{ textAlign: "center", pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={dragActive ? C.primary : C.subtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 12, transition: "stroke 0.2s" }}>
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          <div style={{ fontSize: "0.82rem", fontWeight: 700, color: dragActive ? C.primary : C.dark, marginBottom: 4, transition: "color 0.2s" }}>
-            Drag & drop your cover {isVideo ? "video" : "image"} here
-          </div>
-          <div style={{ fontSize: "0.75rem", color: C.muted, fontWeight: 500 }}>
-            or <span style={{ color: C.primary, fontWeight: 700 }}>browse your device</span>
-          </div>
-          <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 8, letterSpacing: "0.02em" }}>
-            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB) · iPhone videos are converted so every browser can play them" : "Supports JPG, PNG, WEBP (Max 20MB)"}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ─── Hero media editor (Trips home hero: image(s) / video(s) + destination links) ──
 const HERO_MEDIA_MODES = [
   { code: "image",  label: "One Image (1080px)" },
@@ -1874,7 +1736,9 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
       num: f.subtitle || it.subtitle || `0${idx + 1}`,
       title: f.title || it.title || `Privilege 0${idx + 1}`,
       body: f.body || it.body || "",
-      icon: f.image_url || it.image_url || "Building2"
+      icon: f.image_url || it.image_url || "Building2",
+      // #3 (05/12): optional picture on top of the card (item link_url).
+      picture: (f.link_url !== undefined ? f.link_url : it.link_url) || ""
     }
   })
   // "Passport" benefit (section passport_benefit): always shown last on the
@@ -2068,7 +1932,12 @@ function ClubLivePreview({ sectionForms, itemForms, selectedLang, items = [] }) 
         {displayItems.length > 0 ? (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
             {displayItems.map((card, idx) => (
-              <div key={idx} style={{ background: "#ffffff", border: "1px solid #e5e5ea", borderRadius: 6, padding: 12 }}>
+              <div key={idx} style={{ background: "#ffffff", border: "1px solid #e5e5ea", borderRadius: 6, padding: 12, overflow: "hidden" }}>
+                {card.picture && (
+                  <div style={{ margin: "-12px -12px 10px", aspectRatio: "16 / 10", background: "#f2f2f7", overflow: "hidden" }}>
+                    <img src={card.picture} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                  </div>
+                )}
                 <div style={{ fontSize: "0.65rem", fontWeight: 800, color: "#f05d3b", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
                   <IconGlyph value={card.icon} size={16} color="#f05d3b" />
                   <span>{card.num}{card.passport ? " · Included with membership → membership form" : ""}</span>
@@ -2195,31 +2064,177 @@ function AutoPartNote({ text }) {
   )
 }
 
+// Form values of a Tours destination (same shape as CataloguePage
+// destinationToForm — the payload of toursApi.updateDestination).
+const cityToForm = (d) => ({
+  name: d?.name || "",
+  country: d?.country || "",
+  region: d?.region || "",
+  description: d?.description || "",
+  cover_image: d?.cover_image || "",
+  is_featured: !!d?.is_featured,
+  destination_type: d?.destination_type || "tours",
+})
+
+const sortCities = (list) => list.slice().sort((a, b) => (a.country || "").localeCompare(b.country || "") || (a.name || "").localeCompare(b.name || ""))
+
+// #19 (05/12): the destination record of the selected city, edited next to
+// its page texts — name, country, region, cover image, Featured.
+function CityDetailsCard({ city, cities, onSaved, showToast }) {
+  const [form, setForm] = useState(() => cityToForm(city))
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  // Keyed by city id (remounts on another city), so no reset effect: a cover
+  // upload or a save updates `city` without losing unsaved edits here.
+
+  const saved = cityToForm(city)
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  const currentSlug = publicCitySlug(city, cities)
+  const renamedSlug = form.name.trim() && form.name.trim() !== saved.name
+    ? publicCitySlug({ ...city, name: form.name.trim() }, cities.map(c => (c.id === city.id ? { ...c, name: form.name.trim() } : c)))
+    : currentSlug
+  const urlChanges = renamedSlug !== currentSlug
+
+  const handleSave = () => {
+    if (!form.name.trim() || !form.country.trim()) {
+      showToast("Name and Country are required", false)
+      return
+    }
+    if (urlChanges && !window.confirm(`Renaming changes the city page URL from /destinations/${currentSlug} to /destinations/${renamedSlug}. The page texts below are stored under the current URL and will not show on the new one. Rename anyway?`)) return
+    setSaving(true)
+    const payload = { ...form, name: form.name.trim(), country: form.country.trim(), region: form.region.trim() }
+    toursApi.updateDestination(city.id, payload)
+      .then(res => { onSaved({ ...city, ...payload, ...(res || {}) }); showToast("City details saved") })
+      .catch(e => showToast(e.message || "Save failed", false))
+      .finally(() => setSaving(false))
+  }
+
+  // The cover image saves on upload (only that field, so other unsaved edits stay unsaved).
+  const handleCover = (file) => {
+    setUploading(true)
+    const run = file instanceof File
+      ? uploadsApi.upload(file).then(res => {
+          if (!res?.url) throw new Error("Upload failed")
+          return toursApi.updateDestination(city.id, { cover_image: res.url }).then(r => ({ url: res.url, rec: r }))
+        })
+      : toursApi.updateDestination(city.id, { cover_image: "" }).then(r => ({ url: "", rec: r }))
+    run
+      .then(({ url, rec }) => {
+        setForm(p => ({ ...p, cover_image: url }))
+        onSaved({ ...city, ...(rec || {}), cover_image: url })
+        showToast(url ? "Cover image uploaded and saved" : "Cover image removed")
+      })
+      .catch(e => showToast(e.message || "Upload failed", false))
+      .finally(() => setUploading(false))
+  }
+
+  return (
+    <div style={{ ...s.card, marginBottom: 20 }} data-testid="city-details-card">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: "0.92rem", color: C.dark }}>City details</div>
+          <div style={{ fontSize: "0.74rem", color: C.subtle, marginTop: 2 }}>The destination itself: used by this page, the Tours destinations list, filters and the home page. Same in every language.</div>
+        </div>
+        {dirty && <Badge label="Unsaved" color="yellow" />}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+        <label style={{ margin: 0 }}>
+          <span style={s.label}>City name *</span>
+          <input type="text" style={s.input} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Barcelona" />
+        </label>
+        <label style={{ margin: 0 }}>
+          <span style={s.label}>Country *</span>
+          <input type="text" style={s.input} value={form.country} onChange={e => setForm(p => ({ ...p, country: e.target.value }))} placeholder="e.g. Spain" />
+        </label>
+        <label style={{ margin: 0 }}>
+          <span style={s.label}>Region / Continent</span>
+          <input type="text" style={s.input} value={form.region} onChange={e => setForm(p => ({ ...p, region: e.target.value }))} placeholder="e.g. Europe" />
+        </label>
+      </div>
+      {urlChanges && (
+        <div style={{ marginTop: 10, fontSize: "0.74rem", color: "#875f10", background: "#fbf7ee", border: "1px solid #fae6b8", borderRadius: 6, padding: "6px 10px", lineHeight: 1.45 }}>
+          The page URL is made from the name: renaming moves it from /destinations/{currentSlug} to /destinations/{renamedSlug}, and the texts below (saved under the current URL) would no longer show. Only fix the spelling of a city without texts yet.
+        </div>
+      )}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 16, fontSize: "0.83rem", fontWeight: 600, color: C.mid, cursor: "pointer" }}>
+        <input type="checkbox" checked={form.is_featured} onChange={e => setForm(p => ({ ...p, is_featured: e.target.checked }))} />
+        {form.destination_type === "both" ? "Featured (shared record: applies to both websites)" : "Featured on the Tours website"}
+      </label>
+      <div style={{ marginTop: 16 }}>
+        <span style={s.label}>Cover image</span>
+        <div style={{ maxWidth: 460 }}>
+          <ImageDropzone value={form.cover_image} module="tours" compact uploading={uploading} label="City cover image" onChange={handleCover} />
+        </div>
+        <div style={{ fontSize: "0.72rem", color: C.subtle, marginTop: 4 }}>Saved as soon as it is uploaded. Shown on the destination cards (and as the page hero when the hero below has no images).</div>
+      </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 16 }}>
+        {dirty && <button type="button" onClick={() => setForm(saved)} style={s.btnGhost}>Discard changes</button>}
+        <button type="button" onClick={handleSave} disabled={saving || !dirty} style={{ ...s.btnPrimary, opacity: saving || !dirty ? 0.6 : 1 }}>
+          {saving ? "Saving…" : "Save city details"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function CityPagesContent() {
   const [cities, setCities] = useState([])
   const [selectedId, setSelectedId] = useState(() => {
     try { return localStorage.getItem("artch.city_page") || "" } catch { return "" }
   })
   const [loading, setLoading] = useState(true)
+  const [toast, showToast, closeToast] = useToast()
+  const [newCity, setNewCity] = useState(null) // { name, country, region } while the dialog is open
+  const [creatingCity, setCreatingCity] = useState(false)
 
   useEffect(() => {
     toursApi.listDestinations()
-      .then(list => setCities((list || [])
-        .filter(d => d.slug && (d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type))
-        .sort((a, b) => (a.country || "").localeCompare(b.country || "") || a.name.localeCompare(b.name))))
+      .then(list => setCities(sortCities((list || [])
+        .filter(d => d.slug && (d.destination_type === "tours" || d.destination_type === "both" || !d.destination_type)))))
       .catch(() => setCities([]))
       .finally(() => setLoading(false))
   }, [])
+
+  const selectCity = (id) => {
+    setSelectedId(id)
+    try { localStorage.setItem("artch.city_page", id) } catch { /* storage blocked */ }
+  }
 
   const selected = cities.find(c => String(c.id) === String(selectedId)) || null
   const slug = selected ? publicCitySlug(selected, cities) : null
   const siteOrigin = (import.meta.env.VITE_TOURS_SITE_URL || "https://architectural-canvas-three.vercel.app").replace(/\/$/, "")
 
+  const handleCitySaved = (updated) => {
+    setCities(prev => sortCities(prev.map(c => (c.id === updated.id ? { ...c, ...updated } : c))))
+  }
+
+  const handleCreateCity = () => {
+    const name = String(newCity?.name || "").trim()
+    const country = String(newCity?.country || "").trim()
+    if (!name || !country) { showToast("Name and Country are required", false); return }
+    if (cities.some(c => (c.name || "").trim().toLowerCase() === name.toLowerCase() && (c.country || "").trim().toLowerCase() === country.toLowerCase())) {
+      showToast(`${name} (${country}) already exists — select it in the list`, false)
+      return
+    }
+    setCreatingCity(true)
+    toursApi.createDestination({ name, country, region: String(newCity?.region || "").trim(), description: "", cover_image: "", is_featured: false, destination_type: "tours" })
+      .then(created => {
+        if (!created?.id) throw new Error("The city could not be created")
+        setCities(prev => sortCities([...prev.filter(c => c.id !== created.id), created]))
+        selectCity(String(created.id))
+        setNewCity(null)
+        showToast(`${created.name} created — add its cover image and page texts below`)
+      })
+      .catch(e => showToast(e.message || "The city could not be created", false))
+      .finally(() => setCreatingCity(false))
+  }
+
   return (
     <div style={{ maxWidth: 900 }}>
+      <Toast {...toast} onClose={closeToast} />
       <PageHeader
         title="City Pages"
-        subtitle="The only place to edit the texts of the city pages on the Tours website (they take precedence over the old destination description). Choose a city: its sections are listed in the order they appear on the page, each edited per language. Text fields have a formatting toolbar (bold, italic, underline, strikethrough, UPPERCASE, alignment, lists, links)."
+        subtitle="Everything about the city pages of the Tours website in one place: the city itself (name, country, cover image, Featured) and its page texts, which take precedence over the old destination description. Choose a city — or create one — then edit its sections in the order they appear on the page, per language. Text fields have a formatting toolbar (bold, italic, underline, strikethrough, UPPERCASE, alignment, lists, links)."
       />
       <details style={{ ...s.card, padding: "18px 24px", marginBottom: 20, borderLeft: `4px solid ${C.primary}` }}>
         <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: "0.88rem", color: C.dark }}>
@@ -2238,26 +2253,38 @@ function CityPagesContent() {
         </div>
       </details>
       <div style={{ ...s.card, marginBottom: 20 }}>
-        <label style={s.label}>City</label>
-        <select
-          value={selectedId}
-          onChange={e => {
-            setSelectedId(e.target.value)
-            try { localStorage.setItem("artch.city_page", e.target.value) } catch { /* storage blocked */ }
-          }}
-          style={{ ...s.input, cursor: "pointer" }}
-          disabled={loading}
-        >
-          <option value="">{loading ? "Loading cities…" : "— Select a city —"}</option>
-          {cities.map(c => <option key={c.id} value={c.id}>{c.country} → {c.name}</option>)}
-        </select>
+        <label style={s.label} htmlFor="city-pages-select">City</label>
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <select
+            id="city-pages-select"
+            value={selectedId}
+            onChange={e => selectCity(e.target.value)}
+            style={{ ...s.input, cursor: "pointer", flex: 1 }}
+            disabled={loading}
+          >
+            <option value="">{loading ? "Loading cities…" : "— Select a city —"}</option>
+            {cities.map(c => <option key={c.id} value={c.id}>{c.country} → {c.name}</option>)}
+          </select>
+          <button type="button" onClick={() => setNewCity({ name: "", country: "", region: "" })} disabled={loading} style={{ ...s.btnGhost, height: 42, display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {Ico.plus()} New city
+          </button>
+        </div>
         {selected && (
           <p style={{ fontSize: "0.78rem", color: C.subtle, margin: "10px 0 0" }}>
             Page: <a href={`${siteOrigin}/destinations/${slug}`} target="_blank" rel="noreferrer">/destinations/{slug}</a>
-            {" · "}Cover image, country and Featured status are edited in the sidebar <Link to="/catalogue/destinations">Destinations → Destinations tab</Link> (or <Link to="/create-destination">Create Destination</Link>).
+            {" · "}Edit the city details just below, then the page texts.
           </p>
         )}
       </div>
+      {selected && (
+        <CityDetailsCard
+          key={selected.id}
+          city={selected}
+          cities={cities}
+          onSaved={handleCitySaved}
+          showToast={showToast}
+        />
+      )}
       {selected && (
         <GenericPageContent
           key={slug}
@@ -2267,6 +2294,35 @@ function CityPagesContent() {
           configOverride={{ slug: `destination-${slug}`, sections: CITY_PAGE_SECTIONS }}
         />
       )}
+      <Modal
+        show={!!newCity}
+        onClose={() => { if (!creatingCity) setNewCity(null) }}
+        title="New city (Tours website)"
+        footer={(
+          <>
+            <button type="button" onClick={() => setNewCity(null)} disabled={creatingCity} style={s.btnGhost}>Cancel</button>
+            <button type="button" onClick={handleCreateCity} disabled={creatingCity} style={s.btnPrimary}>{creatingCity ? "Creating…" : "Create city"}</button>
+          </>
+        )}
+      >
+        <div style={{ display: "grid", gap: 14 }}>
+          <label style={{ margin: 0 }}>
+            <span style={s.label}>City name *</span>
+            <input type="text" autoFocus style={s.input} value={newCity?.name || ""} onChange={e => setNewCity(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Porto" />
+          </label>
+          <label style={{ margin: 0 }}>
+            <span style={s.label}>Country *</span>
+            <input type="text" style={s.input} value={newCity?.country || ""} onChange={e => setNewCity(p => ({ ...p, country: e.target.value }))} placeholder="e.g. Portugal" />
+          </label>
+          <label style={{ margin: 0 }}>
+            <span style={s.label}>Region / Continent</span>
+            <input type="text" style={s.input} value={newCity?.region || ""} onChange={e => setNewCity(p => ({ ...p, region: e.target.value }))} placeholder="e.g. Europe" />
+          </label>
+          <div style={{ fontSize: "0.74rem", color: C.subtle, lineHeight: 1.45 }}>
+            Created as a Tours website destination (not featured). Its page URL is made from the name. After creating it, add the cover image and the page texts here.
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
@@ -2315,6 +2371,8 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const api = module === "trips" ? cmsPagesApi : toursCmsPagesApi
   const config = configOverride || (module === "trips" ? TRIPS_PAGE_CONFIGS : TOURS_PAGE_CONFIGS)[pageKey]
   const isCityPage = /^(destination-|city-pages-shared$)/.test(String(config?.slug || ""))
+  // SEO card (C5): only the Trips page editors, not Tours pages / overrides.
+  const seoPath = module === "trips" && !configOverride ? (TRIPS_SEO_PATHS[pageKey] || null) : null
 
   const [selectedLang, setSelectedLang] = useState("ENG")
   const [page, setPage] = useState(null)
@@ -2326,6 +2384,8 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const [addingItemKey, setAddingItemKey] = useState(null)
   const [uploadingKey, setUploadingKey] = useState(null)
   const [uploadingItemId, setUploadingItemId] = useState(null)
+  // Item whose picture (itemFieldTypes.link_url "image") is uploading.
+  const [uploadingPictureId, setUploadingPictureId] = useState(null)
   // Which hero-media slot (0-2) is mid-upload, keyed by section — `${sectionKey}:${slot}`
   const [uploadingHeroSlot, setUploadingHeroSlot] = useState(null)
   // "Choose from trip photos" target: { sectionKey, itemId } | null
@@ -2582,6 +2642,27 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
       .then(() => showToast(message))
       .catch(err => showToast(err.message || "Save failed", false))
       .finally(() => setUploadingItemId(null))
+  }
+
+  // Picture stored in an item's link_url (itemFieldTypes { link_url: "image" }):
+  // uploaded and saved straight away, always in English — the backend copies an
+  // English link_url to every language. The other fields of the item keep
+  // their unsaved edits (no reload).
+  const saveItemPicture = (sectionKey, itemId, file) => {
+    setUploadingPictureId(itemId)
+    const run = file instanceof File
+      ? uploadsApi.upload(file).then(res => {
+          if (!res?.url) throw new Error("Upload failed")
+          return api.updateItem(config.slug, sectionKey, itemId, { link_url: res.url }, "ENG").then(() => res.url)
+        })
+      : api.updateItem(config.slug, sectionKey, itemId, { link_url: "" }, "ENG").then(() => "")
+    run
+      .then(url => {
+        setItemForms(p => ({ ...p, [itemId]: { ...p[itemId], link_url: url } }))
+        showToast(url ? "Picture uploaded and saved (all languages)" : "Picture removed")
+      })
+      .catch(err => showToast(err.message || "Upload failed", false))
+      .finally(() => setUploadingPictureId(null))
   }
 
   // Hero slideshow (`type: "imageList"`): the ordered image URLs live in the
@@ -3026,6 +3107,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                         const itemFields = cfgSec.itemFields || ["title", "subtitle", "body", "link_url", "image_url"]
                         const fieldLabel = (name, fallback) => (cfgSec.itemFieldLabels && cfgSec.itemFieldLabels[name]) || fallback
                         const imageType = cfgSec.itemFieldTypes?.image_url || "image"
+                        const linkType = cfgSec.itemFieldTypes?.link_url || "text"
                         // Opt-in rich text per item field: itemFieldTypes { title|body: "richtext" }.
                         const isRichItemField = (name) => cfgSec.itemFieldTypes?.[name] === "richtext"
                         // Visible label above each field (placeholders disappear once a field is filled).
@@ -3095,11 +3177,29 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                                 {itemEnglishHint("body")}
                               </label>
                             )}
-                            {itemFields.includes("link_url") && (
+                            {itemFields.includes("link_url") && linkType !== "image" && (
                               <label style={{ display: "block", margin: "0 0 8px" }}>
                                 {itemLabel("link_url", "Link URL (optional)")}
                                 <input type="text" style={{ ...s.input, height: 34 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
                               </label>
+                            )}
+                            {itemFields.includes("link_url") && linkType === "image" && (
+                              // itemFieldTypes { link_url: "image" }: the item's link_url holds an
+                              // uploaded picture (e.g. Club benefit cards, #3). Saved on upload, in
+                              // English so it applies to every language.
+                              <div style={{ marginBottom: 8, maxWidth: 420 }}>
+                                {itemLabel("link_url", "Picture")}
+                                <ImageDropzone
+                                  value={iform.link_url || ""}
+                                  module={module}
+                                  compact
+                                  prompt="Drag & drop the picture here"
+                                  label={fieldLabel("link_url", "Picture")}
+                                  uploading={uploadingPictureId === item.id}
+                                  onChange={(val) => saveItemPicture(cfgSec.key, item.id, val)}
+                                />
+                                <div style={{ fontSize: "0.7rem", color: C.subtle, marginTop: 4 }}>Saved as soon as it is uploaded · same picture in every language.</div>
+                              </div>
                             )}
                             {itemFields.includes("image_url") && imageType === "icon" && (
                               <div style={{ marginBottom: 8 }}>
@@ -3170,6 +3270,12 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
           </Fragment>
         )
       })}
+
+      {seoPath && !loading && (
+        <div style={{ marginTop: 28 }}>
+          <SeoEditor key={seoPath} path={seoPath} label={pageLabel} collapsible />
+        </div>
+      )}
 
       <TripPhotoPicker
         show={!!photoPickerFor}

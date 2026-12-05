@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { tripsApi, toursApi, fixImageUrl } from '../../../lib/api'
-import { getEffectiveTripStatus, resolveTripDates, slugify, normalizeGalleryItems } from '../utils/tripUtils'
+import { getEffectiveTripStatus, resolveTripDates, slugify, normalizeGalleryItems, normalizePriceDisplay, priceNumber } from '../utils/tripUtils'
 import { sanitizeRichHtml, richHtmlToPlainText, plainTextToRichHtml } from '../utils/richText'
 
 const generateToastId = () => `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`
@@ -242,6 +242,28 @@ function packageApiPayload(pkg) {
   }
 }
 
+// Optional reduced / club price of a package (client feedback 05/12 #2, #4):
+// a positive number, or null when empty.
+function withOptionalPrices(pkg) {
+  if (!pkg || typeof pkg !== 'object') return pkg
+  return { ...pkg, reducedPrice: priceNumber(pkg.reducedPrice), clubPrice: priceNumber(pkg.clubPrice) }
+}
+
+// trip_metadata.packages entry for a TripPackage row: by id first, then by
+// name (packages created by the last save still carry their local id in the
+// metadata) — each metadata entry is used once.
+function metaPackagesMatcher(metaPackages) {
+  const list = Array.isArray(metaPackages) ? metaPackages.filter(mp => mp && typeof mp === 'object') : []
+  const used = new Set()
+  return (row) => {
+    let match = list.find(mp => !used.has(mp) && mp.id && mp.id === row.id)
+    if (!match) match = list.find(mp => !used.has(mp) && mp.name && mp.name === row.name)
+    if (!match) return {}
+    used.add(match)
+    return match
+  }
+}
+
 function buildTripPayload(wizardData, status = 'draft') {
   // Photos: galleryItems is the source of truth (order, caption, alt text,
   // linked itinerary day); `gallery` + cover_image are kept for older readers.
@@ -288,7 +310,9 @@ function buildTripPayload(wizardData, status = 'draft') {
     ...(wizardData.sourceItineraryId
       ? { sourceItineraryId: String(wizardData.sourceItineraryId), sourceItineraryName: wizardData.sourceItineraryName || '' }
       : {}),
-    packages: wizardData.packages,
+    packages: Array.isArray(wizardData.packages) ? wizardData.packages.map(withOptionalPrices) : wizardData.packages,
+    // Which prices the websites show: real | reduced | club | all.
+    priceDisplay: normalizePriceDisplay(wizardData.priceDisplay),
     addons: wizardData.addons,
     offeringAddons: wizardData.offeringAddons,
     carbonOffset: wizardData.carbonOffset,
@@ -386,6 +410,24 @@ function storedStatusFor(wizardData, editingTripId) {
   return wizardData.rawStatus || 'draft'
 }
 
+// Readable text of an API error: a FastAPI `detail` object (e.g. the publish
+// 409 { message, translations }) arrives JSON-encoded in err.message; a
+// proxy timeout has no useful text at all.
+function apiErrorText(err) {
+  let msg = typeof err?.message === 'string' ? err.message.trim() : ''
+  if (msg.startsWith('{')) {
+    try {
+      const obj = JSON.parse(msg)
+      const inner = obj?.message || obj?.detail || obj?.error
+      if (typeof inner === 'string' && inner.trim()) msg = inner.trim()
+    } catch { /* keep the raw text */ }
+  }
+  if ([502, 503, 504].includes(err?.status) || /^(failed to fetch|networkerror|load failed|gateway time-?out|bad gateway|service unavailable)/i.test(msg)) {
+    return 'the server did not answer in time. Reload the trips list in a minute to check the trip status, then try again if needed.'
+  }
+  return msg
+}
+
 function tripRefErrorFrom(err) {
   const msg = err?.message || ''
   return err?.status === 409 && /trip id/i.test(msg) ? msg : null
@@ -435,9 +477,10 @@ function mapApiTrip(t, tripTours = []) {
   // Real TripPackage rows (persisted via syncTripPackages) are the source of truth
   // once they exist — trip_metadata.packages is only a fallback for trips created
   // before this sync existed, or ones with no priced packages yet.
+  const metaPackageFor = metaPackagesMatcher(meta.packages)
   const packages = t.packages?.length
     ? t.packages.map(p => {
-        const metaPkg = (meta.packages || []).find(mp => mp.id === p.id || mp.name === p.name) || {}
+        const metaPkg = metaPackageFor(p)
         return {
           id: p.id,
           name: p.name || '',
@@ -452,6 +495,9 @@ function mapApiTrip(t, tripTours = []) {
           installmentEnabled: Boolean((p.deposit_amount && p.deposit_amount > 0) || metaPkg.installmentEnabled || metaPkg.paymentPlan),
           paymentPlan: metaPkg.paymentPlan || p.payment_plan || null,
           availability: 'Unlimited',
+          // Display-only prices live in trip_metadata.packages only.
+          reducedPrice: priceNumber(metaPkg.reducedPrice) ?? '',
+          clubPrice: priceNumber(metaPkg.clubPrice) ?? '',
         }
       })
     : (meta.packages || []).map(p => ({
@@ -513,6 +559,7 @@ function mapApiTrip(t, tripTours = []) {
     sourceItineraryId: meta.sourceItineraryId || null,
     sourceItineraryName: meta.sourceItineraryName || '',
     packages,
+    priceDisplay: normalizePriceDisplay(meta.priceDisplay),
     addons: meta.addons || [],
     offeringAddons: meta.offeringAddons !== undefined ? meta.offeringAddons : true,
     carbonOffset: meta.carbonOffset || false,
@@ -749,7 +796,7 @@ const useTripsStore = create((set, get) => ({
       about: '', aboutHtml: '', includedItems: [], notIncludedItems: [],
       allowOwnAccommodation: false,
       customParagraphs: [], programPdf: '', programPdfs: { en: null, es: null, fr: null },
-      packages: [], addons: [], offeringAddons: true,
+      packages: [], priceDisplay: 'real', addons: [], offeringAddons: true,
       carbonOffset: false,
       checkoutQuestions: DEFAULT_CHECKOUT_QUESTIONS.map(q => ({ ...q })),
       tasks: defaultTasks, postBookingTasks: cloneDefaultPostBookingTasks(),
@@ -901,9 +948,10 @@ const useTripsStore = create((set, get) => ({
       await tripsApi.publish(tripId)
       await get().fetchTripsFromAPI()
       get().addToast({ type: 'success', message: 'Trip published and is now live!' })
-    } catch {
+    } catch (err) {
       await get().fetchTripsFromAPI()
-      get().addToast({ type: 'error', message: 'Failed to publish trip.' })
+      const text = apiErrorText(err)
+      get().addToast({ type: 'error', message: text ? `Failed to publish trip: ${text}` : 'Failed to publish trip.' })
     }
   },
 
@@ -911,6 +959,11 @@ const useTripsStore = create((set, get) => ({
     set({ isWizardOpen: false, editingTripId: null, wizardStep: 1, wizardData: {}, wizardBaseline: null, currentView: 'upcoming', isLoading: false })
   },
 
+  // Client feedback 05/12 #21: save with the trip's STORED status (a live trip
+  // is never downgraded to draft first), sync packages / departures, then
+  // publish and take the server's status. If publishing fails, the trip keeps
+  // the status it had (a published trip stays published) and the edits are
+  // saved.
   publishFromWizard: async () => {
     const { editingTripId, wizardData } = get()
     const validationErrors = validateTripBasics(wizardData)
@@ -918,35 +971,58 @@ const useTripsStore = create((set, get) => ({
       get().addToast({ type: 'error', message: 'Cannot publish — required trip fields are missing.' })
       throw new Error('Required trip fields are missing')
     }
-    const payload = buildTripPayload(wizardData, 'draft')
+    const payload = buildTripPayload(wizardData, storedStatusFor(wizardData, editingTripId))
     set({ isLoading: true })
+
+    // 1. Save the edits (status unchanged).
+    let tripId = editingTripId
     try {
-      let tripId = editingTripId
+      let saved
       if (tripId) {
-        await tripsApi.update(tripId, payload)
+        saved = await tripsApi.update(tripId, payload)
       } else {
-        const created = await tripsApi.create(payload)
-        tripId = created?.id
+        saved = await tripsApi.create(payload)
+        tripId = saved?.id || null
         if (tripId) set({ editingTripId: tripId })
       }
-      if (tripId) {
-        await get().syncTripPackages(tripId)
-        await get().syncTripTours(tripId, wizardDates(wizardData))
-        await tripsApi.publish(tripId)
-      }
-      await get().fetchTripsFromAPI()
-      const publishedTrip = get().trips.find(t => t.id === tripId)
-      set({ isLoading: false, tripRefError: null })
-      get().markWizardClean()
-      get().addToast({ type: 'success', message: 'Trip published successfully!' })
-      return publishedTrip || { id: tripId, title: wizardData.title, slug: wizardData.slug }
+      if (!tripId) throw new Error('The server did not return the trip.')
+      get()._applySavedTrip(saved)
+      await get().syncTripPackages(tripId)
+      await get().syncTripTours(tripId, wizardDates(wizardData))
+      set({ tripRefError: null })
     } catch (err) {
       set({ isLoading: false })
       const refError = tripRefErrorFrom(err)
       if (refError) set({ tripRefError: refError })
-      get().addToast({ type: 'error', message: err?.message ? `Failed to publish trip: ${err.message}` : 'Failed to publish trip.' })
+      const text = apiErrorText(err)
+      get().addToast({ type: 'error', duration: 10000, message: `Not published — the trip could not be saved${text ? `: ${text}` : '.'}` })
       throw err
     }
+
+    // 2. Publish.
+    try {
+      const published = await tripsApi.publish(tripId)
+      get()._applySavedTrip(published)
+    } catch (err) {
+      set({ isLoading: false })
+      get().markWizardClean()
+      get().fetchTripsFromAPI().catch(() => {})
+      const wasLive = !['', 'draft', 'daft', 'archived', 'cancelled', 'deactivated'].includes(String(get().wizardData.rawStatus || '').toLowerCase())
+      const text = apiErrorText(err)
+      get().addToast({
+        type: 'error',
+        duration: 12000,
+        message: `Your changes were saved, but publishing failed${text ? `: ${text}` : '.'}${wasLive ? ' The trip stays published as before.' : ''}`,
+      })
+      throw err
+    }
+
+    await get().fetchTripsFromAPI().catch(() => {})
+    const publishedTrip = get().trips.find(t => t.id === tripId)
+    set({ isLoading: false })
+    get().markWizardClean()
+    get().addToast({ type: 'success', duration: 7000, message: 'Trip published — it is live on the website now. The Spanish and French versions are generated in the background.' })
+    return publishedTrip || { id: tripId, title: wizardData.title, slug: get().wizardData.slug || wizardData.slug }
   },
 
   /* ─────────────────────────────────────────
@@ -1360,6 +1436,46 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  // Itinerary days drag & drop / ↑↓ (Agathe feedback 05/12). The day numbers
+  // already in use are handed out again in the new order — same rule as the
+  // backend PUT /trips/{id}/itinerary/reorder (missing or duplicated numbers
+  // → 1..n). The list updates at once; on failure it reloads from the server.
+  reorderTripItineraryDays: async (tripId, orderedIds) => {
+    const current = get().tripItinerary || []
+    const byId = new Map(current.map(d => [d.id, d]))
+    if (orderedIds.length !== current.length || orderedIds.some(id => !byId.has(id))) return false
+    let numbers = current.map(d => d.day_number)
+    if (numbers.some(n => n == null || n === '') || new Set(numbers.map(Number)).size !== numbers.length) {
+      numbers = current.map((_, i) => i + 1)
+    }
+    numbers = numbers.map(Number).sort((a, b) => a - b)
+    const next = orderedIds.map((id, i) => ({ ...byId.get(id), day_number: numbers[i] }))
+    set({ tripItinerary: next })
+    try {
+      try {
+        const saved = await tripsApi.reorderItinerary(tripId, orderedIds)
+        if (Array.isArray(saved)) set({ tripItinerary: saved, tripItineraryTripId: tripId })
+      } catch (err) {
+        // A backend without the reorder endpoint answers 404 (it reads
+        // "reorder" as a day id): save the days that moved one by one.
+        if (err?.status !== 404 && err?.status !== 405) throw err
+        for (const day of next) {
+          if (Number(byId.get(day.id).day_number) !== day.day_number) {
+            await tripsApi.updateItineraryDay(tripId, day.id, { day_number: day.day_number })
+          }
+        }
+        await get().fetchTripItinerary(tripId)
+      }
+      get().addToast({ type: 'success', message: 'Day order saved.' })
+      return true
+    } catch (err) {
+      console.error('reorderTripItineraryDays error:', err)
+      await get().fetchTripItinerary(tripId)
+      get().addToast({ type: 'error', message: `Could not save the new day order${err?.message ? ` (${err.message})` : ''}.` })
+      return false
+    }
+  },
+
   deleteTripItineraryDay: async (tripId, dayId) => {
     try {
       await tripsApi.deleteItineraryDay(tripId, dayId)
@@ -1376,10 +1492,11 @@ const useTripsStore = create((set, get) => ({
   /* ─────────────────────────────────────────
      TOASTS
   ───────────────────────────────────────── */
+  // `duration` (ms, optional): long messages such as publish errors stay up longer.
   addToast: (toast) => {
     const id = generateToastId()
     set(s => ({ toasts: [...s.toasts, { id, ...toast }] }))
-    setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), 4000)
+    setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), toast?.duration || 4000)
   },
   removeToast: (id) => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
 

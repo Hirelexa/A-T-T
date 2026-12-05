@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   MapPin, Lightbulb, Pencil, Trash2, Bell,
@@ -14,7 +15,7 @@ import {
 import { SortableContext, useSortable, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs, DEFAULT_BOOKING_SETTINGS, DEFAULT_CHECKOUT_QUESTIONS, DEFAULT_POST_BOOKING_TASKS } from '../../store/useTripsStore'
-import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl, normalizeGalleryItems, isPastTrip } from '../../utils/tripUtils'
+import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl, normalizeGalleryItems, isPastTrip, normalizePriceDisplay, packagePriceSummary, publishedPrices, formatSitePrice, priceNumber } from '../../utils/tripUtils'
 import { plainTextToRichHtml, richHtmlToPlainText } from '../../utils/richText'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi, tripsApi, siteSettingsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
@@ -24,6 +25,7 @@ import { formatDate, formatDateRange, addDaysISO, isoDateOnly, isoDateToUtcMidni
 import { PaymentPlanModal } from './PaymentPlanModal'
 import PhotoManager from './PhotoManager'
 import RichTextEditor from '../RichTextEditor'
+import AutoGrowTextarea from '../../../../components/AutoGrowTextarea'
 
 // ─── Drag & drop (platform tests 25/11 #2.1) ─────────────
 // @dnd-kit: mouse, touch (handle has touch-action: none) and keyboard
@@ -790,12 +792,17 @@ const smallMoveBtn = (disabled) => ({
   lineHeight: 1,
 })
 
+// Title + description as auto-growing text boxes (client feedback 05/12 #5):
+// long texts wrap instead of being cut off by a one-line input.
+const itemTextStyle = { width: '100%', minHeight: 42, padding: '10px 64px 10px 14px', borderRadius: 6, border: '1px solid #E5E7EB', fontFamily: 'inherit', fontSize: '0.8rem', color: '#111', outline: 'none', background: '#fff', overflowWrap: 'anywhere' }
+const itemCounterStyle = { position: 'absolute', right: 10, bottom: 7, color: '#9CA3AF', fontSize: '0.68rem', pointerEvents: 'none', background: 'rgba(255,255,255,0.9)', paddingLeft: 4 }
+
 function ItemRow({ item, index, count, handle, isDragging, onChange, onDelete, onMove, transferLabel, onTransfer, listLabel }) {
   return (
     <div
       style={{
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         gap: 10,
         padding: '10px 8px',
         borderRadius: 6,
@@ -804,7 +811,7 @@ function ItemRow({ item, index, count, handle, isDragging, onChange, onDelete, o
         boxShadow: isDragging ? '0 4px 14px rgba(37,99,235,0.18)' : 'none',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 2, paddingTop: 4 }}>
         <DragHandle handle={handle} isDragging={isDragging} label={`Drag "${item.label || 'item'}" to reorder${transferLabel ? ' or move it to another list' : ''}`} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <button type="button" title="Move up" aria-label={`Move "${item.label || 'item'}" up in ${listLabel}`} disabled={index === 0} onClick={() => onMove(index, index - 1)} style={smallMoveBtn(index === 0)}>
@@ -815,44 +822,49 @@ function ItemRow({ item, index, count, handle, isDragging, onChange, onDelete, o
           </button>
         </div>
       </div>
-      <div style={{ flex: 1, position: 'relative', minWidth: 0 }}>
-        <input
-          value={item.label || ''}
-          onChange={e => onChange({ label: e.target.value })}
-          placeholder="Item title"
-          aria-label={`${listLabel} item title`}
-          maxLength={ITEM_TITLE_MAX}
-          style={{ ...baseInput, width: '100%', paddingRight: 58 }}
-        />
-        <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>
-          {(item.label || '').length}/{ITEM_TITLE_MAX}
-        </span>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ position: 'relative' }}>
+          <AutoGrowTextarea
+            singleLine
+            value={item.label || ''}
+            onChange={e => onChange({ label: e.target.value })}
+            placeholder="Item title"
+            aria-label={`${listLabel} item title`}
+            maxLength={ITEM_TITLE_MAX}
+            style={{ ...itemTextStyle, fontWeight: 600 }}
+          />
+          <span aria-hidden="true" style={itemCounterStyle}>
+            {(item.label || '').length}/{ITEM_TITLE_MAX}
+          </span>
+        </div>
+        <div style={{ position: 'relative' }}>
+          <AutoGrowTextarea
+            value={item.description || ''}
+            onChange={e => onChange({ description: e.target.value })}
+            placeholder="Item description (optional)"
+            aria-label={`${listLabel} item description`}
+            maxLength={ITEM_DESCRIPTION_MAX}
+            style={{ ...itemTextStyle, fontSize: '0.78rem', color: '#4B5563' }}
+          />
+          <span aria-hidden="true" style={itemCounterStyle}>
+            {(item.description || '').length}/{ITEM_DESCRIPTION_MAX}
+          </span>
+        </div>
+        {onTransfer && transferLabel && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              onClick={onTransfer}
+              title={`Move to ${transferLabel}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F0FDFA', border: '1px solid #CCFBF1', color: '#0D9488', borderRadius: 6, padding: '4px 9px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}
+            >
+              <ArrowUpDown size={12} />
+              To {transferLabel}
+            </button>
+          </div>
+        )}
       </div>
-      <div style={{ flex: 1.5, position: 'relative', minWidth: 0 }}>
-        <input
-          value={item.description || ''}
-          onChange={e => onChange({ description: e.target.value })}
-          placeholder="Item description"
-          aria-label={`${listLabel} item description`}
-          maxLength={ITEM_DESCRIPTION_MAX}
-          style={{ ...baseInput, width: '100%', paddingRight: 58 }}
-        />
-        <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.7rem' }}>
-          {(item.description || '').length}/{ITEM_DESCRIPTION_MAX}
-        </span>
-      </div>
-      {onTransfer && transferLabel && (
-        <button
-          type="button"
-          onClick={onTransfer}
-          title={`Move to ${transferLabel}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F0FDFA', border: '1px solid #CCFBF1', color: '#0D9488', borderRadius: 6, padding: '5px 9px', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
-        >
-          <ArrowUpDown size={12} />
-          To {transferLabel}
-        </button>
-      )}
-      <button type="button" onClick={onDelete} title="Delete item" aria-label={`Delete "${item.label || 'item'}"`} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', display: 'flex', flexShrink: 0, padding: 4 }}>
+      <button type="button" onClick={onDelete} title="Delete item" aria-label={`Delete "${item.label || 'item'}"`} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', display: 'flex', flexShrink: 0, padding: 4, marginTop: 8 }}>
         <Trash2 size={16} />
       </button>
     </div>
@@ -1303,11 +1315,29 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
   const { wizardData } = useTripsStore()
   const [open, setOpen] = useState(true)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const fieldId = useId()
   const up = (field, val) => onChange({ ...pkg, [field]: val })
 
   const depositLabel = pkg.depositAmount && pkg.installmentCount
     ? `${pkg.currency || 'USD'} ${pkg.depositAmount} Deposit / ${pkg.installmentCount} Payments`
     : null
+
+  // Real / reduced / club prices (client feedback 05/12 #2, #4).
+  const currency = pkg.currency || 'USD'
+  const fullNum = priceNumber(pkg.fullPrice)
+  const reducedNum = priceNumber(pkg.reducedPrice)
+  const clubNum = priceNumber(pkg.clubPrice)
+  const reducedInvalid = reducedNum !== null && fullNum !== null && reducedNum >= fullNum
+  const reducedWithoutFull = reducedNum !== null && fullNum === null
+  const clubNotLower = clubNum !== null && fullNum !== null && clubNum >= fullNum
+  // What a booking is charged: the reduced price when it is published.
+  const priceDisplay = normalizePriceDisplay(wizardData.priceDisplay)
+  const chargedPrice = (priceDisplay === 'reduced' || priceDisplay === 'all') && reducedNum !== null && fullNum !== null && reducedNum < fullNum
+    ? reducedNum
+    : Number(pkg.fullPrice || pkg.price || 0)
+  const optionalPriceValue = (v) => (v === null || v === undefined ? '' : v)
+  const smallLabel = { display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', marginBottom: 6 }
+  const reducedWarnId = `${fieldId}-reduced-warn`
 
   return (
     <div style={{ paddingBottom: isLast ? 0 : 28, borderBottom: isLast ? 'none' : '1px solid #E5E7EB', marginBottom: isLast ? 0 : 28 }}>
@@ -1330,20 +1360,75 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
             <RichToolbar />
             <textarea value={pkg.description || ''} onChange={e => up('description', e.target.value)} placeholder="Package description (optional)" rows={3} style={{ width: '100%', padding: 14, border: 'none', fontFamily: 'inherit', fontSize: '0.8rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
           </div>
-          {/* Price */}
+          {/* Prices per person: real (full) + optional reduced / club */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Full price per person</label>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <input type="number" value={pkg.fullPrice || ''} onChange={e => up('fullPrice', e.target.value)} placeholder="0" style={{ ...baseInput, width: 140 }} min={0} />
-              <div style={{ position: 'relative', width: 90 }}>
-                <select value={pkg.currency || 'USD'} onChange={e => up('currency', e.target.value)} style={{ ...baseSelect, width: '100%' }}>
-                  <option value="USD">USD</option>
-                  <option value="EUR">EUR</option>
-                  <option value="GBP">GBP</option>
-                </select>
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Prices per person</label>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 6 }}>
+              <div>
+                <label htmlFor={`${fieldId}-full`} style={smallLabel}>Full price (real price)</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input id={`${fieldId}-full`} type="number" value={pkg.fullPrice || ''} onChange={e => up('fullPrice', e.target.value)} placeholder="0" style={{ ...baseInput, width: 130 }} min={0} />
+                  <div style={{ position: 'relative', width: 90 }}>
+                    <select value={currency} onChange={e => up('currency', e.target.value)} aria-label="Currency" style={{ ...baseSelect, width: '100%' }}>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="GBP">GBP</option>
+                    </select>
+                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#2563EB', pointerEvents: 'none', display: 'flex' }}><ChevronDown size={14} /></span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label htmlFor={`${fieldId}-reduced`} style={smallLabel}>Reduced price <span style={{ fontWeight: 400, color: '#9CA3AF' }}>(optional)</span></label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    id={`${fieldId}-reduced`}
+                    type="number"
+                    min={0}
+                    value={optionalPriceValue(pkg.reducedPrice)}
+                    onChange={e => up('reducedPrice', e.target.value)}
+                    placeholder="-"
+                    aria-invalid={reducedInvalid || reducedWithoutFull}
+                    aria-describedby={reducedInvalid || reducedWithoutFull ? reducedWarnId : undefined}
+                    style={{ ...baseInput, width: 120, borderColor: reducedInvalid || reducedWithoutFull ? '#F59E0B' : '#E5E7EB' }}
+                  />
+                  <span style={{ fontSize: '0.72rem', color: '#6B7280' }}>{currency}</span>
+                </div>
+              </div>
+              <div>
+                <label htmlFor={`${fieldId}-club`} style={smallLabel}>Club price <span style={{ fontWeight: 400, color: '#9CA3AF' }}>(optional)</span></label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    id={`${fieldId}-club`}
+                    type="number"
+                    min={0}
+                    value={optionalPriceValue(pkg.clubPrice)}
+                    onChange={e => up('clubPrice', e.target.value)}
+                    placeholder="-"
+                    style={{ ...baseInput, width: 120 }}
+                  />
+                  <span style={{ fontSize: '0.72rem', color: '#6B7280' }}>{currency}</span>
+                </div>
               </div>
             </div>
+            {reducedInvalid && (
+              <p id={reducedWarnId} role="alert" style={{ margin: '4px 0 0', fontSize: '0.7rem', color: '#B45309', fontWeight: 600 }}>
+                The reduced price must be lower than the full price ({currency} {fullNum}). Until it is, the website ignores it.
+              </p>
+            )}
+            {reducedWithoutFull && (
+              <p id={reducedWarnId} role="alert" style={{ margin: '4px 0 0', fontSize: '0.7rem', color: '#B45309', fontWeight: 600 }}>
+                Enter the full price too: a reduced price is shown next to the crossed-out full price.
+              </p>
+            )}
+            {clubNotLower && (
+              <p style={{ margin: '4px 0 0', fontSize: '0.7rem', color: '#6B7280' }}>
+                Note: this Club price is not lower than the full price.
+              </p>
+            )}
+            <HelpText style={{ margin: '4px 0 12px' }}>
+              Which of these prices the website shows is chosen under "Published price" below the packages. When the reduced price is published, bookings are charged the reduced price; the Club price is shown for information only.
+            </HelpText>
             {/* Package type & min/max pax */}
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
               <div>
@@ -1444,7 +1529,7 @@ function PackageForm({ pkg, onChange, onDelete, isLast, resources = [], tripId }
                 }
               }}
               initialPlan={pkg.paymentPlan || { depositAmount: pkg.depositAmount, numberOfPayments: pkg.installmentCount }}
-              packagePrice={Number(pkg.fullPrice || pkg.price || 0)}
+              packagePrice={chargedPrice}
               currency={pkg.currency || 'USD'}
               onSave={(planData) => {
                 onChange({
@@ -2556,13 +2641,14 @@ function TaskStageDrop({ id, color, children }) {
 }
 
 function TripItinerarySection({ tripId }) {
-  const { tripItinerary, fetchTripItinerary, addTripItineraryDay, updateTripItineraryDay, deleteTripItineraryDay } = useTripsStore()
+  const { tripItinerary, fetchTripItinerary, addTripItineraryDay, updateTripItineraryDay, deleteTripItineraryDay, reorderTripItineraryDays } = useTripsStore()
   const [draft, setDraft] = useState({ day_number: '', title: '', description: '', overnight_city: '' })
   const [saving, setSaving] = useState(false)
   const [editingDayId, setEditingDayId] = useState(null)
   const [editDraft, setEditDraft] = useState({ day_number: '', title: '', description: '', overnight_city: '' })
   const [updating, setUpdating] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [reordering, setReordering] = useState(false)
 
   const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
   const upEdit = (field, val) => setEditDraft(d => ({ ...d, [field]: val }))
@@ -2624,12 +2710,38 @@ function TripItinerarySection({ tripId }) {
 
   const days = [...(tripItinerary || [])].sort((a, b) => (a.day_number || 0) - (b.day_number || 0))
 
+  // New order (drag & drop or ↑/↓, Agathe feedback 05/12): saved at once, the
+  // days keep their content and are renumbered in the new order.
+  const saveOrder = async (ordered) => {
+    if (reordering) return
+    setReordering(true)
+    await reorderTripItineraryDays(tripId, ordered.map(d => d.id))
+    setReordering(false)
+  }
+  const moveDay = (index, dir) => {
+    const to = index + dir
+    if (to < 0 || to >= days.length) return
+    const next = [...days]
+    ;[next[index], next[to]] = [next[to], next[index]]
+    saveOrder(next)
+  }
+  const arrowStyle = (off) => ({
+    background: 'none', border: 'none', padding: 4, display: 'flex', alignItems: 'center', borderRadius: 4,
+    cursor: off ? 'default' : 'pointer', color: off ? '#D1D5DB' : '#6B7280',
+  })
+
   return (
     <div>
       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 4 }}>Itinerary Days</label>
-      {days.map((day, i) => (
+      {days.length > 1 && (
+        <p style={{ margin: '0 0 4px', fontSize: '0.72rem', color: '#6B7280' }}>
+          Drag a day by its handle, or use the arrows, to change the order. The days are renumbered automatically and keep their texts.
+        </p>
+      )}
+      <SortableList items={days} onReorder={saveOrder}>
+      {(day, i, { handle, isDragging }) => (
         editingDayId === day.id ? (
-          <div key={day.id || i} style={{ padding: 14, background: '#F9FAFB', border: '1.5px solid #2563EB', borderRadius: 8, margin: '8px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ padding: 14, background: '#F9FAFB', border: '1.5px solid #2563EB', borderRadius: 8, margin: '8px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', gap: 10 }}>
               <input type="number" min={1} value={editDraft.day_number} onChange={e => upEdit('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90 }} />
               <input value={editDraft.title} onChange={e => upEdit('title', e.target.value)} placeholder="Day title" style={{ ...baseInput, flex: 1 }} />
@@ -2644,15 +2756,21 @@ function TripItinerarySection({ tripId }) {
             </div>
           </div>
         ) : (
-          <div key={day.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
-            <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
+          <div data-testid="itinerary-day" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6', background: '#fff' }}>
+            <DragHandle handle={handle} isDragging={isDragging} label={`Drag Day ${day.day_number} to reorder`} size={15} />
             <span style={{ width: 56, flexShrink: 0, fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Day {day.day_number}</span>
             <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151' }}>
               {day.title}{day.overnight_city ? ` — overnight in ${day.overnight_city}` : ''}
               {day.description && <span style={{ display: 'block', fontSize: '0.72rem', color: '#6B7280', marginTop: 2 }}>{day.description}</span>}
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button onClick={() => startEdit(day)} title="Edit day" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', padding: 4, display: 'flex', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button type="button" onClick={() => moveDay(i, -1)} disabled={i === 0 || reordering} title="Move up" aria-label={`Move Day ${day.day_number} up`} style={arrowStyle(i === 0 || reordering)}>
+                <ChevronUp size={15} />
+              </button>
+              <button type="button" onClick={() => moveDay(i, 1)} disabled={i === days.length - 1 || reordering} title="Move down" aria-label={`Move Day ${day.day_number} down`} style={arrowStyle(i === days.length - 1 || reordering)}>
+                <ChevronDown size={15} />
+              </button>
+              <button onClick={() => startEdit(day)} title="Edit day" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', padding: 4, marginLeft: 6, display: 'flex', alignItems: 'center' }}>
                 <Pencil size={14} />
               </button>
               <button onClick={() => handleDelete(day.id)} disabled={deletingId === day.id} title="Delete day" style={{ background: 'none', border: 'none', cursor: deletingId === day.id ? 'wait' : 'pointer', color: '#EF4444', padding: 4, display: 'flex', alignItems: 'center' }}>
@@ -2661,7 +2779,8 @@ function TripItinerarySection({ tripId }) {
             </div>
           </div>
         )
-      ))}
+      )}
+      </SortableList>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: days.length ? 16 : 0 }}>
         <div style={{ display: 'flex', gap: 10 }}>
           <input type="number" min={1} value={draft.day_number} onChange={e => up('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90 }} />
@@ -3010,7 +3129,7 @@ function DiscountModal({ onClose, onSave }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(17,24,39,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={onClose}>
-      <div style={{ background: '#fff', borderRadius: 12, width: 460, maxWidth: '92vw', maxHeight: '88vh', overflowY: 'auto', padding: 28 }} onClick={e => e.stopPropagation()}>
+      <div style={{ background: '#fff', borderRadius: 12, width: 460, maxWidth: '92vw', maxHeight: '88vh', overflowY: 'auto', padding: 28, boxSizing: 'border-box' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#111' }}>Create discount</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#9CA3AF', lineHeight: 1 }}>×</button>
@@ -3296,6 +3415,117 @@ function BookingPolicySection() {
   )
 }
 
+// "Published price" (client feedback 05/12 #2, #4): which of the package
+// prices the websites show — trip_metadata.priceDisplay. The backend applies
+// the same rules (publishedPrices) to the public API.
+const PRICE_DISPLAY_OPTIONS = [
+  { value: 'real', title: 'Real price only', help: 'Shows the full price, e.g. "From € 2,650".' },
+  { value: 'reduced', title: 'Reduced price', help: 'Shows the reduced price, with the real price crossed out. Bookings are charged the reduced price.' },
+  { value: 'club', title: 'Real price + Club price', help: 'Shows the real price and, under it, the price for Club members (information only: bookings are charged the real price).' },
+  { value: 'all', title: 'All prices', help: 'Shows the reduced price with the real price crossed out, plus the Club price.' },
+]
+
+function PricePreviewBox({ prices }) {
+  return (
+    <div data-testid="price-preview" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 150, padding: '10px 14px', background: '#FAF9F5', border: '1.5px solid #111', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: '#111' }}>
+      <span style={{ fontSize: '0.6rem', letterSpacing: 1, textTransform: 'uppercase', color: '#6B7280' }}>From</span>
+      {prices.originalPrice !== null && (
+        <span style={{ fontSize: '0.75rem', color: '#6B7280', textDecoration: 'line-through' }}>{formatSitePrice(prices.originalPrice)}</span>
+      )}
+      <span style={{ fontSize: '1.15rem', fontWeight: 700, lineHeight: 1.2 }}>{formatSitePrice(prices.price)}</span>
+      {prices.clubPrice !== null && (
+        <span style={{ fontSize: '0.7rem', color: '#111', marginTop: 2 }}>Club: {formatSitePrice(prices.clubPrice)}</span>
+      )}
+    </div>
+  )
+}
+
+function PublishedPriceSection({ packages }) {
+  const { wizardData, updateWizardData } = useTripsStore()
+  const display = normalizePriceDisplay(wizardData.priceDisplay)
+  const summary = packagePriceSummary(packages)
+  const isCatalogue = wizardData.tripOffered === 'catalogue'
+  const hasReduced = summary.reducedFrom !== null
+  const hasClub = summary.clubFrom !== null
+  const availability = {
+    real: { ok: true },
+    reduced: { ok: hasReduced, missing: 'Add a reduced price (lower than the full price) to at least one package to use this option.' },
+    club: { ok: hasClub, missing: 'Add a Club price to at least one package to use this option.' },
+    all: {
+      ok: hasReduced || hasClub,
+      missing: 'Add a reduced price and/or a Club price to a package to use this option.',
+      partial: hasReduced && !hasClub ? 'No Club price yet: shows like "Reduced price" for now.' : (!hasReduced && hasClub ? 'No reduced price yet: shows like "Real price + Club price" for now.' : ''),
+    },
+  }
+  const selectedUnavailable = !availability[display].ok
+  const prices = publishedPrices(display, summary)
+  const groupLabelId = 'price-display-label'
+
+  return (
+    <div data-testid="published-price" style={{ marginTop: 28, padding: 20, border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB' }}>
+      <h5 id={groupLabelId} style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: '#374151' }}>Published price</h5>
+      <HelpText style={{ margin: '4px 0 14px' }}>
+        Which price the website shows on the trip cards, Next departures and the trip page. The lowest price of all packages is shown ("From").
+      </HelpText>
+      {isCatalogue && (
+        <div role="note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 12px', marginBottom: 14, borderRadius: 6, background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '0.74rem', color: '#1E3A8A', lineHeight: 1.5 }}>
+          <Info size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>This is a Catalogue trip: the website never shows a price for Catalogue trips, whatever is chosen here. The choice applies if the trip gets dates (Open trip).</span>
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div role="radiogroup" aria-labelledby={groupLabelId} style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {PRICE_DISPLAY_OPTIONS.map(opt => {
+            const avail = availability[opt.value]
+            const checked = display === opt.value
+            const disabled = !avail.ok && !checked
+            const inputId = `price-display-${opt.value}`
+            return (
+              <label
+                key={opt.value}
+                htmlFor={inputId}
+                style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 8, border: `1.5px solid ${checked ? '#2563EB' : '#E5E7EB'}`, background: checked ? '#EFF6FF' : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.6 : 1 }}
+              >
+                <input
+                  id={inputId}
+                  type="radio"
+                  name="price-display"
+                  value={opt.value}
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => updateWizardData({ priceDisplay: opt.value })}
+                  style={{ marginTop: 2, accentColor: '#2563EB', flexShrink: 0 }}
+                />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#111' }}>{opt.title}</span>
+                  <span style={{ fontSize: '0.72rem', color: '#6B7280', lineHeight: 1.45 }}>{opt.help}</span>
+                  {!avail.ok && <span style={{ fontSize: '0.7rem', color: '#B45309', lineHeight: 1.45 }}>{avail.missing}</span>}
+                  {avail.ok && avail.partial && <span style={{ fontSize: '0.7rem', color: '#6B7280', fontStyle: 'italic', lineHeight: 1.45 }}>{avail.partial}</span>}
+                </span>
+              </label>
+            )
+          })}
+          {selectedUnavailable && (
+            <p role="alert" style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#B45309', fontWeight: 600, lineHeight: 1.5 }}>
+              The selected option has no price to show yet, so the website shows the real price only until you add one (or choose another option).
+            </p>
+          )}
+        </div>
+        <div style={{ flex: '0 0 auto' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#4B5563', marginBottom: 8 }}>Preview on the website</div>
+          {isCatalogue ? (
+            <div style={{ fontSize: '0.74rem', color: '#6B7280', maxWidth: 200, lineHeight: 1.5 }}>No price shown (Catalogue trip).</div>
+          ) : summary.realFrom === null ? (
+            <div style={{ fontSize: '0.74rem', color: '#6B7280', maxWidth: 200, lineHeight: 1.5 }}>Enter a full price in a package to see the price box.</div>
+          ) : (
+            <PricePreviewBox prices={prices} />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Step4PricingPackagesAddons() {
   const { wizardData, updateWizardData, editingTripId } = useTripsStore()
   const packages = wizardData.packages?.length ? wizardData.packages : [{ id: `pkg-${Date.now()}`, availability: 'Unlimited' }]
@@ -3318,6 +3548,7 @@ function Step4PricingPackagesAddons() {
           <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#2563EB', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', lineHeight: 1 }}>+</span>
           <span style={{ fontSize: '0.8rem', color: '#2563EB', fontWeight: 600 }}>Add another package</span>
         </button>
+        <PublishedPriceSection packages={packages} />
         <div style={{ height: 1, background: '#E5E7EB', margin: '32px 0' }} />
         <h4 style={{ margin: '0 0 20px', fontSize: '1rem', fontWeight: 600, color: '#374151' }}>Add-ons & Carbon Offsets</h4>
         <Step4AddonsContent />
@@ -3373,19 +3604,65 @@ function StepCircle({ number, status }) {
   )
 }
 
-function ConfirmModal({ title, onClose, children }) {
-  return (
-    <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 620 }} onClick={onClose} />
-      <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 621, background: '#fff', borderRadius: 12, padding: '18px 20px', width: 420, maxWidth: '92vw', maxHeight: '90vh', overflowY: 'auto', fontFamily: 'inherit', boxShadow: '0 16px 48px rgba(0,0,0,0.15)', boxSizing: 'border-box' }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
-          <button onClick={onClose} aria-label="Close" style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', padding: 0 }}><X size={18} /></button>
+// Centred dialog (client feedback 05/12 #20). A full-screen flex backdrop does
+// the centring; framer-motion only animates opacity / scale of the box (an
+// inline translate(-50%,-50%) was overwritten by the scale animation, so the
+// dialog sat off-centre and "Publish Now" fell off-screen). Rendered on
+// <body> so no transformed ancestor can offset it. The body scrolls inside
+// the box (max 90% of the screen height); `footer` (the action buttons) is
+// always visible below it.
+function ConfirmModal({ title, onClose, children, footer, width = 440 }) {
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const backdropDownRef = useRef(false)
+  const boxRef = useRef(null)
+  const titleId = useRef(`wizard-dialog-${Math.random().toString(36).slice(2, 8)}`).current
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current?.() }
+    window.addEventListener('keydown', onKey)
+    boxRef.current?.focus()
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const dialog = (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      onMouseDown={e => { backdropDownRef.current = e.target === e.currentTarget }}
+      onClick={e => { if (backdropDownRef.current && e.target === e.currentTarget) onClose?.() }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, boxSizing: 'border-box' }}
+    >
+      <motion.div
+        ref={boxRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ duration: 0.15 }}
+        style={{ background: '#fff', borderRadius: 12, width, maxWidth: '100%', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'inherit', boxShadow: '0 16px 48px rgba(0,0,0,0.15)', boxSizing: 'border-box', outline: 'none' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px 10px', flexShrink: 0 }}>
+          <h3 id={titleId} style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#111', fontFamily: 'inherit' }}>{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9CA3AF', display: 'flex', padding: 0 }}><X size={18} /></button>
         </div>
-        {children}
+        <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: footer ? '0 20px 12px' : '0 20px 18px' }}>
+          {children}
+        </div>
+        {footer && (
+          <div style={{ flexShrink: 0, padding: '12px 20px 16px', borderTop: '1px solid #F3F4F6', background: '#fff' }}>
+            {footer}
+          </div>
+        )}
       </motion.div>
-    </>
+    </motion.div>
   )
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog
 }
 
 // (slugify and getPublishedTripUrl imported from tripUtils)
@@ -3702,15 +3979,20 @@ export default function CreateTripWizard({ onRouteBack }) {
       {/* Confirm close */}
       <AnimatePresence>
         {confirmClose && (
-          <ConfirmModal title="Leave without saving?" onClose={() => setConfirmClose(false)}>
-            <p style={{ margin: '0 0 20px', fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
+          <ConfirmModal
+            title="Leave without saving?"
+            onClose={() => setConfirmClose(false)}
+            footer={
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => setConfirmClose(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
+                <button onClick={async () => { const id = await handleSaveDraft(); if (!id) return; setConfirmClose(false); closeWizard(); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
+                <button onClick={() => { closeWizard(); setConfirmClose(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Discard</button>
+              </div>
+            }
+          >
+            <p style={{ margin: 0, fontSize: '0.75rem', color: '#6B7280', lineHeight: 1.6 }}>
               You have unsaved changes. Save as a draft to continue later, or discard your progress.
             </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setConfirmClose(false)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-              <button onClick={async () => { const id = await handleSaveDraft(); if (!id) return; setConfirmClose(false); closeWizard(); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#000', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}>Save Draft</button>
-              <button onClick={() => { closeWizard(); setConfirmClose(false); if (onRouteBack) onRouteBack(); }} style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#FEF2F2', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Discard</button>
-            </div>
           </ConfirmModal>
         )}
       </AnimatePresence>
@@ -3718,13 +4000,61 @@ export default function CreateTripWizard({ onRouteBack }) {
       {/* Publish confirm */}
       <AnimatePresence>
         {showPublishConfirm && (
-          <ConfirmModal title={isPublishedSuccess ? "Trip Published Successfully!" : "Publish Trip"} onClose={() => { setShowPublishConfirm(false); if (isPublishedSuccess) { finishWizardPublish(); setIsPublishedSuccess(false); if (onRouteBack) onRouteBack(); } }}>
+          <ConfirmModal
+            title={isPublishedSuccess ? "Trip Published Successfully!" : "Publish Trip"}
+            width={460}
+            onClose={() => { if (publishing) return; setShowPublishConfirm(false); if (isPublishedSuccess) { finishWizardPublish(); setIsPublishedSuccess(false); if (onRouteBack) onRouteBack(); } }}
+            footer={isPublishedSuccess ? (
+              <div style={{ display: 'flex', gap: 10 }}>
+                <a
+                  href={publishedUrl || customUrlInput || currentTripUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}
+                >
+                  Open Page <ExternalLink size={13} style={{ marginLeft: 6 }} />
+                </a>
+                <button
+                  onClick={() => { setShowPublishConfirm(false); setIsPublishedSuccess(false); finishWizardPublish(); if (onRouteBack) onRouteBack(); }}
+                  style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700 }}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button onClick={() => setShowPublishConfirm(false)} disabled={publishing} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: publishing ? 'not-allowed' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
+                <button
+                  data-testid="publish-now"
+                  disabled={publishing}
+                  onClick={async () => {
+                    try {
+                      setPublishing(true)
+                      const finalSlug = extractSlug(customUrlInput) || slugify(wizardData.title || '')
+                      updateWizardData({ slug: finalSlug })
+                      const pubResult = await publishFromWizard()
+                      const finalUrl = getPublishedTripUrl(pubResult || { ...wizardData, slug: finalSlug })
+                      setPublishedUrl(finalUrl)
+                      setIsPublishedSuccess(true)
+                    } catch (err) {
+                      // Toast handled by store
+                    } finally {
+                      setPublishing(false)
+                    }
+                  }}
+                  style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: publishing ? '#93C5FD' : '#2563EB', cursor: publishing ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}
+                >
+                  {publishing ? 'Publishing...' : 'Publish Now'}
+                </button>
+              </div>
+            )}
+          >
             {isPublishedSuccess ? (
               <div>
                 <p style={{ margin: '0 0 16px', fontSize: '0.8rem', color: '#16A34A', fontWeight: 600, lineHeight: 1.5 }}>
                   <CheckCircle size={15} style={{ verticalAlign: '-3px', marginRight: 6 }} />Your trip is live and visible to participants!
                 </p>
-                <div style={{ padding: '14px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, marginBottom: 20 }}>
+                <div style={{ padding: '14px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, marginBottom: 12 }}>
                   <span style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#166534', textTransform: 'uppercase', marginBottom: 6 }}>
                     Published Trip URL
                   </span>
@@ -3745,22 +4075,9 @@ export default function CreateTripWizard({ onRouteBack }) {
                     </button>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <a
-                    href={publishedUrl || customUrlInput || currentTripUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #2563EB', background: '#fff', color: '#2563EB', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}
-                  >
-                    Open Page <ExternalLink size={13} style={{ marginLeft: 6 }} />
-                  </a>
-                  <button
-                    onClick={() => { setShowPublishConfirm(false); setIsPublishedSuccess(false); finishWizardPublish(); if (onRouteBack) onRouteBack(); }}
-                    style={{ flex: 1, height: 40, borderRadius: 8, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700 }}
-                  >
-                    Done
-                  </button>
-                </div>
+                <p style={{ margin: 0, fontSize: '0.72rem', color: '#6B7280', lineHeight: 1.5 }}>
+                  The Spanish and French versions of the page are generated in the background and appear within a few minutes.
+                </p>
               </div>
             ) : (
               <div>
@@ -3786,7 +4103,7 @@ export default function CreateTripWizard({ onRouteBack }) {
                 </div>
 
                 {/* Published Trip URL field (Editable) */}
-                <div style={{ padding: '12px 14px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, marginBottom: 14 }}>
+                <div style={{ padding: '12px 14px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1E40AF', textTransform: 'uppercase' }}>
@@ -3846,30 +4163,6 @@ export default function CreateTripWizard({ onRouteBack }) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button onClick={() => setShowPublishConfirm(false)} style={{ flex: 1, height: 38, borderRadius: 8, border: '1.5px solid #D1D5DB', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>Cancel</button>
-                  <button
-                    disabled={publishing}
-                    onClick={async () => {
-                      try {
-                        setPublishing(true)
-                        const finalSlug = extractSlug(customUrlInput) || slugify(wizardData.title || '')
-                        updateWizardData({ slug: finalSlug })
-                        const pubResult = await publishFromWizard()
-                        const finalUrl = getPublishedTripUrl(pubResult || { ...wizardData, slug: finalSlug })
-                        setPublishedUrl(finalUrl)
-                        setIsPublishedSuccess(true)
-                      } catch (err) {
-                        // Toast handled by store
-                      } finally {
-                        setPublishing(false)
-                      }
-                    }}
-                    style={{ flex: 1, height: 38, borderRadius: 8, border: 'none', background: publishing ? '#93C5FD' : '#2563EB', cursor: publishing ? 'wait' : 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff' }}
-                  >
-                    {publishing ? 'Publishing...' : 'Publish Now'}
-                  </button>
-                </div>
               </div>
             )}
           </ConfirmModal>
