@@ -627,7 +627,8 @@ export const iconBtnStyle = {
 }
 
 // LocationSearchInput with Google Maps / OpenStreetMap Nominatim search, declared outside component to preserve DOM focus
-export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "Search Google Maps", style = {}, inputId }) {
+// Suggestions come from OpenStreetMap, so the box never promises "Google Maps".
+export function LocationSearchInput({ value, onChange, onSelectPlace, placeholder = "Search an address or place…", style = {}, inputId }) {
   const [query, setQuery] = useState(value || "")
   const [results, setResults] = useState([])
   const [isOpen, setIsOpen] = useState(false)

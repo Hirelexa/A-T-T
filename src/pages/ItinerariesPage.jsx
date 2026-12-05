@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
-import ItineraryEditor, { getDefaultSections } from "../components/ItineraryEditor"
+import ItineraryEditor, { getDefaultSections, LocationSearchInput, AirportAutocompleteInput } from "../components/ItineraryEditor"
 import DateInput from "../components/DateInput"
 import MediaPicker, { uploadImageFile, useUploadLimits } from "../components/MediaPicker"
 import { formatDate, formatDateRange as formatDmyRange } from "../utils/dates"
@@ -2245,12 +2245,35 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
 
         {/* Dynamic type fields */}
         {(() => {
+          // Address search with suggestions (OpenStreetMap), the same as in the
+          // itinerary builder. Library blocks had plain boxes labelled "Search
+          // Google Maps" and dead "Search and Add" buttons (Agathe feedback 05/12).
+          const addrId = `lib-addr-${activeItemIndex}`
+          const focusAddress = () => {
+            const el = document.getElementById(addrId)
+            if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }) }
+          }
+          const searchButton = (label) => (
+            <button type="button" style={searchBtnStyle} onClick={focusAddress} title="Search the address field below">{label}</button>
+          )
+          const addressSearch = (placeholder, field = "address") => (
+            <LocationSearchInput
+              key={`${addrId}-${field}`}
+              inputId={field === "address" ? addrId : `${addrId}-${field}`}
+              value={item[field] || ""}
+              onChange={val => updateItem({ [field]: val })}
+              onSelectPlace={place => updateItem(field === "address"
+                ? { address: place.address, latitude: place.lat, longitude: place.lon, ...(item.title ? {} : { title: place.name }) }
+                : { [field]: place.address })}
+              placeholder={placeholder}
+            />
+          )
           switch (item.type) {
             case "accommodation":
               return (
                 <>
                   <div>
-                    <button type="button" style={searchBtnStyle}>{t("crm.search_and_add_accommodation", "Search and Add Accommodation")}</button>
+                    {searchButton(t("crm.search_and_add_accommodation", "Search and Add Accommodation"))}
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
@@ -2258,7 +2281,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
+                    {addressSearch("Search an address or place…")}
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2298,7 +2321,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               return (
                 <>
                   <div>
-                    <button type="button" style={searchBtnStyle}>Search and Add Attraction</button>
+                    {searchButton("Search and Add Attraction")}
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
@@ -2306,7 +2329,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
+                    {addressSearch("Search an address or place…")}
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2336,7 +2359,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
               return (
                 <>
                   <div>
-                    <button type="button" style={searchBtnStyle}>Search and Add Restaurant</button>
+                    {searchButton("Search and Add Restaurant")}
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
@@ -2344,7 +2367,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Address</label>
-                    <input value={item.address || ""} onChange={e => updateItem({ address: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
+                    {addressSearch("Search an address or place…")}
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2391,7 +2414,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827" }}>Departure Point</div>
                   <div>
                     <label style={fieldLabelStyle}>Departure Address</label>
-                    <input value={item.depAddress || ""} onChange={e => updateItem({ depAddress: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
+                    {addressSearch("Search a station, airport or address…", "depAddress")}
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2407,7 +2430,7 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827", marginTop: 10 }}>Arrival Point</div>
                   <div>
                     <label style={fieldLabelStyle}>Destination Address</label>
-                    <input value={item.arrAddress || ""} onChange={e => updateItem({ arrAddress: e.target.value })} style={sidebarInputStyle} placeholder="Search Google Maps" />
+                    {addressSearch("Search a station, airport or address…", "arrAddress")}
                   </div>
                   <div style={twoColGridStyle}>
                     <div>
@@ -2424,8 +2447,10 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
             case "flight":
               return (
                 <>
-                  <div>
-                    <button type="button" style={searchBtnStyle}>Search and Add Flight</button>
+                  {/* The live flight search (Search and Add Flight) needs an itinerary to add the
+                      flight to, so it lives in the itinerary builder; here airports autocomplete. */}
+                  <div style={{ fontSize: "0.75rem", color: "#64748B", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 6, padding: "8px 10px", lineHeight: 1.45 }}>
+                    Type an airport code or city to pick the airports. The live flight search (“Search and Add Flight”) is available once this block is in an itinerary.
                   </div>
                   <div>
                     <label style={fieldLabelStyle}>Title</label>
@@ -2443,10 +2468,15 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
                   
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827" }}>Departure Flight Info</div>
-                  <div style={twoColGridStyle}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <div>
-                      <label style={fieldLabelStyle}>Dep Airport Code</label>
-                      <input value={item.depAirportCode || ""} onChange={e => updateItem({ depAirportCode: e.target.value })} style={sidebarInputStyle} placeholder="e.g. JFK" />
+                      <label style={fieldLabelStyle}>Departure airport (search code or city)</label>
+                      <AirportAutocompleteInput
+                        value={item.depAirportCode || ""}
+                        placeholder="e.g. JFK, BCN…"
+                        onChange={(code) => updateItem({ depAirportCode: code })}
+                        onSelectAirport={(airport) => updateItem({ depAirportCode: airport.code, depAirportName: `${airport.name} (${airport.city}, ${airport.country})` })}
+                      />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Dep Airport Name</label>
@@ -2465,10 +2495,15 @@ function BlockSplitEditor({ block, onClose, onSave, onDuplicate, onDelete }) {
                   </div>
 
                   <div style={{ padding: "10px 0", borderBottom: "1px solid #F3F4F6", fontWeight: 600, color: "#111827", marginTop: 10 }}>Arrival Flight Info</div>
-                  <div style={twoColGridStyle}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <div>
-                      <label style={fieldLabelStyle}>Arr Airport Code</label>
-                      <input value={item.arrAirportCode || ""} onChange={e => updateItem({ arrAirportCode: e.target.value })} style={sidebarInputStyle} placeholder="e.g. IST" />
+                      <label style={fieldLabelStyle}>Arrival airport (search code or city)</label>
+                      <AirportAutocompleteInput
+                        value={item.arrAirportCode || ""}
+                        placeholder="e.g. CDG, LIS…"
+                        onChange={(code) => updateItem({ arrAirportCode: code })}
+                        onSelectAirport={(airport) => updateItem({ arrAirportCode: airport.code, arrAirportName: `${airport.name} (${airport.city}, ${airport.country})` })}
+                      />
                     </div>
                     <div>
                       <label style={fieldLabelStyle}>Arr Airport Name</label>

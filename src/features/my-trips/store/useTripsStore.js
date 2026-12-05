@@ -1436,6 +1436,46 @@ const useTripsStore = create((set, get) => ({
     }
   },
 
+  // Itinerary days drag & drop / ↑↓ (Agathe feedback 05/12). The day numbers
+  // already in use are handed out again in the new order — same rule as the
+  // backend PUT /trips/{id}/itinerary/reorder (missing or duplicated numbers
+  // → 1..n). The list updates at once; on failure it reloads from the server.
+  reorderTripItineraryDays: async (tripId, orderedIds) => {
+    const current = get().tripItinerary || []
+    const byId = new Map(current.map(d => [d.id, d]))
+    if (orderedIds.length !== current.length || orderedIds.some(id => !byId.has(id))) return false
+    let numbers = current.map(d => d.day_number)
+    if (numbers.some(n => n == null || n === '') || new Set(numbers.map(Number)).size !== numbers.length) {
+      numbers = current.map((_, i) => i + 1)
+    }
+    numbers = numbers.map(Number).sort((a, b) => a - b)
+    const next = orderedIds.map((id, i) => ({ ...byId.get(id), day_number: numbers[i] }))
+    set({ tripItinerary: next })
+    try {
+      try {
+        const saved = await tripsApi.reorderItinerary(tripId, orderedIds)
+        if (Array.isArray(saved)) set({ tripItinerary: saved, tripItineraryTripId: tripId })
+      } catch (err) {
+        // A backend without the reorder endpoint answers 404 (it reads
+        // "reorder" as a day id): save the days that moved one by one.
+        if (err?.status !== 404 && err?.status !== 405) throw err
+        for (const day of next) {
+          if (Number(byId.get(day.id).day_number) !== day.day_number) {
+            await tripsApi.updateItineraryDay(tripId, day.id, { day_number: day.day_number })
+          }
+        }
+        await get().fetchTripItinerary(tripId)
+      }
+      get().addToast({ type: 'success', message: 'Day order saved.' })
+      return true
+    } catch (err) {
+      console.error('reorderTripItineraryDays error:', err)
+      await get().fetchTripItinerary(tripId)
+      get().addToast({ type: 'error', message: `Could not save the new day order${err?.message ? ` (${err.message})` : ''}.` })
+      return false
+    }
+  },
+
   deleteTripItineraryDay: async (tripId, dayId) => {
     try {
       await tripsApi.deleteItineraryDay(tripId, dayId)

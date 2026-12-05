@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useLanguage } from "../i18n"
 import { DashboardShell } from "../components/DashboardShell"
 import { AnimatePresence, motion } from "framer-motion"
-import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Search, Lock, Pencil, Trash2, Eye, CheckCircle, X, ListChecks, Settings as SettingsIcon, Download, Plus, UserPlus, Plane, Mail, LayoutGrid, List as ListIcon, TriangleAlert } from "lucide-react"
+import { ArrowUpDown, ChevronDown, ChevronUp, SlidersHorizontal, Search, Lock, Pencil, Trash2, Eye, CheckCircle, X, ListChecks, Settings as SettingsIcon, Download, Plus, UserPlus, Plane, Mail, LayoutGrid, List as ListIcon, TriangleAlert, HelpCircle } from "lucide-react"
+import OpportunitiesGuide from "../components/crm/OpportunitiesGuide"
 import { crmApi, tripsApi, inquiriesApi, websiteTripsApi } from "../lib/api"
 import { subscribeRealtime } from "../lib/realtime"
 import { getEffectiveTripStatus } from "../features/my-trips/utils/tripUtils"
@@ -306,6 +307,7 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
   const [contactTripSearch, setContactTripSearch] = useState("")
   const [contactTrips, setContactTrips] = useState([])                // trips for selected contact
   const [isAddTripModalOpen, setIsAddTripModalOpen] = useState(false) // add trip to opp
+  const [showOppGuide, setShowOppGuide] = useState(false) // "How it works" (Agathe feedback 05/12)
   const [addTripSearch, setAddTripSearch] = useState("")
   const [linkTripOpen, setLinkTripOpen] = useState(false)             // link trip to contact
   const [linkTripSearch, setLinkTripSearch] = useState("")
@@ -1625,12 +1627,16 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <h1 style={{ fontFamily: "inherit", fontSize: "1.4rem", fontWeight: 600, color: "#4B5563", margin: 0 }}>{t("nav.opportunities", "Opportunities")}</h1>
                 <span style={{ fontSize: "0.8rem", color: "#9CA3AF" }}>{filteredOpportunities.length} of {opportunities.length}</span>
+                <button type="button" onClick={() => setShowOppGuide(true)} data-testid="opp-guide-open" style={{ display: "inline-flex", alignItems: "center", gap: 5, height: 30, padding: "0 10px", border: "1px solid #BFDBFE", borderRadius: 999, background: "#EFF6FF", color: "#1D4ED8", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>
+                  <HelpCircle size={14} /> {t("crm.how_it_works", "How it works")}
+                </button>
               </div>
               <button onClick={openCreateOpp} style={{ height: 40, padding: "0 20px", borderRadius: 8, background: "#22C55E", color: "#fff", fontFamily: "inherit", fontSize: "0.85rem", fontWeight: 600, border: "none", cursor: "pointer" }}>
                 {t("crm.create_opportunity", "Create Opportunity")}
               </button>
             </div>
             {loadError && <div style={{ background: "#FEE2E2", color: "#991B1B", borderRadius: 6, padding: "8px 12px", fontSize: "0.8rem", marginBottom: 12 }}>{loadError}</div>}
+            <OpportunitiesGuide show={showOppGuide} onClose={() => setShowOppGuide(false)} />
 
             {/* Action Row 1 */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>

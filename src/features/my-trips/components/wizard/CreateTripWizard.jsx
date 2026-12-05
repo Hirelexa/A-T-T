@@ -2641,13 +2641,14 @@ function TaskStageDrop({ id, color, children }) {
 }
 
 function TripItinerarySection({ tripId }) {
-  const { tripItinerary, fetchTripItinerary, addTripItineraryDay, updateTripItineraryDay, deleteTripItineraryDay } = useTripsStore()
+  const { tripItinerary, fetchTripItinerary, addTripItineraryDay, updateTripItineraryDay, deleteTripItineraryDay, reorderTripItineraryDays } = useTripsStore()
   const [draft, setDraft] = useState({ day_number: '', title: '', description: '', overnight_city: '' })
   const [saving, setSaving] = useState(false)
   const [editingDayId, setEditingDayId] = useState(null)
   const [editDraft, setEditDraft] = useState({ day_number: '', title: '', description: '', overnight_city: '' })
   const [updating, setUpdating] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [reordering, setReordering] = useState(false)
 
   const up = (field, val) => setDraft(d => ({ ...d, [field]: val }))
   const upEdit = (field, val) => setEditDraft(d => ({ ...d, [field]: val }))
@@ -2709,12 +2710,38 @@ function TripItinerarySection({ tripId }) {
 
   const days = [...(tripItinerary || [])].sort((a, b) => (a.day_number || 0) - (b.day_number || 0))
 
+  // New order (drag & drop or ↑/↓, Agathe feedback 05/12): saved at once, the
+  // days keep their content and are renumbered in the new order.
+  const saveOrder = async (ordered) => {
+    if (reordering) return
+    setReordering(true)
+    await reorderTripItineraryDays(tripId, ordered.map(d => d.id))
+    setReordering(false)
+  }
+  const moveDay = (index, dir) => {
+    const to = index + dir
+    if (to < 0 || to >= days.length) return
+    const next = [...days]
+    ;[next[index], next[to]] = [next[to], next[index]]
+    saveOrder(next)
+  }
+  const arrowStyle = (off) => ({
+    background: 'none', border: 'none', padding: 4, display: 'flex', alignItems: 'center', borderRadius: 4,
+    cursor: off ? 'default' : 'pointer', color: off ? '#D1D5DB' : '#6B7280',
+  })
+
   return (
     <div>
       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: 4 }}>Itinerary Days</label>
-      {days.map((day, i) => (
+      {days.length > 1 && (
+        <p style={{ margin: '0 0 4px', fontSize: '0.72rem', color: '#6B7280' }}>
+          Drag a day by its handle, or use the arrows, to change the order. The days are renumbered automatically and keep their texts.
+        </p>
+      )}
+      <SortableList items={days} onReorder={saveOrder}>
+      {(day, i, { handle, isDragging }) => (
         editingDayId === day.id ? (
-          <div key={day.id || i} style={{ padding: 14, background: '#F9FAFB', border: '1.5px solid #2563EB', borderRadius: 8, margin: '8px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ padding: 14, background: '#F9FAFB', border: '1.5px solid #2563EB', borderRadius: 8, margin: '8px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', gap: 10 }}>
               <input type="number" min={1} value={editDraft.day_number} onChange={e => upEdit('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90 }} />
               <input value={editDraft.title} onChange={e => upEdit('title', e.target.value)} placeholder="Day title" style={{ ...baseInput, flex: 1 }} />
@@ -2729,15 +2756,21 @@ function TripItinerarySection({ tripId }) {
             </div>
           </div>
         ) : (
-          <div key={day.id || i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
-            <GripVertical size={15} color="#9CA3AF" style={{ cursor: 'grab' }} />
+          <div data-testid="itinerary-day" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #F3F4F6', background: '#fff' }}>
+            <DragHandle handle={handle} isDragging={isDragging} label={`Drag Day ${day.day_number} to reorder`} size={15} />
             <span style={{ width: 56, flexShrink: 0, fontSize: '0.75rem', fontWeight: 700, color: '#2563EB' }}>Day {day.day_number}</span>
             <span style={{ flex: 1, fontSize: '0.8rem', color: '#374151' }}>
               {day.title}{day.overnight_city ? ` — overnight in ${day.overnight_city}` : ''}
               {day.description && <span style={{ display: 'block', fontSize: '0.72rem', color: '#6B7280', marginTop: 2 }}>{day.description}</span>}
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button onClick={() => startEdit(day)} title="Edit day" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', padding: 4, display: 'flex', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button type="button" onClick={() => moveDay(i, -1)} disabled={i === 0 || reordering} title="Move up" aria-label={`Move Day ${day.day_number} up`} style={arrowStyle(i === 0 || reordering)}>
+                <ChevronUp size={15} />
+              </button>
+              <button type="button" onClick={() => moveDay(i, 1)} disabled={i === days.length - 1 || reordering} title="Move down" aria-label={`Move Day ${day.day_number} down`} style={arrowStyle(i === days.length - 1 || reordering)}>
+                <ChevronDown size={15} />
+              </button>
+              <button onClick={() => startEdit(day)} title="Edit day" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', padding: 4, marginLeft: 6, display: 'flex', alignItems: 'center' }}>
                 <Pencil size={14} />
               </button>
               <button onClick={() => handleDelete(day.id)} disabled={deletingId === day.id} title="Delete day" style={{ background: 'none', border: 'none', cursor: deletingId === day.id ? 'wait' : 'pointer', color: '#EF4444', padding: 4, display: 'flex', alignItems: 'center' }}>
@@ -2746,7 +2779,8 @@ function TripItinerarySection({ tripId }) {
             </div>
           </div>
         )
-      ))}
+      )}
+      </SortableList>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: days.length ? 16 : 0 }}>
         <div style={{ display: 'flex', gap: 10 }}>
           <input type="number" min={1} value={draft.day_number} onChange={e => up('day_number', e.target.value)} placeholder="Day #" style={{ ...baseInput, width: 90 }} />
