@@ -150,6 +150,8 @@ export const tripsApi = {
   addItineraryDay: (id, data)           => json(`/trips/${id}/itinerary`,            { method: "POST",   body: JSON.stringify(data) }),
   updateItineraryDay: (id, dayId, data) => json(`/trips/${id}/itinerary/${dayId}`,   { method: "PUT",    body: JSON.stringify(data) }),
   deleteItineraryDay: (id, dayId)       => json(`/trips/${id}/itinerary/${dayId}`,   { method: "DELETE" }),
+  // Every day id of the trip in the new order (drag & drop / ↑↓ in the wizard).
+  reorderItinerary: (id, ids)           => json(`/trips/${id}/itinerary/reorder`,    { method: "PUT",    body: JSON.stringify({ ids }) }),
   listCategories:  ()                   => json("/trips/categories"),
   getSummary:      (id)          => json(`/trips/${id}/summary`),
   getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),

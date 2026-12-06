@@ -16,8 +16,10 @@ import {
   XCircle,
   Inbox,
   AlertCircle,
-  Upload
+  Upload,
+  Briefcase
 } from "lucide-react"
+import { Link } from "react-router-dom"
 import { useLanguage } from "../../i18n"
 import FormFieldDetails, { addressFrom, consentText, dobWithAge, formatAddress } from "../../components/FormFieldDetails"
 import { crmApi, inquiriesApi } from "../../lib/api"
@@ -93,8 +95,39 @@ export default function BrevoInquiriesPage() {
     return unsubscribe
   }, [fetchInquiries])
 
+  // Agathe feedback 05/12: follow an enquiry as a sale in Opportunities.
+  // The contact (found by email, or created) gets an opportunity in the first
+  // stage; clicking again for the same enquiry returns the same opportunity.
+  const [oppState, setOppState] = useState({ status: "idle", opp: null, error: null })
+
+  const handleCreateOpportunity = async () => {
+    const inq = selectedInquiry
+    if (!inq?.email || oppState.status === "saving") return
+    setOppState({ status: "saving", opp: null, error: null })
+    const name = (inq.name || `${inq.firstName || ""} ${inq.lastName || ""}`).trim()
+    const pretty = (v) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1).replace(/-/g, " ") : "")
+    const topic = inq.destination || inq.city || (inq.formType && inq.formType !== "general" ? pretty(inq.formType) : "")
+    try {
+      const opp = await crmApi.createOpportunityFromInquiry({
+        email: inq.email,
+        first_name: inq.firstName || undefined,
+        last_name: inq.lastName || undefined,
+        name: name || undefined,
+        phone: inq.phone || undefined,
+        title: `${topic || "Enquiry"} – ${name || inq.email}`,
+        source: inq.origin || "Website enquiry",
+        message: inq.message || undefined,
+        inquiry_id: inq.id != null ? String(inq.id) : undefined,
+      })
+      setOppState({ status: "done", opp, error: null })
+    } catch (err) {
+      setOppState({ status: "error", opp: null, error: err?.message || "Could not create the opportunity." })
+    }
+  }
+
   const handleOpenInquiry = (inquiry) => {
     setSelectedInquiry(inquiry)
+    setOppState({ status: "idle", opp: null, error: null })
     const draft = inquiriesApi.replyDraft(inquiry)
     setReplySubject(draft.subject)
     setReplyBody(draft.body)
@@ -594,6 +627,38 @@ export default function BrevoInquiriesPage() {
                   {selectedInquiry.message}
                 </div>
               </div>
+
+              {/* Follow as a sale in Opportunities (Agathe feedback 05/12) */}
+              {selectedInquiry.email && (
+                <div data-testid="inquiry-opportunity" className="flex flex-wrap items-center gap-2.5 rounded-xl border border-blue-100 bg-blue-50/40 px-3.5 py-3">
+                  <Briefcase size={15} className="text-[#2563EB] shrink-0" />
+                  <span className="text-xs text-gray-600 flex-1 min-w-[180px]">
+                    {oppState.status === "done" ? (
+                      <>Opportunity <strong className="text-gray-800">{oppState.opp?.title}</strong> is in the pipeline{oppState.opp?.stage?.name ? ` (${oppState.opp.stage.name})` : ""}.</>
+                    ) : (
+                      t("inquiries.follow_as_opportunity", "Follow this enquiry as a sale: create an opportunity for this contact.")
+                    )}
+                  </span>
+                  {oppState.status === "done" && oppState.opp?.id ? (
+                    <Link
+                      to={`/itineraries/opportunities?opp=${encodeURIComponent(oppState.opp.id)}`}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#2563EB] border border-[#BFDBFE] bg-white hover:bg-blue-50"
+                    >
+                      {t("inquiries.open_opportunity", "Open opportunity")} →
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleCreateOpportunity}
+                      disabled={oppState.status === "saving"}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60"
+                    >
+                      {oppState.status === "saving" ? t("inquiries.creating_opportunity", "Creating…") : t("inquiries.create_opportunity", "Create opportunity")}
+                    </button>
+                  )}
+                  {oppState.status === "error" && <div className="w-full text-xs text-red-600">{oppState.error}</div>}
+                </div>
+              )}
 
               {/* Conversation thread — replies already sent to this contact */}
               {selectedInquiry.brevoContactId && (
