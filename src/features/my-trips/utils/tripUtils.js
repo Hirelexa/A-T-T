@@ -169,9 +169,50 @@ function toDayIndex(value) {
   return Number.isInteger(n) && n >= 0 ? n : null
 }
 
+// ─── Photo framing (client feedback 05/12 #24) ─────────────
+// galleryItems[i].frame = { x, y, zoom, fit }: x / y = focal point in % of the
+// photo (0–100), zoom 1–3, fit "cover" (fill the frame) | "contain" (whole
+// photo, neutral bars). Missing = DEFAULT_FRAME. The websites draw a framed
+// photo with frameStyle() — keep this helper identical to theirs.
+export const DEFAULT_FRAME = Object.freeze({ x: 50, y: 50, zoom: 1, fit: 'cover' })
+
+function clampNumber(value, min, max, fallback) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, n))
+}
+
+// Sanitised frame, or null when it is the default (nothing to store).
+export function normalizeFrame(frame) {
+  if (!frame || typeof frame !== 'object') return null
+  const out = {
+    x: Math.round(clampNumber(frame.x, 0, 100, 50) * 10) / 10,
+    y: Math.round(clampNumber(frame.y, 0, 100, 50) * 10) / 10,
+    zoom: Math.round(clampNumber(frame.zoom, 1, 3, 1) * 100) / 100,
+    fit: frame.fit === 'contain' ? 'contain' : 'cover',
+  }
+  if (out.x === 50 && out.y === 50 && out.zoom === 1 && out.fit === 'cover') return null
+  return out
+}
+
+// Inline style for an <img> filling a fixed-size frame (width/height 100%).
+export function frameStyle(frame) {
+  const f = normalizeFrame(frame) || DEFAULT_FRAME
+  return {
+    objectFit: f.fit,
+    objectPosition: `${f.x}% ${f.y}%`,
+    transform: f.zoom > 1 ? `scale(${f.zoom})` : undefined,
+    transformOrigin: `${f.x}% ${f.y}%`,
+  }
+}
+
+// Background behind a "contain" photo (the trips site uses var(--paper)).
+export const FRAME_PAPER = '#FAF9F5'
+
 /**
- * Normalises trip_metadata.galleryItems — [{ url, caption, alt, day }] in
- * display order, `day` = 0-based itinerary day index (Day 1 → 0) or null.
+ * Normalises trip_metadata.galleryItems — [{ url, caption, alt, day, frame? }]
+ * in display order, `day` = 0-based itinerary day index (Day 1 → 0) or null,
+ * `frame` = photo framing (only kept when it is not the default).
  * Trips saved before galleryItems existed only have `gallery` (URL strings):
  * pass it as `fallbackUrls` to build the items from it.
  */
@@ -185,14 +226,69 @@ export function normalizeGalleryItems(items, fallbackUrls = []) {
     const url = typeof item === 'string' ? item : item?.url
     if (!url || typeof url !== 'string' || seen.has(url)) continue
     seen.add(url)
+    const frame = normalizeFrame(item?.frame)
     out.push({
       url,
       caption: typeof item?.caption === 'string' ? item.caption : '',
       alt: typeof item?.alt === 'string' ? item.alt : '',
       day: toDayIndex(item?.day),
+      ...(frame ? { frame } : {}),
     })
   }
   return out
+}
+
+// ─── Published price (client feedback 05/12 #2, #4) ─────────
+// trip_metadata.priceDisplay; packages[].fullPrice = real price, optional
+// packages[].reducedPrice / clubPrice. Same rules as the backend's public API.
+export const PRICE_DISPLAY_VALUES = ['real', 'reduced', 'club', 'all']
+
+export function normalizePriceDisplay(value) {
+  return PRICE_DISPLAY_VALUES.includes(value) ? value : 'real'
+}
+
+// Positive number or null ("" / 0 / junk = no price).
+export function priceNumber(value) {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+// Lowest real / reduced / club price over the packages. A reduced price only
+// counts when it is lower than its package's full price.
+export function packagePriceSummary(packages = []) {
+  let realFrom = null
+  let reducedFrom = null
+  let clubFrom = null
+  for (const pkg of Array.isArray(packages) ? packages : []) {
+    const full = priceNumber(pkg?.fullPrice)
+    const reduced = priceNumber(pkg?.reducedPrice)
+    const club = priceNumber(pkg?.clubPrice)
+    if (full !== null) realFrom = realFrom === null ? full : Math.min(realFrom, full)
+    if (reduced !== null && full !== null && reduced < full) reducedFrom = reducedFrom === null ? reduced : Math.min(reducedFrom, reduced)
+    if (club !== null) clubFrom = clubFrom === null ? club : Math.min(clubFrom, club)
+  }
+  return { realFrom, reducedFrom, clubFrom }
+}
+
+// What the website's price box shows for a display choice:
+// { price, originalPrice, clubPrice } (numbers or null).
+export function publishedPrices(display, summary) {
+  const { realFrom, reducedFrom, clubFrom } = summary || {}
+  const mode = normalizePriceDisplay(display)
+  const useReduced = (mode === 'reduced' || mode === 'all') && reducedFrom !== null && realFrom !== null
+  return {
+    price: useReduced ? reducedFrom : realFrom,
+    originalPrice: useReduced ? realFrom : null,
+    clubPrice: (mode === 'club' || mode === 'all') && realFrom !== null ? clubFrom : null,
+  }
+}
+
+// "€ 2,650" — the websites' price format.
+export function formatSitePrice(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return ''
+  return `€ ${Math.round(n).toLocaleString('en-US')}`
 }
 
 export const SORT_OPTIONS = [

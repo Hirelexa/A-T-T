@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react'
-import { Upload, ChevronLeft, ChevronRight, Trash2, GripVertical } from 'lucide-react'
+import { Upload, ChevronLeft, ChevronRight, Trash2, GripVertical, Crop } from 'lucide-react'
 import { uploadsApi } from '../../../../lib/api'
+import { frameStyle, normalizeFrame, FRAME_PAPER } from '../../utils/tripUtils'
+import PhotoFrameEditor from './PhotoFrameEditor'
 
 // Trip Basics → Photos. Manages trip_metadata.galleryItems
-// ([{ url, caption, alt, day }] in display order; day = 0-based itinerary day
-// index or null). The first photo is the cover. Reordering works with native
+// ([{ url, caption, alt, day, frame? }] in display order; day = 0-based
+// itinerary day index or null; frame = framing set with "Adjust framing",
+// omitted when default). The first photo is the cover. Reordering works with native
 // HTML5 drag-and-drop (drag the picture) and with the ← / → buttons for
 // keyboard and screen-reader users.
 
@@ -35,12 +38,24 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
   const [progress, setProgress] = useState(null) // { done, total }
   const [message, setMessage] = useState('')
   const [announce, setAnnounce] = useState('')
+  const [framingUrl, setFramingUrl] = useState(null)
 
   const options = dayOptions && dayOptions.length
     ? dayOptions
     : Array.from({ length: fallbackDayCount }, (_, i) => ({ value: i, label: `Day ${i + 1}` }))
 
   const updateItem = (url, patch) => setItems(prev => prev.map(it => (it.url === url ? { ...it, ...patch } : it)))
+  // Default framing is stored as "no frame" (the key is removed).
+  const setItemFrame = (url, frame) => {
+    const clean = normalizeFrame(frame)
+    setItems(prev => prev.map(it => {
+      if (it.url !== url) return it
+      const next = { ...it }
+      delete next.frame
+      return clean ? { ...next, frame: clean } : next
+    }))
+    setAnnounce(clean ? 'Photo framing saved.' : 'Photo framing reset to the default.')
+  }
   const removeItem = (url) => {
     setItems(prev => prev.filter(it => it.url !== url))
     setAnnounce('Photo removed.')
@@ -149,6 +164,8 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
   }
 
   const uploading = !!progress
+  const framingIndex = framingUrl ? items.findIndex(it => it.url === framingUrl) : -1
+  const framingItem = framingIndex >= 0 ? items[framingIndex] : null
 
   return (
     <div onDragOver={onAreaDragOver} onDragLeave={onAreaDragLeave} onDrop={onAreaDrop}>
@@ -201,15 +218,20 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
                   }}
                   onDragEnd={resetDrag}
                   title="Drag to change the order"
-                  style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', overflow: 'hidden', background: '#F3F4F6', cursor: 'grab' }}
+                  style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', overflow: 'hidden', background: item.frame?.fit === 'contain' ? FRAME_PAPER : '#F3F4F6', cursor: 'grab' }}
                 >
-                  <img src={item.url} alt={item.alt || ''} draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  <img src={item.url} alt={item.alt || ''} draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', ...frameStyle(item.frame) }} />
                   <span style={{ position: 'absolute', top: 6, left: 6, background: isCover ? '#2563EB' : 'rgba(0,0,0,0.55)', color: '#fff', fontSize: '0.62rem', fontWeight: 700, padding: '2px 8px', borderRadius: 4, letterSpacing: 0.2 }}>
                     {isCover ? 'Cover' : `#${i + 1}`}
                   </span>
                   <span aria-hidden="true" style={{ position: 'absolute', bottom: 6, left: 6, display: 'flex', background: 'rgba(0,0,0,0.45)', color: '#fff', borderRadius: 4, padding: 2 }}>
                     <GripVertical size={13} />
                   </span>
+                  {item.frame && (
+                    <span title="This photo has its own framing" style={{ position: 'absolute', bottom: 6, right: 6, display: 'inline-flex', alignItems: 'center', gap: 3, background: 'rgba(37,99,235,0.85)', color: '#fff', fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: 4 }}>
+                      <Crop size={10} /> Framed
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => removeItem(item.url)}
@@ -253,6 +275,15 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
                       <option value={String(item.day)}>Day {item.day + 1} (not in the itinerary)</option>
                     )}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => setFramingUrl(item.url)}
+                    aria-label={`Adjust framing of ${position}`}
+                    title="Choose which part of the photo stays visible in the website's frames (cards, header, thumbnails)"
+                    style={{ height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: `1px solid ${item.frame ? '#BFDBFE' : '#E5E7EB'}`, borderRadius: 6, background: item.frame ? '#EFF6FF' : '#fff', color: item.frame ? '#1D4ED8' : '#4B5563', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.68rem', fontWeight: 600 }}
+                  >
+                    <Crop size={12} /> Adjust framing
+                  </button>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <button
                       type="button"
@@ -309,6 +340,15 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
       </div>
       {message && <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: '#EF4444', fontWeight: 600 }}>{message}</p>}
       <span aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{announce}</span>
+      {framingItem && (
+        <PhotoFrameEditor
+          key={framingItem.url}
+          item={framingItem}
+          position={framingIndex === 0 ? 'cover photo' : `photo ${framingIndex + 1} of ${items.length}`}
+          onClose={() => setFramingUrl(null)}
+          onSave={(frame) => { setItemFrame(framingItem.url, frame); setFramingUrl(null) }}
+        />
+      )}
     </div>
   )
 }

@@ -618,6 +618,17 @@ export const cmsPagesApi = {
   deleteItem:    (slug, sectionKey, itemId)  => json(`/cms/pages/${slug}/sections/${sectionKey}/items/${itemId}`, { method: "DELETE" }),
 }
 
+// ── SEO per page (client feedback 05/12, contract C5) ───
+// Trips CMS page "seo", one section per site path: section_key "path:" + path
+// (e.g. "path:/trips"). Per language: title = meta title, subtitle = meta
+// description, image_url = social image, body = keywords; media_json
+// {"noindex": bool} is language-independent. The key contains "/", so it is
+// URL-encoded (the backend route takes the section key as a path parameter).
+export const seoApi = {
+  getAll:   (lang = "ENG")            => json(`/cms/pages/seo?lang=${lang}`),
+  savePath: (path, data, lang = "ENG") => json(`/cms/pages/seo/sections/${encodeURIComponent(`path:${path}`)}?lang=${lang}`, { method: "PUT", body: JSON.stringify(data) }),
+}
+
 // ── CMS Forms (dynamic form builder — Trips website) ────
 export const tripsCmsFormsApi = {
   listForms:   (lang)                         => json(`/cms/forms${lang ? `?lang=${lang}` : ""}`),
