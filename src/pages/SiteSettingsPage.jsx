@@ -48,7 +48,8 @@ const NORMALIZE = {
     return { teamEmails: list && list.length ? list : (v && Array.isArray(v.teamEmails) ? [] : [DEFAULT_TEAM_EMAIL]) }
   },
   reminders: (v) => ({ paymentEnabled: v?.paymentEnabled === true, departureEnabled: v?.departureEnabled === true }),
-  reviews: (v) => ({ order: v?.order === "manual" ? "manual" : "newest", includeTourReviews: v?.includeTourReviews !== false }),
+  // showTourReviews replaced includeTourReviews on 06/12 (default off now).
+  reviews: (v) => ({ order: v?.order === "manual" ? "manual" : "newest", showTourReviews: v?.showTourReviews === true }),
   // Booking defaults (platform tests 25/11 #2.15): lead time + cancellation
   // table used for new trips / "Make your own trip" and on trip pages.
   booking: (v) => ({
@@ -283,7 +284,7 @@ export default function SiteSettingsPage() {
 
   // ── d) Reviews order ──
   const saveReviews = () => {
-    reviews.save({ order: reviews.draft.order, includeTourReviews: reviews.draft.includeTourReviews !== false })
+    reviews.save({ order: reviews.draft.order, showTourReviews: reviews.draft.showTourReviews === true })
       .then(v => showToast(v.order === "manual" ? "Reviews now follow your manual order" : "Reviews now show newest first"))
       .catch(e => showToast(errorText(e), false))
   }
@@ -569,17 +570,18 @@ export default function SiteSettingsPage() {
               )
             })}
           </div>
-          {/* 03/12: the Tours site testimonials can also appear on the trips website. */}
+          {/* The Tours site testimonials can also appear on the trips website —
+              off since the client's 06/12 request ("display only travel reviews"). */}
           <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", border: `1px solid ${C.border}`, background: C.white, borderRadius: 8, cursor: "pointer", marginBottom: 8 }}>
             <input
               type="checkbox"
-              checked={reviews.draft.includeTourReviews !== false}
-              onChange={e => reviews.setDraft(d => ({ ...d, includeTourReviews: e.target.checked }))}
+              checked={reviews.draft.showTourReviews === true}
+              onChange={e => reviews.setDraft(d => ({ ...d, showTourReviews: e.target.checked }))}
               style={{ marginTop: 3 }}
             />
             <span>
               <span style={{ display: "block", fontSize: "0.84rem", fontWeight: 600, color: C.dark }}>Also show the Tours reviews</span>
-              <span style={{ display: "block", fontSize: "0.74rem", color: C.muted, marginTop: 2 }}>The testimonials entered for the Tours website are shown in the trips Reviews section too, ordered by the date they were entered (no date is displayed). A Tours testimonial that is also a trips review is shown once.</span>
+              <span style={{ display: "block", fontSize: "0.74rem", color: C.muted, marginTop: 2 }}>Off: the trips Reviews section shows only the travel reviews of Content → Reviews (the client's choice, 06/12). On: the testimonials entered for the Tours website are added, ordered by the date they were entered. No date is displayed on the website either way.</span>
             </span>
           </label>
           <SaveBar

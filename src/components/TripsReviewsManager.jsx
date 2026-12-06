@@ -942,6 +942,10 @@ export default function TripsReviewsManager() {
             <input type="number" min={1990} max={2100} style={s.input} value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} placeholder={String(new Date().getFullYear())} />
           </FormRow>
         </div>
+        {/* Client 06/12: the trips website shows reviews without dates. */}
+        <div style={{ fontSize: "0.74rem", color: C.muted, margin: "-6px 0 12px" }}>
+          Month and year only set the order (newest first) — the website does not display them.
+        </div>
         <FormRow label="Review text">
           <textarea style={{ ...s.textarea, minHeight: 130 }} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} placeholder="What the traveller said…" />
         </FormRow>
