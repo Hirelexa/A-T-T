@@ -363,7 +363,7 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "subtitle", label: "Eyebrow (e.g. \"Tailor-Made Architectural Programs & Incentives\")", type: "text" },
         { name: "title", label: "Quote / Heading", type: "textarea" },
       ] },
-      { key: "reviews_summary", label: "Google reviews box (manual figures)", help: "Used only when the live Google connection is not configured on the server; otherwise the live rating and total from Google are shown.", fields: [
+      { key: "reviews_summary", label: "Google reviews box (manual figures)", help: "The overall rating shown above the reviews on the trips website (About page) while the live Google connection is not configured on the server; once it is, Google's live rating and total are shown instead. Filled with the client's 4.9 / 38 on 06/12 — update it when the Google figures change.", fields: [
         { name: "title", label: "Rating (e.g. 5.0)", type: "text" },
         { name: "subtitle", label: "Total number of Google reviews (e.g. 38)", type: "text" },
         { name: "body", label: "Link to the Google reviews listing", type: "text", help: "Full https://… address of the Google reviews page." },
