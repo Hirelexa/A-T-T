@@ -139,6 +139,9 @@ export default function RichTextEditor({
   ariaLabel = 'Text editor',
   compact = false,
   extended = false,
+  // Extra toolbar buttons that insert a text at the caret (QA 12/12 #8, e.g.
+  // the "Click to download the Programme" phrase): [{ key, label, text, icon, insertText }].
+  extraTools = [],
 }) {
   const editorRef = useRef(null)
   const lastValueRef = useRef(null) // last `value` loaded or emitted
@@ -456,7 +459,8 @@ export default function RichTextEditor({
   const runTool = (tool) => {
     if (!ensureSelection()) return
     prepareCommands()
-    if (tool.key === 'link') handleLink()
+    if (tool.insertText) exec('insertText', tool.insertText)
+    else if (tool.key === 'link') handleLink()
     else if (tool.key === 'clear') handleClear()
     else if (tool.key === 'upper') handleUpper()
     else if (tool.align) handleAlign(tool)
@@ -509,6 +513,23 @@ export default function RichTextEditor({
               style={{ width: compact ? 26 : 30, height: compact ? 24 : 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, border: 'none', cursor: 'pointer', background: isOn ? '#DBEAFE' : 'transparent', color: isOn ? '#2563EB' : '#6B7280', marginLeft: tool.gap ? 6 : 0 }}
             >
               <Icon size={compact ? 14 : 15} />
+            </button>
+          )
+        })}
+        {extraTools.map(tool => {
+          const Icon = tool.icon
+          return (
+            <button
+              key={tool.key}
+              type="button"
+              title={tool.label}
+              aria-label={tool.label}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => runTool(tool)}
+              style={{ height: compact ? 24 : 28, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px', marginLeft: 6, borderRadius: 4, border: '1px solid #E5E7EB', cursor: 'pointer', background: '#fff', color: '#374151', fontFamily: 'inherit', fontSize: '0.72rem', fontWeight: 600 }}
+            >
+              {Icon ? <Icon size={14} /> : null}
+              {tool.text || tool.label}
             </button>
           )
         })}
