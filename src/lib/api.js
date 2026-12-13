@@ -653,6 +653,22 @@ export const seoApi = {
   translate:    (locale, fields)       => json(`/admin/seo/translate`, { method: "POST", body: JSON.stringify({ locale, fields }) }),
   getSettings:  ()                     => json(`/admin/seo/settings`),
   saveSettings: (value)                => json(`/admin/seo/settings`, { method: "PUT", body: JSON.stringify(value) }),
+  // SEO Phase 2 — landing pages, redirects, image texts, overview, trip & tour SEO.
+  landingOptions:   ()                 => json(`/admin/seo/landing/options`),
+  landingList:      (params = {})      => json(`/admin/seo/landing?${seoQs(params)}`),
+  landingCreate:    (data)             => json(`/admin/seo/landing`, { method: "POST", body: JSON.stringify(data) }),
+  landingGet:       (id)               => json(`/admin/seo/landing/${encodeURIComponent(id)}`),
+  landingUpdate:    (id, data)         => json(`/admin/seo/landing/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  landingStatus:    (id, status)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/status`, { method: "POST", body: JSON.stringify({ status }) }),
+  landingTranslate: (id, locale)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/translate`, { method: "POST", body: JSON.stringify({ locale }) }),
+  landingDelete:    (id)               => json(`/admin/seo/landing/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  redirects:        (params = {})      => json(`/admin/seo/redirects?${seoQs(params)}`),
+  redirectSave:     (data, id)         => json(id ? `/admin/seo/redirects/${encodeURIComponent(id)}` : `/admin/seo/redirects`, { method: id ? "PUT" : "POST", body: JSON.stringify(data) }),
+  redirectDelete:   (id)               => json(`/admin/seo/redirects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  media:            (params = {})      => json(`/admin/seo/media?${seoQs(params)}`),
+  mediaSave:        (data)             => json(`/admin/seo/media`, { method: "PUT", body: JSON.stringify(data) }),
+  overview:         (site, refresh)    => json(`/admin/seo/overview?${seoQs({ site, refresh: refresh ? "true" : "" })}`),
+  tripsTours:       (params = {})      => json(`/admin/seo/trips-tours?${seoQs(params)}`),
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────

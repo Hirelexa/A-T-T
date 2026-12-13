@@ -8,6 +8,9 @@
 // Props: path (site path, e.g. "/trips"), site ("trips" | "tours"),
 //        label (page name), collapsible (card that opens on click — loads only
 //        once opened), defaultOpen, embedded (no card chrome, e.g. in a modal).
+//        paths (SEO Phase 2, landing pages): { en: "/destinations/spain/x",
+//        es: "/destinations/espana/x" } — each language at its own path; only
+//        the languages listed are shown.
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ChevronDown, ChevronRight, Search, Globe, EyeOff, Languages } from "lucide-react"
 import { seoApi, uploadsApi } from "../lib/api"
@@ -159,11 +162,13 @@ function Toggle({ checked, onChange, disabled, children, help }) {
   )
 }
 
-export default function SeoEditor({ path, site = "trips", label, collapsible = false, defaultOpen = false, embedded = false }) {
-  const sitePath = normalizeSitePath(path)
-  const langs = ALL_LANGS.filter(l => (SITE_LANGS[site] || SITE_LANGS.trips).includes(l.code))
+export default function SeoEditor({ path, paths = null, site = "trips", label, collapsible = false, defaultOpen = false, embedded = false }) {
+  const langs = ALL_LANGS.filter(l => (SITE_LANGS[site] || SITE_LANGS.trips).includes(l.code) && (!paths || paths[l.code]))
   const [open, setOpen] = useState(!collapsible || defaultOpen)
   const [lang, setLang] = useState("en")
+  const pathFor = useCallback((code) => normalizeSitePath((paths && paths[code]) || path), [paths, path])
+  const sitePath = pathFor(lang)
+  const pathsKey = paths ? JSON.stringify(paths) : ""
   const [rows, setRows] = useState({})
   const [form, setForm] = useState({ ...EMPTY })
   const [loading, setLoading] = useState(false)
@@ -181,11 +186,18 @@ export default function SeoEditor({ path, site = "trips", label, collapsible = f
 
   const load = useCallback(() => {
     setLoading(true)
-    seoApi.getPage(site, sitePath)
-      .then(res => setRows(res?.locales || {}))
+    // One request per distinct path; each language keeps the row of its own path.
+    const wanted = paths ? langs.map(l => l.code) : null
+    const distinct = paths ? [...new Set(wanted.map(pathFor))] : [normalizeSitePath(path)]
+    Promise.all(distinct.map(p => seoApi.getPage(site, p).then(res => [p, res?.locales || {}])))
+      .then(results => {
+        if (!paths) { setRows(results[0][1]); return }
+        const byPath = Object.fromEntries(results)
+        setRows(Object.fromEntries(wanted.map(code => [code, byPath[pathFor(code)]?.[code] || null]).filter(([, r]) => r)))
+      })
       .catch(err => setStatus({ ok: false, msg: `Could not load the SEO settings: ${errorMessage(err)}` }))
       .finally(() => setLoading(false))
-  }, [site, sitePath])
+  }, [site, path, pathsKey]) // pathsKey: the paths object by value
 
   useEffect(() => { if (open) load() }, [open, load])
   useEffect(() => { setForm(loaded) }, [loaded])
@@ -209,7 +221,7 @@ export default function SeoEditor({ path, site = "trips", label, collapsible = f
       const robotsChanged = ROBOTS.some(f => form[f] !== loaded[f])
       if (robotsAll && robotsChanged) {
         const robots = Object.fromEntries(ROBOTS.map(f => [f, payload[f]]))
-        for (const l of langs) if (l.code !== lang) await seoApi.save({ site, path: sitePath, locale: l.code, ...robots })
+        for (const l of langs) if (l.code !== lang) await seoApi.save({ site, path: pathFor(l.code), locale: l.code, ...robots })
       }
       setStatus({
         ok: true,

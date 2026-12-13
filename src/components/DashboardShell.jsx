@@ -18,6 +18,7 @@ const MAIN_NAV = [
   { label: "Itineraries",        path: "/itineraries" },
   { label: "Make Your Own Trip", path: "/mot",                adminOnly: true },
   { label: "Content",            path: "/content",            adminOnly: true },
+  { label: "SEO",                path: "/seo",                adminOnly: true },
   { label: "Database",           path: "/brevo", also: ["/leads", "/email-templates", "/site-settings"], i18nKey: "nav.database" },
   { label: "Payments",           path: "/payments" },
   { label: "Reports",            path: "/reports" },
