@@ -83,6 +83,28 @@ const TRIPS_SEO_PATHS = { home: "/", trips: "/trips", club: "/club", services: "
 
 const PENALTY_ROWS_HELP = "Rows appear in this order; edit per language with the language selector. Adding, deleting or moving a row applies to every language."
 
+// Row field helpers (QA 12/12 batch 2): a dropdown for a language-independent
+// row value, and the note shown when such a value is locked outside English.
+const SOCIAL_PLATFORM_OPTIONS = [
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "instagram", label: "Instagram" },
+  { value: "facebook", label: "Facebook" },
+  { value: "youtube", label: "YouTube" },
+  { value: "other", label: "Other (globe icon)" },
+]
+function ItemSelect({ value, options, onChange, disabled }) {
+  const known = options.some(o => o.value === (value || ""))
+  return (
+    <select style={{ ...s.input, height: 34, cursor: disabled ? "not-allowed" : "pointer" }} value={value || ""} disabled={disabled} onChange={e => onChange(e.target.value)}>
+      {!known && <option value={value || ""}>{value || "—"}</option>}
+      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  )
+}
+function SharedNote() {
+  return <div style={{ fontSize: "0.7rem", color: "#875f10", marginTop: 4 }}>Same in every language — edit it in English.</div>
+}
+
 const TRIPS_PAGE_CONFIGS = {
   home: {
     slug: "home",
@@ -200,7 +222,7 @@ const TRIPS_PAGE_CONFIGS = {
       ] },
     ],
   },
-    club: {
+  club: {
     slug: "club",
     sections: [
       { key: "hero", label: "Club Hero — Heading, Eyebrow & Media", fields: [
@@ -210,93 +232,155 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "image_url", label: "Cover Background Image or Video URL", type: "image" },
       ] },
       { key: "hero_cta", label: "Hero Action Buttons & Links", fields: [
-        { name: "title", label: "Primary Button Label (default: Apply for Membership)", type: "text" },
-        { name: "subtitle", label: "Primary Button Link / Anchor (default: #join)", type: "text" },
-        { name: "body", label: "Secondary Button Label (default: Member Privileges)", type: "text" },
-        { name: "image_url", label: "Secondary Button Link / Anchor (default: #privileges)", type: "text" },
+        { name: "title", label: "Primary Button Label (e.g. Apply for Membership)", type: "text" },
+        { name: "subtitle", label: "Primary Button Link / Anchor (e.g. #join)", type: "text" },
+        { name: "body", label: "Secondary Button Label (e.g. Member Privileges)", type: "text" },
+        { name: "image_url", label: "Secondary Button Link / Anchor (e.g. #privileges)", type: "text" },
       ] },
       { key: "privileges", label: "Member Privileges & Benefits", fields: [
         { name: "subtitle", label: "Section Eyebrow (e.g. Privileges & Benefits)", type: "text" },
         { name: "title", label: "Section Heading (e.g. Why Join the Club)", type: "text" },
         { name: "body", label: "Intro Narrative / Description", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon and an optional picture shown at the top of the card (landscape photos work best; cards without a picture show only the icon and text). The picture is saved as soon as it is uploaded and is the same in every language. The Passport benefit (always shown, under these cards) is set in “Passport — Club benefit” below.", itemFields: ["subtitle", "title", "body", "image_url", "link_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon", link_url: "Picture (optional)" }, itemFieldTypes: { image_url: "icon", link_url: "image" } },
-      { key: "passport_benefit", label: "Passport — Club benefit (included with membership)", help: "The Artchitectours Passport is part of the Club membership: there is no separate passport registration or form. It is shown as its own block in 'Why join the club' with an 'Included with Club membership' badge, the discount tiers and the picture (Contact Page → Passport sections), and a button to the membership application form below. Empty fields use the default texts.", fields: [
-        { name: "subtitle", label: "Card number / tag (e.g. 05)", type: "text" },
-        { name: "title", label: "Title (default: Your Artchitectours Passport)", type: "text" },
-        { name: "body", label: "Text — say it comes with the membership (default: As a club member, you'll receive your own Passport…)", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Club Benefit Cards", itemsHelp: "One card per benefit, in display order, each with its own icon and an optional picture shown at the top of the card (landscape photos work best; cards without a picture show only the icon and text). The picture is saved as soon as it is uploaded and is the same in every language. The Passport benefit (always shown, under these cards) is set in the “Passport” sections below.", itemFields: ["subtitle", "title", "body", "image_url", "link_url"], itemFieldLabels: { subtitle: "Card Number / Tag (e.g. 01, 02)", title: "Benefit Title", body: "Description", image_url: "Icon", link_url: "Picture (optional)" }, itemFieldTypes: { image_url: "icon", link_url: "image" } },
+      { key: "passport_benefit", label: "Passport — Section number, icon, heading & intro (“05 / Your Artchitectours Passport”)", help: "The Artchitectours Passport is part of the Club membership: there is no separate passport registration or form. The rest of the Passport block is edited in the “Passport — …” sections that follow.", fields: [
+        { name: "subtitle", label: "Section number (e.g. 05)", type: "text" },
+        { name: "title", label: "Heading (e.g. Your Artchitectours Passport)", type: "text" },
+        { name: "body", label: "Intro text — say it comes with the membership", type: "textarea" },
         { name: "image_url", label: "Icon", type: "icon" },
       ] },
-      { key: "membership_cta", label: "Membership Application — Header & Intro", fields: [
-        { name: "subtitle", label: "Section Eyebrow (e.g. Membership by Application)", type: "text" },
-        { name: "title", label: "Section Heading (e.g. Request Club Membership)", type: "text" },
-        { name: "body", label: "Intro Description / Review Timeline", type: "textarea" },
+      { key: "passport_banner", label: "Passport — Banner", help: "The picture at the top of the Passport block. The current picture already shows “Passport Artchitectours”: leave the title and subtitle empty unless you upload a plain photo.", fields: [
+        { name: "image_url", label: "Banner picture", type: "image" },
+        { name: "title", label: "Title over the picture (optional)", type: "text" },
+        { name: "subtitle", label: "Subtitle over the picture (optional)", type: "text" },
+        { name: "body", label: "Badge (e.g. Included with Club membership — empty = no badge)", type: "text" },
       ] },
-      { key: "membership_form", label: "Membership Application — Form Buttons & Confirmations", fields: [
-        { name: "title", label: "Submit Button Text (default: Submit Membership Application)", type: "text" },
-        { name: "subtitle", label: "Success Confirmation Heading (default: Application Received)", type: "text" },
-        { name: "body", label: "Success Confirmation Message (supports {name} and {email}). Unless it already mentions the Passport, the website adds a line saying the Passport is included with the membership.", type: "textarea" },
-        { name: "image_url", label: "Reset Button Text (default: Submit Another Inquiry)", type: "text" },
+      { key: "passport_steps", label: "Passport — How it works (step cards)", fields: [], hasItems: true, itemsLabel: "Step cards", itemsHelp: "One card per step, in display order. Adding, deleting or moving a card applies to every language.", itemFields: ["subtitle", "title"], itemFieldLabels: { subtitle: "Step number (e.g. 1)", title: "Step text" } },
+      { key: "passport_trips", label: "Passport — Discount table: full trips & tours", fields: [
+        { name: "title", label: "Table title (e.g. Full trips & tours)", type: "text" },
+      ], hasItems: true, itemsLabel: "Discount rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Tier (e.g. From 2 trips)", body: "Discount (e.g. 5% off)" } },
+      { key: "passport_visits", label: "Passport — Discount table: guided visits", help: "Check the tiers go up: today “From 5–6 visits” (15%) is lower than “From 3–4 visits” (20%).", fields: [
+        { name: "title", label: "Table title (e.g. Guided visits (4h / 8h))", type: "text" },
+      ], hasItems: true, itemsLabel: "Discount rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Tier (e.g. From 2 visits)", body: "Discount (e.g. 10% off)" } },
+      { key: "passport_footer", label: "Passport — Footnote & Join button", fields: [
+        { name: "title", label: "Footnote under the tables", type: "textarea" },
+        { name: "subtitle", label: "Button text (e.g. Join the Club to get your Passport)", type: "text" },
+        { name: "image_url", label: "Button link (e.g. #join = the membership form)", type: "text", shared: true },
+        { name: "body", label: "Note next to the button (empty = no note)", type: "textarea" },
+      ] },
+      { key: "membership_cta", label: "Membership Application — Eyebrow, Heading & Intro", fields: [
+        { name: "subtitle", label: "Eyebrow (e.g. Membership by Application)", type: "text" },
+        { name: "title", label: "Heading (e.g. Request Club Membership)", type: "text" },
+        { name: "body", label: "Intro text", type: "textarea" },
+      ] },
+      { key: "membership_notice", label: "Membership Application — Passport notice above the form", fields: [
+        { name: "title", label: "Notice (empty = not shown)", type: "textarea" },
+      ] },
+      { key: "membership_fields", label: "Membership Application — Field labels & placeholders", fixedItems: true, fields: [], hasItems: true, itemsLabel: "Form fields", itemsHelp: "The form always has these five fields, in this order. Edit the label and the example text shown inside each field, per language.", itemFields: ["title", "subtitle", "link_url"], itemFieldLabels: { title: "Label", subtitle: "Placeholder (example text inside the field; empty = none)", link_url: "Field" }, itemFieldTypes: { link_url: "readonly" } },
+      { key: "membership_professions", label: "Membership Application — Affiliation / Profession options", fields: [], hasItems: true, itemsLabel: "Options", itemsHelp: "Add, remove or reorder the options of the Affiliation / Profession list (the first one is preselected). The value is stored with each application and is the same in every language — keep it unchanged for an existing option.", sharedItemFields: ["link_url"], itemFields: ["title", "link_url"], itemFieldLabels: { title: "Option shown", link_url: "Value stored with the application (e.g. architect)" } },
+      { key: "membership_privacy", label: "Membership Application — Privacy checkbox", fields: [
+        { name: "title", label: "Checkbox text", type: "textarea" },
+        { name: "subtitle", label: "Link text (e.g. Privacy policy)", type: "text" },
+        { name: "image_url", label: "Link URL (e.g. /legal-note)", type: "text", shared: true },
+      ] },
+      { key: "membership_form", label: "Membership Application — Submit button & confirmation", fields: [
+        { name: "title", label: "Submit button text", type: "text" },
+        { name: "subtitle", label: "Confirmation heading (e.g. Application Received)", type: "text" },
+        { name: "body", label: "Confirmation message (supports {name} and {email})", type: "textarea" },
+        { name: "image_url", label: "“Submit another” button text", type: "text" },
+      ] },
+      { key: "membership_messages", label: "Membership Application — Passport line & error messages", fields: [
+        { name: "body", label: "Passport line in the confirmation (empty = not shown)", type: "textarea" },
+        { name: "title", label: "Error message when the application cannot be sent", type: "textarea" },
+        { name: "subtitle", label: "Message when the email is already a Club member", type: "textarea" },
+      ] },
+      { key: "membership_recipients", label: "Membership Application — Who receives the applications", fixedLang: "ENG", help: "Every application is saved in Admin → Inquiries (tag club_applicant) and emailed to these addresses. Empty = the team emails of Site settings → Company & email settings.", fields: [
+        { name: "body", label: "Email addresses (one per line)", type: "textarea" },
       ] },
     ],
   },
   services: {
     slug: "services",
     sections: [
-      { key: "hero", label: "Services Hero / Overview", fields: [
-        { name: "subtitle", label: "Eyebrow / Category", type: "text" },
-        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
-        { name: "body", label: "Description / Manifesto", type: "textarea" },
-        { name: "image_url", label: "Hero Cover Image", type: "image" },
+      { key: "overview", label: "Services Overview — Eyebrow, Heading & Intro", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Heading", type: "text" },
+        { name: "body", label: "Intro", type: "textarea" },
       ] },
-      { key: "group-trips", label: "Service: Group Trips — Card (overview grid)", fields: [
+      { key: "group-trips", label: "Student Trips — Card & page title, tag, description, picture", help: "The card on the Services page and the title of the service page.", fields: [
         { name: "title", label: "Title", type: "text" },
+        { name: "subtitle", label: "Tag on the card / next to the number (e.g. Educational)", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
-        { name: "image_url", label: "Service Image", type: "image" },
-      ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "group-trips_narrative", label: "Service: Group Trips — Intro Paragraphs", fields: [
+        { name: "image_url", label: "Picture", type: "image" },
+      ] },
+      { key: "group-trips_meta", label: "Student Trips — Subtitle line & enquiry button", fields: [
+        { name: "subtitle", label: "Line next to the number on the service page", type: "text" },
+        { name: "title", label: "Enquiry button text (empty = no button)", type: "text" },
+      ] },
+      { key: "group-trips_narrative", label: "Student Trips — Intro paragraphs", fields: [
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
-      { key: "group-trips_callouts", label: "Service: Group Trips — Callout Boxes", fields: [], hasItems: true, itemsLabel: "Callout Boxes (Academic Credits, Teacher Collaboration)", itemFields: ["title", "body"], itemFieldLabels: { title: "Box Heading", body: "Box Text" } },
-      { key: "group-trips_extra", label: "Service: Group Trips — Curriculum Notes", fields: [
-        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
-      ] },
-      { key: "group-trips_care", label: "Service: Group Trips — \"We Take Care Of\" List", fields: [], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "group-trips_cta", label: "Service: Group Trips — CTA Card", fields: [
+      { key: "group-trips_callouts", label: "Student Trips — Highlight boxes", fields: [
+        { name: "subtitle", label: "Small label of each box ({n} = 01, 02… e.g. Academic Advantage {n})", type: "text" },
+      ], hasItems: true, itemsLabel: "Boxes", itemFields: ["title", "body"], itemFieldLabels: { title: "Box Heading", body: "Box Text" } },
+      { key: "group-trips_care", label: "Student Trips — Bullet list", fields: [
+        { name: "title", label: "List heading (e.g. We Take Care Of:)", type: "text" },
+      ], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "group-trips_cta", label: "Student Trips — Proposal card (left column)", fields: [
         { name: "subtitle", label: "Eyebrow", type: "text" },
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
       ] },
-      { key: "custom-itineraries", label: "Service: Custom Itineraries — Card (overview grid)", fields: [
+      { key: "custom-itineraries", label: "Custom Itineraries — Card & page title, tag, description, picture", help: "The card on the Services page and the title of the service page.", fields: [
         { name: "title", label: "Title", type: "text" },
+        { name: "subtitle", label: "Tag on the card / next to the number (e.g. Educational)", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
-        { name: "image_url", label: "Service Image", type: "image" },
-      ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "custom-itineraries_narrative", label: "Service: Custom Itineraries — Intro Paragraphs", fields: [
+        { name: "image_url", label: "Picture", type: "image" },
+      ] },
+      { key: "custom-itineraries_meta", label: "Custom Itineraries — Subtitle line & enquiry button", fields: [
+        { name: "subtitle", label: "Line next to the number on the service page", type: "text" },
+        { name: "title", label: "Enquiry button text (empty = no button)", type: "text" },
+      ] },
+      { key: "custom-itineraries_narrative", label: "Custom Itineraries — Intro paragraphs", fields: [
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
-      { key: "custom-itineraries_callouts", label: "Service: Custom Itineraries — Callout Boxes", fields: [], hasItems: true, itemsLabel: "Callout Boxes (Marketing & Relations, Professional Seminars)", itemFields: ["title", "body"], itemFieldLabels: { title: "Box Heading", body: "Box Text" } },
-      { key: "custom-itineraries_extra", label: "Service: Custom Itineraries — Collaboration Notes", fields: [
-        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
-      ] },
-      { key: "custom-itineraries_care", label: "Service: Custom Itineraries — \"Tailor-Made Services\" List", fields: [], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "custom-itineraries_cta", label: "Service: Custom Itineraries — CTA Card", fields: [
+      { key: "custom-itineraries_callouts", label: "Custom Itineraries — Highlight boxes", fields: [
+        { name: "subtitle", label: "Small label of each box ({n} = 01, 02… e.g. Professional Focus {n})", type: "text" },
+      ], hasItems: true, itemsLabel: "Boxes", itemFields: ["title", "body"], itemFieldLabels: { title: "Box Heading", body: "Box Text" } },
+      { key: "custom-itineraries_care", label: "Custom Itineraries — Bullet list", fields: [
+        { name: "title", label: "List heading (e.g. Tailor-Made Scope:)", type: "text" },
+      ], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "custom-itineraries_cta", label: "Custom Itineraries — Proposal card (left column)", fields: [
         { name: "subtitle", label: "Eyebrow", type: "text" },
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
       ] },
-      { key: "corporate", label: "Service: Corporate Journeys — Card (overview grid)", fields: [
+      { key: "corporate", label: "Corporate Journeys — Card & page title, tag, description, picture", help: "The card on the Services page and the title of the service page.", fields: [
         { name: "title", label: "Title", type: "text" },
+        { name: "subtitle", label: "Tag on the card / next to the number (e.g. Educational)", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
-        { name: "image_url", label: "Service Image", type: "image" },
-      ], hasItems: true, itemsLabel: "Detail Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "corporate_narrative", label: "Service: Corporate Journeys — Intro Paragraphs", fields: [
+        { name: "image_url", label: "Picture", type: "image" },
+      ] },
+      { key: "corporate_meta", label: "Corporate Journeys — Subtitle line & enquiry button", fields: [
+        { name: "subtitle", label: "Line next to the number on the service page", type: "text" },
+        { name: "title", label: "Enquiry button text (empty = no button)", type: "text" },
+      ] },
+      { key: "corporate_narrative", label: "Corporate Journeys — Intro paragraphs", fields: [
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
-      { key: "corporate_collectives", label: "Service: Corporate Journeys — Collective Cards", fields: [
-        { name: "title", label: "Section Heading (e.g. \"We organize tailor made trips...\")", type: "text" },
-      ], hasItems: true, itemsLabel: "Collective Cards (Groups of students, Professional Groups, Individuals)", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Text" } },
-      { key: "corporate_care", label: "Service: Corporate Journeys — \"We Take Care Of\" List", fields: [], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
-      { key: "corporate_cta", label: "Service: Corporate Journeys — CTA Card", fields: [
+      { key: "corporate_collectives", label: "Corporate Journeys — Target collectives", fields: [
+        { name: "title", label: "Heading (e.g. Target Collectives & Organizations:)", type: "text" },
+        { name: "subtitle", label: "Small label of each card ({n} = 01, 02… e.g. Collective {n})", type: "text" },
+        { name: "body", label: "Link text ({title} = the card title, e.g. Explore {title} →)", type: "text" },
+      ], hasItems: true, itemsLabel: "Collective cards", sharedItemFields: ["link_url"], itemFields: ["title", "body", "link_url"], itemFieldLabels: { title: "Card Heading", body: "Card Text", link_url: "The card links to" }, itemFieldTypes: { link_url: "select" }, itemFieldOptions: { link_url: [
+        { value: "", label: "— no link —" },
+        { value: "group-trips", label: "Student Trips page" },
+        { value: "custom-itineraries", label: "Custom Itineraries page" },
+        { value: "corporate", label: "Corporate Journeys page" },
+      ] } },
+      { key: "corporate_care", label: "Corporate Journeys — Bullet list", fields: [
+        { name: "title", label: "List heading (e.g. Executive Scope & Services:)", type: "text" },
+      ], hasItems: true, itemsLabel: "Bullets", itemFields: ["title"], itemFieldLabels: { title: "Bullet Text" } },
+      { key: "corporate_cta", label: "Corporate Journeys — Proposal card (left column)", fields: [
         { name: "subtitle", label: "Eyebrow", type: "text" },
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Description", type: "textarea" },
@@ -311,88 +395,110 @@ const TRIPS_PAGE_CONFIGS = {
   about: {
     slug: "about",
     sections: [
-      { key: "hero", label: "Hero / Intro", fields: [
-        { name: "subtitle", label: "Eyebrow", type: "text" },
-        { name: "title", label: "Heading (line break = new line)", type: "textarea" },
-        { name: "body", label: "Intro Text", type: "textarea" },
-        { name: "image_url", label: "Hero Image", type: "image" },
-      ] },
-      { key: "mission", label: "Mission", fields: [
+      { key: "mission", label: "01 / Company — Eyebrow, Heading & Paragraphs", fields: [
+        { name: "subtitle", label: "Eyebrow (the website adds the number “01 /”)", type: "text" },
         { name: "title", label: "Heading", type: "text" },
         { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
       ] },
+      { key: "mission_facts", label: "01 / Company — Year & caption under the heading", fields: [
+        { name: "title", label: "Big figure (e.g. 2005)", type: "text" },
+        { name: "subtitle", label: "Caption (e.g. Licensed Travel Agency · Headquartered in Barcelona)", type: "text" },
+      ] },
+      { key: "clients_intro", label: "02 / Clients — Eyebrow, Heading & Intro", fields: [
+        { name: "subtitle", label: "Eyebrow (the website adds the number “02 /”)", type: "text" },
+        { name: "title", label: "Section Heading", type: "text" },
+        { name: "body", label: "Intro Text", type: "textarea" },
+      ] },
+      { key: "clients_badges", label: "02 / Clients — Badges next to the heading", fields: [
+        { name: "title", label: "First badge (e.g. 60+ Global Partners — empty = hidden)", type: "text" },
+        { name: "subtitle", label: "Second badge (e.g. Since 2005 — empty = hidden)", type: "text" },
+      ] },
+      { key: "clients_featured", label: "02 / Clients — Featured partners", fields: [
+        { name: "title", label: "Box title (e.g. Featured Institutional Collaborators)", type: "text" },
+      ], hasItems: true, itemsLabel: "Featured Partners", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Partner Name", subtitle: "Tag / Type", body: "Location / Country" } },
+      { key: "clients_list", label: "02 / Clients — Client directory", fields: [], hasItems: true, itemsLabel: "Clients", itemsHelp: "One card per client, in display order. The category is the filter the card belongs to and is the same in every language.", sharedItemFields: ["link_url"], itemFields: ["title", "subtitle", "link_url"], itemFieldLabels: { title: "Client Name", subtitle: "Location / Country", link_url: "Category (filter)" }, itemFieldTypes: { link_url: "select" }, itemFieldOptions: { link_url: [
+        { value: "Institutions & Colleges", label: "Institutions & Colleges" },
+        { value: "Universities & Schools", label: "Universities & Schools" },
+        { value: "Architecture & Design Firms", label: "Architecture & Design Firms" },
+        { value: "Corporate & Travel Networks", label: "Corporate & Travel Networks" },
+      ] } },
+      { key: "clients_cta", label: "02 / Clients — Bottom banner", fields: [
+        { name: "subtitle", label: "Eyebrow", type: "text" },
+        { name: "title", label: "Quote / Heading", type: "textarea" },
+        { name: "body", label: "Button text (empty = no button)", type: "text" },
+        { name: "image_url", label: "Button link (e.g. /contact)", type: "text", shared: true },
+      ] },
       { key: "logo_marquee", label: "Trusted-By Logo Marquee", fields: [
-        { name: "subtitle", label: "Caption Text (e.g. \"Trusted by architecture schools, firms and institutions worldwide\")", type: "text" },
+        { name: "subtitle", label: "Caption Text", type: "text" },
         { name: "title", label: "Logo Names (separate each with \" · \")", type: "textarea" },
       ] },
-      { key: "network", label: "Global Network", fields: [
-        { name: "title", label: "Heading", type: "text" },
-      ], hasItems: true, itemsLabel: "The 4 Country Image Tiles", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Country Name", image_url: "Photo" } },
-      { key: "network_links", label: "Global Network — Local Websites", fields: [
-        { name: "subtitle", label: "Supporting Text", type: "textarea" },
-      ], hasItems: true, itemsLabel: "The 5 Website Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Link Title", link_url: "Link URL" } },
-      { key: "csr_intro", label: "CSR Intro", fields: [
-        { name: "title", label: "Heading", type: "text" },
-        { name: "subtitle", label: "Subtitle", type: "text" },
-        { name: "body", label: "Content / Body", type: "textarea" },
-      ] },
-      { key: "csr_unicef", label: "CSR — UNICEF / Pymes Amigas Tab", fields: [
-        { name: "title", label: "Heading (e.g. \"UNICEF · Pymes Amigas\")", type: "text" },
-        { name: "subtitle", label: "Tag (e.g. \"Partner since 2021\")", type: "text" },
-      ] },
-      { key: "csr_unicef_images", label: "CSR — UNICEF Images", fields: [], hasItems: true, itemsLabel: "The 4 Images", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Label (admin reference only)", image_url: "Image" } },
-      { key: "csr_unicef_stats", label: "CSR — UNICEF Stat Numbers", fields: [], hasItems: true, itemsLabel: "The 2 Stat Numbers", itemFields: ["title", "body"], itemFieldLabels: { title: "Number (e.g. \"28.5M\")", body: "Caption" } },
-      { key: "csr_co2", label: "CSR — CO2 Footprint Tab", fields: [
-        { name: "title", label: "Heading (e.g. \"CO₂ Footprint\")", type: "text" },
-        { name: "subtitle", label: "Tag (e.g. \"Carbon offsetting\")", type: "text" },
-        { name: "body", label: "Paragraph Content", type: "textarea" },
-      ] },
-      { key: "csr_co2_images", label: "CSR — CO2 Images", fields: [], hasItems: true, itemsLabel: "The 9 Images", itemFields: ["title", "image_url"], itemFieldLabels: { title: "Label (admin reference only)", image_url: "Image" } },
-      { key: "csr_co2_table", label: "CSR — CO2 Offset Table", fields: [], hasItems: true, itemsLabel: "Table Rows", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
-      { key: "csr_principles", label: "CSR Principles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["title", "body"], itemFieldLabels: { title: "Title", body: "Body" } },
-      { key: "clients_intro", label: "Clients Section — Heading & Intro Preamble", fields: [
-        { name: "subtitle", label: "Eyebrow (e.g. \"03 / Our Clients & Institutional Partners\")", type: "text" },
-        { name: "title", label: "Section Heading", type: "text" },
-        { name: "body", label: "Preamble Text", type: "textarea" },
-      ] },
-      { key: "clients_featured", label: "Clients Section — Featured Institutional Partners Showcase", fields: [
-        { name: "title", label: "Showcase Section Title (e.g. \"Featured Institutional Collaborators\")", type: "text" },
-      ], hasItems: true, itemsLabel: "Featured Partners", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Partner Name", subtitle: "Tag / Type", body: "Location / Country" } },
-      { key: "clients_list", label: "Clients Section — Full Client Directory", fields: [], hasItems: true, itemsLabel: "Client Directory", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Client Name", subtitle: "Location / Country", body: "Category" } },
-      { key: "clients_cta", label: "Clients Section — Bottom Callout Banner", fields: [
-        { name: "subtitle", label: "Eyebrow (e.g. \"Tailor-Made Architectural Programs & Incentives\")", type: "text" },
-        { name: "title", label: "Quote / Heading", type: "textarea" },
-      ] },
-      { key: "reviews_summary", label: "Google reviews box (manual figures)", help: "The overall rating shown above the reviews on the trips website (About page) while the live Google connection is not configured on the server; once it is, Google's live rating and total are shown instead. Filled with the client's 4.9 / 38 on 06/12 — update it when the Google figures change.", fields: [
+      { key: "stats", label: "Figures (Countries visited · Clients per year · Founded)", fields: [], hasItems: true, itemsLabel: "Figures", itemsHelp: "An empty number shows the live figure from Site settings (Countries visited / Clients per year).", itemFields: ["title", "body"], itemFieldLabels: { title: "Number (empty = live figure)", body: "Caption" } },
+      { key: "reviews_summary", label: "03 / Reviews — Google reviews box (manual figures)", help: "The overall rating shown above the reviews on the trips website (About page) while the live Google connection is not configured on the server; once it is, Google's live rating and total are shown instead. Filled with the client's 4.9 / 38 on 06/12 — update it when the Google figures change.", fields: [
         { name: "title", label: "Rating (e.g. 5.0)", type: "text" },
         { name: "subtitle", label: "Total number of Google reviews (e.g. 38)", type: "text" },
         { name: "body", label: "Link to the Google reviews listing", type: "text", help: "Full https://… address of the Google reviews page." },
       ] },
-      { key: "booking_intro", label: "Booking Conditions — Heading, License & Preamble", fields: [
-        { name: "subtitle", label: "Eyebrow (e.g. \"04 / Terms & Policy\")", type: "text" },
+      { key: "booking_intro", label: "04 / Booking Conditions — Eyebrow, Heading & Preamble", fields: [
+        { name: "subtitle", label: "Eyebrow (the website adds the number “04 /”)", type: "text" },
         { name: "title", label: "Heading", type: "text" },
-        { name: "body", label: "License & Preamble Paragraphs (blank line between each)", type: "textarea" },
-        { name: "image_url", label: "Travel agency licence number shown in the badge (e.g. GC-002939)", type: "text", help: "Same in every language. Check the number: the footer and Legal note use GC-002148, the booking conditions GC-002939." },
+        { name: "body", label: "Preamble paragraphs (blank line between each; the last one is highlighted)", type: "textarea", help: "Write {licence} where the travel agency licence number goes: it is set once for the whole site in Site settings → Company & email settings → Licence number." },
       ] },
-      { key: "booking_travel_rules", label: "Booking Conditions — Travel Services Rules (Package Programs)", fields: [
-        { name: "title", label: "Tab label (e.g. \"01. Travel Services (Package Programs)\")", type: "text" },
-      ], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
-      { key: "booking_travel_penalties", label: "Booking Conditions — Travel Services Penalty Scale Table", fields: [
+      { key: "booking_badge", label: "04 / Booking Conditions — Licence badge", fields: [
+        { name: "title", label: "Badge text ({licence} = the licence number from Site settings)", type: "text" },
+      ] },
+      { key: "booking_travel_rules", label: "04 / Booking Conditions — Tab 1: Travel Services rules", fields: [
+        { name: "title", label: "Tab label", type: "text" },
+      ], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval:\")", body: "Rule Text" } },
+      { key: "booking_travel_penalties", label: "04 / Booking Conditions — Tab 1: Penalty scale", fields: [
         { name: "subtitle", label: "Table Title", type: "text" },
-        { name: "title", label: "Intro sentence (e.g. 'The customer has the right to cancel the order in writing…')", type: "textarea" },
-        { name: "body", label: "Table Footnote (e.g. \"*Once air tickets are issued...\")", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Prior Time Before Departure (e.g. \"More than 90 days\")", body: "Cancellation Fee % (e.g. \"15% of the price\")" } },
-      { key: "booking_tours_rules", label: "Booking Conditions — Guided Tours & Getaways Rules", fields: [
-        { name: "title", label: "Tab label (e.g. \"02. Guided Tours & Getaways\")", type: "text" },
-      ], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading (e.g. \"1) Written Offer Approval\")", body: "Rule Text" } },
-      { key: "booking_tours_penalties", label: "Booking Conditions — Guided Tours Penalty Scale Table", fields: [
+        { name: "title", label: "Intro sentence", type: "textarea" },
+        { name: "body", label: "Airfare footnote", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Prior Time Before Departure (e.g. \"More than 90 days\")", body: "Cancellation Fee (e.g. \"15% of the price\")" } },
+      { key: "booking_tours_rules", label: "04 / Booking Conditions — Tab 2: Guided Tours rules", fields: [
+        { name: "title", label: "Tab label", type: "text" },
+      ], hasItems: true, itemsLabel: "Rules", itemFields: ["title", "body"], itemFieldLabels: { title: "Rule Heading", body: "Rule Text" } },
+      { key: "booking_tours_penalties", label: "04 / Booking Conditions — Tab 2: Penalty scale", fields: [
         { name: "subtitle", label: "Table Title", type: "text" },
-        { name: "title", label: "Intro sentence (e.g. 'For day tours, excursions and architectural getaways…')", type: "textarea" },
-        { name: "body", label: "Jurisdiction Notice (e.g. \"Legal Jurisdiction: Any dispute...\")", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Notice Period Before Tour (e.g. \"More than 30 days\")", body: "Cancellation Fee % (e.g. \"No charge (0%)\")" } },
-      { key: "booking_legal", label: "Booking Conditions — Legal Jurisdiction & Exclusions Cards", fields: [
-        { name: "title", label: "Tab label (e.g. \"03. Legal Jurisdiction & Exclusions\")", type: "text" },
-      ], hasItems: true, itemsLabel: "Legal & Exclusion Cards", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Body Text" } },
+        { name: "title", label: "Intro sentence", type: "textarea" },
+        { name: "body", label: "Notice (e.g. \"Legal Jurisdiction: …\")", type: "textarea" },
+      ], hasItems: true, itemsLabel: "Penalty Scale Rows", itemsHelp: PENALTY_ROWS_HELP, itemFields: ["title", "body"], itemFieldLabels: { title: "Notice Period Before Tour (e.g. \"More than 30 days\")", body: "Cancellation Fee (e.g. \"No charge (0%)\")" } },
+      { key: "booking_legal", label: "04 / Booking Conditions — Tab 3: Legal & Exclusions", fields: [
+        { name: "title", label: "Tab label", type: "text" },
+      ], hasItems: true, itemsLabel: "Legal & Exclusion Cards", itemFields: ["title", "body"], itemFieldLabels: { title: "Card Heading", body: "Card Text (blank line = new paragraph)" } },
+      { key: "csr_eyebrow", label: "05 / CSR — Eyebrow", fields: [
+        { name: "title", label: "Eyebrow (the website adds the number “05 /”)", type: "text" },
+      ] },
+      { key: "csr_intro", label: "05 / CSR — Heading & Intro", fields: [
+        { name: "title", label: "Heading", type: "text" },
+        { name: "subtitle", label: "Line under the heading (empty = hidden)", type: "text" },
+        { name: "body", label: "Intro", type: "textarea" },
+      ] },
+      { key: "csr_unicef", label: "05 / CSR — UNICEF tab", fields: [
+        { name: "title", label: "Tab heading (e.g. UNICEF · Pymes Amigas)", type: "text" },
+        { name: "subtitle", label: "Tag (e.g. Partner since 2021)", type: "text" },
+        { name: "body", label: "Paragraphs (blank line between each)", type: "textarea" },
+      ] },
+      { key: "csr_unicef_images", label: "05 / CSR — UNICEF pictures & caption", fields: [
+        { name: "subtitle", label: "Caption under the two small pictures", type: "textarea" },
+      ], hasItems: true, itemsLabel: "The 4 pictures (main · seal · two small)", itemFields: ["title", "image_url", "body"], itemFieldLabels: { title: "Label (admin reference only)", image_url: "Image", body: "Image description (for screen readers)" } },
+      { key: "csr_unicef_stats", label: "05 / CSR — UNICEF figures", fields: [], hasItems: true, itemsLabel: "The 2 figures", itemFields: ["title", "body"], itemFieldLabels: { title: "Number (e.g. \"28.5M\")", body: "Caption" } },
+      { key: "csr_co2", label: "05 / CSR — CO₂ tab", fields: [
+        { name: "title", label: "Tab heading (e.g. CO₂ Footprint)", type: "text" },
+        { name: "subtitle", label: "Tag (e.g. Carbon offsetting)", type: "text" },
+        { name: "body", label: "Paragraph above the table", type: "textarea" },
+      ] },
+      { key: "csr_co2_table", label: "05 / CSR — CO₂ offset table", fields: [
+        { name: "title", label: "Column 1 heading (e.g. Trip)", type: "text" },
+        { name: "subtitle", label: "Column 2 heading (e.g. Days)", type: "text" },
+        { name: "body", label: "Column 3 heading (e.g. CO₂ offset)", type: "text" },
+      ], hasItems: true, itemsLabel: "Table Rows", itemFields: ["title", "subtitle", "body"], itemFieldLabels: { title: "Trip", subtitle: "Days", body: "CO₂ Offset" } },
+      { key: "csr_co2_more", label: "05 / CSR — Paragraph under the table", fields: [
+        { name: "body", label: "Paragraph (“LEED” and “BREEAM” are shown in bold)", type: "textarea" },
+      ] },
+      { key: "csr_co2_images", label: "05 / CSR — CO₂ pictures", fields: [
+        { name: "title", label: "Heading over the project pictures (e.g. Projects we help support)", type: "text" },
+      ], hasItems: true, itemsLabel: "The pictures (main · badge · then the project pictures)", itemFields: ["title", "image_url", "subtitle", "body"], itemFieldLabels: { title: "Label (admin reference only)", image_url: "Image", subtitle: "Label shown on hover (project pictures)", body: "Image description (for screen readers)" } },
+      { key: "csr_principles", label: "05 / CSR — Principles", fields: [], hasItems: true, itemsLabel: "Principle Tiles", itemFields: ["title", "body"], itemFieldLabels: { title: "Title", body: "Body" } },
     ],
   },
   contact: {
@@ -407,29 +513,25 @@ const TRIPS_PAGE_CONFIGS = {
         { name: "body", label: "Body (intro paragraph)", type: "textarea" },
         { name: "subtitle", label: "Contact Info Lines (one per line, e.g. \"Email · info@artchitectours.com\")", type: "textarea" },
       ] },
-      { key: "social", label: "Social Links", fields: [], hasItems: true, itemsLabel: "Social Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Platform", link_url: "Link URL" } },
-      { key: "worldwide", label: "Worldwide", fields: [
-        { name: "subtitle", label: "Image Caption", type: "text" },
-        { name: "title", label: "Heading", type: "text" },
-        { name: "image_url", label: "Image", type: "image" },
-      ], hasItems: true, itemsLabel: "Local Site Links", itemFields: ["title", "link_url"], itemFieldLabels: { title: "Link Title", link_url: "Link URL" } },
-      { key: "passport", label: "Passport picture (shown on the Club page)", help: "The Passport is now presented on the Club page, as a benefit included with the Club membership; the Contact page no longer has a Passport section or form. Only the Image is used (in the Club page Passport block); the texts are kept for reference.", fields: [
-        { name: "subtitle", label: "Title (not shown any more)", type: "text" },
-        { name: "title", label: "Heading (not shown any more)", type: "text" },
-        { name: "body", label: "Content / Body (not shown any more — edit the text in Club Page → Passport — Club benefit)", type: "textarea" },
-        { name: "image_url", label: "Image (Club page → Passport block)", type: "image" },
+      { key: "social", label: "Social Links", fields: [], hasItems: true, itemsLabel: "Social Links", sharedItemFields: ["link_url"], itemFields: ["title", "link_url"], itemFieldLabels: { title: "Platform", link_url: "Link URL" } },
+      { key: "newsletter", label: "Newsletter — Section title", fields: [
+        { name: "title", label: "Title of the newsletter band (e.g. Newsletter Subscription)", type: "text" },
       ] },
-      { key: "passport_trips", label: "Passport — Full Trips & Tours Discounts (shown on the Club page)", fields: [
-        { name: "title", label: "Column heading (e.g. \"Full trips & tours\")", type: "text" },
-      ], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
-      { key: "passport_visits", label: "Passport — Guided Visits Discounts (shown on the Club page)", help: "Shown in the Club page Passport block. Check the tiers go up: today 5–6 visits (15%) is lower than 3–4 visits (20%).", fields: [
-        { name: "title", label: "Column heading (e.g. \"Guided visits (4h / 8h)\")", type: "text" },
-        { name: "body", label: "Note under the tables (Club page)", type: "textarea" },
-      ], hasItems: true, itemsLabel: "Discount Tiers", itemFields: ["title", "body"], itemFieldLabels: { title: "Tier", body: "Discount (e.g. \"5% off\")" } },
-      { key: "newsletter", label: "Newsletter Subscription", fields: [
-        { name: "title", label: "Heading", type: "text" },
-        { name: "subtitle", label: "Intro Line", type: "text" },
+      { key: "newsletter_promo", label: "Newsletter — Left column: eyebrows & heading", fields: [
+        { name: "subtitle", label: "First eyebrow (e.g. Keep Updated)", type: "text" },
+        { name: "title", label: "Second eyebrow (e.g. Special Promotion)", type: "text" },
+        { name: "body", label: "Main heading", type: "textarea" },
       ] },
+      { key: "newsletter_reward", label: "Newsletter — Reward box", fields: [
+        { name: "subtitle", label: "Box eyebrow (e.g. Exclusive Reward)", type: "text" },
+        { name: "title", label: "Box text (both empty = no box)", type: "textarea" },
+      ] },
+      { key: "newsletter_steps", label: "Newsletter — How to participate", fields: [
+        { name: "title", label: "Title (e.g. How to participate:)", type: "text" },
+      ], hasItems: true, itemsLabel: "Steps", itemFields: ["title"], itemFieldLabels: { title: "Step" } },
+      { key: "newsletter_terms", label: "Newsletter — Terms & Conditions", fields: [
+        { name: "title", label: "Title (e.g. Terms & Conditions)", type: "text" },
+      ], hasItems: true, itemsLabel: "Lines", itemFields: ["title"], itemFieldLabels: { title: "Line" } },
     ],
   },
   "global-header": {
@@ -459,7 +561,34 @@ const TRIPS_PAGE_CONFIGS = {
   "global-footer": {
     slug: "global-footer",
     sections: [
-      { key: "copyright", label: "Copyright", fields: [{ name: "title", label: "Copyright Text", type: "text" }] },
+      { key: "copyright", label: "Legal line — Copyright, licence & legal note", fields: [
+        { name: "title", label: "Copyright text", type: "text", help: "Shown exactly as typed: “© 2027 …” always shows 2027. Write {year} to show the current year, e.g. “© {year} Artchitectours, All rights reserved”." },
+        { name: "subtitle", label: "Licence label (e.g. Licensed Agency) — the number itself is set once in Site settings → Company & email settings → Licence number", type: "text" },
+        { name: "body", label: "Legal note link text", type: "text" },
+        { name: "image_url", label: "Legal note link URL (e.g. /legal-note)", type: "text", shared: true },
+      ] },
+      { key: "call_center", label: "Call Center", fields: [
+        { name: "title", label: "Column title (e.g. Call Center)", type: "text" },
+        { name: "body", label: "Opening hours", type: "text" },
+      ], hasItems: true, itemsLabel: "Phone numbers", itemsHelp: "One row per number, in display order. The number and the WhatsApp choice are the same in every language; the label is translated.", sharedItemFields: ["link_url", "image_url"], itemFields: ["title", "link_url", "image_url"], itemFieldLabels: { title: "Label (e.g. Spain / Intl)", link_url: "Phone number (e.g. +34 935 196 690)", image_url: "Opens" }, itemFieldTypes: { image_url: "select" }, itemFieldOptions: { image_url: [
+        { value: "", label: "Phone call" },
+        { value: "whatsapp", label: "WhatsApp chat" },
+      ] } },
+      { key: "contact", label: "Contact & Inquiries", fields: [
+        { name: "title", label: "Column title (e.g. Contact & Inquiries)", type: "text" },
+        { name: "subtitle", label: "Email address (shown protected against spam robots)", type: "text", shared: true },
+        { name: "body", label: "Contact form link text", type: "text" },
+        { name: "image_url", label: "Contact form link URL (e.g. /contact)", type: "text", shared: true },
+      ] },
+      { key: "social", label: "Follow us", fields: [
+        { name: "title", label: "Column title (e.g. Follow us)", type: "text" },
+      ], hasItems: true, itemsLabel: "Social profiles", itemsHelp: "One row per profile, in display order. Untick “Show on the website” to hide a profile without deleting it.", sharedItemFields: ["link_url", "image_url"], itemFields: ["title", "link_url", "image_url"], itemFieldLabels: { title: "Name (for screen readers)", link_url: "Profile URL", image_url: "Platform (icon)" }, itemFieldTypes: { image_url: "socialPlatform" } },
+      { key: "bottom_bar", label: "Bottom bar — More / Less info & legal note", fields: [
+        { name: "title", label: "“More info” button text", type: "text" },
+        { name: "subtitle", label: "“Less info” button text", type: "text" },
+        { name: "body", label: "Legal note link text", type: "text" },
+        { name: "image_url", label: "Legal note link URL (e.g. /legal-note)", type: "text", shared: true },
+      ] },
     ],
   },
 }
@@ -2511,8 +2640,12 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
     const isFallback = !!fallbackText[`s:${sectionKey}`]
     const changed = touched[`s:${sectionKey}`] || {}
     const payload = {}
+    // `shared: true` fields are the same in every language (URLs, emails…):
+    // saved from the English editor only (QA 12/12 batch 2).
+    const sharedNames = new Set((cfgSec?.fields || []).filter(f => f.shared).map(f => f.name))
     for (const name of allowedNames) {
       if (isFallback && !changed[name]) continue
+      if (selectedLang !== "ENG" && sharedNames.has(name) && !cfgSec?.fixedLang) continue
       payload[name] = form[name]
     }
     if (isFallback && Object.keys(payload).length === 0) {
@@ -2544,6 +2677,9 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   }
 
   const markTouched = (key, field) => setTouched(p => ({ ...p, [key]: { ...(p[key] || {}), [field]: true } }))
+  // A language-independent field (`shared: true`) is edited in English only.
+  const sharedLocked = (f) => !!f.shared && selectedLang !== "ENG"
+  const sharedItemLocked = (cfgSec, name) => selectedLang !== "ENG" && !!cfgSec.sharedItemFields?.includes(name)
   // English text of a fallback section/item field ("" when the field has text of its own).
   const englishOf = (key, field) => {
     const fb = fallbackText[key]
@@ -2594,6 +2730,13 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         showToast(`Nothing typed — the website keeps showing the English text in ${CMS_LANG_NAMES[selectedLang] || selectedLang}.`, false)
         return
       }
+    }
+    // Language-independent row fields (category, phone number, platform…) are
+    // saved from the English editor only: a Spanish/French save would store a
+    // per-language copy that later English edits no longer reach.
+    const itemCfg = config.sections.find(cs => cs.key === sectionKey)
+    if (selectedLang !== "ENG" && itemCfg?.sharedItemFields?.length) {
+      payload = Object.fromEntries(Object.entries(payload || {}).filter(([name]) => !itemCfg.sharedItemFields.includes(name)))
     }
     setSavingItemId(itemId)
     api.updateItem(config.slug, sectionKey, itemId, payload, selectedLang)
@@ -2691,6 +2834,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
     setUploadingKey(sectionKey)
     const urls = []
     let failed = 0
+    let reason = ""
     for (const file of files) {
       try {
         const res = await uploadsApi.upload(file)
@@ -2699,11 +2843,12 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
       } catch (err) {
         console.error("Hero image upload failed:", file?.name, err)
         failed += 1
+        reason = reason || `${file?.name ? `${file.name}: ` : ""}${err?.message || "upload failed"}`
       }
     }
     if (!urls.length) {
       setUploadingKey(null)
-      showToast(failed > 1 ? `${failed} uploads failed` : "Upload failed", false)
+      showToast(`${failed > 1 ? `${failed} uploads failed` : "Upload failed"}${reason ? ` — ${reason}` : ""}`, false)
       return
     }
     const done = urls.length === 1 ? "Image uploaded and saved" : `${urls.length} images uploaded and saved`
@@ -2772,7 +2917,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
         {isCityPage ? (
           <span><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>{selectedLang === "ENG" ? "English" : selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"} version.</strong> City pages are never machine-translated: each language keeps its own text (imported from its language website — .com, .es, .fr, .com.br, .cat). A language left empty shows the English text.</span>
         ) : selectedLang === "ENG" ? (
-          <span><Sparkles size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>English is the primary source language:</strong> Saving changes here automatically translates and saves content into Spanish, French, Portuguese, and Catalan.</span>
+          <span><Sparkles size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>English is the primary source language:</strong> Saving changes here automatically translates and saves content into {module === "tours" ? "Spanish, French, Portuguese and Catalan" : "Spanish and French (the languages of the Trips website)"}.</span>
         ) : (
           <span><Globe size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /><strong>Language-specific override:</strong> Editing {selectedLang === "ESP" ? "Spanish" : selectedLang === "FRA" ? "French" : selectedLang === "PORT" ? "Portuguese" : "Catalan"}. Auto-translated from English, but you can customize it anytime.</span>
         )}
@@ -3069,10 +3214,11 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                           )
                         })()
                       ) : f.type === "textarea" ? (
-                        <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                        <textarea style={{ ...s.textarea, minHeight: 80 }} value={form[f.name]} disabled={sharedLocked(f)} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                       ) : (
-                        <input type="text" style={s.input} value={form[f.name]} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
+                        <input type="text" style={s.input} value={form[f.name]} disabled={sharedLocked(f)} placeholder={fallbackPlaceholder(secKey, f.name)} onChange={e => updateSectionField(cfgSec.key, f.name, e.target.value)} />
                       )}
+                      {sharedLocked(f) && <div style={{ fontSize: "0.72rem", color: "#875f10", marginTop: 4 }}>Same in every language — edit it in English.</div>}
                       {form[f.name] && englishOf(secKey, f.name).trim() && <div style={fallbackHintStyle}>English: {englishHint(englishOf(secKey, f.name))}</div>}
                       {f.help && <div style={{ fontSize: "0.72rem", color: C.subtle, marginTop: 4, lineHeight: 1.4 }}>{f.help}</div>}
                     </Field>
@@ -3090,9 +3236,11 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                     <div style={{ background: C.bg, borderRadius: 8, padding: 16 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                         <span style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid }}>{cfgSec.itemsLabel} ({items.length})</span>
-                        <button onClick={() => handleAddItem(cfgSec.key, items)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
-                          {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
-                        </button>
+                        {!cfgSec.fixedItems && (
+                          <button onClick={() => handleAddItem(cfgSec.key, items)} disabled={addingItemKey === cfgSec.key} style={{ ...s.btnGhost, height: 30, fontSize: "0.72rem" }}>
+                            {addingItemKey === cfgSec.key ? t("actions.saving", "Adding…") : t("content.add_item", "+ Add Item")}
+                          </button>
+                        )}
                       </div>
                       <div style={{ fontSize: "0.7rem", color: C.subtle, marginBottom: 12 }}>{cfgSec.itemsHelp || cfgSec.itemsLabel}</div>
 
@@ -3146,8 +3294,12 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                                   <input type="text" style={{ ...s.input, height: 34 }} value={iform.title} onChange={e => updateItemField(item.id, "title", e.target.value)} placeholder={fallbackPlaceholder(itemKey, "title", fieldLabel("title", "Title"))} />
                                 </label>
                               )}
-                              <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={{ ...s.btnIcon, height: 34 }} title="Move up" aria-label="Move up">↑</button>
-                              <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={{ ...s.btnIcon, height: 34 }} title="Move down" aria-label="Move down">↓</button>
+                              {!cfgSec.fixedItems && (
+                                <>
+                                  <button onClick={() => handleMoveItem(cfgSec.key, items, idx, -1)} disabled={idx === 0} style={{ ...s.btnIcon, height: 34 }} title="Move up" aria-label="Move up">↑</button>
+                                  <button onClick={() => handleMoveItem(cfgSec.key, items, idx, 1)} disabled={idx === items.length - 1} style={{ ...s.btnIcon, height: 34 }} title="Move down" aria-label="Move down">↓</button>
+                                </>
+                              )}
                             </div>
                             {itemFields.includes("title") && itemEnglishHint("title")}
                             {itemFields.includes("subtitle") && (
@@ -3177,10 +3329,28 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                                 {itemEnglishHint("body")}
                               </label>
                             )}
-                            {itemFields.includes("link_url") && linkType !== "image" && (
+                            {itemFields.includes("link_url") && linkType === "readonly" && (
+                              <div style={{ margin: "0 0 8px", fontSize: "0.72rem", color: C.subtle }}>
+                                {fieldLabel("link_url", "Key")}: <code>{iform.link_url || "—"}</code>
+                              </div>
+                            )}
+                            {itemFields.includes("link_url") && linkType === "select" && (
+                              <label style={{ display: "block", margin: "0 0 8px" }}>
+                                {itemLabel("link_url", "Choice")}
+                                <ItemSelect
+                                  value={iform.link_url}
+                                  options={cfgSec.itemFieldOptions?.link_url || []}
+                                  disabled={sharedItemLocked(cfgSec, "link_url")}
+                                  onChange={val => updateItemField(item.id, "link_url", val)}
+                                />
+                                {sharedItemLocked(cfgSec, "link_url") && <SharedNote />}
+                              </label>
+                            )}
+                            {itemFields.includes("link_url") && !["image", "select", "readonly"].includes(linkType) && (
                               <label style={{ display: "block", margin: "0 0 8px" }}>
                                 {itemLabel("link_url", "Link URL (optional)")}
-                                <input type="text" style={{ ...s.input, height: 34 }} value={iform.link_url} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
+                                <input type="text" style={{ ...s.input, height: 34 }} value={iform.link_url} disabled={sharedItemLocked(cfgSec, "link_url")} onChange={e => updateItemField(item.id, "link_url", e.target.value)} placeholder={fieldLabel("link_url", "Link URL (optional)")} />
+                                {sharedItemLocked(cfgSec, "link_url") && <SharedNote />}
                               </label>
                             )}
                             {itemFields.includes("link_url") && linkType === "image" && (
@@ -3211,7 +3381,43 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                                 />
                               </div>
                             )}
-                            {itemFields.includes("image_url") && imageType !== "icon" && (
+                            {itemFields.includes("image_url") && imageType === "select" && (
+                              <label style={{ display: "block", margin: "0 0 8px" }}>
+                                {itemLabel("image_url", "Choice")}
+                                <ItemSelect
+                                  value={iform.image_url}
+                                  options={cfgSec.itemFieldOptions?.image_url || []}
+                                  disabled={sharedItemLocked(cfgSec, "image_url")}
+                                  onChange={val => updateItemField(item.id, "image_url", val)}
+                                />
+                                {sharedItemLocked(cfgSec, "image_url") && <SharedNote />}
+                              </label>
+                            )}
+                            {itemFields.includes("image_url") && imageType === "socialPlatform" && (
+                              // Stored as "platform" or "platform|hidden" (Trips footer, QA 12/12 #6).
+                              <div style={{ display: "flex", gap: 12, alignItems: "flex-end", margin: "0 0 8px", flexWrap: "wrap" }}>
+                                <label style={{ margin: 0, minWidth: 180 }}>
+                                  {itemLabel("image_url", "Platform (icon)")}
+                                  <ItemSelect
+                                    value={(iform.image_url || "").split("|")[0]}
+                                    options={SOCIAL_PLATFORM_OPTIONS}
+                                    disabled={sharedItemLocked(cfgSec, "image_url")}
+                                    onChange={val => updateItemField(item.id, "image_url", [val, ...((iform.image_url || "").includes("|hidden") ? ["hidden"] : [])].join("|"))}
+                                  />
+                                </label>
+                                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.78rem", margin: "0 0 8px" }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={!(iform.image_url || "").includes("|hidden")}
+                                    disabled={sharedItemLocked(cfgSec, "image_url")}
+                                    onChange={e => updateItemField(item.id, "image_url", [(iform.image_url || "").split("|")[0], ...(e.target.checked ? [] : ["hidden"])].join("|"))}
+                                  />
+                                  Show on the website
+                                </label>
+                                {sharedItemLocked(cfgSec, "image_url") && <SharedNote />}
+                              </div>
+                            )}
+                            {itemFields.includes("image_url") && !["icon", "select", "socialPlatform"].includes(imageType) && (
                               <div style={{ marginBottom: 8 }}>
                                 <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                                   {itemLabel("image_url", "Image")}
@@ -3253,7 +3459,9 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
                               </div>
                             )}
                             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                              <button onClick={() => handleDeleteItem(cfgSec.key, item.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+                              {!cfgSec.fixedItems && (
+                                <button onClick={() => handleDeleteItem(cfgSec.key, item.id)} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.75rem", cursor: "pointer" }}>{t("actions.delete", "Delete")}</button>
+                              )}
                               <button onClick={() => handleSaveItem(cfgSec.key, item.id)} disabled={savingItemId === item.id} style={{ ...s.btnPrimary, height: 32, fontSize: "0.72rem" }}>
                                 {savingItemId === item.id ? t("actions.saving", "Saving…") : t("actions.save", "Save")}
                               </button>

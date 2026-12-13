@@ -17,7 +17,7 @@ const DEFAULT_TEAM_EMAIL = "info@artchitectours.com"
 const UPCOMING_DAYS = 60
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-const COMPANY_FIELDS = ["name", "legalName", "phone", "email", "address", "website", "license"]
+const COMPANY_FIELDS = ["name", "legalName", "phone", "email", "address", "website", "license", "licenceNumber"]
 
 // The two versions of the company details in use today (Nov 2026), so the
 // client can pick one. `fill` is what "Use this version" puts in the form.
@@ -404,7 +404,7 @@ export default function SiteSettingsPage() {
               </div>
             ))}
             <div style={{ paddingTop: 6, borderTop: "1px dashed #F3DDA6" }}>
-              <strong>Licence number:</strong> the website footer and legal note show GC-002148; the booking conditions show GC-002939.
+              <strong>Licence number — three different numbers are in use today:</strong> GC-002148 (Trips footer and Legal note), GC-002939 (About → Booking conditions), GC-002758 (email footer). Enter the right one in “Licence number” below: every one of those places then shows it. Until it is set, each keeps the number it shows today.
             </div>
           </div>
 
@@ -428,7 +428,10 @@ export default function SiteSettingsPage() {
               <input style={{ ...s.input, borderColor: companyErrors.website ? C.red : C.border }} value={company.draft.website} onChange={e => setCompanyField("website", e.target.value)} placeholder="https://www.artchitectours.com" />
             </FormRow>
           </div>
-          <FormRow label="Licence text" hint="e.g. “Licensed travel agency · GC-002148”. Shown under the company details.">
+          <FormRow label="Licence number" hint="The travel agency licence number (e.g. GC-002148), one value for the whole platform: Trips footer, Legal note, About → Booking conditions ({licence} in the texts) and the email footer. Empty = each place keeps the number it shows today.">
+            <input style={s.input} value={company.draft.licenceNumber} onChange={e => setCompanyField("licenceNumber", e.target.value)} placeholder="e.g. GC-002148" />
+          </FormRow>
+          <FormRow label="Licence text (email footer)" hint="e.g. “Official License: GC-002758 · Licensed & Insured Architectural Travel Operator”. Shown under the company details in the emails; when a licence number is set above, the code in this text is replaced by it.">
             <textarea style={{ ...s.textarea, minHeight: 64 }} value={company.draft.license} onChange={e => setCompanyField("license", e.target.value)} />
           </FormRow>
           <SaveBar setting={company} onSave={saveCompany} onDiscard={() => company.setDraft(company.saved)} />
