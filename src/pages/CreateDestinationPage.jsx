@@ -76,8 +76,8 @@ export default function CreateDestinationPage() {
         if (!form.cover_image && merged.length) setForm(f => ({ ...f, cover_image: merged[0] }))
         return merged
       })
-    } catch {
-      showToast("Photo upload failed.", "error")
+    } catch (err) {
+      showToast(`Photo upload failed: ${err?.message || "unknown error"}`, "error")
     } finally {
       setUploading(false)
       e.target.value = ""

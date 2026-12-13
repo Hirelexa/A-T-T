@@ -583,8 +583,8 @@ export default function CreateTourPage() {
     try {
       const { url } = await uploadsApi.upload(file)
       setForm(f => ({ ...f, cover_image: url }))
-    } catch {
-      showToast("Hero image upload failed.", "error")
+    } catch (err) {
+      showToast(`Hero image upload failed: ${err?.message || "unknown error"}`, "error")
     } finally {
       setUploadingHero(false)
       e.target.value = ""
@@ -598,8 +598,8 @@ export default function CreateTourPage() {
     try {
       const results = await Promise.all(files.map(file => uploadsApi.upload(file)))
       setForm(f => ({ ...f, gallery: [...f.gallery, ...results.map(r => r.url)] }))
-    } catch {
-      showToast("Gallery upload failed.", "error")
+    } catch (err) {
+      showToast(`Gallery upload failed: ${err?.message || "unknown error"}`, "error")
     } finally {
       setUploadingGallery(false)
       e.target.value = ""

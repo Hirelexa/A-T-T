@@ -94,6 +94,7 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
     const urls = new Array(accepted.length).fill(null)
     let cursor = 0
     let failed = 0
+    let reason = ''
     const worker = async () => {
       while (cursor < accepted.length) {
         const idx = cursor++
@@ -104,6 +105,7 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
         } catch (err) {
           console.error('Photo upload failed:', err)
           failed++
+          reason = reason || `${accepted[idx]?.name ? `${accepted[idx].name}: ` : ''}${err?.message || 'upload failed'}`
         }
         setProgress(p => (p ? { ...p, done: p.done + 1 } : p))
       }
@@ -122,7 +124,7 @@ export default function PhotoManager({ items = [], setItems, dayOptions = null, 
       ])
       setAnnounce(`${plural(added.length, 'photo')} added.`)
     }
-    if (failed) notes.unshift(`${plural(failed, 'photo')} could not be uploaded — please try again.`)
+    if (failed) notes.unshift(`${plural(failed, 'photo')} could not be uploaded${reason ? ` (${reason})` : ''} — please try again.`)
     setMessage(notes.join(' '))
   }
 

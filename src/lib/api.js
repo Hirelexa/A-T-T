@@ -1177,9 +1177,29 @@ export function imageFileProblem(file, maxMb = DEFAULT_MAX_IMAGE_MB) {
   return null
 }
 
-// Tours CMS uploads (Content pages, tours, destinations…).
+export const DEFAULT_MAX_VIDEO_MB = 100
+export const VIDEO_UPLOAD_EXTENSIONS = [".mp4", ".mov", ".m4v", ".webm", ".ogv", ".ogg", ".avi", ".mkv", ".mpeg", ".mpg"]
+
+/** Why this image or video can't be uploaded, or null (CMS uploads). */
+export function mediaFileProblem(file, maxImageMb = DEFAULT_MAX_IMAGE_MB, maxVideoMb = DEFAULT_MAX_VIDEO_MB) {
+  if (!file) return "No file selected."
+  const name = String(file.name || "").toLowerCase()
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")) : ""
+  const isVideo = VIDEO_UPLOAD_EXTENSIONS.includes(ext) || String(file.type || "").startsWith("video/")
+  if (!isVideo) return imageFileProblem(file, maxImageMb)
+  const sizeMb = (file.size || 0) / (1024 * 1024)
+  if (sizeMb > maxVideoMb) return `File too large (${sizeMb.toFixed(1)} MB). Videos can be at most ${maxVideoMb} MB.`
+  if (!file.size) return "The file is empty. Choose the video again."
+  return null
+}
+
+// CMS uploads (Trips & Tours content pages, tours, destinations, catalogue…),
+// stored by the Tours service. QA 12/12 (batch 2) #1: checked before sending —
+// the same limits as the server — and every refusal says why.
 export const uploadsApi = {
-  upload: (file) => {
+  upload: async (file) => {
+    const problem = mediaFileProblem(file, await mediaUploadsApi.maxImageMb())
+    if (problem) throw new Error(problem)
     const formData = new FormData()
     formData.append("file", file)
     return sendUpload(() => toursRequest("/uploads/image", { method: "POST", body: formData }))

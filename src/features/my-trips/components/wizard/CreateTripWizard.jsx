@@ -1050,6 +1050,7 @@ function SortableItemBoard({ sections, lists, onChange }) {
 function HotelCard({ hotel, onChange, onDelete }) {
   const fileRef = useRef(null)
   const [uploading, setUploading] = useState(false)
+  const addToast = useTripsStore(st => st.addToast)
 
   async function handleImage(e) {
     const file = e.target.files?.[0]
@@ -1060,6 +1061,8 @@ function HotelCard({ hotel, onChange, onDelete }) {
       onChange({ ...hotel, image: res.url })
     } catch (err) {
       console.error('Hotel image upload failed:', err)
+      // It failed silently (QA 12/12 batch 2 #1): say why.
+      addToast?.({ type: 'error', message: `Hotel image upload failed: ${err?.message || 'unknown error'}` })
     } finally {
       setUploading(false)
       e.target.value = ''

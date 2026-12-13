@@ -160,7 +160,7 @@ export default function ImageDropzone({ value, onChange, uploading, label = "Cov
             or <span style={{ color: C.primary, fontWeight: 700 }}>browse your device</span>
           </div>
           <div style={{ fontSize: "0.68rem", color: C.subtle, marginTop: 8, letterSpacing: "0.02em" }}>
-            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB) · iPhone videos are converted so every browser can play them" : "Supports JPG, PNG, WEBP (Max 20MB)"}
+            {isVideo ? "Supports MP4, MOV, WEBM (Max 100MB) · iPhone videos are converted so every browser can play them" : "JPG, PNG, WebP, GIF, AVIF or SVG · max 20 MB · iPhone HEIC photos are converted"}
           </div>
         </div>
       )}

@@ -415,8 +415,8 @@ function DestinationsTab({ showToast }) {
       const res = await uploadsApi.upload(file)
       setForm(prev => ({ ...prev, cover_image: res.url }))
       showToast("Cover image uploaded")
-    } catch {
-      showToast("Photo upload failed", "error")
+    } catch (err) {
+      showToast(`Photo upload failed: ${err?.message || "unknown error"}`, "error")
     } finally {
       setUploading(false)
       e.target.value = ""
