@@ -642,9 +642,17 @@ export const cmsPagesApi = {
 // description, image_url = social image, body = keywords; media_json
 // {"noindex": bool} is language-independent. The key contains "/", so it is
 // URL-encoded (the backend route takes the section key as a path parameter).
+// SEO Management Phase 1 — per-page metadata of the Trips and Tours sites
+// (backend table seo_pages; one row per site + path + language).
+const seoQs = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")).toString()
 export const seoApi = {
-  getAll:   (lang = "ENG")            => json(`/cms/pages/seo?lang=${lang}`),
-  savePath: (path, data, lang = "ENG") => json(`/cms/pages/seo/sections/${encodeURIComponent(`path:${path}`)}?lang=${lang}`, { method: "PUT", body: JSON.stringify(data) }),
+  getPage:      (site, path)           => json(`/admin/seo/pages?${seoQs({ site, path })}`),
+  list:         (params = {})          => json(`/admin/seo/pages/list?${seoQs(params)}`),
+  save:         (data)                 => json(`/admin/seo/pages`, { method: "PUT", body: JSON.stringify(data) }),
+  remove:       (site, path, locale)   => json(`/admin/seo/pages?${seoQs({ site, path, locale })}`, { method: "DELETE" }),
+  translate:    (locale, fields)       => json(`/admin/seo/translate`, { method: "POST", body: JSON.stringify({ locale, fields }) }),
+  getSettings:  ()                     => json(`/admin/seo/settings`),
+  saveSettings: (value)                => json(`/admin/seo/settings`, { method: "PUT", body: JSON.stringify(value) }),
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────

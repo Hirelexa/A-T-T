@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
-import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2, CalendarClock, FileText, ExternalLink, Upload } from "lucide-react"
+import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2, CalendarClock, FileText, ExternalLink, Upload, Bot } from "lucide-react"
 import BrevoSidebarLayout from "../components/BrevoSidebarLayout"
-import { siteSettingsApi, mediaUploadsApi } from "../lib/api"
+import { siteSettingsApi, mediaUploadsApi, seoApi } from "../lib/api"
 import { C, s, Toast, useToast, Badge, PageHeader, Notice, Switch, FormRow } from "../components/adminUi"
 import CancellationTermsEditor from "../components/CancellationTermsEditor"
 import { formatDate } from "../utils/dates"
@@ -201,6 +201,56 @@ function SectionCard({ id, icon: Icon, title, subtitle, children, status }) {
       </div>
       {children}
     </section>
+  )
+}
+
+/**
+ * SEO Management Phase 1 — extra robots.txt rules per website. Only used on
+ * the production domain (VITE_SEO_INDEXABLE + the VITE_SITE_URL host); every
+ * other host (the *.vercel.app alias, previews) always answers disallow-all.
+ */
+function RobotsCard({ showToast }) {
+  const [value, setValue] = useState(null)
+  const [saved, setSaved] = useState(null)
+  const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    seoApi.getSettings()
+      .then(v => { setValue(v); setSaved(v) })
+      .catch(err => setError(err?.status === 404 ? "The server does not have the SEO Management update yet." : (err?.message || "error")))
+  }, [])
+  const dirty = value && saved && JSON.stringify(value) !== JSON.stringify(saved)
+  const save = () => {
+    setSaving(true)
+    seoApi.saveSettings(value)
+      .then(v => { setValue(v); setSaved(v); showToast("robots.txt rules saved — live within the hour (robots.txt is cached 1 h).") })
+      .catch(err => showToast(err?.message || "Save failed", false))
+      .finally(() => setSaving(false))
+  }
+  return (
+    <SectionCard id="robots" icon={Bot} title="Search engines — robots.txt" subtitle="Extra rules added to each website's robots.txt (after the built-in rules, which already keep login, booking and payment pages out). Previews and the *.vercel.app addresses are never indexed, whatever is typed here.">
+      {error && <Notice tone="error">Could not load the robots.txt rules: {error}</Notice>}
+      {!value && !error && <div style={{ fontSize: "0.78rem", color: C.subtle }}>Loading…</div>}
+      {value && (
+        <>
+          {[["trips", "Trips website"], ["tours", "Tours website"]].map(([site, label]) => (
+            <FormRow key={site} label={label} hint="One rule per line, e.g. “Disallow: /private/” or a block starting with “User-agent: GPTBot”. Sitemap lines are added automatically.">
+              <textarea
+                data-testid={`robots-${site}`}
+                style={{ ...s.textarea, minHeight: 80, fontFamily: "monospace", fontSize: "0.78rem" }}
+                value={value[site]?.robotsExtra || ""}
+                placeholder="No extra rules"
+                onChange={e => setValue(v => ({ ...v, [site]: { ...(v[site] || {}), robotsExtra: e.target.value } }))}
+              />
+            </FormRow>
+          ))}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <button type="button" disabled={!dirty || saving} onClick={() => setValue(saved)} style={s.btnGhost}><Undo2 size={14} /> Discard changes</button>
+            <button type="button" disabled={!dirty || saving} onClick={save} style={{ ...s.btnPrimary, opacity: dirty ? 1 : 0.55 }}><Save size={14} /> {saving ? "Saving…" : dirty ? "Save" : "Saved"}</button>
+          </div>
+        </>
+      )}
+    </SectionCard>
   )
 }
 
@@ -656,6 +706,8 @@ export default function SiteSettingsPage() {
             hint={<button type="button" onClick={openReviewsManager} style={{ background: "none", border: "none", padding: 0, color: C.primary, fontWeight: 600, fontSize: "0.74rem", cursor: "pointer", fontFamily: "inherit" }}>Open Content → Reviews</button>}
           />
         </SectionCard>
+
+        <RobotsCard showToast={showToast} />
       </div>
     </BrevoSidebarLayout>
   )
