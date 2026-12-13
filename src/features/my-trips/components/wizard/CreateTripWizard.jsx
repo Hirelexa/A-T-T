@@ -6,7 +6,7 @@ import {
   GripVertical, List, ListOrdered, Link as LinkIcon, Smile,
   Clock, ChevronUp, ChevronDown, BellOff, Upload, Lock, Unlock, Sparkles, ArrowUpDown,
   Folder, FolderOpen, ChevronRight, Activity, CreditCard, UserCheck, Plane, CheckCircle, AlertCircle,
-  ExternalLink, Info, X, Check, Circle,
+  ExternalLink, Info, X, Check, Circle, FileDown,
 } from 'lucide-react'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, KeyboardSensor,
@@ -15,7 +15,7 @@ import {
 import { SortableContext, useSortable, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import useTripsStore, { validateTripBasics, DEFAULT_WELCOME_MESSAGE, normalizeProgramPdfs, DEFAULT_BOOKING_SETTINGS, DEFAULT_CHECKOUT_QUESTIONS, DEFAULT_POST_BOOKING_TASKS } from '../../store/useTripsStore'
-import { slugify, extractSlug, getTripOrigin, getPublishedTripUrl, normalizeGalleryItems, isPastTrip, normalizePriceDisplay, packagePriceSummary, publishedPrices, formatSitePrice, priceNumber } from '../../utils/tripUtils'
+import { slugify, extractSlug, getTripOrigin, configuredTripOrigin, loadSiteOrigins, getPublishedTripUrl, normalizeGalleryItems, isPastTrip, normalizePriceDisplay, packagePriceSummary, publishedPrices, formatSitePrice, priceNumber } from '../../utils/tripUtils'
 import { plainTextToRichHtml, richHtmlToPlainText } from '../../utils/richText'
 import { uploadsApi, resourcesApi, toursApi, paymentsApi, itineraryDocsApi, tripsApi, siteSettingsApi } from '../../../../lib/api'
 import Logo from '../../../../components/Logo'
@@ -250,6 +250,16 @@ function Step1Basics({ basicsErrors = {} }) {
   const [destinations, setDestinations] = useState([])
   const [departures, setDepartures] = useState([])
 
+  // QA 12/12 #7: the Trip URL prefix shows the configured website domain
+  // (VITE_TRIPS_SITE_URL, else the server's TRIPS_SITE_URL), never a guessed
+  // preview host; just "/trips/" until one is known.
+  const [tripOriginPrefix, setTripOriginPrefix] = useState(() => configuredTripOrigin() || '')
+  useEffect(() => {
+    let alive = true
+    loadSiteOrigins().then(() => { if (alive) setTripOriginPrefix(configuredTripOrigin() || '') })
+    return () => { alive = false }
+  }, [])
+
   // Itinerary days (Step 3) feed the photo manager's "Itinerary day" select.
   useEffect(() => {
     if (editingTripId) fetchTripItinerary(editingTripId)
@@ -426,16 +436,25 @@ function Step1Basics({ basicsErrors = {} }) {
             </span>
           </div>
         </div>
-        {/* Trip URL / Slug */}
+        {/* Trip URL / Slug — QA 12/12 #7: the prefix (the configured website
+            domain, without "https://") shrinks with the ellipsis at its START,
+            so "/trips/" and the editable slug always stay visible; on very
+            narrow widths the slug input wraps below it. */}
         <div style={{ ...rowStyle, alignItems: 'flex-start' }}>
           <div style={{ ...labelStyle, paddingTop: 10 }}>Trip URL</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' }}>
-              <span style={{ padding: '8px 10px', fontSize: '0.72rem', color: '#6B7280', background: '#F3F4F6', borderRight: '1px solid #E5E7EB', userSelect: 'none', whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
-                {getTripOrigin()}/trips/
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' }}>
+              <span
+                data-testid="trip-url-prefix"
+                title={`${tripOriginPrefix}/trips/`}
+                style={{ flex: '0 1 auto', minWidth: 56, maxWidth: '45%', padding: '8px 10px', fontSize: '0.72rem', lineHeight: '1.6', color: '#6B7280', background: '#F3F4F6', borderRight: '1px solid #E5E7EB', userSelect: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', direction: 'rtl', textAlign: 'left', fontFamily: 'monospace' }}
+              >
+                {/* RTL + left-to-right marks: the ellipsis goes at the start. */}
+                {'\u200E' + tripOriginPrefix.replace(/^https?:\/\//, '') + '/trips/\u200E'}
               </span>
               <input
-                style={{ flex: 1, border: 'none', outline: 'none', padding: '8px 10px', fontSize: '0.75rem', fontFamily: 'monospace', background: '#fff', color: '#111' }}
+                aria-label="Trip URL slug"
+                style={{ flex: '1 1 0', minWidth: 96, border: 'none', outline: 'none', padding: '8px 10px', fontSize: '0.75rem', fontFamily: 'monospace', background: '#fff', color: '#111' }}
                 value={d.slug !== undefined && d.slug !== '' ? d.slug : slugify(d.title || '')}
                 onChange={e => {
                   const cleaned = extractSlug(e.target.value)
@@ -1172,6 +1191,19 @@ function CustomParagraph({ para, index, total, updatePara, deletePara, onMoveUp,
   )
 }
 
+// "About this trip" (QA 12/12 #8): the phrase the trips website turns into the
+// programme download link (artchitectours-grid-journey src/lib/richText.ts
+// PROGRAMME_PHRASE — keep the two in step), and the toolbar button inserting it.
+const PROGRAMME_LINK_TEXT = 'Click to download the Programme'
+const PROGRAMME_PHRASE = /(click (?:here )?to download (?:the )?(?:updated )?program(?:me)?(?: of the trip)?|haz clic (?:aquí )?para descargar el programa(?: del viaje)?|pulsa (?:aquí )?para descargar el programa(?: del viaje)?|descarga(?:r)? el programa(?: del viaje)?|cliquez (?:ici )?pour télécharger le programme(?: du voyage)?|télécharge(?:z|r) le programme(?: du voyage)?|clica (?:aquí )?per descarregar el programa(?: del viatge)?)/i
+const PROGRAMME_LINK_TOOL = {
+  key: 'programme-link',
+  label: 'Insert programme download link',
+  text: 'Programme link',
+  icon: FileDown,
+  insertText: PROGRAMME_LINK_TEXT,
+}
+
 function Step2TripPage() {
   const { wizardData, updateWizardData } = useTripsStore()
   const d = wizardData
@@ -1182,6 +1214,13 @@ function Step2TripPage() {
   const hotels = d.hotels || []
   const transport = d.transport || []
   const customParagraphs = d.customParagraphs || []
+  // QA 12/12 #8: the programme phrase is used (About or a custom paragraph)
+  // but no programme PDF is uploaded in any language.
+  const hasProgrammePdf = Object.values(normalizeProgramPdfs(d.programPdfs, d.programPdf)).some(Boolean)
+  const programmeLinkWithoutPdf = !hasProgrammePdf && [
+    d.aboutHtml ? richHtmlToPlainText(d.aboutHtml) : d.about,
+    ...customParagraphs.map(p => (p.contentHtml ? richHtmlToPlainText(p.contentHtml) : p.content)),
+  ].some(text => PROGRAMME_PHRASE.test(String(text || '')))
 
   // Every item needs a unique id for drag & drop (older trips may lack one).
   useEffect(() => {
@@ -1230,11 +1269,20 @@ function Step2TripPage() {
               placeholder="Enter a short overview of the trip"
               minHeight={130}
               ariaLabel="About this trip"
+              extraTools={[PROGRAMME_LINK_TOOL]}
             />
           </div>
           <HelpText>
-            Shown on the trip page right under the title, as the trip's introduction ('About this trip'). The words 'Click to download the Programme' automatically become a link to the programme PDF download.
+            Shown under the trip title on the website. “{PROGRAMME_LINK_TEXT}” becomes the programme download link — use the “Programme link” button to insert it.
           </HelpText>
+          {programmeLinkWithoutPdf && (
+            <div role="alert" data-testid="programme-link-no-pdf" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 10, padding: '10px 12px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 6, fontSize: '0.75rem', color: '#92400E', lineHeight: 1.5 }}>
+              <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                The text links to the programme download, but no programme PDF is uploaded for this trip (Basics → Programme PDF). Visitors will receive a programme generated automatically from the itinerary.
+              </span>
+            </div>
+          )}
         </div>
         {/* Custom paragraphs (trip_metadata.customParagraphs) */}
         <HelpText style={{ margin: '0 0 16px' }}>Custom paragraphs appear under 'About this trip', in this order.</HelpText>

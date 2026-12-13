@@ -32,13 +32,56 @@ export const isMaster = isAdmin
 
 let refreshPromise = null
 
+// One refresh of the 30-minute access token for every API client, shared by
+// concurrent requests. When the refresh itself fails the session is over:
+// back to the login page, returning here afterwards.
+function refreshAccessToken() {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: storage.getRefresh() }),
+    })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(data => { storage.setTokens(data) })
+      .catch(() => {
+        storage.clear()
+        const dest = window.location.pathname + window.location.search
+        if (dest !== "/" && dest !== "/signup") {
+          localStorage.setItem("artch.redirect", dest)
+        }
+        window.location.href = "/"
+      })
+      .finally(() => { refreshPromise = null })
+  }
+  return refreshPromise
+}
+
+// QA 12/12 #2: fetch with the staff token, refreshed and retried once on a
+// 401. Only request() did this; the Tours, trip-service and Brevo clients sent
+// the expired token, so e.g. "Upload image" in Make Your Own Trip failed
+// ("Image upload failed") once the admin had been editing for 30 minutes,
+// while saving still worked.
+async function fetchWithAuth(url, options = {}, headers = {}, { refresh = true } = {}) {
+  const token = storage.getAccess()
+  if (token) headers["Authorization"] = `Bearer ${token}`
+  let res = await fetch(url, { ...options, headers })
+  if (res.status === 401 && refresh && storage.getRefresh()) {
+    await refreshAccessToken()
+    const fresh = storage.getAccess()
+    if (fresh) {
+      headers["Authorization"] = `Bearer ${fresh}`
+      res = await fetch(url, { ...options, headers })
+    }
+  }
+  return res
+}
+
 async function request(path, options = {}) {
   const headers = { ...options.headers }
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = headers["Content-Type"] || "application/json"
   }
-  const token = storage.getAccess()
-  if (token) headers["Authorization"] = `Bearer ${token}`
 
   const lang = localStorage.getItem("app_lang") || "en"
   let urlPath = path
@@ -47,34 +90,7 @@ async function request(path, options = {}) {
     urlPath = `${urlPath}${separator}lang=${lang}`
   }
 
-  let res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
-
-  const isAuthEndpoint = path.startsWith("/auth/")
-  if (res.status === 401 && !isAuthEndpoint && storage.getRefresh()) {
-    if (!refreshPromise) {
-      refreshPromise = fetch(`${BASE}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: storage.getRefresh() }),
-      })
-        .then(r => r.ok ? r.json() : Promise.reject())
-        .then(data => { storage.setTokens(data) })
-        .catch(() => {
-          storage.clear()
-          const dest = window.location.pathname + window.location.search
-          if (dest !== "/" && dest !== "/signup") {
-            localStorage.setItem("artch.redirect", dest)
-          }
-          window.location.href = "/"
-        })
-        .finally(() => { refreshPromise = null })
-    }
-    await refreshPromise
-    headers["Authorization"] = `Bearer ${storage.getAccess()}`
-    res = await fetch(`${BASE}${urlPath}`, { ...options, headers })
-  }
-
-  return res
+  return fetchWithAuth(`${BASE}${urlPath}`, options, headers, { refresh: !path.startsWith("/auth/") })
 }
 
 async function json(path, options = {}) {
@@ -732,8 +748,6 @@ async function toursRequest(path, options = {}) {
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = headers["Content-Type"] || "application/json"
   }
-  const token = storage.getAccess()
-  if (token) headers["Authorization"] = `Bearer ${token}`
 
   const lang = localStorage.getItem("app_lang") || "en"
   let urlPath = path
@@ -742,8 +756,7 @@ async function toursRequest(path, options = {}) {
     urlPath = `${urlPath}${separator}lang=${lang}`
   }
 
-  let res = await fetch(`${TOURS_SERVICE_BASE}${urlPath}`, { ...options, headers })
-  return res
+  return fetchWithAuth(`${TOURS_SERVICE_BASE}${urlPath}`, options, headers)
 }
 
 async function toursJson(path, options = {}) {
@@ -776,10 +789,7 @@ const TRIP_SERVICE_BASE = import.meta.env.VITE_TRIP_API_BASE_URL || "http://loca
 async function tripServiceRequest(path, options = {}) {
   const headers = { ...options.headers, "X-User-Roles": "admin" }
   headers["Content-Type"] = headers["Content-Type"] || "application/json"
-  const token = storage.getAccess()
-  if (token) headers["Authorization"] = `Bearer ${token}`
-
-  return fetch(`${TRIP_SERVICE_BASE}${path}`, { ...options, headers })
+  return fetchWithAuth(`${TRIP_SERVICE_BASE}${path}`, options, headers)
 }
 
 async function tripServiceJson(path, options = {}) {
@@ -1115,17 +1125,93 @@ export function fixImageUrl(url) {
 }
 
 // ── File upload ─────────────────────────────────────────
+// QA 12/12 #2: a failed upload says why ("File too large (24.3 MB). Images can
+// be at most 20 MB.", "Unsupported format (.heic)…", "session expired") instead
+// of a bare "Image upload failed".
+const NETWORK_UPLOAD_ERROR =
+  "Could not reach the server. Check your connection and try again — if it keeps failing, the file may be too large."
+
+async function uploadFailure(res) {
+  const body = await res.json().catch(() => null)
+  let detail = null
+  if (body) {
+    if (typeof body.detail === "string") detail = body.detail
+    else if (body.fields && typeof body.fields === "object") detail = Object.values(body.fields).join("; ")
+    else if (typeof body.message === "string") detail = body.message
+  }
+  if (detail) return detail
+  if (res.status === 413) return "File too large for the server. Please use a smaller file."
+  if (res.status === 415) return "Unsupported format. Upload a JPG, PNG, WebP or GIF image."
+  if (res.status === 401 || res.status === 403) return "Your session has expired. Please log in again."
+  return `Upload failed (HTTP ${res.status}).`
+}
+
+async function sendUpload(doRequest) {
+  let res
+  try {
+    res = await doRequest()
+  } catch {
+    throw new Error(NETWORK_UPLOAD_ERROR)
+  }
+  if (!res.ok) throw new Error(await uploadFailure(res))
+  const data = await res.json()
+  if (data && data.url) data.url = fixImageUrl(data.url)
+  return data
+}
+
+export const IMAGE_UPLOAD_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".svg", ".heic", ".heif"]
+export const DEFAULT_MAX_IMAGE_MB = 20
+
+/** Why this file can't be uploaded as an image, or null — checked before sending. */
+export function imageFileProblem(file, maxMb = DEFAULT_MAX_IMAGE_MB) {
+  if (!file) return "No file selected."
+  const name = String(file.name || "").toLowerCase()
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")) : ""
+  const isImage = IMAGE_UPLOAD_EXTENSIONS.includes(ext) || String(file.type || "").startsWith("image/")
+  if (!isImage) {
+    return `Unsupported format (${ext || file.type || "unknown"}). Upload a JPG, PNG, WebP, GIF, AVIF or SVG image.`
+  }
+  const sizeMb = (file.size || 0) / (1024 * 1024)
+  if (sizeMb > maxMb) return `File too large (${sizeMb.toFixed(1)} MB). Images can be at most ${maxMb} MB.`
+  if (!file.size) return "The file is empty. Choose the image again."
+  return null
+}
+
+// Tours CMS uploads (Content pages, tours, destinations…).
 export const uploadsApi = {
-  upload: async (file) => {
+  upload: (file) => {
     const formData = new FormData()
     formData.append("file", file)
-    const res = await toursRequest("/uploads/image", { method: "POST", body: formData })
-    if (!res.ok) throw new Error("Upload failed")
-    const data = await res.json()
-    if (data && data.url) {
-      data.url = fixImageUrl(data.url)
+    return sendUpload(() => toursRequest("/uploads/image", { method: "POST", body: formData }))
+  },
+}
+
+// The Admin's main uploader (we_travel /upload): type + size checks, iPhone
+// HEIC converted, big photos downscaled, stored on Cloudinary when configured,
+// listed in the media library. Make Your Own Trip images use it (QA 12/12 #2).
+let imageLimitsPromise = null
+export const mediaUploadsApi = {
+  /** Max image size in MB from the server (/upload/limits), cached. */
+  maxImageMb: () => {
+    if (!imageLimitsPromise) {
+      imageLimitsPromise = json("/upload/limits")
+        .then(l => Number(l?.max_image_mb) || DEFAULT_MAX_IMAGE_MB)
+        .catch(() => { imageLimitsPromise = null; return DEFAULT_MAX_IMAGE_MB })
     }
-    return data
+    return imageLimitsPromise
+  },
+  uploadImage: async (file) => {
+    const problem = imageFileProblem(file, await mediaUploadsApi.maxImageMb())
+    if (problem) throw new Error(problem)
+    const formData = new FormData()
+    formData.append("file", file)
+    return sendUpload(() => request("/upload", { method: "POST", body: formData }))
+  },
+  /** Any allowed document (PDF…) — e.g. the insurance clauses PDF (QA 12/12 #3). */
+  uploadFile: (file) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    return sendUpload(() => request("/upload", { method: "POST", body: formData }))
   },
 }
 
@@ -1137,10 +1223,7 @@ async function brevoRequest(path, options = {}) {
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = headers["Content-Type"] || "application/json"
   }
-  const token = storage.getAccess()
-  if (token) headers["Authorization"] = `Bearer ${token}`
-
-  return fetch(`${BREVO_BASE}${path}`, { ...options, headers })
+  return fetchWithAuth(`${BREVO_BASE}${path}`, options, headers)
 }
 
 async function brevoJson(path, options = {}) {

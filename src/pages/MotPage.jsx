@@ -2,7 +2,7 @@ import { ChevronUp, ChevronDown, X, Check } from "lucide-react"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
-import { motApi, toursApi, uploadsApi, siteSettingsApi } from "../lib/api"
+import { motApi, toursApi, mediaUploadsApi, siteSettingsApi } from "../lib/api"
 import { useLanguage } from "../i18n"
 import { formatDate } from "../utils/dates"
 import FormFieldDetails, { addressFrom, consentText, formatAddress, participantExtras } from "../components/FormFieldDetails"
@@ -93,7 +93,8 @@ function blankTrip() {
 function useToast() {
   const [toast, setToast] = useState(null)
   const show = useCallback((message, type = "success") => {
-    setToast({ message, type }); setTimeout(() => setToast(null), 3200)
+    // Errors stay longer: they now say why (QA 12/12 #2).
+    setToast({ message, type }); setTimeout(() => setToast(null), type === "error" ? 7000 : 3200)
   }, [])
   const node = toast ? (
     <div style={{ position: "fixed", bottom: 24, right: 24, background: toast.type === "error" ? C.red : "#111",
@@ -111,11 +112,16 @@ function ImageField({ value, onChange, showToast }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
       {value ? <img src={value} alt="" style={{ width: 64, height: 48, objectFit: "cover", borderRadius: 4, border: `1px solid ${C.border}` }} /> : null}
-      <input ref={ref} type="file" accept="image/*" hidden onChange={async (e) => {
+      {/* QA 12/12 #2: the Admin's main uploader (type/size checked, HEIC
+          converted, Cloudinary) and the reason in the toast when it fails. */}
+      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml,.heic,.heif" hidden onChange={async (e) => {
         const f = e.target.files?.[0]; if (!f) return
         setBusy(true)
-        try { const { url } = await uploadsApi.upload(f); onChange(url) }
-        catch { showToast(t("mot.toast_image_upload_failed", "Image upload failed"), "error") }
+        try { const { url } = await mediaUploadsApi.uploadImage(f); onChange(url) }
+        catch (err) {
+          const reason = err?.message || ""
+          showToast(`${t("mot.toast_image_upload_failed", "Image upload failed")}${reason ? `: ${reason}` : ""}`, "error")
+        }
         finally { setBusy(false); if (ref.current) ref.current.value = "" }
       }} />
       <button type="button" style={ghostBtn} onClick={() => ref.current?.click()} disabled={busy}>

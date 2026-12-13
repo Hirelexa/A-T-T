@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
-import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2, CalendarClock } from "lucide-react"
+import { RefreshCw, Save, Plus, Trash2, Building2, Mail, BellRing, Star, Undo2, CalendarClock, FileText, ExternalLink, Upload } from "lucide-react"
 import BrevoSidebarLayout from "../components/BrevoSidebarLayout"
-import { siteSettingsApi } from "../lib/api"
+import { siteSettingsApi, mediaUploadsApi } from "../lib/api"
 import { C, s, Toast, useToast, Badge, PageHeader, Notice, Switch, FormRow } from "../components/adminUi"
 import CancellationTermsEditor from "../components/CancellationTermsEditor"
 import { formatDate } from "../utils/dates"
@@ -60,7 +60,58 @@ const NORMALIZE = {
       ? v.cancellationTerms.map(r => ({ period: str(r?.period), charge: str(r?.charge) }))
       : DEFAULT_CANCELLATION_TERMS.map(r => ({ ...r })),
     cancellationNote: v && "cancellationNote" in v ? str(v.cancellationNote) : DEFAULT_CANCELLATION_NOTE,
+    // QA 12/12 #3: the travel insurance clauses PDF linked from the insurance
+    // add-on of the "Make your own trip" booking form ("" = none).
+    insuranceClausesUrl: str(v?.insuranceClausesUrl),
   }),
+}
+
+const MAX_PDF_MB = 20
+
+// Upload / replace / remove one PDF; the URL is kept in the section's draft
+// and saved with the section's Save button.
+function PdfField({ id, value, onChange, showToast }) {
+  const inputRef = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const pick = async (e) => {
+    const file = e.target.files?.[0]
+    if (inputRef.current) inputRef.current.value = ""
+    if (!file) return
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "")
+    const sizeMb = (file.size || 0) / (1024 * 1024)
+    if (!isPdf) { showToast(`Unsupported format (${file.name}). Upload a PDF file.`, false); return }
+    if (sizeMb > MAX_PDF_MB) { showToast(`File too large (${sizeMb.toFixed(1)} MB). PDFs can be at most ${MAX_PDF_MB} MB.`, false); return }
+    setBusy(true)
+    try {
+      const { url } = await mediaUploadsApi.uploadFile(file)
+      onChange(url)
+      showToast("PDF uploaded — click Save to publish it")
+    } catch (err) {
+      showToast(`PDF upload failed: ${err?.message || "unknown error"}`, false)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      {value ? (
+        <a href={value} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.8rem", fontWeight: 600, color: C.primary, maxWidth: 360, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <FileText size={15} /> {decodeURIComponent(value.split("/").pop() || "Insurance clauses.pdf")} <ExternalLink size={12} />
+        </a>
+      ) : (
+        <span style={{ fontSize: "0.8rem", color: C.subtle }}>No PDF — the website shows “Insurance clauses available on request”.</span>
+      )}
+      <input ref={inputRef} id={id} type="file" accept="application/pdf,.pdf" hidden onChange={pick} />
+      <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} style={{ ...s.btnGhost, display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <Upload size={14} /> {busy ? "Uploading…" : value ? "Replace PDF" : "Upload PDF"}
+      </button>
+      {value && !busy && (
+        <button type="button" onClick={() => onChange("")} style={{ background: "none", border: "none", color: C.red, fontWeight: 600, fontSize: "0.78rem", cursor: "pointer", fontFamily: "inherit" }}>
+          Remove
+        </button>
+      )}
+    </div>
+  )
 }
 
 const DEFAULT_CANCELLATION_TERMS = [
@@ -312,6 +363,7 @@ export default function SiteSettingsPage() {
       balanceDueDays: Number(d.balanceDueDays),
       cancellationTerms: d.cancellationTerms.map(r => ({ period: r.period.trim(), charge: r.charge.trim() })),
       cancellationNote: d.cancellationNote.trim(),
+      insuranceClausesUrl: str(d.insuranceClausesUrl).trim(),
     })
       .then(() => showToast("Booking defaults saved"))
       .catch(e => showToast(errorText(e), false))
@@ -541,6 +593,16 @@ export default function SiteSettingsPage() {
             onChange={patch => booking.setDraft(d => ({ ...d, ...patch }))}
           />
           {bookingErrors.terms && <div style={{ fontSize: "0.74rem", color: C.red, marginTop: 6 }}>{bookingErrors.terms}</div>}
+          <div style={{ marginTop: 16 }}>
+            <FormRow label="Insurance clauses (PDF)" hint="Linked from the Travel insurance add-on (category “Insurance”) of the “Make your own trip” booking form. Upload the PDF, then click Save.">
+              <PdfField
+                id="booking-insurance-clauses"
+                value={booking.draft.insuranceClausesUrl}
+                onChange={url => booking.setDraft(d => ({ ...d, insuranceClausesUrl: url }))}
+                showToast={showToast}
+              />
+            </FormRow>
+          </div>
           <SaveBar
             setting={booking}
             onSave={saveBooking}

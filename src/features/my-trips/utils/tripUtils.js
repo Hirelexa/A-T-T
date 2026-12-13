@@ -417,14 +417,42 @@ export function extractSlug(urlOrSlug) {
 }
 
 // Public trips site used by "Trip URL", the publish modal and "Open Page ↗"
-// (platform tests 25/11 #1.5): VITE_TRIPS_SITE_URL, never the old WordPress
-// domain. Without it: the local site on localhost, else the trips-site preview.
+// (platform tests 25/11 #1.5), from configuration (QA 12/12 #7):
+//   1. VITE_TRIPS_SITE_URL (this admin's build), else
+//   2. the server's TRIPS_SITE_URL — the same domain the emails use — read once
+//      from GET /public/settings/site-urls (loadSiteOrigins), else
+//   3. the local site on localhost.
+// configuredTripOrigin() is null when none is set; getTripOrigin() then falls
+// back to the trips-site preview so "Open page" links still work.
+const TRIPS_PREVIEW_ORIGIN = 'https://artchitectours-grid-journey.vercel.app'
+let serverTripsOrigin = null
+let siteOriginsPromise = null
+
+const cleanOrigin = (v) => {
+  const s = String(v || '').trim().replace(/\/+$/, '')
+  return /^https?:\/\/[^/]+/i.test(s) ? s : null
+}
+
+export function loadSiteOrigins() {
+  if (!siteOriginsPromise) {
+    const base = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000/we-travel/api/v1'
+    siteOriginsPromise = fetch(`${base}/public/settings/site-urls`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { serverTripsOrigin = cleanOrigin(d?.tripsSiteUrl) })
+      .catch(() => { siteOriginsPromise = null })
+  }
+  return siteOriginsPromise
+}
+
+export function configuredTripOrigin() {
+  const fromBuild = cleanOrigin(import.meta.env?.VITE_TRIPS_SITE_URL)
+  if (fromBuild) return fromBuild
+  if (serverTripsOrigin) return serverTripsOrigin
+  return (typeof window !== 'undefined' && window.location.hostname === 'localhost') ? 'http://localhost:8080' : null
+}
+
 export function getTripOrigin() {
-  const configured = String(import.meta.env?.VITE_TRIPS_SITE_URL || '').trim().replace(/\/+$/, '')
-  if (configured) return configured
-  return (typeof window !== 'undefined' && window.location.hostname === 'localhost')
-    ? 'http://localhost:8080'
-    : 'https://artchitectours-grid-journey.vercel.app'
+  return configuredTripOrigin() || TRIPS_PREVIEW_ORIGIN
 }
 
 // Public tours site (architectural-canvas): /tour/<slug>.
