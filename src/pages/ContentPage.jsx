@@ -80,6 +80,13 @@ const TABS = [
 // Trips pages with an SEO card at the end of their editor (client feedback
 // 05/12, C5): page key → path on the trips website.
 const TRIPS_SEO_PATHS = { home: "/", trips: "/trips", club: "/club", services: "/services", about: "/about", contact: "/contact" }
+// SEO Management Phase 1: the Tours pages get the same SEO card (site "tours").
+const TOURS_SEO_PATHS = {
+  home: "/", tours: "/tours", contact: "/contact", about: "/about", "tailor-made": "/tailor-made-tours",
+  workshops: "/architecture-workshops", talks: "/architecture-talks", csr: "/csr", events: "/events",
+  "tour-packages": "/tour-packages", "tours-display": "/tours-display", destinations: "/destinations",
+  blog: "/blog", reviews: "/reviews", newsletter: "/newsletter", "legal-note": "/legal-note",
+}
 
 const PENALTY_ROWS_HELP = "Rows appear in this order; edit per language with the language selector. Adding, deleting or moving a row applies to every language."
 
@@ -695,12 +702,9 @@ const CITY_PAGE_SECTIONS = [
     { name: "title", label: "Heading (optional)", type: "text", help: "Empty = \"Plan my architecture tour in <city>\"." },
     { name: "subtitle", label: "Button label (optional)", type: "text", help: "Empty = \"Contact us\" in the page language." },
   ], autoAfter: "Other destinations are listed here automatically, at the end of the page." },
-  { key: "seo", groupBefore: "Not shown on the page", label: "SEO — meta title, description and keywords", fields: [
-    { name: "title", label: "Meta title", type: "text", help: "≤ 60 characters. Shown in Google results and the browser tab." },
-    { name: "subtitle", label: "Meta description", type: "textarea", help: "≤ 155 characters." },
-    { name: "body", label: "SEO notes / keywords (internal)", type: "textarea", help: "Main and secondary keywords from the editorial brief. Not published." },
-  ] },
-  { key: "editor_notes", label: "Editorial notes and sources (internal)", fields: [
+  // SEO (meta title / description / keywords) moved to the SEO card below the
+  // page (SEO Management Phase 1); the old section's texts were imported.
+  { key: "editor_notes", groupBefore: "Not shown on the page", label: "Editorial notes and sources (internal)", fields: [
     { name: "body", label: "Notes", type: "textarea", help: "Sources and notes from the editorial documents. Not published." },
   ] },
   { key: "blog_ideas", label: "Blog ideas (internal)", fields: [
@@ -2500,8 +2504,14 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
   const api = module === "trips" ? cmsPagesApi : toursCmsPagesApi
   const config = configOverride || (module === "trips" ? TRIPS_PAGE_CONFIGS : TOURS_PAGE_CONFIGS)[pageKey]
   const isCityPage = /^(destination-|city-pages-shared$)/.test(String(config?.slug || ""))
-  // SEO card (C5): only the Trips page editors, not Tours pages / overrides.
-  const seoPath = module === "trips" && !configOverride ? (TRIPS_SEO_PATHS[pageKey] || null) : null
+  // SEO card (SEO Management Phase 1): Trips and Tours page editors, and the
+  // Tours city pages (/destinations/<slug>). Not the shared city blocks.
+  const cityKey = String(pageKey || "").startsWith("city:") ? String(pageKey).slice(5) : null
+  const seoPath = cityKey
+    ? `/destinations/${cityKey}`
+    : configOverride
+      ? null
+      : ((module === "trips" ? TRIPS_SEO_PATHS : TOURS_SEO_PATHS)[pageKey] || null)
 
   const [selectedLang, setSelectedLang] = useState("ENG")
   const [page, setPage] = useState(null)
@@ -3481,7 +3491,7 @@ function GenericPageContent({ module, pageKey, pageLabel, configOverride, intro 
 
       {seoPath && !loading && (
         <div style={{ marginTop: 28 }}>
-          <SeoEditor key={seoPath} path={seoPath} label={pageLabel} collapsible />
+          <SeoEditor key={`${module}:${seoPath}`} path={seoPath} site={module === "tours" ? "tours" : "trips"} label={pageLabel} collapsible />
         </div>
       )}
 
