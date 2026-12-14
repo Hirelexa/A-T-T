@@ -12,6 +12,9 @@ import { getTripsSiteOrigin } from "../lib/siteUrls"
 import { C, s, Badge, Notice, Toast, useToast } from "./adminUi"
 import SeoEditor from "./SeoEditor"
 import MediaPicker from "./MediaPicker"
+import SeoBlocksEditor from "./SeoBlocksEditor"
+import SeoMappingEditor from "./SeoMappingEditor"
+import SeoHistoryTab from "./SeoHistoryTab"
 import RichTextEditor from "../features/my-trips/components/RichTextEditor"
 
 export const LANG_LABEL = { en: "English", es: "Spanish", fr: "French", pt: "Portuguese", ca: "Catalan" }
@@ -21,13 +24,15 @@ const SCHEMA_CHOICES = {
     ["BreadcrumbList", "Breadcrumbs (BreadcrumbList)"],
     ["TouristDestination", "City as a tourist destination (TouristDestination)"],
     ["ItemList", "List of the trips / tours shown (ItemList)"],
+    ["FAQPage", "Questions and answers of the FAQ blocks (FAQPage)"],
   ],
   country: [
     ["BreadcrumbList", "Breadcrumbs (BreadcrumbList)"],
     ["ItemList", "List of the city pages / trips shown (ItemList)"],
+    ["FAQPage", "Questions and answers of the FAQ blocks (FAQPage)"],
   ],
 }
-const TABS = ["General", "Content", "SEO", "Media", "Mapping", "Schema", "Languages", "Publish"]
+const TABS = ["General", "Content", "Blocks", "SEO", "Media", "Mapping", "Schema", "Languages", "Publish", "History"]
 const STATUS_COLOR = { draft: "gray", review: "yellow", published: "green", archived: "purple" }
 
 const errorMessage = (err) => err?.message || "Something went wrong"
@@ -63,7 +68,9 @@ function toDraft(page) {
   return out
 }
 
-export default function SeoLandingEditor({ id, onBack }) {
+export default function SeoLandingEditor({ id, onBack, me = null }) {
+  // Phase 5: what the signed-in user may do (the API enforces it as well).
+  const can = (p) => !me || (me.permissions || []).includes(p)
   const [page, setPage] = useState(null)
   const [draft, setDraft] = useState({})
   const [tab, setTab] = useState("General")
@@ -72,6 +79,8 @@ export default function SeoLandingEditor({ id, onBack }) {
   const [busy, setBusy] = useState(false)
   const [notes, setNotes] = useState([])
   const [error, setError] = useState("")
+  const [perf, setPerf] = useState({})
+  const [live, setLive] = useState(null) // Phase 6: score of the unsaved texts
   const [toast, showToast, closeToast] = useToast()
 
   const apply = useCallback((res) => {
@@ -96,6 +105,17 @@ export default function SeoLandingEditor({ id, onBack }) {
   const paths = useMemo(() => Object.fromEntries(Object.entries(page?.locales || {}).map(([l, v]) => [l, v.path])), [page])
 
   const setField = (loc, field, value) => setDraft(d => ({ ...d, [loc]: { ...d[loc], [field]: value } }))
+
+  // Live score: the unsaved H1 / introduction of this language, scored by the
+  // backend (nothing saved), shortly after typing stops.
+  useEffect(() => {
+    if (!page || !draft[lang] || JSON.stringify(draft[lang]) === JSON.stringify(original[lang])) { setLive(null); return undefined }
+    const t = setTimeout(() => {
+      seoApi.scorePreview(id, { locale: lang, texts: { h1: draft[lang].h1, intro: draft[lang].intro } })
+        .then(setLive).catch(() => setLive(null))
+    }, 700)
+    return () => clearTimeout(t)
+  }, [draft, lang, id, page, original])
 
   const run = async (fn, okMsg) => {
     setBusy(true)
@@ -129,6 +149,36 @@ export default function SeoLandingEditor({ id, onBack }) {
         !window.confirm("Unpublish this page? Its URLs answer 404 again (Tours: the old city URL works again).")) return
     await run(() => seoApi.landingStatus(id, status), status === "published" ? "Published." : `Status: ${status}.`)
   }
+  // Phase 5 workflow actions: submit / approve / return (with a comment) / publish.
+  const act = async (action, okMsg, body) => {
+    if (dirty && !window.confirm("You have unsaved changes. Continue without them?")) return
+    await run(() => seoApi.landingAction(id, action, body), okMsg)
+  }
+  const returnForCorrection = async () => {
+    const comment = window.prompt("What needs correcting? (sent back to the editor)")
+    if (comment && comment.trim()) await act("return", "Returned for correction.", { comment })
+  }
+  const openPreview = async (locale) => {
+    try {
+      const res = await seoApi.preview(id, locale)
+      window.open(`${landingUrl(page.site, locale, res.path)}?preview=${encodeURIComponent(res.token)}`, "_blank", "noopener")
+      showToast(`Preview link valid until ${new Date(res.expires_at).toLocaleTimeString("en-GB")}.`)
+    } catch (err) {
+      setError(err?.message || "Preview failed")
+    }
+  }
+  const checkMobile = async (locale) => {
+    setBusy(true); setError("")
+    try {
+      const res = await seoApi.performance(id, locale)
+      setPerf(p => ({ ...p, [locale]: res }))
+      apply(await seoApi.landingGet(id))
+    } catch (err) {
+      setError(err?.message || "PageSpeed check failed")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (loading) return <div style={{ padding: 40, color: C.subtle }}>Loading the landing page…</div>
   if (!page) return <Notice tone="error">{error || "Landing page not found."}</Notice>
@@ -160,13 +210,24 @@ export default function SeoLandingEditor({ id, onBack }) {
         <Badge color="blue">{page.site === "tours" ? "Tours site" : "Trips site"}</Badge>
         <Badge>{page.page_type === "city" ? `City · ${page.country}` : "Country"}</Badge>
         <Badge color={STATUS_COLOR[page.status]}>{page.status}</Badge>
-        <ScoreBadge score={page.scores?.[lang] || page.score} />
+        <ScoreBadge score={live || page.scores?.[lang] || page.score} />
+        {live && <span style={{ fontSize: "0.7rem", color: C.muted }}>live score of the unsaved texts ({LANG_LABEL[lang]}) — internal, not a Google ranking</span>}
         <div style={{ flex: 1 }} />
         {dirty && <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#B45309" }}>● Unsaved</span>}
         <button type="button" style={s.btnPrimary} disabled={busy || !dirty} onClick={saveContent} data-testid="landing-save"><Save size={14} /> Save</button>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {notes.length > 0 && <Notice>{notes.map(n => <div key={n}>{n}</div>)}</Notice>}
+      {page.status === "draft" && page.workflow?.review_comment && (
+        <Notice tone="warn">Returned for correction: “{page.workflow.review_comment}”</Notice>
+      )}
+      {page.status === "review" && (
+        <Notice>In review{page.workflow?.submitted_by ? ` (submitted by ${page.workflow.submitted_by})` : ""}
+          {page.workflow?.approved_by ? ` · approved by ${page.workflow.approved_by}` : " · waiting for approval"}.</Notice>
+      )}
+      {page.status === "published" && !can("publish") && (
+        <Notice tone="warn">This page is live: only a Publisher can change it.</Notice>
+      )}
 
       <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20, flexWrap: "wrap" }}>{TABS.map(tabBtn)}</div>
 
@@ -252,15 +313,14 @@ export default function SeoLandingEditor({ id, onBack }) {
 
       {tab === "Media" && <MediaTab page={page} langs={langs} onChange={apply} run={run} />}
 
-      {tab === "Mapping" && (
-        <div style={s.card}>
-          <p style={{ fontSize: "0.82rem", color: C.mid, lineHeight: 1.6, margin: 0 }}>
-            <strong>{page.mapped_trips ?? 0}</strong> {page.site === "tours" ? "tours" : "trips"} are shown on this page: the published ones linked to
-            {page.page_type === "city" ? ` ${page.destination?.name}` : ` a city of ${page.country}`} in Admin → Destinations / the trip's destination.
-            Pinning, ordering and excluding trips and tours by hand comes with Phase 3 (manual mapping).
-          </p>
+      {tab === "Blocks" && (
+        <div>
+          {dirty && <Notice tone="warn">Save the Content tab first: the blocks are saved on their own.</Notice>}
+          <SeoBlocksEditor page={page} onSaved={(res, msg) => { apply(res); showToast(msg) }} />
         </div>
       )}
+
+      {tab === "Mapping" && <SeoMappingEditor page={page} onSaved={(res, msg) => { apply(res); showToast(msg) }} />}
 
       {tab === "Schema" && (
         <div style={s.card}>
@@ -311,6 +371,8 @@ export default function SeoLandingEditor({ id, onBack }) {
         </div>
       )}
 
+      {tab === "History" && <SeoHistoryTab page={page} canRollback={can("rollback")} onRestored={(res, msg) => { apply(res); showToast(msg) }} />}
+
       {tab === "Publish" && (
         <div style={s.card}>
           <h3 style={{ fontSize: "0.9rem", marginTop: 0 }}>Checks</h3>
@@ -329,12 +391,24 @@ export default function SeoLandingEditor({ id, onBack }) {
               </div>
             ))}
           </div>
+          <h3 style={{ fontSize: "0.9rem", marginTop: 20 }}>Preview and mobile check</h3>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {can("preview") && Object.keys(page.locales).map(l => (
+              <button key={l} type="button" style={s.btnGhost} onClick={() => openPreview(l)} data-testid={`landing-preview-${l}`}>Preview {LANG_LABEL[l]}</button>
+            ))}
+            {page.status === "published" && can("edit") && Object.entries(page.locales).filter(([, v]) => v.status === "published").map(([l]) => (
+              <button key={`m-${l}`} type="button" style={s.btnGhost} disabled={busy} onClick={() => checkMobile(l)}>Mobile check {l.toUpperCase()}{perf[l]?.score != null ? ` · ${perf[l].score}/100` : ""}</button>
+            ))}
+          </div>
+          <p style={{ fontSize: "0.72rem", color: C.subtle }}>Preview links show the page as it is now, drafts included, never indexed, and expire. The mobile check runs PageSpeed Insights on the live page.</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 20 }}>
-            {page.status !== "published" && <button type="button" style={s.btnPrimary} disabled={busy} onClick={() => setStatus("published")} data-testid="landing-publish">Publish</button>}
-            {page.status === "draft" && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => setStatus("review")}>Send to review</button>}
-            {page.status === "published" && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => setStatus("draft")}>Unpublish</button>}
-            {page.status !== "archived" && page.status !== "published" && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => setStatus("archived")}>Archive</button>}
-            {page.status !== "published" && (
+            {page.status === "draft" && can("edit") && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => act("submit", "Submitted for review.")} data-testid="landing-submit">Submit for review</button>}
+            {page.status === "review" && can("approve") && !page.workflow?.approved_at && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => act("approve", "Approved.")} data-testid="landing-approve">Approve</button>}
+            {page.status === "review" && can("approve") && <button type="button" style={s.btnGhost} disabled={busy} onClick={returnForCorrection} data-testid="landing-return">Return for correction</button>}
+            {page.status !== "published" && can("publish") && <button type="button" style={s.btnPrimary} disabled={busy || (me?.workflow?.requireReview && !(page.status === "review" && page.workflow?.approved_at))} onClick={() => act("publish", "Published.")} data-testid="landing-publish">Publish</button>}
+            {page.status === "published" && can("publish") && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => setStatus("draft")}>Unpublish</button>}
+            {page.status !== "archived" && page.status !== "published" && can("publish") && <button type="button" style={s.btnGhost} disabled={busy} onClick={() => setStatus("archived")}>Archive</button>}
+            {page.status !== "published" && can("publish") && (
               <button type="button" style={{ ...s.btnGhost, color: C.red }} disabled={busy}
                 onClick={async () => { if (window.confirm("Delete this landing page and its language versions?")) { const ok = await run(() => seoApi.landingDelete(id)); if (ok) onBack() } }}>
                 <Trash2 size={13} /> Delete
