@@ -11,8 +11,11 @@ import { seoApi } from "../lib/api"
 import { C, s, Badge, Modal, Notice, PageHeader, Toast, useToast } from "../components/adminUi"
 import SeoEditor from "../components/SeoEditor"
 import SeoLandingEditor, { LANG_LABEL, SITE_LANGS, ScoreBadge, landingUrl } from "../components/SeoLandingEditor"
+import SeoDashboardTab from "../components/SeoDashboardTab"
+import SeoRolesTab from "../components/SeoRolesTab"
 
 const TABS = [
+  { id: "dashboard", label: "Dashboard" },
   { id: "overview", label: "Overview" },
   { id: "cities", label: "City Landing Pages" },
   { id: "countries", label: "Country Landing Pages" },
@@ -20,6 +23,8 @@ const TABS = [
   { id: "redirects", label: "URL Redirects" },
   { id: "media", label: "Media" },
   { id: "robots", label: "Robots" },
+  { id: "activity", label: "Activity" },
+  { id: "roles", label: "Roles", permission: "permissions" },
 ]
 const STATUS_COLOR = { draft: "gray", review: "yellow", published: "green", archived: "purple" }
 const errorMessage = (err) => err?.message || "Something went wrong"
@@ -47,16 +52,27 @@ function SeoModal({ target, onClose }) {
 }
 
 export default function SeoManagementPage() {
-  const { tab = "overview", id } = useParams()
+  const { tab = "dashboard", id } = useParams()
   const navigate = useNavigate()
   const [site, setSite] = useState("trips")
+  const [me, setMe] = useState(null)
+  const [meError, setMeError] = useState("")
   const go = (t, sub) => navigate(`/seo/${t}${sub ? `/${encodeURIComponent(sub)}` : ""}`)
+  useEffect(() => { seoApi.me().then(setMe).catch(err => setMeError(errorMessage(err))) }, [])
+  const can = (p) => (me?.permissions || []).includes(p)
 
+  if (meError) {
+    return (
+      <DashboardShell>
+        <div style={{ maxWidth: 900, margin: "0 auto", padding: "32px 24px" }}><Notice tone="error">{meError}</Notice></div>
+      </DashboardShell>
+    )
+  }
   if (tab === "landing" && id) {
     return (
       <DashboardShell>
         <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
-          <SeoLandingEditor id={id} onBack={() => navigate(-1)} />
+          <SeoLandingEditor id={id} me={me} onBack={() => navigate(-1)} />
         </div>
       </DashboardShell>
     )
@@ -64,21 +80,24 @@ export default function SeoManagementPage() {
   return (
     <DashboardShell>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
-        <PageHeader title="SEO" subtitle="Landing pages, search-engine checks, redirects and image texts of the Trips and Tours websites."
+        <PageHeader title="SEO" subtitle={`Landing pages, search-engine checks, redirects and image texts of the Trips and Tours websites.${me?.role_name ? ` Your role: ${me.role_name}.` : ""}`}
           action={<SiteToggle site={site} onChange={setSite} />} />
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20, flexWrap: "wrap" }}>
-          {TABS.map(t => (
+          {TABS.filter(t => !t.permission || can(t.permission)).map(t => (
             <button key={t.id} type="button" onClick={() => go(t.id)} data-testid={`seo-tab-${t.id}`}
               style={{ padding: "9px 14px", border: "none", borderBottom: tab === t.id ? `2px solid ${C.primary}` : "2px solid transparent", background: "none", color: tab === t.id ? C.primary : C.muted, fontWeight: 600, fontSize: "0.82rem", cursor: "pointer", fontFamily: "inherit" }}>
               {t.label}
             </button>
           ))}
         </div>
+        {tab === "dashboard" && <SeoDashboardTab site={site} onOpen={(lid) => go("landing", lid)} />}
         {tab === "overview" && <OverviewTab site={site} />}
-        {tab === "cities" && <LandingList site={site} type="city" onOpen={(lid) => go("landing", lid)} />}
-        {tab === "countries" && <LandingList site={site} type="country" onOpen={(lid) => go("landing", lid)} />}
+        {tab === "activity" && <ActivityTab site={site} />}
+        {tab === "roles" && can("permissions") && <SeoRolesTab me={me} onWorkflowChange={(w) => setMe(m => ({ ...m, workflow: w }))} />}
+        {tab === "cities" && <LandingList site={site} type="city" canCreate={can("create")} onOpen={(lid) => go("landing", lid)} />}
+        {tab === "countries" && <LandingList site={site} type="country" canCreate={can("create")} onOpen={(lid) => go("landing", lid)} />}
         {tab === "trips" && <TripsToursTab site={site} />}
-        {tab === "redirects" && <RedirectsTab site={site} />}
+        {tab === "redirects" && <RedirectsTab site={site} canEdit={can("redirects")} />}
         {tab === "media" && <MediaTab site={site} />}
         {tab === "robots" && (
           <div style={s.card}>
@@ -244,7 +263,7 @@ function CreateLandingModal({ show, site, type, onClose, onCreated }) {
   )
 }
 
-function LandingList({ site, type, onOpen }) {
+function LandingList({ site, type, onOpen, canCreate = true }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState("")
@@ -272,7 +291,7 @@ function LandingList({ site, type, onOpen }) {
           <option value="">All statuses</option>
           {["draft", "review", "published", "archived"].map(v => <option key={v} value={v}>{v}</option>)}
         </select>
-        <button type="button" style={s.btnPrimary} onClick={() => setCreating(true)} data-testid="landing-create"><Plus size={14} /> Create</button>
+        {canCreate && <button type="button" style={s.btnPrimary} onClick={() => setCreating(true)} data-testid="landing-create"><Plus size={14} /> Create</button>}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <div style={s.cardFlat}>
@@ -347,7 +366,7 @@ function TripsToursTab({ site }) {
 
 const EMPTY_REDIRECT = { source: "", target: "", code: 301, locale: "" }
 
-function RedirectsTab({ site }) {
+function RedirectsTab({ site, canEdit = true }) {
   const [items, setItems] = useState([])
   const [q, setQ] = useState("")
   const [form, setForm] = useState(EMPTY_REDIRECT)
@@ -379,7 +398,8 @@ function RedirectsTab({ site }) {
   return (
     <div>
       <Toast {...(toast || {})} onClose={closeToast} />
-      <div style={s.card}>
+      {!canEdit && <Notice>Your role can see the redirects; an SEO Manager or Publisher changes them.</Notice>}
+      {canEdit && <div style={s.card}>
         <h3 style={{ margin: "0 0 12px", fontSize: "0.9rem" }}>{editing ? "Edit redirect" : "New redirect"}</h3>
         <div style={{ display: "grid", gridTemplateColumns: "2fr 2fr 1fr 1fr auto", gap: 10, alignItems: "end" }}>
           <div><label style={s.label}>From (old address)</label><input style={s.input} placeholder="/old-page" value={form.source} onChange={e => setForm(f => ({ ...f, source: e.target.value }))} data-testid="redirect-source" /></div>
@@ -396,7 +416,7 @@ function RedirectsTab({ site }) {
         </p>
         {error && <div style={{ marginTop: 10 }}><Notice tone="error">{error}</Notice></div>}
         {notes.length > 0 && <div style={{ marginTop: 10 }}><Notice>{notes.map(n => <div key={n}>{n}</div>)}</Notice></div>}
-      </div>
+      </div>}
       <input style={{ ...s.input, marginBottom: 14, maxWidth: 360 }} placeholder="Search redirects…" value={q} onChange={e => setQ(e.target.value)} />
       <div style={s.cardFlat}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -481,6 +501,33 @@ function MediaTab({ site }) {
         ))}
       </div>
       {items.length > 200 && <p style={{ fontSize: "0.72rem", color: C.subtle }}>Showing the first 200 of {items.length} — search to narrow down.</p>}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────── Activity (audit log)
+
+function ActivityTab({ site }) {
+  const [items, setItems] = useState([])
+  const [error, setError] = useState("")
+  useEffect(() => { seoApi.audit({ site, limit: 300 }).then(r => setItems(r.items || [])).catch(err => setError(errorMessage(err))) }, [site])
+  return (
+    <div style={s.cardFlat}>
+      {error && <Notice tone="error">{error}</Notice>}
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead><tr>{["When", "Who", "What", "Item"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
+        <tbody>
+          {!items.length && <tr><td style={{ ...s.td, color: C.subtle }} colSpan={4}>No activity yet.</td></tr>}
+          {items.map((a, i) => (
+            <tr key={i}>
+              <td style={{ ...s.td, whiteSpace: "nowrap" }}>{a.at ? new Date(a.at).toLocaleString("en-GB") : ""}</td>
+              <td style={s.td}>{a.user || "—"}</td>
+              <td style={s.td}><code style={{ fontSize: "0.74rem" }}>{a.action}</code>{a.detail?.comment ? ` — “${a.detail.comment}”` : ""}</td>
+              <td style={{ ...s.td, fontSize: "0.74rem" }}>{a.entity_type} {a.entity_id}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

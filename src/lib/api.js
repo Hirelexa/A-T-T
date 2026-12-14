@@ -669,6 +669,24 @@ export const seoApi = {
   mediaSave:        (data)             => json(`/admin/seo/media`, { method: "PUT", body: JSON.stringify(data) }),
   overview:         (site, refresh)    => json(`/admin/seo/overview?${seoQs({ site, refresh: refresh ? "true" : "" })}`),
   tripsTours:       (params = {})      => json(`/admin/seo/trips-tours?${seoQs(params)}`),
+  // SEO Phases 4–6 — role & permissions, workflow, versions, previews, score, dashboard.
+  me:               ()                 => json(`/admin/seo/me`),
+  workflowSave:     (value)            => json(`/admin/seo/workflow`, { method: "PUT", body: JSON.stringify(value) }),
+  landingAction:    (id, action, body) => json(`/admin/seo/landing/${encodeURIComponent(id)}/${action}`, { method: "POST", body: JSON.stringify(body || {}) }),
+  versions:         (id)               => json(`/admin/seo/landing/${encodeURIComponent(id)}/versions`),
+  versionDiff:      (id, n, against)   => json(`/admin/seo/landing/${encodeURIComponent(id)}/versions/${n}/diff${against ? `?against=${against}` : ""}`),
+  rollback:         (id, version)      => json(`/admin/seo/landing/${encodeURIComponent(id)}/rollback`, { method: "POST", body: JSON.stringify({ version }) }),
+  audit:            (params = {})      => json(`/admin/seo/audit?${seoQs(params)}`),
+  preview:          (id, locale)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/preview`, { method: "POST", body: JSON.stringify({ locale }) }),
+  scorePreview:     (id, body)         => json(`/admin/seo/landing/${encodeURIComponent(id)}/score-preview`, { method: "POST", body: JSON.stringify(body) }),
+  performance:      (id, locale)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/performance-check`, { method: "POST", body: JSON.stringify({ locale }) }),
+  roles:            ()                 => json(`/admin/seo/roles`),
+  roleSave:         (data, key)        => json(key ? `/admin/seo/roles/${encodeURIComponent(key)}` : `/admin/seo/roles`, { method: key ? "PUT" : "POST", body: JSON.stringify(data) }),
+  roleDelete:       (key)              => json(`/admin/seo/roles/${encodeURIComponent(key)}`, { method: "DELETE" }),
+  roleUsers:        ()                 => json(`/admin/seo/roles/users`),
+  roleAssign:       (userId, roleKey)  => json(`/admin/seo/roles/users/${encodeURIComponent(userId)}`, { method: "PUT", body: JSON.stringify({ role_key: roleKey || null }) }),
+  dashboard:        (site)             => json(`/admin/seo/dashboard?${seoQs({ site })}`),
+  analytics:        (site, refresh)    => json(`/admin/seo/analytics?${seoQs({ site, refresh: refresh ? "true" : "" })}`),
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────

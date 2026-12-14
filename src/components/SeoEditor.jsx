@@ -211,12 +211,13 @@ export default function SeoEditor({ path, paths = null, site = "trips", label, c
   const setField = (name, value) => setForm(p => ({ ...p, [name]: value }))
 
   const handleSave = async () => {
-    if (!dirty) { setStatus({ ok: true, msg: "Nothing to save — no changes." }); return }
+    if (!dirty && rows[lang]?.status !== "draft") { setStatus({ ok: true, msg: "Nothing to save — no changes." }); return }
     setSaving(true)
     setStatus(null)
     try {
       const payload = toPayload(form)
-      const res = await seoApi.save({ site, path: sitePath, locale: lang, ...payload })
+      // Saving = reviewed: a machine-translated draft (Phase 4) becomes public.
+      const res = await seoApi.save({ site, path: sitePath, locale: lang, ...payload, status: "published" })
       // Index / follow / sitemap usually apply to every language.
       const robotsChanged = ROBOTS.some(f => form[f] !== loaded[f])
       if (robotsAll && robotsChanged) {
@@ -326,6 +327,11 @@ export default function SeoEditor({ path, paths = null, site = "trips", label, c
         )}
       </div>
 
+      {!loading && rows[lang]?.status === "draft" && (
+        <div style={{ padding: "8px 12px", borderRadius: 6, background: "#FEF3C7", color: C.amber, fontSize: "0.76rem", marginBottom: 12 }} data-testid="seo-draft-notice">
+          Machine-translated draft — not on the website yet. Review the {langLabel} texts and press Save.
+        </div>
+      )}
       {loading ? (
         <div style={{ padding: 24, textAlign: "center", color: C.subtle, fontSize: "0.8rem" }}>Loading SEO settings…</div>
       ) : (
