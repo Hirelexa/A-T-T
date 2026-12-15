@@ -689,6 +689,29 @@ export const seoApi = {
   analytics:        (site, refresh)    => json(`/admin/seo/analytics?${seoQs({ site, refresh: refresh ? "true" : "" })}`),
 }
 
+// Admin → SEO is open to Master Users and to Staff Users who hold an SEO role
+// (Admin → SEO → Roles); the server decides (GET /admin/seo/me, 403 without a
+// role). Asked once per signed-in user and page load, for the main menu.
+let seoAccessCheck = { user: null, promise: null }
+export function hasSeoAccess() {
+  const user = storage.getUser()
+  if (!user) return Promise.resolve(false)
+  if (isAdmin()) return Promise.resolve(true)
+  const key = String(user.id ?? user.email ?? "")
+  if (seoAccessCheck.user !== key || !seoAccessCheck.promise) {
+    const promise = seoApi.me()
+      .then(me => (me?.permissions || []).length > 0)
+      .catch(err => {
+        // A 403 is the answer ("no SEO role"); anything else (offline, 5xx)
+        // is asked again on the next page.
+        if (!/no SEO role/i.test(String(err?.message || ""))) seoAccessCheck = { user: null, promise: null }
+        return false
+      })
+    seoAccessCheck = { user: key, promise }
+  }
+  return seoAccessCheck.promise
+}
+
 // ── CMS Forms (dynamic form builder — Trips website) ────
 export const tripsCmsFormsApi = {
   listForms:   (lang)                         => json(`/cms/forms${lang ? `?lang=${lang}` : ""}`),

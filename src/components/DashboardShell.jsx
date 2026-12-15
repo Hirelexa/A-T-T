@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect, useState, useRef } from "react"
 import useTripsStore from "../features/my-trips/store/useTripsStore"
-import { authApi, isAdmin } from "../lib/api"
+import { authApi, hasSeoAccess, isAdmin } from "../lib/api"
 import Logo from "./Logo"
 import Footer from "./Footer"
 import LanguageSelector from "./LanguageSelector"
@@ -9,6 +9,7 @@ import { useLanguage } from "../i18n"
 
 // adminOnly = Master User only. Site Settings and Email Templates live in the
 // Database sidebar (BrevoSidebarLayout), where they are adminOnly too.
+// seoRole = Master Users and Staff Users with an SEO role (Admin → SEO → Roles).
 // i18nKey keeps the existing translation key when the label changes.
 // Make Your Own Trip admin is Master only on the server (/mot/admin/*) until
 // the client confirms it is for Staff too, so Staff don't get a page of errors.
@@ -18,7 +19,7 @@ const MAIN_NAV = [
   { label: "Itineraries",        path: "/itineraries" },
   { label: "Make Your Own Trip", path: "/mot",                adminOnly: true },
   { label: "Content",            path: "/content",            adminOnly: true },
-  { label: "SEO",                path: "/seo",                adminOnly: true },
+  { label: "SEO",                path: "/seo",                seoRole: true },
   { label: "Database",           path: "/brevo", also: ["/leads", "/email-templates", "/site-settings"], i18nKey: "nav.database" },
   { label: "Payments",           path: "/payments" },
   { label: "Reports",            path: "/reports" },
@@ -31,6 +32,13 @@ export function DashboardShell({ children }) {
   const { t } = useLanguage()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
+  // "SEO" in the menu: always for Master Users; Staff Users only with an SEO role.
+  const [seoAccess, setSeoAccess] = useState(() => isAdmin())
+  useEffect(() => {
+    let alive = true
+    hasSeoAccess().then(ok => { if (alive) setSeoAccess(ok) })
+    return () => { alive = false }
+  }, [])
 
   const stored = (() => {
     try { const r = localStorage.getItem("artch.user"); return r ? JSON.parse(r) : null }
@@ -72,7 +80,7 @@ export function DashboardShell({ children }) {
               }
             `}} />
             <ul style={{ display: "flex", listStyle: "none", margin: 0, padding: 0, gap: 24 }}>
-              {MAIN_NAV.filter(item => !item.adminOnly || isAdmin()).map(item => {
+              {MAIN_NAV.filter(item => item.seoRole ? seoAccess : (!item.adminOnly || isAdmin())).map(item => {
                 const active = location.pathname === item.path || (item.path !== "/dashboard" && location.pathname.startsWith(item.path)) || (item.path === "/itineraries" && location.pathname.startsWith("/library")) || (item.also || []).some(p => location.pathname.startsWith(p))
                 return (
                   <li key={item.label}>
