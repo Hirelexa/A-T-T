@@ -650,9 +650,74 @@ export const cmsPagesApi = {
 // description, image_url = social image, body = keywords; media_json
 // {"noindex": bool} is language-independent. The key contains "/", so it is
 // URL-encoded (the backend route takes the section key as a path parameter).
+// SEO Management Phase 1 — per-page metadata of the Trips and Tours sites
+// (backend table seo_pages; one row per site + path + language).
+const seoQs = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")).toString()
 export const seoApi = {
-  getAll:   (lang = "ENG")            => json(`/cms/pages/seo?lang=${lang}`),
-  savePath: (path, data, lang = "ENG") => json(`/cms/pages/seo/sections/${encodeURIComponent(`path:${path}`)}?lang=${lang}`, { method: "PUT", body: JSON.stringify(data) }),
+  getPage:      (site, path)           => json(`/admin/seo/pages?${seoQs({ site, path })}`),
+  list:         (params = {})          => json(`/admin/seo/pages/list?${seoQs(params)}`),
+  save:         (data)                 => json(`/admin/seo/pages`, { method: "PUT", body: JSON.stringify(data) }),
+  remove:       (site, path, locale)   => json(`/admin/seo/pages?${seoQs({ site, path, locale })}`, { method: "DELETE" }),
+  translate:    (locale, fields)       => json(`/admin/seo/translate`, { method: "POST", body: JSON.stringify({ locale, fields }) }),
+  getSettings:  ()                     => json(`/admin/seo/settings`),
+  saveSettings: (value)                => json(`/admin/seo/settings`, { method: "PUT", body: JSON.stringify(value) }),
+  // SEO Phase 2 — landing pages, redirects, image texts, overview, trip & tour SEO.
+  landingOptions:   ()                 => json(`/admin/seo/landing/options`),
+  landingList:      (params = {})      => json(`/admin/seo/landing?${seoQs(params)}`),
+  landingCreate:    (data)             => json(`/admin/seo/landing`, { method: "POST", body: JSON.stringify(data) }),
+  landingGet:       (id)               => json(`/admin/seo/landing/${encodeURIComponent(id)}`),
+  landingUpdate:    (id, data)         => json(`/admin/seo/landing/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  landingStatus:    (id, status)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/status`, { method: "POST", body: JSON.stringify({ status }) }),
+  landingTranslate: (id, locale)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/translate`, { method: "POST", body: JSON.stringify({ locale }) }),
+  landingDelete:    (id)               => json(`/admin/seo/landing/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  redirects:        (params = {})      => json(`/admin/seo/redirects?${seoQs(params)}`),
+  redirectSave:     (data, id)         => json(id ? `/admin/seo/redirects/${encodeURIComponent(id)}` : `/admin/seo/redirects`, { method: id ? "PUT" : "POST", body: JSON.stringify(data) }),
+  redirectDelete:   (id)               => json(`/admin/seo/redirects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  media:            (params = {})      => json(`/admin/seo/media?${seoQs(params)}`),
+  mediaSave:        (data)             => json(`/admin/seo/media`, { method: "PUT", body: JSON.stringify(data) }),
+  overview:         (site, refresh)    => json(`/admin/seo/overview?${seoQs({ site, refresh: refresh ? "true" : "" })}`),
+  tripsTours:       (params = {})      => json(`/admin/seo/trips-tours?${seoQs(params)}`),
+  // SEO Phases 4–6 — role & permissions, workflow, versions, previews, score, dashboard.
+  me:               ()                 => json(`/admin/seo/me`),
+  workflowSave:     (value)            => json(`/admin/seo/workflow`, { method: "PUT", body: JSON.stringify(value) }),
+  landingAction:    (id, action, body) => json(`/admin/seo/landing/${encodeURIComponent(id)}/${action}`, { method: "POST", body: JSON.stringify(body || {}) }),
+  versions:         (id)               => json(`/admin/seo/landing/${encodeURIComponent(id)}/versions`),
+  versionDiff:      (id, n, against)   => json(`/admin/seo/landing/${encodeURIComponent(id)}/versions/${n}/diff${against ? `?against=${against}` : ""}`),
+  rollback:         (id, version)      => json(`/admin/seo/landing/${encodeURIComponent(id)}/rollback`, { method: "POST", body: JSON.stringify({ version }) }),
+  audit:            (params = {})      => json(`/admin/seo/audit?${seoQs(params)}`),
+  preview:          (id, locale)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/preview`, { method: "POST", body: JSON.stringify({ locale }) }),
+  scorePreview:     (id, body)         => json(`/admin/seo/landing/${encodeURIComponent(id)}/score-preview`, { method: "POST", body: JSON.stringify(body) }),
+  performance:      (id, locale)       => json(`/admin/seo/landing/${encodeURIComponent(id)}/performance-check`, { method: "POST", body: JSON.stringify({ locale }) }),
+  roles:            ()                 => json(`/admin/seo/roles`),
+  roleSave:         (data, key)        => json(key ? `/admin/seo/roles/${encodeURIComponent(key)}` : `/admin/seo/roles`, { method: key ? "PUT" : "POST", body: JSON.stringify(data) }),
+  roleDelete:       (key)              => json(`/admin/seo/roles/${encodeURIComponent(key)}`, { method: "DELETE" }),
+  roleUsers:        ()                 => json(`/admin/seo/roles/users`),
+  roleAssign:       (userId, roleKey)  => json(`/admin/seo/roles/users/${encodeURIComponent(userId)}`, { method: "PUT", body: JSON.stringify({ role_key: roleKey || null }) }),
+  dashboard:        (site)             => json(`/admin/seo/dashboard?${seoQs({ site })}`),
+  analytics:        (site, refresh)    => json(`/admin/seo/analytics?${seoQs({ site, refresh: refresh ? "true" : "" })}`),
+}
+
+// Admin → SEO is open to Master Users and to Staff Users who hold an SEO role
+// (Admin → SEO → Roles); the server decides (GET /admin/seo/me, 403 without a
+// role). Asked once per signed-in user and page load, for the main menu.
+let seoAccessCheck = { user: null, promise: null }
+export function hasSeoAccess() {
+  const user = storage.getUser()
+  if (!user) return Promise.resolve(false)
+  if (isAdmin()) return Promise.resolve(true)
+  const key = String(user.id ?? user.email ?? "")
+  if (seoAccessCheck.user !== key || !seoAccessCheck.promise) {
+    const promise = seoApi.me()
+      .then(me => (me?.permissions || []).length > 0)
+      .catch(err => {
+        // A 403 is the answer ("no SEO role"); anything else (offline, 5xx)
+        // is asked again on the next page.
+        if (!/no SEO role/i.test(String(err?.message || ""))) seoAccessCheck = { user: null, promise: null }
+        return false
+      })
+    seoAccessCheck = { user: key, promise }
+  }
+  return seoAccessCheck.promise
 }
 
 // ── CMS Forms (dynamic form builder — Trips website) ────

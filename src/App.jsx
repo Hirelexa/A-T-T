@@ -31,6 +31,7 @@ import SharedItineraryPage from "./pages/SharedItineraryPage"
 import LeadsPage from "./pages/LeadsPage"
 import EmailTemplatesPage from "./pages/EmailTemplatesPage"
 import SiteSettingsPage from "./pages/SiteSettingsPage"
+import SeoManagementPage from "./pages/SeoManagementPage"
 import AcceptInvitePage from "./pages/AcceptInvitePage"
 
 export default function App() {
@@ -75,6 +76,8 @@ export default function App() {
         <Route path="/leads" element={<ProtectedRoute><LeadsPage /></ProtectedRoute>} />
         <Route path="/email-templates" element={<ProtectedRoute requireAdmin><EmailTemplatesPage /></ProtectedRoute>} />
         <Route path="/site-settings" element={<ProtectedRoute requireAdmin><SiteSettingsPage /></ProtectedRoute>} />
+        {/* Staff Users too: the server allows an SEO role holder (Admin → SEO → Roles), the page shows its 403 to the others. */}
+        <Route path="/seo/:tab?/:id?" element={<ProtectedRoute><SeoManagementPage /></ProtectedRoute>} />
         <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
         <Route path="/guides" element={<ProtectedRoute><GuidesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
