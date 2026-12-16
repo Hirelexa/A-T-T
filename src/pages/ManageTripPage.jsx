@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { DashboardShell } from "../components/DashboardShell"
 import { useLanguage } from "../i18n"
-import { tripsApi, bookingsApi, crmApi } from "../lib/api"
+import { tripsApi, bookingsApi, crmApi, toursApi } from "../lib/api"
 import { brevoTransactionalApi } from "../lib/brevoApi"
 import TripTaskResponsesTab from "../components/TripTaskResponsesTab"
 import { BookingFormDetails, participantExtras } from "../components/FormFieldDetails"
@@ -256,15 +256,15 @@ function BookingDetailDrawer({ booking, onClose, onStatusChange }) {
   )
 }
 
-function TripBookingsTab({ tripId, showToast }) {
+function TripBookingsTab({ tripId, tourId, showToast }) {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
-    tripsApi.getBookings(tripId).then(setBookings).catch(() => setBookings([])).finally(() => setLoading(false))
-  }, [tripId])
+    tripsApi.getBookings(tripId, undefined, tourId).then(setBookings).catch(() => setBookings([])).finally(() => setLoading(false))
+  }, [tripId, tourId])
 
   useEffect(() => { load() }, [load])
 
@@ -332,7 +332,7 @@ function TripBookingsTab({ tripId, showToast }) {
 // ════════════════════════════════════════
 //  PARTICIPANTS TAB
 // ════════════════════════════════════════
-function TripParticipantsTab({ tripId, tripTitle }) {
+function TripParticipantsTab({ tripId, tourId, tripTitle }) {
   const [participants, setParticipants] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
@@ -349,10 +349,10 @@ function TripParticipantsTab({ tripId, tripTitle }) {
   useEffect(() => {
     setLoading(true)
     const handle = setTimeout(() => {
-      tripsApi.getParticipants(tripId, search).then(setParticipants).catch(() => setParticipants([])).finally(() => setLoading(false))
+      tripsApi.getParticipants(tripId, search, tourId).then(setParticipants).catch(() => setParticipants([])).finally(() => setLoading(false))
     }, 250)
     return () => clearTimeout(handle)
-  }, [tripId, search])
+  }, [tripId, tourId, search])
 
   const paymentBadge = (status) => {
     if (status === "paid") return s.badge("green")
@@ -620,7 +620,7 @@ function SendToDropdown({ participants, selectedIds, onChange }) {
   )
 }
 
-function TripMessagesTab({ tripId, showToast }) {
+function TripMessagesTab({ tripId, tourId, showToast }) {
   const [participants, setParticipants] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedIds, setSelectedIds] = useState([])
@@ -635,12 +635,12 @@ function TripMessagesTab({ tripId, showToast }) {
   const [scheduleAt, setScheduleAt] = useState("")
 
   useEffect(() => {
-    tripsApi.getParticipants(tripId).then(list => {
+    tripsApi.getParticipants(tripId, undefined, tourId).then(list => {
       const withEmail = list.filter(p => p.email)
       setParticipants(withEmail)
       setSelectedIds(withEmail.map(p => p.id))
     }).catch(() => setParticipants([])).finally(() => setLoading(false))
-  }, [tripId])
+  }, [tripId, tourId])
 
   const handleSend = async () => {
     const to_emails = participants.filter(p => selectedIds.includes(p.id)).map(p => p.email).filter(Boolean)
@@ -1167,6 +1167,40 @@ function TripOpportunitiesTab({ tripId, showToast }) {
 // ════════════════════════════════════════
 //  PAGE SHELL
 // ════════════════════════════════════════
+// ── Departures ──────────────────────────────────────────────────────────
+// A trip has many departures (editions); every booking belongs to ONE of them.
+// The tabs below list a single departure at a time so an upcoming edition never
+// shows the travellers of a past one — those stay under their own (past)
+// departure. "" = all departures together (the trip-wide totals).
+const DEP_ALL = ""
+
+function depIsOver(d, todayIso) {
+  const st = String(d.status || "").toLowerCase()
+  if (st === "completed" || st === "cancelled") return true
+  const end = (d.return_date || d.departure_date || "").slice(0, 10)
+  return Boolean(end) && end < todayIso
+}
+
+function depLabel(d, todayIso) {
+  const from = (d.departure_date || "").slice(0, 10)
+  const to = (d.return_date || "").slice(0, 10)
+  const range = from ? (to && to !== from ? `${formatDate(from)} – ${formatDate(to)}` : formatDate(from)) : "Earlier edition (no dates)"
+  const st = String(d.status || "").toLowerCase()
+  const tag = st === "cancelled" ? "Cancelled" : depIsOver(d, todayIso) ? "Past" : "Upcoming"
+  return `${range} · ${tag}`
+}
+
+// The departure to open by default: the next one that has not happened yet,
+// otherwise the most recent past one.
+function defaultDeparture(deps) {
+  if (!deps.length) return DEP_ALL
+  const today = new Date().toISOString().slice(0, 10)
+  const key = (d) => (d.departure_date || "").slice(0, 10)
+  const upcoming = deps.filter((d) => !depIsOver(d, today) && key(d)).sort((a, b) => key(a).localeCompare(key(b)))
+  if (upcoming.length) return upcoming[0].id
+  return [...deps].sort((a, b) => key(b).localeCompare(key(a)))[0].id
+}
+
 const TABS = [
   { key: "summary", labelKey: "manage.tab_summary", label: "Summary" },
   { key: "bookings", labelKey: "manage.tab_bookings", label: "Bookings" },
@@ -1185,25 +1219,48 @@ export default function ManageTripPage() {
   // The trip itself: Trip ID (trip_ref) and trip type for the header (#1.1, #1.4).
   const [tripRow, setTripRow] = useState(null)
   const [toast, setToast] = useState(null)
+  // Departures of this trip + the one the tabs are showing (DEP_ALL = every departure).
+  const [departures, setDepartures] = useState([])
+  const [tourId, setTourId] = useState(DEP_ALL)
+  const [depReady, setDepReady] = useState(false)
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type })
     setTimeout(() => setToast(null), 3000)
   }, [])
 
-  const loadSummary = useCallback(() => {
-    tripsApi.getSummary(id).then(setSummary).catch(() => setSummary(null))
-    tripsApi.get(id).then(setTripRow).catch(() => setTripRow(null))
+  // A different trip: forget the previous trip's departure, then pick its default.
+  useEffect(() => {
+    let cancelled = false
+    setDepReady(false)
+    setTourId(DEP_ALL)
+    toursApi.list(0, 200, id)
+      .then((rows) => {
+        if (cancelled) return
+        const list = (Array.isArray(rows) ? rows : rows?.items || []).filter((r) => r.trip_id === id)
+        setDepartures(list)
+        // Only one departure (or none): nothing to choose, show everything.
+        setTourId(list.length > 1 ? defaultDeparture(list) : DEP_ALL)
+      })
+      .catch(() => { if (!cancelled) { setDepartures([]); setTourId(DEP_ALL) } })
+      .finally(() => { if (!cancelled) setDepReady(true) })
+    return () => { cancelled = true }
   }, [id])
 
-  useEffect(() => { loadSummary() }, [loadSummary])
+  const loadSummary = useCallback(() => {
+    tripsApi.getSummary(id, tourId || undefined).then(setSummary).catch(() => setSummary(null))
+    tripsApi.get(id).then(setTripRow).catch(() => setTripRow(null))
+  }, [id, tourId])
+
+  // Wait for the default departure so the first paint is never the all-editions list.
+  useEffect(() => { if (depReady) loadSummary() }, [loadSummary, depReady])
 
   const renderTab = () => {
     switch (activeTab) {
-      case "bookings": return <TripBookingsTab tripId={id} showToast={showToast} />
-      case "participants": return <TripParticipantsTab tripId={id} tripTitle={summary?.title || summary?.destination} />
-      case "tasks": return <TripTaskResponsesTab tripId={id} tripTitle={summary?.title || summary?.destination} showToast={showToast} />
-      case "messages": return <TripMessagesTab tripId={id} showToast={showToast} />
+      case "bookings": return <TripBookingsTab tripId={id} tourId={tourId || undefined} showToast={showToast} />
+      case "participants": return <TripParticipantsTab tripId={id} tourId={tourId || undefined} tripTitle={summary?.title || summary?.destination} />
+      case "tasks": return <TripTaskResponsesTab tripId={id} tourId={tourId || undefined} tripTitle={summary?.title || summary?.destination} showToast={showToast} />
+      case "messages": return <TripMessagesTab tripId={id} tourId={tourId || undefined} showToast={showToast} />
       case "opportunities": return <TripOpportunitiesTab tripId={id} showToast={showToast} />
       default: return <TripSummaryPanel summary={summary} trip={tripRow} />
     }
@@ -1223,6 +1280,32 @@ export default function ManageTripPage() {
         </button>
 
         {activeTab !== "summary" && <TripSummaryPanel summary={summary} trip={tripRow} />}
+
+        {departures.length > 1 && activeTab !== "opportunities" && (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 0 14px", flexWrap: "wrap" }}>
+            <label htmlFor="departure-select" style={{ fontSize: "0.78rem", fontWeight: 700, color: C.mid }}>
+              {t("manage.departure", "Departure")}
+            </label>
+            <select
+              id="departure-select"
+              value={tourId}
+              onChange={(e) => setTourId(e.target.value)}
+              style={{ height: 36, borderRadius: 8, border: `1px solid ${C.border}`, padding: "0 10px", fontFamily: "inherit", fontSize: "0.82rem", background: "#fff", color: C.mid, minWidth: 280 }}
+            >
+              {[...departures]
+                .sort((a, b) => (b.departure_date || "").localeCompare(a.departure_date || ""))
+                .map((d) => (
+                  <option key={d.id} value={d.id}>{depLabel(d, new Date().toISOString().slice(0, 10))}</option>
+                ))}
+              <option value={DEP_ALL}>{t("manage.all_departures", "All departures (every edition)")}</option>
+            </select>
+            <span style={{ fontSize: "0.74rem", color: C.muted }}>
+              {tourId
+                ? t("manage.departure_hint", "Bookings, participants and tasks of this departure only.")
+                : t("manage.departure_hint_all", "Showing every edition of this trip together.")}
+            </span>
+          </div>
+        )}
 
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 20 }}>
           {TABS.map(({ key, labelKey, label }) => (

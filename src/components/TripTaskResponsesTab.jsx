@@ -223,7 +223,7 @@ function BookingCard({ booking, stages, tasksByStage, expanded, onToggle, onCopy
   )
 }
 
-export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
+export default function TripTaskResponsesTab({ tripId, tourId, tripTitle, showToast }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -241,11 +241,11 @@ export default function TripTaskResponsesTab({ tripId, tripTitle, showToast }) {
   const load = useCallback(() => {
     setLoading(true)
     setError("")
-    taskResponsesApi.list(tripId)
+    taskResponsesApi.list(tripId, tourId)
       .then(res => setData(res || null))
       .catch(e => { setData(null); setError(e.message || "Could not load participant tasks") })
       .finally(() => setLoading(false))
-  }, [tripId])
+  }, [tripId, tourId])
 
   useEffect(() => { load() }, [load])
 

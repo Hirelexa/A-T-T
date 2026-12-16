@@ -169,9 +169,17 @@ export const tripsApi = {
   // Every day id of the trip in the new order (drag & drop / ↑↓ in the wizard).
   reorderItinerary: (id, ids)           => json(`/trips/${id}/itinerary/reorder`,    { method: "PUT",    body: JSON.stringify({ ids }) }),
   listCategories:  ()                   => json("/trips/categories"),
-  getSummary:      (id)          => json(`/trips/${id}/summary`),
-  getBookings:     (id, status)  => json(`/trips/${id}/bookings${status ? `?status=${status}` : ""}`),
-  getParticipants: (id, search)  => json(`/trips/${id}/participants${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  // tourId = ONE departure of the trip (a trip has many; each booking belongs to one).
+  // Omit it for the trip-wide totals across every departure.
+  getSummary:      (id, tourId)  => json(`/trips/${id}/summary${tourId ? `?tour_id=${encodeURIComponent(tourId)}` : ""}`),
+  getBookings:     (id, status, tourId) => {
+    const q = [status ? `status=${encodeURIComponent(status)}` : "", tourId ? `tour_id=${encodeURIComponent(tourId)}` : ""].filter(Boolean).join("&")
+    return json(`/trips/${id}/bookings${q ? `?${q}` : ""}`)
+  },
+  getParticipants: (id, search, tourId) => {
+    const q = [search ? `search=${encodeURIComponent(search)}` : "", tourId ? `tour_id=${encodeURIComponent(tourId)}` : ""].filter(Boolean).join("&")
+    return json(`/trips/${id}/participants${q ? `?${q}` : ""}`)
+  },
   getTranslations: (id)          => json(`/trips/${id}/translations`),
   generateTranslations: (id)     => json(`/trips/${id}/translations`, { method: "POST" }),
 }
@@ -436,7 +444,7 @@ export const siteSettingsApi = {
 // ── Participant task answers (private "My trip tasks" link per booking) ──
 export const taskResponsesApi = {
   // → { stages: [...], tasks: [...], bookings: [{ bookingId, bookingRef, status, contactName, contactEmail, participants, link, stages, responses, progress }] }
-  list:     (tripId)            => json(`/trips/${tripId}/task-responses`),
+  list:     (tripId, tourId)    => json(`/trips/${tripId}/task-responses${tourId ? `?tour_id=${encodeURIComponent(tourId)}` : ""}`),
   // → { sent, link }
   sendLink: (tripId, bookingId) => json(`/trips/${tripId}/bookings/${bookingId}/task-link/send`, { method: "POST" }),
 }
