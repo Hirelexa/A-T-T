@@ -26,6 +26,8 @@ const TABS = [
   { id: "activity", label: "Activity" },
   { id: "roles", label: "Roles", permission: "permissions" },
 ]
+// The shell body is overflow:hidden at viewport height: the page scrolls itself.
+const SCROLL = { flex: 1, minWidth: 0, overflowY: "auto" }
 const STATUS_COLOR = { draft: "gray", review: "yellow", published: "green", archived: "purple" }
 const errorMessage = (err) => err?.message || "Something went wrong"
 
@@ -64,21 +66,26 @@ export default function SeoManagementPage() {
   if (meError) {
     return (
       <DashboardShell>
+      <div style={SCROLL}>
         <div style={{ maxWidth: 900, margin: "0 auto", padding: "32px 24px" }}><Notice tone="error">{meError}</Notice></div>
-      </DashboardShell>
+      </div>
+    </DashboardShell>
     )
   }
   if (tab === "landing" && id) {
     return (
       <DashboardShell>
+      <div style={SCROLL}>
         <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
           <SeoLandingEditor id={id} me={me} onBack={() => navigate(-1)} />
         </div>
-      </DashboardShell>
+      </div>
+    </DashboardShell>
     )
   }
   return (
     <DashboardShell>
+      <div style={SCROLL}>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
         <PageHeader title="SEO" subtitle={`Landing pages, search-engine checks, redirects and image texts of the Trips and Tours websites.${me?.role_name ? ` Your role: ${me.role_name}.` : ""}`}
           action={<SiteToggle site={site} onChange={setSite} />} />
@@ -108,6 +115,7 @@ export default function SeoManagementPage() {
             <button type="button" style={s.btnPrimary} onClick={() => navigate("/site-settings")}>Open Site settings</button>
           </div>
         )}
+      </div>
       </div>
     </DashboardShell>
   )
