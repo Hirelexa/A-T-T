@@ -263,6 +263,14 @@ export const crmApi = {
   addOppTrip:          (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "POST" }),
   removeOppTrip:       (opp_id, trip_id) => json(`/opportunities/${opp_id}/trips/${trip_id}`, { method: "DELETE" }),
   listContactTrips:    (contact_id)      => json(`/contacts/${contact_id}/trips`),
+  // Contact profile 23/12: relatives and past trips
+  listRelatives:       (contact_id)      => json(`/contacts/${contact_id}/relatives`),
+  addRelative:         (contact_id, data) => json(`/contacts/${contact_id}/relatives`, { method: "POST", body: JSON.stringify(data) }),
+  updateRelative:      (contact_id, id, data) => json(`/contacts/${contact_id}/relatives/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteRelative:      (contact_id, id)  => json(`/contacts/${contact_id}/relatives/${id}`, { method: "DELETE" }),
+  listPastTrips:       (contact_id)      => json(`/contacts/${contact_id}/past-trips`),
+  addPastTrip:         (contact_id, data) => json(`/contacts/${contact_id}/past-trips`, { method: "POST", body: JSON.stringify(data) }),
+  deletePastTrip:      (contact_id, id)  => json(`/contacts/${contact_id}/past-trips/${id}`, { method: "DELETE" }),
   listTripOpportunities: (trip_id)       => json(`/trips/${trip_id}/opportunities`),
   sendInquiryReply:    (email, subject, body) => json("/inquiries/reply", { method: "POST", body: JSON.stringify({ email, subject, body }) }),
 }
