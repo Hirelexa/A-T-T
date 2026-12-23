@@ -15,6 +15,7 @@ import { Toast, useToast } from "../components/adminUi"
 import PipelineSettings from "../components/crm/PipelineSettings"
 import OpportunityBoard from "../components/crm/OpportunityBoard"
 import CrmMessagesPanel from "../components/crm/CrmMessagesPanel"
+import ContactProfilePanel from "../components/crm/ContactProfilePanel"
 import { CrmTasksPanel, TaskEditor, TaskItem, TaskBadge, useTaskActions, useTaskSummary } from "../components/crm/CrmTasks"
 import { StaffUserSelect, useStaffUsers, downloadCsv, contactName, fmtMoney, StagePill } from "../components/crm/crmShared"
 
@@ -1412,6 +1413,16 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
                   {selectedContact.landline_phone && <><span style={{ color: "#6B7280" }}>Landline</span><span style={{ color: "#111827" }}>{selectedContact.landline_phone}</span></>}
                   {selectedContact.company && <><span style={{ color: "#6B7280" }}>Company</span><span style={{ color: "#111827" }}>{selectedContact.company}</span></>}
                   {selectedContact.job_title && <><span style={{ color: "#6B7280" }}>Job title</span><span style={{ color: "#111827" }}>{selectedContact.job_title}</span></>}
+                  {(() => {
+                    const c = selectedContact
+                    const line1 = [c.address_street, c.address_number, c.address_floor].filter(Boolean).join(" ")
+                    const line2 = [c.postal_code, c.city, c.province, c.country].filter(Boolean).join(", ")
+                    const full = [line1, line2].filter(Boolean).join("\n")
+                    return full ? <><span style={{ color: "#6B7280" }}>Address</span><span style={{ color: "#111827", whiteSpace: "pre-wrap" }}>{full}</span></> : null
+                  })()}
+                  {selectedContact.nationality && <><span style={{ color: "#6B7280" }}>Nationality</span><span style={{ color: "#111827" }}>{selectedContact.nationality}</span></>}
+                  {selectedContact.date_of_birth && <><span style={{ color: "#6B7280" }}>Date of birth</span><span style={{ color: "#111827" }}>{formatDate(selectedContact.date_of_birth, "-")}</span></>}
+                  {Array.isArray(selectedContact.interests) && selectedContact.interests.length > 0 && <><span style={{ color: "#6B7280" }}>Interests</span><span style={{ color: "#111827" }}>{selectedContact.interests.join(", ")}</span></>}
                   {selectedContact.address && <><span style={{ color: "#6B7280" }}>Address</span><span style={{ color: "#111827", whiteSpace: "pre-wrap" }}>{selectedContact.address}</span></>}
                 </div>
                 {selectedContact.description && <div style={{ fontSize: "0.82rem", color: "#4B5563", marginTop: 10, whiteSpace: "pre-wrap" }}>{selectedContact.description}</div>}
@@ -1442,9 +1453,13 @@ export default function CRMPage({ embed = false, embeddedTab = null }) {
               {tabBtn("activity", "Activity")}
               {tabBtn("messages", "Messages")}
               {tabBtn("trips", "Trips", contactTrips.length > 0 ? ` (${contactTrips.length})` : "")}
+              {tabBtn("profile", "Profile")}
             </div>
 
             <div style={{ padding: 32, flex: 1, overflowY: "auto" }}>
+              {opportunityDetailsTab === 'profile' && (
+                <ContactProfilePanel key={selectedContact.id} contact={selectedContact} notify={notify} onSaved={fetchData} />
+              )}
               {opportunityDetailsTab === 'activity' && renderActivityContent()}
               {opportunityDetailsTab === 'messages' && (
                 <CrmMessagesPanel contact={selectedContact} notify={notify} onSent={() => { refreshTimeline(); fetchData() }} />
